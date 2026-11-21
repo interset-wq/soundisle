@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/song_tile.dart';
+import 'playlists_page.dart';
 import 'toplists_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -150,6 +151,70 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ],
+      SectionHeader(
+        title: '歌单广场',
+        subtitle: '按分类浏览挑选好歌单',
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Material(
+          color: context.neutral(0.04),
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PlaylistsPage()),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.queue_music_rounded,
+                      size: 22,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '歌单广场',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '按分类浏览挑选好歌单',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: context.neutral(0.42),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: context.neutral(0.3),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
       if (_recommend.isNotEmpty) ...[
         SectionHeader(
           title: '为你推荐',

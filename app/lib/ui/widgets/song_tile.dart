@@ -384,54 +384,55 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                         if (context.mounted) showAppSnack(context, '链接已复制');
                       },
                     ),
-                  ListTile(
-                    leading: Icon(
-                      downloading
-                          ? Icons.downloading_rounded
-                          : downloaded
-                          ? Icons.download_done_rounded
-                          : Icons.download_rounded,
-                      color: downloaded ? AppColors.accent : null,
-                    ),
-                    title: Text(
-                      downloading
-                          ? '正在下载…'
-                          : downloaded
-                          ? '已下载到本地'
-                          : '下载到本地',
-                      style: downloaded
-                          ? const TextStyle(color: AppColors.accent)
+                  if (song.source != 'local')
+                    ListTile(
+                      leading: Icon(
+                        downloading
+                            ? Icons.downloading_rounded
+                            : downloaded
+                            ? Icons.download_done_rounded
+                            : Icons.download_rounded,
+                        color: downloaded ? AppColors.accent : null,
+                      ),
+                      title: Text(
+                        downloading
+                            ? '正在下载…'
+                            : downloaded
+                            ? '已下载到本地'
+                            : '下载到本地',
+                        style: downloaded
+                            ? const TextStyle(color: AppColors.accent)
+                            : null,
+                      ),
+                      subtitle: downloaded
+                          ? const Text(
+                              '音乐库 → 本地可离线播放，不会重复下载',
+                              style: TextStyle(fontSize: 11),
+                            )
                           : null,
-                    ),
-                    subtitle: downloaded
-                        ? const Text(
-                            '音乐库 → 本地可离线播放，不会重复下载',
-                            style: TextStyle(fontSize: 11),
-                          )
-                        : null,
-                    onTap: () async {
-                      Navigator.pop(sheetContext);
-                      if (downloaded) {
-                        showAppSnack(context, '已下载，可在音乐库 → 本地中播放');
-                        return;
-                      }
-                      if (downloading) {
-                        showAppSnack(context, '正在下载，可在音乐库 → 下载中查看进度');
-                        return;
-                      }
-                      try {
-                        final result = await app.downloadSongs([song]);
-                        if (context.mounted) {
-                          showAppSnack(
-                            context,
-                            app.describeDownloadEnqueue(result),
-                          );
+                      onTap: () async {
+                        Navigator.pop(sheetContext);
+                        if (downloaded) {
+                          showAppSnack(context, '已下载，可在音乐库 → 本地中播放');
+                          return;
                         }
-                      } catch (error) {
-                        if (context.mounted) showAppSnack(context, '$error');
-                      }
-                    },
-                  ),
+                        if (downloading) {
+                          showAppSnack(context, '正在下载，可在音乐库 → 下载中查看进度');
+                          return;
+                        }
+                        try {
+                          final result = await app.downloadSongs([song]);
+                          if (context.mounted) {
+                            showAppSnack(
+                              context,
+                              app.describeDownloadEnqueue(result),
+                            );
+                          }
+                        } catch (error) {
+                          if (context.mounted) showAppSnack(context, '$error');
+                        }
+                      },
+                    ),
                   if (song.source == 'local')
                     ListTile(
                       leading: const Icon(

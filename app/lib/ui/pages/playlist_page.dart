@@ -210,10 +210,15 @@ class _PlaylistPageState extends State<PlaylistPage> {
                                 const SizedBox(height: 8),
                                 Row(
                                   children: [
-                                    SourceBadge(
-                                      name: app.sourceName(widget.source),
-                                    ),
-                                    const SizedBox(width: 8),
+                                    // Mixed lists (e.g. 每日推荐) carry no single
+                                    // source; skip the badge instead of showing
+                                    // an empty pill.
+                                    if (widget.source.isNotEmpty) ...[
+                                      SourceBadge(
+                                        name: app.sourceName(widget.source),
+                                      ),
+                                      const SizedBox(width: 8),
+                                    ],
                                     Expanded(
                                       child: Text(
                                         widget.creator.isEmpty

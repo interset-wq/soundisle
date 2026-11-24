@@ -37,6 +37,9 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   final Map<String, String> _errors = {};
   final Set<String> _selectedSources = {};
   List<String> _history = [];
+  List<Song> _hot = const [];
+  String _hotSource = '';
+  bool _hotLoading = true;
   String _lastQuery = '';
   // Incremented for every new query/source change so an older, slower request
   // cannot overwrite the results of a newer search.
@@ -57,7 +60,29 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
       }
     });
     _loadHistory();
+    unawaited(_loadHot());
     WidgetsBinding.instance.addPostFrameCallback((_) => _initSources());
+  }
+
+  /// Loads the hot songs chart for the landing page. Tries each source in
+  /// order so one flaky provider does not hide the section.
+  Future<void> _loadHot() async {
+    final api = context.read<ApiClient>();
+    for (final source in const ['netease', 'qq', 'kugou']) {
+      try {
+        final songs = await api.hotSongs(source, limit: 10);
+        if (songs.isEmpty) continue;
+        if (!mounted) return;
+        setState(() {
+          _hot = songs;
+          _hotSource = source;
+          _hotLoading = false;
+        });
+        return;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => _hotLoading = false);
   }
 
   Future<void> _initSources() async {
@@ -482,6 +507,31 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
           ),
           const SizedBox(height: 24),
         ],
+        if (_hotLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          )
+        else if (_hot.isNotEmpty) ...[
+          Row(
+            children: [
+              const Text('热歌榜', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+              const Spacer(),
+              Text(
+                context.read<AppState>().sourceName(_hotSource),
+                style: TextStyle(fontSize: 11, color: context.neutral(0.4)),
+              ),
+            ],
+          ),
+          for (var i = 0; i < _hot.length; i++) _hotRow(i, _hot[i]),
+          const SizedBox(height: 24),
+        ],
         const Text('大家都在搜', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
         Wrap(
@@ -525,6 +575,63 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
           ),
         ),
       ],
+    );
+  }
+
+  /// One hot-chart row: tapping plays the song and continues through the
+  /// rest of the chart.
+  Widget _hotRow(int index, Song song) {
+    final top = index < 3;
+    return InkWell(
+      onTap: () => playSongList(context, _hot, index),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 20,
+              child: Text(
+                '${index + 1}',
+                style: TextStyle(
+                  fontSize: top ? 14 : 11,
+                  fontWeight: top ? FontWeight.w800 : FontWeight.w500,
+                  color: top ? AppColors.accent : context.neutral(0.38),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    song.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    song.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: context.neutral(0.45)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.play_circle_outline_rounded,
+              size: 18,
+              color: context.neutral(0.4),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

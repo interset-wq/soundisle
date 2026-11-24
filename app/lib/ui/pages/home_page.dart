@@ -3,12 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
+import '../../core/daily_mix.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/song_tile.dart';
+import 'downloads_page.dart';
 import 'playlists_page.dart';
 import 'toplists_page.dart';
 
@@ -125,6 +127,12 @@ class _HomePageState extends State<HomePage> {
     final app = context.watch<AppState>();
     final player = context.watch<PlayerController>();
     final local = app.localSongs.take(6).toList();
+    // Deterministic for the whole day; cheap to rebuild (local data only).
+    final daily = buildDailyMix(
+      favorites: app.favorites?.songs ?? const [],
+      recent: app.recentSongs,
+      filler: _hot,
+    );
     final rows = <Widget>[
       if (app.recentSongs.isNotEmpty) ...[
         SectionHeader(
@@ -148,6 +156,88 @@ class _HomePageState extends State<HomePage> {
                 onTap: () => playSongList(context, app.recentSongs, index),
               );
             },
+          ),
+        ),
+      ],
+      if (daily.isNotEmpty) ...[
+        SectionHeader(
+          title: '每日推荐',
+          subtitle: '根据你的听歌习惯，每天更新',
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Material(
+            borderRadius: BorderRadius.circular(18),
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  colors: [
+                    AppColors.accent.withValues(alpha: 0.16),
+                    AppColors.accentAlt.withValues(alpha: 0.07),
+                  ],
+                ),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => openPlaylist(
+                  context,
+                  Playlist(
+                    id: '',
+                    name: '每日推荐',
+                    creator: '每日自动混音',
+                    description:
+                        '根据你的喜欢与最近播放生成，每天 0 点更新',
+                    trackCount: daily.length,
+                  ),
+                  initialSongs: daily,
+                ),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 24,
+                        color: AppColors.accent,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '每日推荐',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${daily.length} 首 · 点我开始播放',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: context.neutral(0.55),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.play_circle_outline_rounded,
+                        size: 30,
+                        color: AppColors.accent,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ],
@@ -215,6 +305,61 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+      if (app.downloads.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Material(
+            color: context.neutral(0.04),
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const DownloadsPage()),
+              ),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        app.hasActiveDownloads
+                            ? Icons.downloading_rounded
+                            : Icons.download_done_rounded,
+                        size: 19,
+                        color: AppColors.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _downloadsSummary(app),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: context.neutral(0.62),
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: context.neutral(0.3),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
       if (_recommend.isNotEmpty) ...[
         SectionHeader(
           title: '为你推荐',
@@ -566,6 +711,25 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+}
+
+/// One-line summary for the home page download entry.
+String _downloadsSummary(AppState app) {
+  final total = app.downloads.length;
+  final active = app.downloads
+      .where(
+        (e) =>
+            e.status == 'waiting' ||
+            e.status == 'downloading' ||
+            e.repairing,
+      )
+      .length;
+  if (active > 0) return '正在下载 $active 个任务 · 共 $total 个';
+  final failed = app.downloads
+      .where((e) => e.status == 'failed' || e.status == 'canceled')
+      .length;
+  if (failed > 0) return '$failed 个任务需要处理 · 共 $total 个';
+  return '已下载 $total 首，管理下载任务';
 }
 
 class _RecentSongCard extends StatelessWidget {

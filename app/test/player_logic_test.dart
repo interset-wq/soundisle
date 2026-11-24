@@ -126,4 +126,52 @@ void main() {
     });
     expect(task.songKey, song.downloadKey);
   });
+
+  group('pickRadioCandidate', () {
+    Song track(String id, {String source = 'netease'}) => Song(
+      id: id,
+      name: 'Song $id',
+      artist: 'Artist',
+      source: source,
+      url: 'https://example.com/$id.m4a',
+    );
+
+    test('skips the current song and songs already queued', () {
+      final current = track('1');
+      final queued = [track('2'), track('3')];
+      final candidates = [track('1'), track('2'), track('4'), track('3')];
+      final pick = pickRadioCandidate(current, queued, candidates);
+      expect(pick, isNotNull);
+      expect(pick!.id, '4');
+    });
+
+    test('skips candidates without a playable url', () {
+      final current = track('1');
+      final candidates = [
+        Song(id: '2', name: 'No url', artist: 'A', source: 'netease'),
+        track('3'),
+      ];
+      final pick = pickRadioCandidate(current, const [], candidates);
+      expect(pick, isNotNull);
+      expect(pick!.id, '3');
+    });
+
+    test('treats the same id on another source as a different song', () {
+      final current = track('1');
+      final pick = pickRadioCandidate(current, const [], [
+        track('1', source: 'qq'),
+      ]);
+      expect(pick, isNotNull);
+      expect(pick!.source, 'qq');
+    });
+
+    test('returns null when every candidate is already queued', () {
+      final current = track('1');
+      final pick = pickRadioCandidate(current, [track('2')], [
+        track('1'),
+        track('2'),
+      ]);
+      expect(pick, isNull);
+    });
+  });
 }

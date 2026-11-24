@@ -19,6 +19,29 @@ void main() {
     expect(lines.last.time, const Duration(seconds: 20, milliseconds: 123));
   });
 
+  test('word-synced LRC yields one entry per line, not per character', () {
+    final lines = parseLrc('''
+[ti:海屿你]
+[00:13.01]从[00:13.67]不[00:14.34] [00:14.37]主[00:14.85]动[00:15.46] [00:15.49]示[00:15.82]弱[00:16.89]
+[00:17.79]我[00:17.96]们[00:18.41]的[00:18.70]过[00:19.17]去[00:19.56]
+''');
+    expect(lines.length, 2);
+    expect(lines.first.text, '从不主动示弱');
+    expect(lines.first.time, const Duration(seconds: 13, milliseconds: 10));
+    expect(lines.last.text, '我们的过去');
+    expect(lines.last.time, const Duration(seconds: 17, milliseconds: 790));
+  });
+
+  test('keeps leading timestamps that repeat the same chorus line', () {
+    final lines = parseLrc('[00:10.00][00:30.00]副歌\n[00:20.00]主歌\n');
+    expect(lines.length, 3);
+    expect(lines[0].text, '副歌');
+    expect(lines[0].time, const Duration(seconds: 10));
+    expect(lines[1].text, '主歌');
+    expect(lines[2].text, '副歌');
+    expect(lines[2].time, const Duration(seconds: 30));
+  });
+
   test('song keeps source specific extra data', () {
     final song = Song.fromJson({
       'id': '5257138',

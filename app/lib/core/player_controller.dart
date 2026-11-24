@@ -12,6 +12,7 @@ import 'api_client.dart';
 import 'media_session.dart';
 import 'permissions.dart';
 import 'models.dart';
+import 'word_lyric.dart';
 
 /// How playback behaves when a track reaches its end.
 enum PlaybackRepeatMode {
@@ -50,6 +51,21 @@ PlaybackEndAction playbackEndAction({
     return PlaybackEndAction.pauseAtStart;
   }
   return PlaybackEndAction.advance;
+}
+
+/// Pure picker for radio (无限电台) mode: the first candidate that is
+/// playable, not the current song and not already in the queue.
+Song? pickRadioCandidate(
+  Song current,
+  List<Song> queue,
+  List<Song> candidates,
+) {
+  final taken = <String>{current.key, ...queue.map((e) => e.key)};
+  for (final song in candidates) {
+    if (song.url.isEmpty || taken.contains(song.key)) continue;
+    return song;
+  }
+  return null;
 }
 
 /// Serialised playback state used to restore the last session on cold start.
@@ -136,7 +152,10 @@ class LyricLine {
 }
 
 class PlayerController extends ChangeNotifier {
-  PlayerController(this.api) : player = AudioPlayer() {
+  /// [engine] is injectable so tests can simulate a platform that never
+  /// finishes a request; production always uses a real [AudioPlayer].
+  PlayerController(this.api, {AudioPlayer? engine})
+      : player = engine ?? AudioPlayer() {
     _stateSub = player.playerStateStream.listen((state) {
       if (state.processingState == ProcessingState.completed) {
         _handleCompleted();
@@ -186,12 +205,22 @@ class PlayerController extends ChangeNotifier {
   String? errorText;
   String rawLyric = '';
   List<LyricLine> lyrics = [];
+
+  /// Word-level view of [lyrics]; indices stay aligned, and
+  /// `wordLyrics[i].hasWordTiming` tells the UI it can render word-by-word
+  /// highlighting for line i.
+  List<WordLyricLine> wordLyrics = [];
   bool lyricsLoading = false;
   bool shuffle = false;
 
   /// End-of-track behaviour. Not persisted; every session starts at
   /// [PlaybackRepeatMode.off] like the stock music app.
   PlaybackRepeatMode repeatMode = PlaybackRepeatMode.off;
+
+  /// 无限电台: when the queue runs out (repeat off, no sleep timer) keep
+  /// playing by searching the current song's artist. Not persisted, like
+  /// [repeatMode] — every session starts with it off.
+  bool radioMode = false;
 
   /// When true, playback pauses as soon as the current track finishes. Used by
   /// the sleep timer's "after this song" option.
@@ -261,6 +290,12 @@ class PlayerController extends ChangeNotifier {
       PlaybackRepeatMode.one => PlaybackRepeatMode.off,
     };
     _schedulePersist();
+    notifyListeners();
+  }
+
+  /// Toggles 无限电台 (radio) mode.
+  void toggleRadioMode() {
+    radioMode = !radioMode;
     notifyListeners();
   }
 
@@ -421,7 +456,16 @@ class PlayerController extends ChangeNotifier {
       if (speed != 1.0) {
         await player.setSpeed(speed);
       }
-      await player.play();
+      // Do not await play(): just_audio can leave that future pending when an
+      // interruption races the request, while playback has already started.
+      // Awaiting it used to keep [loading] true, so the mini player showed a
+      // spinner instead of the pause button for the whole track.
+      unawaited(player.play().catchError((Object error) {
+        if (generation == _loadGeneration && current?.key == song.key) {
+          errorText = error is ApiException ? error.message : '$error';
+          notifyListeners();
+        }
+      }));
       _ensureSessionWatch();
       _ensurePersistTimer();
       _schedulePersist();
@@ -447,6 +491,7 @@ class PlayerController extends ChangeNotifier {
       if (current?.key != song.key) return;
       rawLyric = raw;
       lyrics = parseLrc(raw);
+      wordLyrics = parseWordLrc(raw);
     } catch (_) {
       lyrics = [];
     } finally {
@@ -472,7 +517,8 @@ class PlayerController extends ChangeNotifier {
       if (player.processingState == ProcessingState.completed) {
         await player.seek(Duration.zero);
       }
-      await player.play();
+      // Same as playSong: never let a pending play() future block the caller.
+      unawaited(player.play());
       _schedulePersist();
     }
   }
@@ -567,6 +613,7 @@ class PlayerController extends ChangeNotifier {
     errorText = null;
     rawLyric = '';
     lyrics = [];
+    wordLyrics = [];
     queue = [];
     index = -1;
     unawaited(_clearSnapshot());
@@ -593,20 +640,68 @@ class PlayerController extends ChangeNotifier {
       );
       switch (action) {
         case PlaybackEndAction.pauseAtStart:
-          if (sleepAfterCurrent) {
+          final sleepWasActive = sleepAfterCurrent;
+          if (sleepWasActive) {
             sleepAfterCurrent = false;
             notifyListeners();
           }
-          await player.pause();
-          await player.seek(Duration.zero);
+          // Radio mode only takes over when the queue simply ran out; the
+          // sleep timer and repeat rules already decided otherwise.
+          if (!sleepWasActive && radioMode && index + 1 >= queue.length) {
+            await _radioNext();
+          } else {
+            await player.pause();
+            await player.seek(Duration.zero);
+          }
         case PlaybackEndAction.replay:
           await player.seek(Duration.zero);
-          await player.play();
+          unawaited(player.play());
         case PlaybackEndAction.advance:
           await next();
       }
     } finally {
       _handlingCompletion = false;
+    }
+  }
+
+  /// 无限电台: the queue is exhausted, so look up the current song's artist
+  /// on its own source and keep playing the first result that is not already
+  /// in the queue. Falls back to pausing when nothing playable is found
+  /// (local files, empty search, network error).
+  Future<void> _radioNext() async {
+    final song = current;
+    if (song == null || song.source.isEmpty || song.source == 'local') {
+      await player.pause();
+      await player.seek(Duration.zero);
+      return;
+    }
+    loading = true;
+    notifyListeners();
+    try {
+      final query = song.artist.isEmpty ? song.name : song.artist;
+      final results = await api.search(
+        query: query,
+        type: 'song',
+        sources: [song.source],
+        limit: 30,
+      );
+      final candidate = pickRadioCandidate(song, queue, results.songs);
+      if (candidate == null) {
+        await player.pause();
+        await player.seek(Duration.zero);
+        return;
+      }
+      queue = [...queue, candidate];
+      index = queue.length - 1;
+      await playSong(candidate, queue: queue, startIndex: index);
+    } catch (_) {
+      await player.pause();
+      await player.seek(Duration.zero);
+    } finally {
+      if (loading) {
+        loading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -772,28 +867,50 @@ class PlayerController extends ChangeNotifier {
 List<LyricLine> parseLrc(String raw) {
   final lines = <LyricLine>[];
   if (raw.trim().isEmpty) return lines;
-  final regex = RegExp(r'\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]');
   for (final line in raw.split('\n')) {
-    final matches = regex.allMatches(line);
-    if (matches.isEmpty) continue;
-    final text = line.replaceAll(regex, '').trim();
+    // Only timestamps at the start of a line mark a new lyric line. Providers
+    // that return word-synced LRC put a timestamp before every character; if
+    // those were treated as line starts the same line would be repeated once
+    // per character, which looks like the list is scrolling through copies of
+    // the line. Leading timestamps (`[00:10.00][00:20.00]text`) still count,
+    // because that is how a repeated chorus is written.
+    final starts = <Match>[];
+    var cursor = 0;
+    while (true) {
+      final match = lrcTagPattern.matchAsPrefix(line, cursor);
+      if (match == null) break;
+      starts.add(match);
+      cursor = match.end;
+      while (cursor < line.length &&
+          (line[cursor] == ' ' || line[cursor] == '\t')) {
+        cursor++;
+      }
+    }
+    if (starts.isEmpty) continue;
+    final text = cleanLyricText(line.replaceAll(lrcTagPattern, ''));
     if (text.isEmpty) continue;
-    for (final match in matches) {
+    for (final match in starts) {
       final minutes = int.tryParse(match.group(1) ?? '') ?? 0;
       final seconds = int.tryParse(match.group(2) ?? '') ?? 0;
       final fractionRaw = match.group(3) ?? '0';
       final fraction = int.tryParse(fractionRaw) ?? 0;
-      final ms = fractionRaw.length == 2 ? fraction * 10 : (fractionRaw.length == 1 ? fraction * 100 : fraction);
-      lines.add(LyricLine(
-        Duration(minutes: minutes, seconds: seconds, milliseconds: ms),
-        text,
-      ));
+      final ms = fractionRaw.length == 2
+          ? fraction * 10
+          : (fractionRaw.length == 1 ? fraction * 100 : fraction);
+      lines.add(
+        LyricLine(
+          Duration(minutes: minutes, seconds: seconds, milliseconds: ms),
+          text,
+        ),
+      );
     }
   }
   lines.sort((a, b) => a.time.compareTo(b.time));
   final deduped = <LyricLine>[];
   for (final line in lines) {
-    if (deduped.isNotEmpty && deduped.last.time == line.time && deduped.last.text == line.text) {
+    if (deduped.isNotEmpty &&
+        deduped.last.time == line.time &&
+        deduped.last.text == line.text) {
       continue;
     }
     deduped.add(line);

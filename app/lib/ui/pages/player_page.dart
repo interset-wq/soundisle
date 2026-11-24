@@ -7,10 +7,12 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../../core/word_lyric.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/song_tile.dart';
+import 'downloads_page.dart';
 
 class PlayerPage extends StatefulWidget {
   const PlayerPage({super.key});
@@ -240,7 +242,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                     ),
                   ),
-                  if (app.isDownloaded(song)) ...[
+                  if (song.source == 'local' || app.isDownloaded(song)) ...[
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -251,18 +253,20 @@ class _PlayerPageState extends State<PlayerPage> {
                         color: AppColors.accent.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.download_done_rounded,
+                            song.source == 'local'
+                                ? Icons.offline_pin_rounded
+                                : Icons.download_done_rounded,
                             size: 11,
                             color: AppColors.accent,
                           ),
-                          SizedBox(width: 3),
+                          const SizedBox(width: 3),
                           Text(
-                            '已下载',
-                            style: TextStyle(
+                            song.source == 'local' ? '本地' : '已下载',
+                            style: const TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w600,
                               color: AppColors.accent,
@@ -272,6 +276,36 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                     ),
                   ],
+                  if (player.radioMode)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.radio_rounded,
+                            size: 11,
+                            color: AppColors.accent,
+                          ),
+                          const SizedBox(width: 3),
+                          const Text(
+                            '无限电台',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ],
@@ -479,8 +513,9 @@ class _PlayerPageState extends State<PlayerPage> {
     AppState app,
     Song song,
   ) {
-    final downloaded = app.isDownloaded(song);
-    final downloading = !downloaded && app.isDownloading(song);
+    final isLocal = song.source == 'local';
+    final downloaded = !isLocal && app.isDownloaded(song);
+    final downloading = !isLocal && !downloaded && app.isDownloading(song);
     // Equal-width slots keep the row stable on narrow screens and when the
     // system font size is large.
     return Row(
@@ -496,20 +531,45 @@ class _PlayerPageState extends State<PlayerPage> {
         Expanded(
           child: _action(
             context,
-            icon: downloading
+            icon: isLocal
+                ? Icons.offline_pin_rounded
+                : downloading
                 ? Icons.downloading_rounded
                 : downloaded
                 ? Icons.download_done_rounded
                 : Icons.download_rounded,
-            label: downloading ? '下载中' : (downloaded ? '已下载' : '下载'),
-            active: downloaded,
+            label: isLocal
+                ? '本地'
+                : downloading
+                ? '下载中'
+                : (downloaded ? '已下载' : '下载'),
+            active: isLocal || downloaded,
             onTap: () async {
+              if (isLocal) {
+                showAppSnack(context, '本地歌曲，无需下载');
+                return;
+              }
               if (downloaded) {
                 showAppSnack(context, '已下载，可在音乐库 → 本地中播放');
                 return;
               }
               if (downloading) {
-                showAppSnack(context, '正在下载，可在音乐库 → 下载中查看进度');
+                final messenger = ScaffoldMessenger.of(context);
+                messenger.hideCurrentSnackBar();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: const Text('正在下载'),
+                    duration: const Duration(seconds: 3),
+                    action: SnackBarAction(
+                      label: '查看',
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const DownloadsPage(),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
                 return;
               }
               try {
@@ -827,34 +887,24 @@ class _PlayerPageState extends State<PlayerPage> {
                   itemCount: player.lyrics.length,
                   itemBuilder: (context, i) {
                     final active = i == index;
+                    final karaoke = active &&
+                        i < player.wordLyrics.length &&
+                        player.wordLyrics[i].hasWordTiming;
                     return GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => player.seek(player.lyrics[i].time),
                       child: Center(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 200),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: active ? 16.5 : 13.5,
-                              height: 1.3,
-                              fontWeight: active
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: active
-                                  ? Theme.of(context).colorScheme.onSurface
-                                  : context.neutral(0.38),
-                            ),
-                            child: Text(
-                              player.lyrics[i].text,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+                          child: karaoke
+                              ? _karaokeLine(
+                                  player.wordLyrics[i],
+                                  snapshot.data ?? Duration.zero,
+                                  context,
+                                )
+                              : _lyricLineText(
+                                  player, i, active, context,
+                                ),
                         ),
                       ),
                     );
@@ -865,6 +915,69 @@ class _PlayerPageState extends State<PlayerPage> {
           },
         );
       },
+    );
+  }
+
+  /// A plain lyric line (no word-level timing), with an animated style on the
+  /// active one.
+  Widget _lyricLineText(
+    PlayerController player,
+    int i,
+    bool active,
+    BuildContext context,
+  ) {
+    return AnimatedDefaultTextStyle(
+      duration: const Duration(milliseconds: 200),
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: active ? 16.5 : 13.5,
+        height: 1.3,
+        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+        color: active
+            ? Theme.of(context).colorScheme.onSurface
+            : context.neutral(0.38),
+      ),
+      child: Text(
+        player.lyrics[i].text,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+
+  /// The active line with word-level (karaoke) highlighting: words the
+  /// playhead has already passed are drawn in full contrast, the rest stay
+  /// dim. Rebuilt on every 200ms position tick.
+  Widget _karaokeLine(
+    WordLyricLine line,
+    Duration position,
+    BuildContext context,
+  ) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          for (final word in line.words)
+            TextSpan(
+              text: word.text,
+              style: TextStyle(
+                color: position >= word.start
+                    ? Theme.of(context).colorScheme.onSurface
+                    : context.neutral(0.38),
+              ),
+            ),
+        ],
+      ),
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontSize: 16.5,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+      ),
     );
   }
 
@@ -920,12 +1033,24 @@ class _PlayerPageState extends State<PlayerPage> {
                             ),
                           ),
                           IconButton(
+                            tooltip: player.radioMode
+                                ? '关闭无限电台（列表播完暂停）'
+                                : '无限电台（列表播完自动续播相似歌曲）',
+                            onPressed: player.toggleRadioMode,
+                            icon: Icon(
+                              Icons.radio_rounded,
+                              size: 21,
+                              color: player.radioMode
+                                  ? AppColors.accent
+                                  : null,
+                            ),
+                          ),
+                          IconButton(
                             tooltip: '保存队列为歌单',
                             onPressed: player.queue.isEmpty
                                 ? null
                                 : () {
-                                    final songs =
-                                        List<Song>.of(player.queue);
+                                    final songs = List<Song>.of(player.queue);
                                     Navigator.pop(context);
                                     showAddToCollectionSongs(
                                       pageContext,

@@ -603,12 +603,21 @@ func (m *DownloadManager) process(id string) {
 		m.fail(id, err)
 		return
 	}
-	target := uniquePath(filepath.Join(outDir, filename))
+	target := filepath.Join(outDir, filename)
+	// Reuse an existing file with the same name instead of writing a "(1)"
+	// copy. This catches the same track downloaded from another source (or a
+	// local copy downloaded again), which the per-identity index cannot see.
+	reused := false
+	if stat, statErr := os.Stat(target); statErr == nil && stat.Size() > 0 {
+		reused = true
+	}
+	if !reused {
+		target = uniquePath(target)
+	}
 	// Download into a .part file first: a killed process then leaves no
 	// truncated file that the local library would happily list as a song, and
 	// a retry can append to it with an HTTP Range request.
 	staging := target + ".part"
-	m.Update(id, func(t *DownloadTask) { t.Partial = staging })
 
 	isCanceled := func() bool {
 		current, ok := m.get(id)
@@ -616,7 +625,15 @@ func (m *DownloadManager) process(id string) {
 	}
 
 	var written int64
-	if entry.FilePath != "" {
+	if reused {
+		if stat, statErr := os.Stat(target); statErr == nil {
+			written = stat.Size()
+			m.Update(id, func(t *DownloadTask) {
+				t.Received = written
+				t.Total = written
+			})
+		}
+	} else if entry.FilePath != "" {
 		// Copying a local library file cannot be resumed; start clean.
 		_ = os.Remove(staging)
 		err = copyFile(entry.FilePath, staging, func(n int64) {
@@ -656,9 +673,11 @@ func (m *DownloadManager) process(id string) {
 		return
 	}
 
-	if err := os.Rename(staging, target); err != nil {
-		m.fail(id, err)
-		return
+	if !reused {
+		if err := os.Rename(staging, target); err != nil {
+			m.fail(id, err)
+			return
+		}
 	}
 	m.Update(id, func(t *DownloadTask) { t.Partial = "" })
 

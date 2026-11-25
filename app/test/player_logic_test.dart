@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soundisle/core/models.dart';
@@ -113,6 +114,39 @@ void main() {
         ),
         PlaybackEndAction.pauseAtStart,
       );
+    });
+  });
+
+  group('shuffledQueue', () {
+    test('keeps the selected song first and every song exactly once', () {
+      final songs = List.generate(10, (i) => testSong('$i'));
+      final result = shuffledQueue(songs, 4, random: Random(7));
+      expect(result.first.key, songs[4].key);
+      expect(result, hasLength(songs.length));
+      expect(
+        result.map((e) => e.key).toSet(),
+        songs.map((e) => e.key).toSet(),
+      );
+    });
+
+    test('changes the upcoming order', () {
+      final songs = List.generate(10, (i) => testSong('$i'));
+      final result = shuffledQueue(songs, 4, random: Random(7));
+      final originalRest = [
+        ...songs.take(4),
+        ...songs.skip(5),
+      ].map((e) => e.key).toList();
+      expect(
+        result.skip(1).map((e) => e.key).toList(),
+        isNot(equals(originalRest)),
+      );
+    });
+
+    test('clamps an out-of-range current index', () {
+      final songs = [testSong('1'), testSong('2'), testSong('3')];
+      final result = shuffledQueue(songs, 99, random: Random(1));
+      expect(result, hasLength(3));
+      expect(result.first.key, songs.last.key);
     });
   });
 

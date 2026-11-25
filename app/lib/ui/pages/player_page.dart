@@ -1162,6 +1162,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                   song,
                                   queue: player.queue,
                                   startIndex: index,
+                                  shuffleRest: false,
                                 ),
                               ),
                             ),

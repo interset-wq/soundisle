@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
@@ -68,5 +69,119 @@ void main() {
     expect(controller.loading, isFalse);
     expect(controller.current, song);
     expect(controller.errorText, isNull);
+  });
+
+  test('starting a list with shuffle on keeps the picked song first', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(
+      _FakeApi(),
+      engine: _StuckPlayPlayer(),
+      random: Random(1),
+    );
+    addTearDown(controller.dispose);
+    controller.shuffle = true;
+
+    final songs = List.generate(
+      8,
+      (i) => Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
+    );
+    await controller
+        .playSong(songs[5], queue: songs, startIndex: 5)
+        .timeout(const Duration(seconds: 2));
+
+    expect(controller.index, 0);
+    expect(controller.queue.first.key, songs[5].key);
+    expect(controller.queue, hasLength(songs.length));
+    expect(
+      controller.queue.map((e) => e.key).toSet(),
+      songs.map((e) => e.key).toSet(),
+    );
+    final originalRest = [
+      ...songs.take(5),
+      ...songs.skip(6),
+    ].map((e) => e.key).toList();
+    expect(
+      controller.queue.skip(1).map((e) => e.key).toList(),
+      isNot(equals(originalRest)),
+    );
+  });
+
+  test('an explicit queue can skip shuffling', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(
+      _FakeApi(),
+      engine: _StuckPlayPlayer(),
+      random: Random(1),
+    );
+    addTearDown(controller.dispose);
+    controller.shuffle = true;
+
+    final songs = List.generate(
+      5,
+      (i) => Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
+    );
+    await controller
+        .playSong(songs[2], queue: songs, startIndex: 2, shuffleRest: false)
+        .timeout(const Duration(seconds: 2));
+
+    expect(controller.index, 2);
+    expect(controller.queue.map((e) => e.key).toList(),
+        songs.map((e) => e.key).toList());
+  });
+
+  test('turning shuffle off restores the list order', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(
+      _FakeApi(),
+      engine: _StuckPlayPlayer(),
+      random: Random(1),
+    );
+    addTearDown(controller.dispose);
+    controller.shuffle = true;
+
+    final songs = List.generate(
+      8,
+      (i) => Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
+    );
+    await controller
+        .playSong(songs[3], queue: songs, startIndex: 3)
+        .timeout(const Duration(seconds: 2));
+    expect(controller.queue.first.key, songs[3].key);
+
+    controller.toggleShuffle();
+
+    expect(controller.shuffle, isFalse);
+    expect(controller.queue.map((e) => e.key).toList(),
+        songs.map((e) => e.key).toList());
+    expect(controller.index, 3);
+  });
+
+  test('toggling shuffle on and off keeps the current song playing', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(
+      _FakeApi(),
+      engine: _StuckPlayPlayer(),
+      random: Random(2),
+    );
+    addTearDown(controller.dispose);
+
+    final songs = List.generate(
+      6,
+      (i) => Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
+    );
+    await controller
+        .playSong(songs[2], queue: songs, startIndex: 2)
+        .timeout(const Duration(seconds: 2));
+
+    controller.toggleShuffle();
+    expect(controller.shuffle, isTrue);
+    expect(controller.queue.first.key, songs[2].key);
+    expect(controller.index, 0);
+
+    controller.toggleShuffle();
+    expect(controller.shuffle, isFalse);
+    expect(controller.queue.map((e) => e.key).toList(),
+        songs.map((e) => e.key).toList());
+    expect(controller.index, 2);
   });
 }

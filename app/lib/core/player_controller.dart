@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
@@ -51,6 +52,21 @@ PlaybackEndAction playbackEndAction({
     return PlaybackEndAction.pauseAtStart;
   }
   return PlaybackEndAction.advance;
+}
+
+/// Puts [current] first and shuffles the rest. Used when shuffle is enabled so
+/// the song the user picked keeps playing while the upcoming order becomes
+/// random.
+List<Song> shuffledQueue(
+  List<Song> songs,
+  int currentIndex, {
+  Random? random,
+}) {
+  if (songs.length <= 1) return List<Song>.of(songs);
+  final safe = currentIndex.clamp(0, songs.length - 1);
+  final rest = List<Song>.of(songs)..removeAt(safe);
+  rest.shuffle(random);
+  return [songs[safe], ...rest];
 }
 
 /// Pure picker for radio (无限电台) mode: the first candidate that is
@@ -154,8 +170,10 @@ class LyricLine {
 class PlayerController extends ChangeNotifier {
   /// [engine] is injectable so tests can simulate a platform that never
   /// finishes a request; production always uses a real [AudioPlayer].
-  PlayerController(this.api, {AudioPlayer? engine})
-      : player = engine ?? AudioPlayer() {
+  /// [random] is injectable so shuffle behaviour can be tested deterministically.
+  PlayerController(this.api, {AudioPlayer? engine, Random? random})
+      : player = engine ?? AudioPlayer(),
+        _random = random ?? Random() {
     _stateSub = player.playerStateStream.listen((state) {
       if (state.processingState == ProcessingState.completed) {
         _handleCompleted();
@@ -192,6 +210,7 @@ class PlayerController extends ChangeNotifier {
 
   final ApiClient api;
   final AudioPlayer player;
+  final Random _random;
 
   late final StreamSubscription<PlayerState> _stateSub;
   late final StreamSubscription<PlaybackEvent> _errorSub;
@@ -314,13 +333,36 @@ class PlayerController extends ChangeNotifier {
   void toggleShuffle() {
     shuffle = !shuffle;
     if (shuffle && queue.length > 1) {
-      final currentSong = current;
-      final rest = queue.where((e) => e.key != currentSong?.key).toList()..shuffle();
-      queue = [?currentSong, ...rest];
+      // Remember the pre-shuffle order so turning shuffle off can restore it.
+      _originalQueue = List<Song>.of(queue);
+      queue = shuffledQueue(queue, index < 0 ? 0 : index, random: _random);
       index = 0;
+    } else if (!shuffle) {
+      _restoreQueueOrder();
     }
     _schedulePersist();
     notifyListeners();
+  }
+
+  /// Puts the queue back into its pre-shuffle order, keeping the current song
+  /// as the playing item. Songs added while shuffle was on stay at the end.
+  void _restoreQueueOrder() {
+    final original = _originalQueue;
+    _originalQueue = null;
+    if (original == null || original.isEmpty) return;
+    final currentSong = current;
+    final remaining = List<Song>.of(queue);
+    final restored = <Song>[];
+    for (final song in original) {
+      final at = remaining.indexOf(song);
+      if (at >= 0) restored.add(remaining.removeAt(at));
+    }
+    restored.addAll(remaining);
+    queue = restored;
+    if (currentSong != null) {
+      final at = queue.indexWhere((e) => e.key == currentSong.key);
+      if (at >= 0) index = at;
+    }
   }
 
   bool get hasSong => current != null;
@@ -347,6 +389,7 @@ class PlayerController extends ChangeNotifier {
       index = snapshot.index;
       current = snapshot.songs[snapshot.index];
       shuffle = snapshot.shuffle;
+      _originalQueue = null;
       repeatMode = snapshot.repeat;
       speed = snapshot.speed;
       if (snapshot.position > Duration.zero) {
@@ -409,18 +452,41 @@ class PlayerController extends ChangeNotifier {
     ));
   }
 
-  Future<void> playSong(Song song, {List<Song>? queue, int startIndex = -1}) async {
+  Future<void> playSong(
+    Song song, {
+    List<Song>? queue,
+    int startIndex = -1,
+    bool shuffleRest = true,
+  }) async {
     final oldQueue = this.queue;
     if (queue != null) {
-      this.queue = List<Song>.from(queue);
-      index = startIndex >= 0 ? startIndex : this.queue.indexWhere((e) => e.key == song.key);
-      if (index < 0) {
-        this.queue.insert(0, song);
+      final source = List<Song>.from(queue);
+      var start = startIndex >= 0
+          ? startIndex
+          : source.indexWhere((e) => e.key == song.key);
+      if (start < 0) {
+        source.insert(0, song);
+        start = 0;
+      }
+      // Starting a new list while shuffle is on used to keep the provider's
+      // order, so "next" played the list top-to-bottom despite the highlighted
+      // shuffle icon. Keep the chosen track first and randomise the rest.
+      if (shuffle && shuffleRest) {
+        _originalQueue = List<Song>.of(source);
+      } else if (!shuffle) {
+        _originalQueue = null;
+      }
+      if (shuffle && shuffleRest && source.length > 1) {
+        this.queue = shuffledQueue(source, start, random: _random);
         index = 0;
+      } else {
+        this.queue = source;
+        index = start;
       }
     } else if (!oldQueue.any((e) => e.key == song.key)) {
       this.queue = [song];
       index = 0;
+      _originalQueue = null;
     } else {
       this.queue = oldQueue;
       index = oldQueue.indexWhere((e) => e.key == song.key);
@@ -511,7 +577,12 @@ class PlayerController extends ChangeNotifier {
       if (player.audioSource == null) {
         // Restored from a previous session but the stream is not ready yet
         // (or preparing it failed); load it and resume from the saved spot.
-        await playSong(current!, queue: queue, startIndex: index);
+        await playSong(
+          current!,
+          queue: queue,
+          startIndex: index,
+          shuffleRest: false,
+        );
         return;
       }
       if (player.processingState == ProcessingState.completed) {
@@ -537,6 +608,11 @@ class PlayerController extends ChangeNotifier {
   /// not be mistaken for a stop from the notification.
   bool _sessionStarted = false;
   bool _sessionWatched = false;
+
+  /// Queue order from before shuffle was enabled, used to restore the list
+  /// when the user turns shuffle off. Cleared on stop and cold-start restore
+  /// (the saved queue is already in playback order).
+  List<Song>? _originalQueue;
 
   /// Position to apply after restoring a cold-start session. Kept until the
   /// stream is loaded so the snapshot stays accurate if loading fails.
@@ -616,6 +692,7 @@ class PlayerController extends ChangeNotifier {
     wordLyrics = [];
     queue = [];
     index = -1;
+    _originalQueue = null;
     unawaited(_clearSnapshot());
     notifyListeners();
   }
@@ -693,7 +770,12 @@ class PlayerController extends ChangeNotifier {
       }
       queue = [...queue, candidate];
       index = queue.length - 1;
-      await playSong(candidate, queue: queue, startIndex: index);
+      await playSong(
+        candidate,
+        queue: queue,
+        startIndex: index,
+        shuffleRest: false,
+      );
     } catch (_) {
       await player.pause();
       await player.seek(Duration.zero);

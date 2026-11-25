@@ -11,7 +11,7 @@ import '../widgets/cover_art.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/song_tile.dart';
 
-/// 歌单广场：按音源和分类浏览歌单，点开即可播放。
+/// 全部歌单：按音源和分类浏览歌单，点开即可播放。
 class PlaylistsPage extends StatefulWidget {
   const PlaylistsPage({super.key});
 
@@ -87,7 +87,9 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   Future<void> _loadPlaylists() async {
-    if (_categoryId.isEmpty) return;
+    // Some sources use an empty category id for their "全部" bucket, so an
+    // empty id is a valid request once categories have loaded.
+    if (_categories.isEmpty) return;
     final api = context.read<ApiClient>();
     final source = _source;
     final categoryId = _categoryId;
@@ -182,7 +184,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
           ? const SafeArea(top: false, child: MiniPlayer())
           : null,
       appBar: AppBar(
-        title: const Text('歌单广场', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('全部歌单', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: Column(
         children: [

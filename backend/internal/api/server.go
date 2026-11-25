@@ -258,8 +258,10 @@ func (s *Service) handleCategory(w http.ResponseWriter, r *http.Request) {
 	if id == "" {
 		id = r.URL.Query().Get("category_id")
 	}
-	if source == "" || id == "" {
-		writeError(w, http.StatusBadRequest, "source and id are required")
+	// An empty id is valid: several sources expose their "全部" bucket that way
+	// and their provider falls back to the default category.
+	if source == "" {
+		writeError(w, http.StatusBadRequest, "source is required")
 		return
 	}
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))

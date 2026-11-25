@@ -29,50 +29,16 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  static const _recommendSources = ['netease', 'qq', 'kugou'];
-
   List<Playlist> _recommend = const [];
   List<Song> _hot = const [];
   List<TopList> _topLists = const [];
   bool _loading = true;
-  bool _recommendLoading = false;
-  int _recommendCursor = 0;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  /// Refreshes only the recommendation strip. "换一批" must not clear the rest
-  /// of the home page or replace it with a full-page spinner.
-  Future<void> _refreshRecommend() async {
-    if (_recommendLoading) return;
-    setState(() => _recommendLoading = true);
-    final api = context.read<ApiClient>();
-    List<Playlist> next = const [];
-    var cursor = _recommendCursor;
-    for (var attempt = 0; attempt < _recommendSources.length; attempt++) {
-      final index = (cursor + attempt) % _recommendSources.length;
-      try {
-        final items = await api.recommend(_recommendSources[index]);
-        if (items.isNotEmpty) {
-          next = items;
-          cursor = (index + 1) % _recommendSources.length;
-          break;
-        }
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    setState(() {
-      if (next.isNotEmpty) _recommend = next;
-      _recommendCursor = cursor;
-      _recommendLoading = false;
-    });
-    if (next.isEmpty) {
-      showAppSnack(context, '暂时没有更多推荐，请稍后再试');
-    }
   }
 
   Future<void> _load() async {
@@ -87,11 +53,9 @@ class _HomePageState extends State<HomePage> {
 
     try {
       recommend = await api.recommend('netease');
-      _recommendCursor = 1 % _recommendSources.length;
     } catch (_) {
       try {
         recommend = await api.recommend('qq');
-        _recommendCursor = 2 % _recommendSources.length;
       } catch (_) {}
     }
     try {
@@ -241,70 +205,6 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ],
-      SectionHeader(
-        title: '歌单广场',
-        subtitle: '按分类浏览挑选好歌单',
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Material(
-          color: context.neutral(0.04),
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const PlaylistsPage()),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.queue_music_rounded,
-                      size: 22,
-                      color: AppColors.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          '歌单广场',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '按分类浏览挑选好歌单',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: context.neutral(0.42),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: context.neutral(0.3),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
       if (app.downloads.isNotEmpty) ...[
         const SizedBox(height: 10),
         Padding(
@@ -364,8 +264,10 @@ class _HomePageState extends State<HomePage> {
         SectionHeader(
           title: '为你推荐',
           subtitle: '根据热门趋势挑选',
-          action: _recommendLoading ? '加载中…' : '换一批',
-          onAction: _refreshRecommend,
+          action: '全部',
+          onAction: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const PlaylistsPage()),
+          ),
         ),
         SizedBox(
           height: 222,

@@ -10,7 +10,6 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/song_tile.dart';
-import 'downloads_page.dart';
 import 'playlists_page.dart';
 import 'toplists_page.dart';
 
@@ -199,61 +198,6 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ],
                   ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-      if (app.downloads.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Material(
-            color: context.neutral(0.04),
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const DownloadsPage()),
-              ),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: AppColors.accent.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(
-                        app.hasActiveDownloads
-                            ? Icons.downloading_rounded
-                            : Icons.download_done_rounded,
-                        size: 19,
-                        color: AppColors.accent,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _downloadsSummary(app),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: context.neutral(0.62),
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: context.neutral(0.3),
-                    ),
-                  ],
                 ),
               ),
             ),
@@ -613,25 +557,6 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
-}
-
-/// One-line summary for the home page download entry.
-String _downloadsSummary(AppState app) {
-  final total = app.downloads.length;
-  final active = app.downloads
-      .where(
-        (e) =>
-            e.status == 'waiting' ||
-            e.status == 'downloading' ||
-            e.repairing,
-      )
-      .length;
-  if (active > 0) return '正在下载 $active 个任务 · 共 $total 个';
-  final failed = app.downloads
-      .where((e) => e.status == 'failed' || e.status == 'canceled')
-      .length;
-  if (failed > 0) return '$failed 个任务需要处理 · 共 $total 个';
-  return '已下载 $total 首，管理下载任务';
 }
 
 class _RecentSongCard extends StatelessWidget {

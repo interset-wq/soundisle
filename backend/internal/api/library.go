@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -105,10 +107,64 @@ type Library struct {
 	store   *Store
 	entries map[string]*localEntry
 	dataDir string
+
+	// Manual edits live next to the library instead of inside the audio tags:
+	// rewriting tags of arbitrary formats is risky and would change the file
+	// the user may have exported. The override map is keyed by absolute path.
+	metaPath string
+	meta     map[string]localMeta
+}
+
+// localMeta is the user-editable part of a local track. Empty fields fall back
+// to the value read from the file tags or the file name.
+type localMeta struct {
+	Name   string `json:"name,omitempty"`
+	Artist string `json:"artist,omitempty"`
+	Album  string `json:"album,omitempty"`
 }
 
 func NewLibrary(dataDir string, store *Store) *Library {
-	return &Library{store: store, entries: map[string]*localEntry{}, dataDir: dataDir}
+	lib := &Library{
+		store: store, entries: map[string]*localEntry{}, dataDir: dataDir,
+		metaPath: filepath.Join(dataDir, "local_meta.json"),
+		meta:     map[string]localMeta{},
+	}
+	lib.loadMeta()
+	return lib
+}
+
+func (l *Library) loadMeta() {
+	if l.metaPath == "" {
+		return
+	}
+	raw, err := os.ReadFile(l.metaPath)
+	if err != nil || len(raw) == 0 {
+		return
+	}
+	var stored map[string]localMeta
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		return
+	}
+	l.mu.Lock()
+	l.meta = stored
+	l.mu.Unlock()
+}
+
+func (l *Library) saveMeta() error {
+	l.mu.RLock()
+	raw, err := json.MarshalIndent(l.meta, "", "  ")
+	l.mu.RUnlock()
+	if err != nil {
+		return err
+	}
+	return writeFileAtomic(l.metaPath, raw)
+}
+
+func (l *Library) metaFor(path string) (localMeta, bool) {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	m, ok := l.meta[path]
+	return m, ok
 }
 
 func (l *Library) Scan() ([]model.Song, error) {
@@ -167,8 +223,9 @@ func (l *Library) entryFor(path string, info os.FileInfo) *localEntry {
 		Size:   info.Size(),
 		Link:   path,
 		URL:    "/api/library/stream?path=" + url.QueryEscape(path),
-		Cover:  "/api/library/cover?path=" + url.QueryEscape(path),
-		Extra:  map[string]string{"path": path, "fileName": filepath.Base(path)},
+		Extra: map[string]string{
+			"path": path, "fileName": filepath.Base(path), "hasCover": "0",
+		},
 	}
 	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	if parts := strings.SplitN(base, " - ", 2); len(parts) == 2 {
@@ -196,6 +253,19 @@ func (l *Library) entryFor(path string, info os.FileInfo) *localEntry {
 			}
 		}
 	}
+	// Manual edits win over tags and the file name. They are stored separately
+	// so the audio file itself is never rewritten.
+	if override, ok := l.metaFor(path); ok {
+		if v := strings.TrimSpace(override.Name); v != "" {
+			song.Name = v
+		}
+		if v := strings.TrimSpace(override.Artist); v != "" {
+			song.Artist = v
+		}
+		if v := strings.TrimSpace(override.Album); v != "" {
+			song.Album = v
+		}
+	}
 	// Embedded artwork wins because it travels with the file when exported.
 	// Otherwise use the downloaded sidecar image.
 	if len(entry.cover) == 0 && side.path != "" {
@@ -204,6 +274,18 @@ func (l *Library) entryFor(path string, info os.FileInfo) *localEntry {
 			entry.coverMime = side.mime
 		}
 	}
+	coverURL := "/api/library/cover?path=" + url.QueryEscape(path)
+	if len(entry.cover) > 0 {
+		song.Extra["hasCover"] = "1"
+		// Bump the URL whenever the artwork changes so the app's image cache
+		// does not keep showing the old picture after a repair.
+		version := info.ModTime()
+		if side.modTime.After(version) {
+			version = side.modTime
+		}
+		coverURL += "&v=" + strconv.FormatInt(version.UnixNano(), 10)
+	}
+	song.Cover = coverURL
 	entry.song = song
 	return entry
 }
@@ -322,6 +404,71 @@ func (l *Library) within(path string) bool {
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
+// Within reports whether path belongs to the managed local library. Handlers
+// use it before writing sidecar assets.
+func (l *Library) Within(path string) bool {
+	return l.within(path)
+}
+
+// Refresh rebuilds one entry after its sidecar files changed and returns the
+// updated song. Cached entries are dropped first because entryFor normally
+// reuses them while the audio file itself is unchanged.
+func (l *Library) Refresh(path string) (model.Song, error) {
+	if !l.within(path) {
+		return model.Song{}, errors.New("只能读取下载目录内的文件")
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return model.Song{}, errors.New("本地文件不存在")
+	}
+	l.mu.Lock()
+	delete(l.entries, path)
+	l.mu.Unlock()
+	entry := l.entryFor(path, info)
+	l.mu.Lock()
+	l.entries[path] = entry
+	l.mu.Unlock()
+	if l.store != nil {
+		l.store.ReplaceSong(entry.song)
+	}
+	return entry.song, nil
+}
+
+// UpdateMeta stores user-edited title/artist/album for a local track. Empty
+// fields clear the override, falling back to the tags or the file name.
+func (l *Library) UpdateMeta(path, name, artist, album string) (model.Song, error) {
+	if !l.within(path) {
+		return model.Song{}, errors.New("只能编辑下载目录内的文件")
+	}
+	if info, err := os.Stat(path); err != nil || info.IsDir() {
+		return model.Song{}, errors.New("本地文件不存在")
+	}
+	override := localMeta{
+		Name:   strings.TrimSpace(name),
+		Artist: strings.TrimSpace(artist),
+		Album:  strings.TrimSpace(album),
+	}
+	l.mu.Lock()
+	previous, hadPrevious := l.meta[path]
+	if override.Name == "" && override.Artist == "" && override.Album == "" {
+		delete(l.meta, path)
+	} else {
+		l.meta[path] = override
+	}
+	l.mu.Unlock()
+	if err := l.saveMeta(); err != nil {
+		l.mu.Lock()
+		if hadPrevious {
+			l.meta[path] = previous
+		} else {
+			delete(l.meta, path)
+		}
+		l.mu.Unlock()
+		return model.Song{}, err
+	}
+	return l.Refresh(path)
+}
+
 func (l *Library) Delete(path string) error {
 	if !l.within(path) {
 		return errors.New("只能删除下载目录内的文件")
@@ -332,7 +479,12 @@ func (l *Library) Delete(path string) error {
 	removeSidecars(path)
 	l.mu.Lock()
 	delete(l.entries, path)
+	_, hadMeta := l.meta[path]
+	delete(l.meta, path)
 	l.mu.Unlock()
+	if hadMeta {
+		_ = l.saveMeta()
+	}
 	return nil
 }
 

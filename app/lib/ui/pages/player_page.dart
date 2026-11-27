@@ -11,6 +11,7 @@ import '../../core/word_lyric.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
+import '../widgets/local_assets_sheet.dart';
 import '../widgets/song_tile.dart';
 import 'downloads_page.dart';
 
@@ -116,12 +117,23 @@ class _PlayerPageState extends State<PlayerPage> {
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 4,
                                   ),
-                                  child: CoverArt(
-                                    url: cover,
-                                    size: artSize,
-                                    radius: 26,
-                                    seed: song.name,
-                                    heroTag: 'player-cover',
+                                  child: Stack(
+                                    children: [
+                                      CoverArt(
+                                        url: cover,
+                                        size: artSize,
+                                        radius: 26,
+                                        seed: song.name,
+                                        heroTag: 'player-cover',
+                                      ),
+                                      if (song.source == 'local' &&
+                                          song.extra['hasCover'] == '0')
+                                        Positioned(
+                                          right: 12,
+                                          bottom: 12,
+                                          child: _coverFixChip(context, song),
+                                        ),
+                                    ],
                                   ),
                                 ),
                               SizedBox(height: compact ? 12 : 16),
@@ -797,11 +809,38 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
+  Widget _coverFixChip(BuildContext context, Song song) {
+    return Material(
+      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+      borderRadius: BorderRadius.circular(20),
+      elevation: 1,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => showLocalAssetsSheet(context, song),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add_photo_alternate_outlined, size: 16),
+              SizedBox(width: 6),
+              Text(
+                '补封面',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _lyricsView(BuildContext context, PlayerController player) {
     if (player.lyricsLoading) {
       return const Center(child: CircularProgressIndicator(strokeWidth: 2));
     }
     if (player.lyrics.isEmpty) {
+      final song = player.current;
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -824,6 +863,15 @@ class _PlayerPageState extends State<PlayerPage> {
               player.rawLyric.isEmpty ? '暂无歌词' : '歌词格式无法识别',
               style: TextStyle(color: context.neutral(0.45), fontSize: 13),
             ),
+            if (song != null && song.source == 'local') ...[
+              const SizedBox(height: 16),
+              FilledButton.tonalIcon(
+                onPressed: () =>
+                    showLocalAssetsSheet(context, song, lyricsOnly: true),
+                icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                label: const Text('在线补全歌词'),
+              ),
+            ],
           ],
         ),
       );

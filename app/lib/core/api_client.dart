@@ -325,6 +325,39 @@ class ApiClient {
     return (json['deleted'] as num?)?.toInt() ?? 0;
   }
 
+  /// Stores user-edited title/artist/album for a local track. The audio file
+  /// is not modified; the backend keeps the overrides in `local_meta.json`.
+  Future<Song> updateLocalMeta(
+    Song song, {
+    required String name,
+    required String artist,
+    required String album,
+  }) async {
+    final path = song.extra['path'] ?? '';
+    if (path.isEmpty) throw ApiException(0, '缺少本地文件路径');
+    final json = await _request('PATCH', '/api/library/meta', body: {
+      'path': path,
+      'name': name,
+      'artist': artist,
+      'album': album,
+    }) as Map<String, dynamic>;
+    return Song.fromJson((json['song'] as Map).cast<String, dynamic>());
+  }
+
+  /// Fetches cover art and lyrics for a local track from an online song and
+  /// returns the refreshed local song.
+  Future<Song> applyLocalAssets(Song local, Song source) async {
+    final path = local.extra['path'] ?? '';
+    if (path.isEmpty) throw ApiException(0, '缺少本地文件路径');
+    final json = await _request(
+      'POST',
+      '/api/library/assets',
+      body: {'path': path, 'song': source.toJson()},
+      timeout: const Duration(minutes: 3),
+    ) as Map<String, dynamic>;
+    return Song.fromJson((json['song'] as Map).cast<String, dynamic>());
+  }
+
   Future<({List<DownloadTask> tasks, Set<String> downloaded})> downloads() async {
     final json = await _request('GET', '/api/downloads') as Map<String, dynamic>;
     final tasks = (json['tasks'] as List? ?? const [])

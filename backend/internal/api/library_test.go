@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func newTestLibrary(t *testing.T) (*Library, string) {
@@ -147,5 +148,114 @@ func TestLibraryRejectsLyricsOutsideDownloadDir(t *testing.T) {
 	}
 	if _, err := lib.Lyrics(outside); err == nil {
 		t.Fatal("expected outside path to be rejected")
+	}
+}
+
+func TestUpdateMetaOverridesAndPersists(t *testing.T) {
+	lib, dir := newTestLibrary(t)
+	path := filepath.Join(dir, "Artist - Old.mp3")
+	if err := os.WriteFile(path, []byte("not real audio"), 0o644); err != nil {
+		t.Fatalf("write audio: %v", err)
+	}
+	if _, err := lib.Scan(); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+
+	song, err := lib.UpdateMeta(path, "新的标题", "新的歌手", "新的专辑")
+	if err != nil {
+		t.Fatalf("update meta: %v", err)
+	}
+	if song.Name != "新的标题" || song.Artist != "新的歌手" || song.Album != "新的专辑" {
+		t.Fatalf("song after edit = %+v", song)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "..", "local_meta.json")); err != nil {
+		t.Fatalf("meta file missing: %v", err)
+	}
+
+	// A fresh library (app restart) must apply the stored overrides.
+	restarted := NewLibrary(lib.dataDir, lib.store)
+	if _, err := restarted.Scan(); err != nil {
+		t.Fatalf("rescan: %v", err)
+	}
+	songs := restarted.Songs("", 0, 0)
+	if len(songs) != 1 || songs[0].Name != "新的标题" || songs[0].Album != "新的专辑" {
+		t.Fatalf("restored songs = %+v", songs)
+	}
+
+	// Empty fields clear the override and fall back to the file name.
+	restored, err := restarted.UpdateMeta(path, "", "", "")
+	if err != nil {
+		t.Fatalf("clear meta: %v", err)
+	}
+	if restored.Name != "Old" || restored.Artist != "Artist" || restored.Album != "" {
+		t.Fatalf("song after clearing = %+v", restored)
+	}
+}
+
+func TestUpdateMetaRefreshesCollections(t *testing.T) {
+	lib, dir := newTestLibrary(t)
+	path := filepath.Join(dir, "Artist - Old.mp3")
+	if err := os.WriteFile(path, []byte("not real audio"), 0o644); err != nil {
+		t.Fatalf("write audio: %v", err)
+	}
+	songs, err := lib.Scan()
+	if err != nil || len(songs) != 1 {
+		t.Fatalf("scan = %v, %v", songs, err)
+	}
+	if _, err := lib.store.AddSongs("favorites", songs); err != nil {
+		t.Fatalf("add favorite: %v", err)
+	}
+	if _, err := lib.UpdateMeta(path, "新标题", "新歌手", ""); err != nil {
+		t.Fatalf("update meta: %v", err)
+	}
+	for _, collection := range lib.store.Collections() {
+		for _, song := range collection.Songs {
+			if song.Source != "local" {
+				continue
+			}
+			if song.Name != "新标题" || song.Artist != "新歌手" {
+				t.Fatalf("collection %s kept stale song %+v", collection.ID, song)
+			}
+		}
+	}
+}
+
+func TestRefreshPicksUpNewCoverVersion(t *testing.T) {
+	lib, dir := newTestLibrary(t)
+	path := filepath.Join(dir, "Artist - Song.mp3")
+	if err := os.WriteFile(path, []byte("not real audio"), 0o644); err != nil {
+		t.Fatalf("write audio: %v", err)
+	}
+	songs, err := lib.Scan()
+	if err != nil || len(songs) != 1 {
+		t.Fatalf("scan = %v, %v", songs, err)
+	}
+	if songs[0].Extra["hasCover"] != "0" {
+		t.Fatalf("track without artwork hasCover = %q, want 0", songs[0].Extra["hasCover"])
+	}
+
+	base := strings.TrimSuffix(path, filepath.Ext(path))
+	cover := base + ".cover.png"
+	if err := os.WriteFile(cover, []byte("first"), 0o644); err != nil {
+		t.Fatalf("write cover: %v", err)
+	}
+	first, err := lib.Refresh(path)
+	if err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	if first.Extra["hasCover"] != "1" || !strings.Contains(first.Cover, "&v=") {
+		t.Fatalf("cover after refresh = %q extra=%v", first.Cover, first.Extra)
+	}
+
+	later := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(cover, later, later); err != nil {
+		t.Fatalf("chtimes: %v", err)
+	}
+	second, err := lib.Refresh(path)
+	if err != nil {
+		t.Fatalf("second refresh: %v", err)
+	}
+	if second.Cover == first.Cover {
+		t.Fatalf("cover URL did not change after replacing artwork: %q", second.Cover)
 	}
 }

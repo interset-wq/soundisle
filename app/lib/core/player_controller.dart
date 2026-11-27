@@ -568,6 +568,32 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  /// Replaces [song] in the queue and, when it is the current track, in the
+  /// player. Local metadata edits and freshly added artwork/lyrics come back
+  /// as a new [Song] with the same key, so playback does not need to restart.
+  void updateSong(Song song) {
+    var changed = false;
+    for (var i = 0; i < queue.length; i++) {
+      if (queue[i].key == song.key) {
+        queue[i] = song;
+        changed = true;
+      }
+    }
+    final original = _originalQueue;
+    if (original != null) {
+      for (var i = 0; i < original.length; i++) {
+        if (original[i].key == song.key) original[i] = song;
+      }
+    }
+    if (current?.key == song.key) {
+      current = song;
+      changed = true;
+    }
+    if (!changed) return;
+    _schedulePersist();
+    notifyListeners();
+  }
+
   Future<void> toggle() async {
     if (!hasSong) return;
     if (player.playing) {

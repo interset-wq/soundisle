@@ -11,6 +11,7 @@ import '../pages/playlist_page.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
+import 'local_assets_sheet.dart';
 import 'player_route.dart';
 
 class SongTile extends StatelessWidget {
@@ -267,6 +268,9 @@ Future<void> playSongList(
 Future<void> showSongActions(BuildContext context, Song song) async {
   final app = context.read<AppState>();
   final player = context.read<PlayerController>();
+  // Keep the page context: the menu's own context is unmounted as soon as the
+  // sheet pops, while the follow-up sheets run afterwards.
+  final pageContext = context;
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -353,6 +357,32 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                       showAppSnack(context, '已添加到播放队列');
                     },
                   ),
+                  if (song.source == 'local') ...[
+                    ListTile(
+                      leading: const Icon(Icons.edit_outlined),
+                      title: const Text('编辑歌曲信息'),
+                      subtitle: const Text(
+                        '修改标题、歌手和专辑，不改动音频文件',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        showLocalMetaEditor(pageContext, song);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.auto_fix_high_rounded),
+                      title: const Text('补全封面与歌词'),
+                      subtitle: const Text(
+                        '从在线歌曲匹配封面和歌词',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        showLocalAssetsSheet(pageContext, song);
+                      },
+                    ),
+                  ],
                   ListTile(
                     leading: Icon(
                       favorite

@@ -94,6 +94,24 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Refreshes the recently played entry after a local song's metadata or
+  /// artwork changed, so the home page does not keep showing the old title.
+  Future<void> replaceRecentSong(Song song) async {
+    final index = recentSongs.indexWhere((e) => e.key == song.key);
+    if (index < 0) return;
+    final next = List<Song>.of(recentSongs);
+    next[index] = song;
+    recentSongs = next;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _prefRecentSongs,
+        [for (final item in next) jsonEncode(item.toJson())],
+      );
+    } catch (_) {}
+  }
+
   /// Task id -> where the exported copy lives (Android only).
   final Map<String, String> exportedLocations = {};
   final Map<String, String> exportErrors = {};

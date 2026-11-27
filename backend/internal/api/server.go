@@ -76,6 +76,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/library/cover", s.handleLibraryCover)
 	mux.HandleFunc("DELETE /api/library", s.handleLibraryDelete)
 	mux.HandleFunc("POST /api/library/delete", s.handleLibraryDeleteMany)
+	mux.HandleFunc("PATCH /api/library/meta", s.handleLibraryMeta)
+	mux.HandleFunc("POST /api/library/assets", s.handleLibraryAssets)
 	mux.HandleFunc("POST /api/download", s.handleDownload)
 	mux.HandleFunc("GET /api/downloads", s.handleDownloads)
 	mux.HandleFunc("DELETE /api/downloads/{id}", s.handleDeleteDownload)
@@ -468,6 +470,54 @@ func (s *Service) handleLibraryDeleteMany(w http.ResponseWriter, r *http.Request
 	}
 	deleted, failed := s.Library.DeleteMany(payload.Paths)
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": deleted, "failed": failed})
+}
+
+// handleLibraryMeta edits the display metadata of a local track. The audio
+// file is left untouched; overrides are stored in `local_meta.json`.
+func (s *Service) handleLibraryMeta(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Path   string `json:"path"`
+		Name   string `json:"name"`
+		Artist string `json:"artist"`
+		Album  string `json:"album"`
+	}
+	if err := decodeJSON(r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(payload.Path) == "" {
+		writeError(w, http.StatusBadRequest, "path is required")
+		return
+	}
+	song, err := s.UpdateLocalMeta(payload.Path, payload.Name, payload.Artist, payload.Album)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"song": song})
+}
+
+// handleLibraryAssets fills in missing cover/lyrics for a local file from an
+// online song chosen by the user.
+func (s *Service) handleLibraryAssets(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Path string     `json:"path"`
+		Song model.Song `json:"song"`
+	}
+	if err := decodeJSON(r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(payload.Path) == "" {
+		writeError(w, http.StatusBadRequest, "path is required")
+		return
+	}
+	song, err := s.ApplyLocalAssets(payload.Path, payload.Song)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"song": song})
 }
 
 func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {

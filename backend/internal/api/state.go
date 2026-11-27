@@ -274,6 +274,26 @@ func sameSong(a, b model.Song) bool {
 	return a.Source == b.Source && a.ID == b.ID
 }
 
+// ReplaceSong refreshes the copy of a song stored inside collections after its
+// local metadata or artwork changed. The identity (source + id) is stable, so
+// favorites and playlists keep the same entry with the new display fields.
+func (s *Store) ReplaceSong(song model.Song) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := false
+	for i := range s.state.Collections {
+		for j := range s.state.Collections[i].Songs {
+			if sameSong(s.state.Collections[i].Songs[j], song) {
+				s.state.Collections[i].Songs[j] = song
+				changed = true
+			}
+		}
+	}
+	if changed {
+		_ = s.saveLocked()
+	}
+}
+
 func (s *Store) AddSongs(id string, songs []model.Song) (Collection, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

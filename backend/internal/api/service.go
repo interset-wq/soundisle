@@ -415,6 +415,40 @@ func (s *Service) Lyrics(source string, song model.Song) (string, error) {
 	return p.lyric(&song)
 }
 
+// UpdateLocalMeta stores user-edited metadata for a local track and returns the
+// refreshed song so the app can update its queue without a full rescan.
+func (s *Service) UpdateLocalMeta(path, name, artist, album string) (model.Song, error) {
+	if s.Library == nil {
+		return model.Song{}, errors.New("本地音乐库未初始化")
+	}
+	return s.Library.UpdateMeta(path, name, artist, album)
+}
+
+// ApplyLocalAssets fetches cover art and lyrics for an existing local file
+// from an online song and refreshes the library entry.
+func (s *Service) ApplyLocalAssets(path string, song model.Song) (model.Song, error) {
+	if s.Library == nil {
+		return model.Song{}, errors.New("本地音乐库未初始化")
+	}
+	if !s.Library.Within(path) {
+		return model.Song{}, errors.New("只能补全下载目录内的本地歌曲")
+	}
+	if s.Downloads == nil {
+		return model.Song{}, errors.New("下载服务未初始化")
+	}
+	if song.Source == "" || song.Source == "local" {
+		return model.Song{}, errors.New("请选择在线歌曲作为封面和歌词来源")
+	}
+	if !fileExists(path) {
+		return model.Song{}, errors.New("本地文件不存在")
+	}
+	lyricPath, coverPath := s.Downloads.FetchAssets(path, song)
+	if lyricPath == "" && coverPath == "" {
+		return model.Song{}, errors.New("没有找到可用的封面或歌词，换一首试试")
+	}
+	return s.Library.Refresh(path)
+}
+
 func (s *Service) UserPlaylists(source string) ([]model.Playlist, error) {
 	p, err := s.provider(source)
 	if err != nil {

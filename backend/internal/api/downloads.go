@@ -720,6 +720,27 @@ func (m *DownloadManager) process(id string) {
 	}
 }
 
+// FetchAssets writes a `.lrc` and a cover sidecar next to an existing local
+// file, using an online song as the metadata source. It is used when a local
+// track has no artwork or lyrics and the user picks a matching online result.
+func (m *DownloadManager) FetchAssets(target string, song model.Song) (string, string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var lyricPath, coverPath string
+	var jobs sync.WaitGroup
+	jobs.Add(2)
+	go func() {
+		defer jobs.Done()
+		lyricPath = m.saveLyric(target, song)
+	}()
+	go func() {
+		defer jobs.Done()
+		coverPath = m.saveCover(ctx, target, song)
+	}()
+	jobs.Wait()
+	return lyricPath, coverPath
+}
+
 // saveLyric writes a `.lrc` sidecar next to the downloaded track. It tries the
 // song's own platform first, then searches other platforms for the same title
 // and artist, because many providers only expose lyrics on some catalogues.

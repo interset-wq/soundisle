@@ -71,6 +71,46 @@ void main() {
     expect(controller.errorText, isNull);
   });
 
+  test('updateSong refreshes the current track and its queue entry', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
+    addTearDown(controller.dispose);
+
+    const original = Song(
+      id: 'local-1',
+      name: '旧标题',
+      artist: '旧歌手',
+      source: 'local',
+      extra: {'path': '/music/a.mp3'},
+    );
+    const other = Song(
+      id: 'local-2',
+      name: '另一首',
+      artist: '歌手',
+      source: 'local',
+    );
+    await controller
+        .playSong(original, queue: [original, other])
+        .timeout(const Duration(seconds: 2));
+
+    final updated = Song(
+      id: original.id,
+      name: '新标题',
+      artist: '新歌手',
+      album: '新专辑',
+      source: 'local',
+      cover: '/api/library/cover?path=a&v=2',
+      extra: const {'path': '/music/a.mp3', 'hasCover': '1'},
+    );
+    controller.updateSong(updated);
+
+    expect(controller.current?.name, '新标题');
+    expect(controller.current?.extra['hasCover'], '1');
+    expect(controller.queue.length, 2);
+    expect(controller.queue.first.name, '新标题');
+    expect(controller.queue.last.name, '另一首');
+  });
+
   test('starting a list with shuffle on keeps the picked song first', () async {
     SharedPreferences.setMockInitialValues({});
     final controller = PlayerController(

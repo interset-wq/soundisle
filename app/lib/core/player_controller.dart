@@ -6,10 +6,10 @@ import 'dart:math';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
+import 'audio_handler.dart';
 import 'media_session.dart';
 import 'permissions.dart';
 import 'models.dart';
@@ -25,6 +25,23 @@ enum PlaybackRepeatMode {
 
   /// Replay the current track forever.
   one,
+}
+
+/// User-facing playback modes. They are mutually exclusive, so the player page
+/// exposes them through a single button instead of separate shuffle/repeat
+/// toggles that could be active at the same time.
+enum PlaybackMode {
+  /// Play the queue once, then stop.
+  sequential,
+
+  /// Wrap around at the end of the queue.
+  repeatAll,
+
+  /// Replay the current track.
+  repeatOne,
+
+  /// Play the queue in a random order, wrapping at the end.
+  shuffle,
 }
 
 /// What to do when a track finishes on its own.
@@ -171,9 +188,22 @@ class PlayerController extends ChangeNotifier {
   /// [engine] is injectable so tests can simulate a platform that never
   /// finishes a request; production always uses a real [AudioPlayer].
   /// [random] is injectable so shuffle behaviour can be tested deterministically.
-  PlayerController(this.api, {AudioPlayer? engine, Random? random})
-      : player = engine ?? AudioPlayer(),
+  /// [audioHandler] is present on platforms with a media notification and
+  /// receives the commands from its previous/next buttons.
+  PlayerController(
+    this.api, {
+    AudioPlayer? engine,
+    Random? random,
+    this.audioHandler,
+  })  : player = engine ?? AudioPlayer(),
         _random = random ?? Random() {
+    audioHandler?.attach(
+      player: player,
+      toggle: toggle,
+      next: next,
+      previous: previous,
+      stop: stop,
+    );
     _stateSub = player.playerStateStream.listen((state) {
       if (state.processingState == ProcessingState.completed) {
         _handleCompleted();
@@ -211,6 +241,7 @@ class PlayerController extends ChangeNotifier {
   final ApiClient api;
   final AudioPlayer player;
   final Random _random;
+  final SoundisleAudioHandler? audioHandler;
 
   late final StreamSubscription<PlayerState> _stateSub;
   late final StreamSubscription<PlaybackEvent> _errorSub;
@@ -269,6 +300,7 @@ class PlayerController extends ChangeNotifier {
     try {
       await player.setSpeed(speed);
     } catch (_) {}
+    audioHandler?.refresh();
     notifyListeners();
   }
 
@@ -301,15 +333,70 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Cycles off → list repeat → single repeat → off.
-  void cycleRepeat() {
-    repeatMode = switch (repeatMode) {
-      PlaybackRepeatMode.off => PlaybackRepeatMode.all,
-      PlaybackRepeatMode.all => PlaybackRepeatMode.one,
-      PlaybackRepeatMode.one => PlaybackRepeatMode.off,
+  /// The single user-facing mode derived from [shuffle] and [repeatMode].
+  PlaybackMode get playMode {
+    if (shuffle) return PlaybackMode.shuffle;
+    return switch (repeatMode) {
+      PlaybackRepeatMode.off => PlaybackMode.sequential,
+      PlaybackRepeatMode.all => PlaybackMode.repeatAll,
+      PlaybackRepeatMode.one => PlaybackMode.repeatOne,
     };
+  }
+
+  /// Cycles 顺序 → 列表循环 → 单曲循环 → 随机 → 顺序.
+  void cyclePlayMode() {
+    setPlayMode(
+      switch (playMode) {
+        PlaybackMode.sequential => PlaybackMode.repeatAll,
+        PlaybackMode.repeatAll => PlaybackMode.repeatOne,
+        PlaybackMode.repeatOne => PlaybackMode.shuffle,
+        PlaybackMode.shuffle => PlaybackMode.sequential,
+      },
+    );
+  }
+
+  /// Applies one mode and clears the others, because shuffle and repeat are
+  /// different answers to the same question and must not both be highlighted.
+  void setPlayMode(PlaybackMode mode) {
+    if (mode == playMode) return;
+    if (shuffle && mode != PlaybackMode.shuffle) {
+      shuffle = false;
+      _restoreQueueOrder();
+    }
+    if (mode == PlaybackMode.shuffle) {
+      shuffle = true;
+      if (queue.length > 1) {
+        // Remember the pre-shuffle order so leaving shuffle can restore it.
+        _originalQueue = List<Song>.of(queue);
+        queue = shuffledQueue(queue, index < 0 ? 0 : index, random: _random);
+        index = 0;
+      }
+      repeatMode = PlaybackRepeatMode.all;
+    } else {
+      repeatMode = switch (mode) {
+        PlaybackMode.sequential => PlaybackRepeatMode.off,
+        PlaybackMode.repeatAll => PlaybackRepeatMode.all,
+        PlaybackMode.repeatOne => PlaybackRepeatMode.one,
+        PlaybackMode.shuffle => PlaybackRepeatMode.all,
+      };
+    }
     _schedulePersist();
     notifyListeners();
+  }
+
+  /// Kept for callers that only need repeat; follows the same exclusive rules.
+  void cycleRepeat() {
+    if (shuffle) {
+      setPlayMode(PlaybackMode.repeatAll);
+      return;
+    }
+    setPlayMode(
+      switch (repeatMode) {
+        PlaybackRepeatMode.off => PlaybackMode.repeatAll,
+        PlaybackRepeatMode.all => PlaybackMode.repeatOne,
+        PlaybackRepeatMode.one => PlaybackMode.sequential,
+      },
+    );
   }
 
   /// Toggles 无限电台 (radio) mode.
@@ -331,17 +418,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   void toggleShuffle() {
-    shuffle = !shuffle;
-    if (shuffle && queue.length > 1) {
-      // Remember the pre-shuffle order so turning shuffle off can restore it.
-      _originalQueue = List<Song>.of(queue);
-      queue = shuffledQueue(queue, index < 0 ? 0 : index, random: _random);
-      index = 0;
-    } else if (!shuffle) {
-      _restoreQueueOrder();
-    }
-    _schedulePersist();
-    notifyListeners();
+    setPlayMode(shuffle ? PlaybackMode.sequential : PlaybackMode.shuffle);
   }
 
   /// Puts the queue back into its pre-shuffle order, keeping the current song
@@ -439,17 +516,23 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> _loadSource(Song song, PlayInfo info) async {
+    await player.setAudioSource(AudioSource.uri(Uri.parse(info.url)));
+  }
+
+  /// Mirrors the current track into the media notification. Called before the
+  /// stream finishes loading so the notification does not keep the old title.
+  void _publishMedia(Song song) {
+    final handler = audioHandler;
+    if (handler == null) return;
     final cover = api.coverUrl(song.cover, source: song.source);
-    await player.setAudioSource(AudioSource.uri(
-      Uri.parse(info.url),
-      tag: MediaItem(
-        id: song.key,
-        album: song.album.isEmpty ? '音乐' : song.album,
-        title: song.name,
-        artist: song.artist,
-        artUri: cover.isEmpty ? null : Uri.parse(cover),
-      ),
-    ));
+    handler.setSong(
+      id: song.key,
+      title: song.name,
+      artist: song.artist,
+      album: song.album,
+      artUri: cover.isEmpty ? null : Uri.parse(cover),
+      duration: song.duration > 0 ? Duration(seconds: song.duration) : null,
+    );
   }
 
   Future<void> playSong(
@@ -494,6 +577,7 @@ class PlayerController extends ChangeNotifier {
     current = song;
     loading = true;
     errorText = null;
+    _publishMedia(song);
     onSongStarted?.call(song);
     notifyListeners();
     // Ask for the notification permission in the context of an actual play
@@ -587,6 +671,7 @@ class PlayerController extends ChangeNotifier {
     }
     if (current?.key == song.key) {
       current = song;
+      _publishMedia(song);
       changed = true;
     }
     if (!changed) return;
@@ -719,6 +804,7 @@ class PlayerController extends ChangeNotifier {
     queue = [];
     index = -1;
     _originalQueue = null;
+    audioHandler?.clear();
     unawaited(_clearSnapshot());
     notifyListeners();
   }

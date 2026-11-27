@@ -1,48 +1,55 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
 import 'core/api_client.dart';
 import 'core/app_state.dart';
+import 'core/audio_handler.dart';
 import 'core/backend.dart';
 import 'core/media_session.dart';
 import 'core/permissions.dart';
 import 'core/player_controller.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/brand_mark.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  SoundisleAudioHandler? audioHandler;
   if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
-    await JustAudioBackground.init(
-      androidNotificationChannelId: 'app.soundisle.channel.audio',
-      androidNotificationChannelName: '音乐播放',
-      androidNotificationChannelDescription: '播放控制与当前歌曲信息',
-      // Adaptive launcher icons are invalid as notification small icons on
-      // some Android builds; use the dedicated monochrome drawable instead.
-      androidNotificationIcon: 'drawable/ic_stat_soundisle',
-      // Keep the media notification (and its controls) in the shade while a
-      // track is loaded, including while paused, and make it ongoing so it is
-      // not dismissed by a stray swipe. audio_service adds a stop button that
-      // removes it when the user really wants it gone.
-      androidNotificationOngoing: true,
-      androidStopForegroundOnPause: false,
+    audioHandler = await AudioService.init(
+      builder: SoundisleAudioHandler.new,
+      config: const AudioServiceConfig(
+        androidNotificationChannelId: 'app.soundisle.channel.audio',
+        androidNotificationChannelName: '音乐播放',
+        androidNotificationChannelDescription: '播放控制与当前歌曲信息',
+        // Adaptive launcher icons are invalid as notification small icons on
+        // some Android builds; use the dedicated monochrome drawable instead.
+        androidNotificationIcon: 'drawable/ic_stat_soundisle',
+        // Stay in the shade while a track is loaded, including when paused.
+        // The foreground service keeps the notification ongoing; the stop
+        // action removes it when the user really wants it gone.
+        androidStopForegroundOnPause: false,
+      ),
     );
   }
   if (Platform.isLinux || Platform.isWindows) {
     JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
   }
 
-  runApp(const BootstrapApp());
+  runApp(BootstrapApp(audioHandler: audioHandler));
 }
 
 class BootstrapApp extends StatefulWidget {
-  const BootstrapApp({super.key});
+  const BootstrapApp({super.key, this.audioHandler});
+
+  /// Present on mobile/desktop platforms that support a media notification.
+  final SoundisleAudioHandler? audioHandler;
 
   @override
   State<BootstrapApp> createState() => _BootstrapAppState();
@@ -95,7 +102,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       final api = ApiClient(baseUrl: handle.baseUrl, token: handle.token);
       final appState = AppState(api);
       await appState.initialize();
-      final player = PlayerController(api);
+      final player = PlayerController(api, audioHandler: widget.audioHandler);
       player.onSongStarted = appState.recordPlayed;
       MediaSession.install();
       MediaSession.onStopped = player.handleExternalStop;
@@ -161,15 +168,18 @@ class _SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 84,
-              height: 84,
+            DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(26),
-                gradient: const LinearGradient(colors: [AppColors.accent, AppColors.accentAlt]),
-                boxShadow: [BoxShadow(color: AppColors.accent.withValues(alpha: 0.35), blurRadius: 40, offset: const Offset(0, 16))],
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.accent.withValues(alpha: 0.32),
+                    blurRadius: 40,
+                    offset: const Offset(0, 16),
+                  ),
+                ],
               ),
-              child: const Icon(Icons.graphic_eq_rounded, size: 44, color: Colors.white),
+              child: const BrandMark(size: 84, radius: 26),
             ),
             const SizedBox(height: 26),
             const Text('声屿', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 2)),

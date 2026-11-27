@@ -6,6 +6,7 @@ import '../../core/player_controller.dart';
 import '../theme.dart';
 import 'cover_art.dart';
 import 'player_route.dart';
+import 'swipe_to_skip.dart';
 
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({super.key});
@@ -34,8 +35,10 @@ class MiniPlayer extends StatelessWidget {
       ),
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
+        child: SwipeInkWell(
           onTap: () => openPlayerPage(context),
+          onNext: () => player.next(),
+          onPrevious: () => player.previous(),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

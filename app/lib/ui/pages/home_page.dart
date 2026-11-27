@@ -7,6 +7,7 @@ import '../../core/daily_mix.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../theme.dart';
+import '../widgets/brand_mark.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/song_tile.dart';
@@ -440,21 +441,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(11),
-                          gradient: const LinearGradient(
-                            colors: [AppColors.accent, AppColors.accentAlt],
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.graphic_eq_rounded,
-                          color: Colors.white,
-                          size: 19,
-                        ),
-                      ),
+                      const BrandMark(size: 34, radius: 11),
                       const SizedBox(width: 10),
                       const Text(
                         '声屿',

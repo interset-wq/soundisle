@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
@@ -13,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/local_assets_sheet.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/swipe_to_skip.dart';
 import 'downloads_page.dart';
 
 class PlayerPage extends StatefulWidget {
@@ -97,54 +99,76 @@ class _PlayerPageState extends State<PlayerPage> {
                       // Let the column fill the whole viewport and spread its
                       // sections out, so tall phones do not leave an empty band
                       // at the bottom. Short screens still scroll normally.
-                      return SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(24, topPadding, 24, 12),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: available > 0 ? available : 0,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              if (_showLyrics)
-                                SizedBox(
-                                  height: compact ? artSize * 0.9 : artSize,
-                                  child: _lyricsView(context, player),
-                                )
-                              else
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
-                                  ),
-                                  child: Stack(
-                                    children: [
-                                      CoverArt(
-                                        url: cover,
-                                        size: artSize,
-                                        radius: 26,
-                                        seed: song.name,
-                                        heroTag: 'player-cover',
-                                      ),
-                                      if (song.source == 'local' &&
-                                          song.extra['hasCover'] == '0')
-                                        Positioned(
-                                          right: 12,
-                                          bottom: 12,
-                                          child: _coverFixChip(context, song),
+                      // A horizontal swipe anywhere outside the slider/lyrics
+                      // switches tracks, matching the mini player.
+                      return SwipeToSkip(
+                        onNext: () => player.next(),
+                        onPrevious: () => player.previous(),
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(24, topPadding, 24, 12),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: available > 0 ? available : 0,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                if (_showLyrics)
+                                  SizedBox(
+                                    height: compact ? artSize * 0.9 : artSize,
+                                    child: _lyricsView(context, player),
+                                  )
+                                else
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 4,
+                                    ),
+                                    child: Stack(
+                                      children: [
+                                        Container(
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(26),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black
+                                                    .withValues(
+                                                      alpha: dark ? 0.38 : 0.16,
+                                                    ),
+                                                blurRadius: 34,
+                                                offset: const Offset(0, 16),
+                                              ),
+                                            ],
+                                          ),
+                                          child: CoverArt(
+                                            url: cover,
+                                            size: artSize,
+                                            radius: 26,
+                                            seed: song.name,
+                                            heroTag: 'player-cover',
+                                          ),
                                         ),
-                                    ],
+                                        if (song.source == 'local' &&
+                                            song.extra['hasCover'] == '0')
+                                          Positioned(
+                                            right: 12,
+                                            bottom: 12,
+                                            child: _coverFixChip(context, song),
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              SizedBox(height: compact ? 12 : 16),
-                              _titleRow(context, song, app, player),
-                              SizedBox(height: compact ? 8 : 12),
-                              _progress(context, player, song),
-                              SizedBox(height: compact ? 4 : 8),
-                              _controls(context, player),
-                              SizedBox(height: compact ? 8 : 12),
-                              _bottomActions(context, player, app, song),
-                            ],
+                                SizedBox(height: compact ? 12 : 16),
+                                _titleRow(context, song, app, player),
+                                SizedBox(height: compact ? 8 : 12),
+                                _progress(context, player, song),
+                                SizedBox(height: compact ? 4 : 8),
+                                _controls(context, player),
+                                SizedBox(height: compact ? 8 : 12),
+                                _bottomActions(context, player, app, song),
+                              ],
+                            ),
                           ),
                         ),
                       );
@@ -210,8 +234,21 @@ class _PlayerPageState extends State<PlayerPage> {
             ),
           ),
           IconButton(
-            onPressed: () => _showQueue(context),
-            icon: const Icon(Icons.queue_music_rounded, size: 24),
+            tooltip: '更多操作',
+            onPressed: () {
+              if (player.errorText != null) {
+                showAppSnack(context, player.errorText!);
+              } else {
+                showSongActions(context, song);
+              }
+            },
+            icon: Icon(
+              player.errorText == null
+                  ? Icons.more_horiz_rounded
+                  : Icons.error_outline_rounded,
+              size: 24,
+              color: player.errorText == null ? null : Colors.redAccent,
+            ),
           ),
         ],
       ),
@@ -245,7 +282,9 @@ class _PlayerPageState extends State<PlayerPage> {
                 children: [
                   Flexible(
                     child: Text(
-                      song.artist,
+                      song.album.isEmpty
+                          ? song.artist
+                          : '${song.artist} · ${song.album}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -431,16 +470,12 @@ class _PlayerPageState extends State<PlayerPage> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
+        _playModeButton(context, player),
         IconButton(
-          onPressed: player.toggleShuffle,
-          icon: Icon(
-            Icons.shuffle_rounded,
-            size: 22,
-            color: player.shuffle ? AppColors.accent : context.neutral(0.55),
-          ),
-        ),
-        IconButton(
-          onPressed: () => player.previous(),
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            player.previous();
+          },
           icon: const Icon(Icons.skip_previous_rounded, size: 38),
         ),
         Container(
@@ -495,29 +530,57 @@ class _PlayerPageState extends State<PlayerPage> {
           ),
         ),
         IconButton(
-          onPressed: () => player.next(),
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            player.next();
+          },
           icon: const Icon(Icons.skip_next_rounded, size: 38),
         ),
         IconButton(
-          tooltip: switch (player.repeatMode) {
-            PlaybackRepeatMode.off => '列表循环',
-            PlaybackRepeatMode.all => '单曲循环',
-            PlaybackRepeatMode.one => '关闭循环',
-          },
-          onPressed: player.cycleRepeat,
+          tooltip: '播放队列',
+          onPressed: () => _showQueue(context),
           icon: Icon(
-            player.repeatMode == PlaybackRepeatMode.one
-                ? Icons.repeat_one_rounded
-                : Icons.repeat_rounded,
-            size: 22,
-            color: player.repeatMode == PlaybackRepeatMode.off
-                ? context.neutral(0.55)
-                : AppColors.accent,
+            Icons.queue_music_rounded,
+            size: 24,
+            color: context.neutral(0.55),
           ),
         ),
       ],
     );
   }
+
+  /// One button for the four mutually exclusive playback modes. The old layout
+  /// had shuffle and repeat at opposite ends, which let both look active at
+  /// the same time even though they answer the same question.
+  Widget _playModeButton(BuildContext context, PlayerController player) {
+    final mode = player.playMode;
+    final active = mode != PlaybackMode.sequential;
+    final icon = switch (mode) {
+      PlaybackMode.shuffle => Icons.shuffle_rounded,
+      PlaybackMode.repeatOne => Icons.repeat_one_rounded,
+      _ => Icons.repeat_rounded,
+    };
+    return IconButton(
+      tooltip: _playModeLabel(mode),
+      onPressed: () {
+        HapticFeedback.selectionClick();
+        player.cyclePlayMode();
+        showAppSnack(context, _playModeLabel(player.playMode));
+      },
+      icon: Icon(
+        icon,
+        size: 22,
+        color: active ? AppColors.accent : context.neutral(0.55),
+      ),
+    );
+  }
+
+  String _playModeLabel(PlaybackMode mode) => switch (mode) {
+    PlaybackMode.sequential => '顺序播放',
+    PlaybackMode.repeatAll => '列表循环',
+    PlaybackMode.repeatOne => '单曲循环',
+    PlaybackMode.shuffle => '随机播放',
+  };
 
   Widget _bottomActions(
     BuildContext context,
@@ -612,22 +675,6 @@ class _PlayerPageState extends State<PlayerPage> {
               afterCurrent: player.sleepAfterCurrent,
             ),
             onTap: () => _showSleepSheet(context, player),
-          ),
-        ),
-        Expanded(
-          child: _action(
-            context,
-            icon: player.errorText == null
-                ? Icons.more_horiz_rounded
-                : Icons.error_outline_rounded,
-            label: player.errorText == null ? '更多' : '播放失败',
-            onTap: () {
-              if (player.errorText != null) {
-                showAppSnack(context, player.errorText!);
-              } else {
-                showSongActions(context, song);
-              }
-            },
           ),
         ),
       ],

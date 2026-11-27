@@ -5,6 +5,7 @@ import 'pages/library_page.dart';
 import 'pages/search_page.dart';
 import 'pages/settings_page.dart';
 import 'theme.dart';
+import 'widgets/brand_mark.dart';
 import 'widgets/mini_player.dart';
 
 class AppShell extends StatefulWidget {
@@ -60,19 +61,9 @@ class _AppShellState extends State<AppShell> {
                 labelType: NavigationRailLabelType.all,
                 minWidth: 78,
                 groupAlignment: -0.9,
-                leading: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF7B6CFF), Color(0xFFFF6B9A)],
-                      ),
-                    ),
-                    child: const Icon(Icons.graphic_eq_rounded, size: 21),
-                  ),
+                leading: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: BrandMark(size: 38, radius: 12),
                 ),
                 destinations: const [
                   NavigationRailDestination(

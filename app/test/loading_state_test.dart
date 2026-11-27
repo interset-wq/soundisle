@@ -111,6 +111,45 @@ void main() {
     expect(controller.queue.last.name, '另一首');
   });
 
+  test('play mode cycles through mutually exclusive modes', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
+    addTearDown(controller.dispose);
+
+    const songs = [
+      Song(id: 'local-1', name: '第一首', artist: '歌手', source: 'local'),
+      Song(id: 'local-2', name: '第二首', artist: '歌手', source: 'local'),
+      Song(id: 'local-3', name: '第三首', artist: '歌手', source: 'local'),
+    ];
+    await controller
+        .playSong(songs[0], queue: songs)
+        .timeout(const Duration(seconds: 2));
+
+    expect(controller.playMode, PlaybackMode.sequential);
+    expect(controller.repeatMode, PlaybackRepeatMode.off);
+
+    controller.cyclePlayMode();
+    expect(controller.playMode, PlaybackMode.repeatAll);
+    expect(controller.shuffle, isFalse);
+    expect(controller.repeatMode, PlaybackRepeatMode.all);
+
+    controller.cyclePlayMode();
+    expect(controller.playMode, PlaybackMode.repeatOne);
+    expect(controller.shuffle, isFalse);
+    expect(controller.repeatMode, PlaybackRepeatMode.one);
+
+    controller.cyclePlayMode();
+    expect(controller.playMode, PlaybackMode.shuffle);
+    expect(controller.shuffle, isTrue);
+    expect(controller.repeatMode, PlaybackRepeatMode.all);
+
+    controller.cyclePlayMode();
+    expect(controller.playMode, PlaybackMode.sequential);
+    expect(controller.shuffle, isFalse);
+    expect(controller.repeatMode, PlaybackRepeatMode.off);
+    expect(controller.current?.key, songs[0].key);
+  });
+
   test('starting a list with shuffle on keeps the picked song first', () async {
     SharedPreferences.setMockInitialValues({});
     final controller = PlayerController(

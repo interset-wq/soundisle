@@ -8,6 +8,7 @@ import '../../core/backend.dart';
 import '../../core/models.dart';
 import '../../core/permissions.dart';
 import '../theme.dart';
+import '../widgets/brand_mark.dart';
 import '../widgets/common.dart';
 import 'login_page.dart';
 
@@ -270,7 +271,7 @@ class _SettingsPageState extends State<SettingsPage> {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.music_note_rounded),
+                  leading: const BrandMark(size: 26, radius: 8),
                   title: const Text('声屿'),
                   subtitle: Text(
                     '版本 ${_appVersion.isEmpty ? '—' : _appVersion} · 核心 ${_coreVersion.isEmpty ? '—' : _coreVersion}',

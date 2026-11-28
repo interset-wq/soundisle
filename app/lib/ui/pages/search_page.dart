@@ -148,6 +148,20 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
     _controller.selection = TextSelection(baseOffset: 0, extentOffset: _controller.text.length);
   }
 
+  /// Runs a search requested from another page (for example tapping the
+  /// artist or album on the player). [type] is one of `song`, `playlist` or
+  /// `album`; the matching tab is selected before the request so the results
+  /// appear where the user expects them.
+  void search(String raw, {String type = 'song'}) {
+    final query = raw.trim();
+    if (query.isEmpty) return;
+    final at = _searchTypes.indexOf(type);
+    if (at >= 0) _tabController.index = at;
+    _controller.text = query;
+    _controller.selection = TextSelection.collapsed(offset: query.length);
+    unawaited(_submit(query));
+  }
+
   bool _looksLikeLink(String value) {
     final lower = value.toLowerCase();
     return lower.startsWith('http://') ||

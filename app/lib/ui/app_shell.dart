@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../core/search_intent.dart';
 import 'pages/home_page.dart';
 import 'pages/library_page.dart';
 import 'pages/search_page.dart';
@@ -18,6 +20,36 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   final GlobalKey<SearchPageState> _searchKey = GlobalKey<SearchPageState>();
   int _index = 0;
+  SearchIntent? _searchIntent;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final intent = context.read<SearchIntent>();
+    if (identical(intent, _searchIntent)) return;
+    _searchIntent?.removeListener(_handleSearchIntent);
+    _searchIntent = intent;
+    intent.addListener(_handleSearchIntent);
+  }
+
+  @override
+  void dispose() {
+    _searchIntent?.removeListener(_handleSearchIntent);
+    super.dispose();
+  }
+
+  /// Opens the search tab for a request coming from another page, such as the
+  /// artist/album links on the player.
+  void _handleSearchIntent() {
+    final intent = _searchIntent;
+    final query = intent?.query;
+    if (intent == null || query == null || query.isEmpty) return;
+    final type = intent.type;
+    setState(() => _index = 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _searchKey.currentState?.search(query, type: type);
+    });
+  }
 
   void _select(int index) {
     setState(() => _index = index);

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../../core/search_intent.dart';
 import '../../core/word_lyric.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -99,76 +100,82 @@ class _PlayerPageState extends State<PlayerPage> {
                       // Let the column fill the whole viewport and spread its
                       // sections out, so tall phones do not leave an empty band
                       // at the bottom. Short screens still scroll normally.
-                      // A horizontal swipe anywhere outside the slider/lyrics
-                      // switches tracks, matching the mini player.
-                      return SwipeToSkip(
-                        onNext: () => player.next(),
-                        onPrevious: () => player.previous(),
-                        child: SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          padding: EdgeInsets.fromLTRB(24, topPadding, 24, 12),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: available > 0 ? available : 0,
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                if (_showLyrics)
-                                  SizedBox(
-                                    height: compact ? artSize * 0.9 : artSize,
-                                    child: _lyricsView(context, player),
-                                  )
-                                else
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 4,
-                                    ),
-                                    child: Stack(
-                                      children: [
-                                        Container(
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(26),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black
-                                                    .withValues(
-                                                      alpha: dark ? 0.38 : 0.16,
-                                                    ),
-                                                blurRadius: 34,
-                                                offset: const Offset(0, 16),
-                                              ),
-                                            ],
-                                          ),
-                                          child: CoverArt(
-                                            url: cover,
-                                            size: artSize,
-                                            radius: 26,
-                                            seed: song.name,
-                                            heroTag: 'player-cover',
-                                          ),
+                      // Swipe-to-skip is limited to the artwork/lyrics: wrapping
+                      // the whole page made the horizontal drag recognizer
+                      // compete with the controls below and swallow their taps.
+                      return SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(24, topPadding, 24, 12),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: available > 0 ? available : 0,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              SwipeToSkip(
+                                onNext: () => player.next(),
+                                onPrevious: () => player.previous(),
+                                child: _showLyrics
+                                    ? SizedBox(
+                                        height:
+                                            compact ? artSize * 0.9 : artSize,
+                                        child: _lyricsView(context, player),
+                                      )
+                                    : Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 4,
                                         ),
-                                        if (song.source == 'local' &&
-                                            song.extra['hasCover'] == '0')
-                                          Positioned(
-                                            right: 12,
-                                            bottom: 12,
-                                            child: _coverFixChip(context, song),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                SizedBox(height: compact ? 12 : 16),
-                                _titleRow(context, song, app, player),
-                                SizedBox(height: compact ? 8 : 12),
-                                _progress(context, player, song),
-                                SizedBox(height: compact ? 4 : 8),
-                                _controls(context, player),
-                                SizedBox(height: compact ? 8 : 12),
-                                _bottomActions(context, player, app, song),
-                              ],
-                            ),
+                                        child: Stack(
+                                          children: [
+                                            Container(
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(26),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: Colors.black
+                                                        .withValues(
+                                                          alpha: dark
+                                                              ? 0.38
+                                                              : 0.16,
+                                                        ),
+                                                    blurRadius: 34,
+                                                    offset: const Offset(0, 16),
+                                                  ),
+                                                ],
+                                              ),
+                                              child: CoverArt(
+                                                url: cover,
+                                                size: artSize,
+                                                radius: 26,
+                                                seed: song.name,
+                                                heroTag: 'player-cover',
+                                              ),
+                                            ),
+                                            if (song.source == 'local' &&
+                                                song.extra['hasCover'] == '0')
+                                              Positioned(
+                                                right: 12,
+                                                bottom: 12,
+                                                child: _coverFixChip(
+                                                  context,
+                                                  song,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                              ),
+                              SizedBox(height: compact ? 12 : 16),
+                              _titleRow(context, song, app, player),
+                              SizedBox(height: compact ? 8 : 12),
+                              _progress(context, player, song),
+                              SizedBox(height: compact ? 4 : 8),
+                              _controls(context, player),
+                              SizedBox(height: compact ? 8 : 12),
+                              _bottomActions(context, player, app, song),
+                            ],
                           ),
                         ),
                       );
@@ -281,16 +288,52 @@ class _PlayerPageState extends State<PlayerPage> {
               Row(
                 children: [
                   Flexible(
-                    child: Text(
-                      song.album.isEmpty
-                          ? song.artist
-                          : '${song.artist} · ${song.album}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: context.neutral(0.52),
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (song.artist.trim().isEmpty &&
+                            song.album.trim().isEmpty)
+                          Text(
+                            '未知歌手',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: context.neutral(0.52),
+                            ),
+                          ),
+                        if (song.artist.trim().isNotEmpty)
+                          Flexible(
+                            child: _metaLink(
+                              context,
+                              song.artist,
+                              () => _searchFor(context, song.artist),
+                              tooltip: '搜索歌手',
+                            ),
+                          ),
+                        if (song.artist.trim().isNotEmpty &&
+                            song.album.trim().isNotEmpty)
+                          Text(
+                            ' · ',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: context.neutral(0.42),
+                            ),
+                          ),
+                        if (song.album.trim().isNotEmpty)
+                          Flexible(
+                            child: _metaLink(
+                              context,
+                              song.album,
+                              () => _searchFor(
+                                context,
+                                song.album,
+                                type: 'album',
+                              ),
+                              tooltip: '搜索专辑',
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   if (song.source == 'local' || app.isDownloaded(song)) ...[
@@ -376,6 +419,48 @@ class _PlayerPageState extends State<PlayerPage> {
           ),
         ),
       ],
+    );
+  }
+
+  /// Opens the search tab for a tapped artist/album. The player route is
+  /// closed first so the search results are visible without the now-playing
+  /// page sitting on top of them.
+  void _searchFor(
+    BuildContext context,
+    String query, {
+    String type = 'song',
+  }) {
+    if (query.trim().isEmpty) return;
+    context.read<SearchIntent>().open(query, type: type);
+    Navigator.of(context).pop();
+  }
+
+  Widget _metaLink(
+    BuildContext context,
+    String text,
+    VoidCallback onTap, {
+    required String tooltip,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              color: context.neutral(0.52),
+              decoration: TextDecoration.underline,
+              decorationColor: context.neutral(0.24),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

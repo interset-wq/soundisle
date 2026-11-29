@@ -100,6 +100,25 @@ class Song {
   int get hashCode => Object.hash(source, id);
 }
 
+/// Splits a provider's combined artist field into individual names.
+///
+/// Sources join collaborators with different punctuation (`;`, `/`, `、`, `,`)
+/// and sometimes a `feat.`/`ft.` marker. Searching the combined string finds
+/// nothing, so the player renders one link per artist instead.
+List<String> splitArtistNames(String raw) {
+  final marked = raw
+      .replaceAll(
+        RegExp(r'\s+(?:feat\.?|ft\.?|featuring)\s+', caseSensitive: false),
+        '\u0000',
+      )
+      .replaceAll(RegExp(r'[;；/／、,，|｜]'), '\u0000');
+  return marked
+      .split('\u0000')
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toList(growable: false);
+}
+
 @immutable
 class Playlist {
   const Playlist({

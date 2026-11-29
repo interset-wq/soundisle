@@ -268,6 +268,8 @@ class _PlayerPageState extends State<PlayerPage> {
     AppState app,
     PlayerController player,
   ) {
+    final artists = splitArtistNames(song.artist);
+    final album = song.album.trim();
     return Row(
       children: [
         Expanded(
@@ -291,8 +293,7 @@ class _PlayerPageState extends State<PlayerPage> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (song.artist.trim().isEmpty &&
-                            song.album.trim().isEmpty)
+                        if (artists.isEmpty && album.isEmpty)
                           Text(
                             '未知歌手',
                             maxLines: 1,
@@ -302,17 +303,34 @@ class _PlayerPageState extends State<PlayerPage> {
                               color: context.neutral(0.52),
                             ),
                           ),
-                        if (song.artist.trim().isNotEmpty)
+                        if (artists.isNotEmpty)
                           Flexible(
-                            child: _metaLink(
-                              context,
-                              song.artist,
-                              () => _searchFor(context, song.artist),
-                              tooltip: '搜索歌手',
+                            // One link per artist: providers join collaborators
+                            // with `;`, `/` or `、`, and searching the whole
+                            // string would miss every one of them.
+                            child: Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                for (var i = 0; i < artists.length; i++) ...[
+                                  if (i > 0)
+                                    Text(
+                                      ' / ',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        color: context.neutral(0.42),
+                                      ),
+                                    ),
+                                  _metaLink(
+                                    context,
+                                    artists[i],
+                                    () => _searchFor(context, artists[i]),
+                                    tooltip: '搜索歌手',
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                        if (song.artist.trim().isNotEmpty &&
-                            song.album.trim().isNotEmpty)
+                        if (artists.isNotEmpty && album.isNotEmpty)
                           Text(
                             ' · ',
                             style: TextStyle(
@@ -320,16 +338,12 @@ class _PlayerPageState extends State<PlayerPage> {
                               color: context.neutral(0.42),
                             ),
                           ),
-                        if (song.album.trim().isNotEmpty)
+                        if (album.isNotEmpty)
                           Flexible(
                             child: _metaLink(
                               context,
-                              song.album,
-                              () => _searchFor(
-                                context,
-                                song.album,
-                                type: 'album',
-                              ),
+                              album,
+                              () => _searchFor(context, album, type: 'album'),
                               tooltip: '搜索专辑',
                             ),
                           ),

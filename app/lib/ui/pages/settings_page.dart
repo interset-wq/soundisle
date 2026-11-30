@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
@@ -11,6 +12,11 @@ import '../theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/common.dart';
 import 'login_page.dart';
+
+const _repoUrl = 'https://github.com/interset-wq/soundisle';
+const _issuesUrl = '$_repoUrl/issues';
+const _releasesUrl = '$_repoUrl/releases';
+const _licenseUrl = '$_repoUrl/blob/main/LICENSE';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -276,6 +282,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   subtitle: Text(
                     '版本 ${_appVersion.isEmpty ? '—' : _appVersion} · 核心 ${_coreVersion.isEmpty ? '—' : _coreVersion}',
                   ),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => _showAboutSheet(context),
                 ),
                 if (_notificationStatus != null)
                   ListTile(
@@ -319,15 +327,251 @@ class _SettingsPageState extends State<SettingsPage> {
                   title: const Text('数据目录'),
                   subtitle: Text(BackendService.instance.handle?.dataDir ?? '-'),
                 ),
-                const ListTile(
-                  leading: Icon(Icons.code_rounded),
-                  title: Text('开源组件'),
-                  subtitle: Text('Flutter · just_audio · music-lib'),
+              ],
+            ),
+          ),
+          _sectionTitle('开源与反馈', '声屿以 AGPL-3.0 开源，欢迎参与改进'),
+          _starCard(context),
+          const SizedBox(height: 10),
+          SectionCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.code_rounded),
+                  title: const Text('GitHub 仓库'),
+                  subtitle: const Text('interset-wq/soundisle'),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onTap: () => _openUrl(_repoUrl),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.bug_report_outlined),
+                  title: const Text('问题反馈'),
+                  subtitle: const Text('报告 Bug、提出功能建议'),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onTap: () => _openUrl(_issuesUrl),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.new_releases_outlined),
+                  title: const Text('版本发布'),
+                  subtitle: const Text('查看更新日志与历史版本'),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onTap: () => _openUrl(_releasesUrl),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: const Text('开源许可'),
+                  subtitle: const Text('AGPL-3.0 · 查看许可证全文'),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onTap: () => _openUrl(_licenseUrl),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.library_books_outlined),
+                  title: const Text('第三方许可'),
+                  subtitle: const Text('Flutter · just_audio · music-lib 等'),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: _showLicenses,
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Opens links in the browser; the app stays usable when none is installed.
+  Future<void> _openUrl(String url) async {
+    var ok = false;
+    try {
+      ok = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {}
+    if (!ok && mounted) {
+      showAppSnack(context, '无法打开链接，请检查是否安装了浏览器');
+    }
+  }
+
+  void _showLicenses() {
+    showLicensePage(
+      context: context,
+      applicationName: '声屿 Soundisle',
+      applicationVersion: _appVersion,
+      applicationLegalese: '© 2026 声屿 Contributors · AGPL-3.0',
+      applicationIcon: const Padding(
+        padding: EdgeInsets.all(8),
+        child: BrandMark(size: 48, radius: 12),
+      ),
+    );
+  }
+
+  /// A small nudge to star the repository, kept above the link list so it is
+  /// visible without hunting through the About section.
+  Widget _starCard(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          colors: [
+            AppColors.accent.withValues(alpha: dark ? 0.24 : 0.13),
+            AppColors.accentAlt.withValues(alpha: dark ? 0.18 : 0.09),
+          ],
+        ),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.accent.withValues(alpha: dark ? 0.26 : 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.star_rounded,
+              size: 22,
+              color: AppColors.accent,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '喜欢声屿？',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '在 GitHub 点个 Star，让更多人发现它',
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.35,
+                    color: context.neutral(0.55),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: () => _openUrl(_repoUrl),
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+            ),
+            child: const Text('去 Star', style: TextStyle(fontSize: 12.5)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Intro sheet: what the app is, where the source lives and how to help.
+  void _showAboutSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const BrandMark(size: 54, radius: 14),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '声屿 Soundisle',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '版本 ${_appVersion.isEmpty ? '—' : _appVersion} · 核心 ${_coreVersion.isEmpty ? '—' : _coreVersion}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: context.neutral(0.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Text(
+                '声屿是一款以 Android 为主的跨平台音乐播放器，界面参考手机自带音乐 App。'
+                '搜索、播放与曲库能力由内嵌的 Go 核心提供，不依赖云端部署。',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.6,
+                  color: context.neutral(0.7),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '项目以 AGPL-3.0 开源，欢迎提交 Issue 或 Pull Request。',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.6,
+                  color: context.neutral(0.7),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openUrl(_repoUrl),
+                      icon: const Icon(Icons.code_rounded, size: 17),
+                      label: const Text('仓库'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openUrl(_issuesUrl),
+                      icon: const Icon(Icons.bug_report_outlined, size: 17),
+                      label: const Text('反馈'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openUrl(_licenseUrl),
+                      icon: const Icon(Icons.description_outlined, size: 17),
+                      label: const Text('许可'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _openUrl(_repoUrl),
+                  icon: const Icon(Icons.star_rounded, size: 19),
+                  label: const Text('在 GitHub 点个 Star'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

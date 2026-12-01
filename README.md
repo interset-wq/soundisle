@@ -76,16 +76,20 @@ adb install -r app/build/app/outputs/flutter-apk/app-release.apk
 ## 构建桌面端
 
 ```bash
-# 1. 编译 sidecar
+# 开发调试：先编译 sidecar，再直接运行
 ./scripts/build_backend.sh
+cd app && flutter run -d linux    # 或 windows / macos
 
-# 2. 运行（自动在可执行文件目录 / backend/bin 查找 core）
-cd app
-flutter run -d linux    # 或 windows / macos
+# 发布包：Go sidecar + Flutter release + 打包 tar.gz
+./scripts/build_linux.sh
 ```
 
-部署时把 `backend/bin/soundisle-core` 放到 Flutter 可执行文件同目录，或设置
-`SOUNDISLE_BACKEND` 指向它。Linux 需要 `libgtk-3-dev` 等桌面开发库。
+`build_linux.sh` 会把 `soundisle-core` 放进 Flutter bundle，并生成
+`dist/soundisle-<version>-linux-x64.tar.gz`，解压后直接运行 `bundle/soundisle`。
+
+开发时 App 会自动在可执行文件目录 / `backend/bin` 查找 core，也可以设置
+`SOUNDISLE_BACKEND` 指向它。Linux 构建需要 `libgtk-3-dev` 等桌面开发库，
+播放还需要 libmpv（`sudo apt install libmpv2`；开发编译可装 `libmpv-dev`）。
 
 ## iOS
 

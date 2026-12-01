@@ -4,6 +4,7 @@
 # Build artifacts
 /backend/bin/
 /app/build/
+/dist/
 /app/.dart_tool/
 /app/.flutter-plugins-dependencies
 /app/android/.gradle/

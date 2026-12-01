@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Build the Linux desktop release bundle with the Go sidecar included.
+#
+#   ./scripts/build_linux.sh
+#
+# Produces dist/soundisle-<version>-linux-<arch>.tar.gz, which can be unpacked
+# and run directly. The Flutter bundle itself lands in
+# app/build/linux/<arch>/release/bundle.
+#
+# Runtime requirement: libmpv (Debian/Ubuntu: `sudo apt install libmpv2`).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP="$ROOT/app"
+
+need() {
+  command -v "$1" >/dev/null 2>&1 || {
+    echo "missing required command: $1" >&2
+    exit 1
+  }
+}
+
+need flutter
+
+VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$APP/pubspec.yaml")"
+if [[ -z "$VERSION" ]]; then
+  echo "cannot read version from app/pubspec.yaml" >&2
+  exit 1
+fi
+
+case "$(uname -m)" in
+  x86_64) FLUTTER_ARCH="x64" ;;
+  aarch64 | arm64) FLUTTER_ARCH="arm64" ;;
+  *)
+    echo "unsupported architecture: $(uname -m)" >&2
+    exit 1
+    ;;
+esac
+
+echo "==> Building Go sidecar"
+"$ROOT/scripts/build_backend.sh"
+
+echo "==> Building Flutter Linux bundle ($FLUTTER_ARCH)"
+(
+  cd "$APP"
+  flutter build linux --release
+)
+
+BUNDLE="$APP/build/linux/$FLUTTER_ARCH/release/bundle"
+if [[ ! -x "$BUNDLE/soundisle" ]]; then
+  echo "Flutter bundle not found at $BUNDLE" >&2
+  exit 1
+fi
+
+echo "==> Bundling soundisle-core"
+cp "$ROOT/backend/bin/soundisle-core" "$BUNDLE/soundisle-core"
+chmod +x "$BUNDLE/soundisle-core"
+
+mkdir -p "$ROOT/dist"
+ARCHIVE="$ROOT/dist/soundisle-$VERSION-linux-$FLUTTER_ARCH.tar.gz"
+echo "==> Packing $ARCHIVE"
+tar -C "$(dirname "$BUNDLE")" -czf "$ARCHIVE" bundle
+
+echo "built $ARCHIVE"

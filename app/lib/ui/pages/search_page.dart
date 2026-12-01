@@ -19,9 +19,19 @@ const _sourcesKey = 'search_sources_v1';
 const _suggestions = ['周杰伦', '林俊杰', '陈奕迅', '邓紫棋', '五月天', '薛之谦', '毛不易', 'Taylor Swift'];
 
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key, this.showBack = true});
+  const SearchPage({
+    super.key,
+    this.showBack = true,
+    this.initialQuery,
+    this.initialType = 'song',
+  });
 
   final bool showBack;
+
+  /// Runs this search right after the page opens. Used when the player's
+  /// artist/album links push a standalone search page.
+  final String? initialQuery;
+  final String initialType;
 
   @override
   State<SearchPage> createState() => SearchPageState();
@@ -61,7 +71,22 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
     });
     _loadHistory();
     unawaited(_loadHot());
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initSources());
+    final initial = widget.initialQuery?.trim();
+    if (initial != null && initial.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _runInitialSearch(initial, widget.initialType);
+      });
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _initSources());
+    }
+  }
+
+  Future<void> _runInitialSearch(String query, String type) async {
+    // Sources drive the search; wait for the picker to be ready so the request
+    // is not sent with an empty source set.
+    await _initSources();
+    if (!mounted) return;
+    search(query, type: type);
   }
 
   /// Loads the hot songs chart for the landing page. Tries each source in

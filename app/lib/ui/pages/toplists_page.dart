@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/mini_player.dart';
+import '../widgets/song_list_locator.dart';
 import '../widgets/song_tile.dart';
 
 class TopListsPage extends StatefulWidget {
@@ -252,7 +253,8 @@ class TopListSongsPage extends StatefulWidget {
   State<TopListSongsPage> createState() => _TopListSongsPageState();
 }
 
-class _TopListSongsPageState extends State<TopListSongsPage> {
+class _TopListSongsPageState extends State<TopListSongsPage>
+    with SongListLocator<TopListSongsPage> {
   List<Song> _songs = const [];
   bool _loading = true;
   String? _error;
@@ -294,13 +296,24 @@ class _TopListSongsPageState extends State<TopListSongsPage> {
     final player = context.watch<PlayerController>();
     final topList = widget.topList;
     final cover = app.api.coverUrl(topList.cover, source: topList.source);
+    final currentIndex = currentSongIndex(_songs, player);
     return Scaffold(
       bottomNavigationBar: player.hasSong
           ? const SafeArea(top: false, child: MiniPlayer())
           : null,
+      floatingActionButton: currentIndex < 0
+          ? null
+          : FloatingActionButton.small(
+              tooltip: '定位当前播放',
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              foregroundColor: AppColors.accent,
+              onPressed: () => revealCurrentSong(_songs, player),
+              child: const Icon(Icons.gps_fixed_rounded, size: 20),
+            ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(
+          controller: listController,
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
@@ -461,11 +474,13 @@ class _TopListSongsPageState extends State<TopListSongsPage> {
                 ),
               ),
               SliverList.builder(
+                key: sliverKey,
                 itemCount: _songs.length,
                 itemBuilder: (context, index) {
                   final song = _songs[index];
                   final rank = song.extra['rank'] ?? '${index + 1}';
                   return SongTile(
+                    key: rowKeyAt(index, currentIndex),
                     song: song,
                     queue: _songs,
                     index: index,
@@ -505,7 +520,7 @@ class _TopListSongsPageState extends State<TopListSongsPage> {
                   );
                 },
               ),
-              const SliverToBoxAdapter(child: SizedBox(height: 40)),
+              const SliverToBoxAdapter(child: SizedBox(height: 96)),
             ],
           ],
         ),

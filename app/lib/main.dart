@@ -14,7 +14,6 @@ import 'core/backend.dart';
 import 'core/media_session.dart';
 import 'core/permissions.dart';
 import 'core/player_controller.dart';
-import 'core/search_intent.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/brand_mark.dart';
 
@@ -153,7 +152,6 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
         Provider<ApiClient>.value(value: _api!),
         ChangeNotifierProvider<AppState>.value(value: _appState!),
         ChangeNotifierProvider<PlayerController>.value(value: _player!),
-        ChangeNotifierProvider<SearchIntent>(create: (_) => SearchIntent()),
       ],
       child: const MusicApp(),
     );

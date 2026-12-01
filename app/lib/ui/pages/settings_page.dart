@@ -8,6 +8,7 @@ import '../../core/app_state.dart';
 import '../../core/backend.dart';
 import '../../core/models.dart';
 import '../../core/permissions.dart';
+import '../../core/update_checker.dart';
 import '../theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/common.dart';
@@ -30,6 +31,8 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _loadingCookies = true;
   String _appVersion = '';
   String _coreVersion = '';
+  bool _checkingUpdate = false;
+  final UpdateChecker _updates = UpdateChecker();
   NotificationStatus? _notificationStatus;
 
   @override
@@ -285,6 +288,21 @@ class _SettingsPageState extends State<SettingsPage> {
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                   onTap: () => _showAboutSheet(context),
                 ),
+                ListTile(
+                  leading: const Icon(Icons.system_update_alt_rounded),
+                  title: const Text('检查更新'),
+                  subtitle: Text(
+                    _checkingUpdate ? '正在从 GitHub 检查…' : '手动检查是否有新的正式版本',
+                  ),
+                  trailing: _checkingUpdate
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: _checkingUpdate ? null : _checkForUpdate,
+                ),
                 if (_notificationStatus != null)
                   ListTile(
                     leading: Icon(
@@ -374,6 +392,105 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Checks GitHub for the newest stable release.
+  ///
+  /// This is deliberately manual: the app never polls GitHub on its own, and
+  /// [UpdateChecker] caches the answer for a few minutes so repeat taps stay
+  /// inside the unauthenticated API quota.
+  Future<void> _checkForUpdate() async {
+    setState(() => _checkingUpdate = true);
+    try {
+      final release = await _updates.latest();
+      if (!mounted) return;
+      if (release == null) {
+        showAppSnack(context, '暂时没有可用的正式版本');
+        return;
+      }
+      final current = normalizeVersion(_appVersion);
+      if (current.isEmpty) {
+        showAppSnack(context, '无法读取当前版本，请稍后重试');
+        return;
+      }
+      if (isNewerVersion(current, release.version)) {
+        await _showUpdateDialog(release);
+      } else {
+        showAppSnack(context, '已是最新版本（$current）');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnack(context, '检查更新失败，请检查网络后重试');
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+  }
+
+  Future<void> _showUpdateDialog(AppRelease release) async {
+    final notes = release.notes.trim();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('发现新版本 ${release.version}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '当前版本 ${normalizeVersion(_appVersion)}，可更新到 ${release.version}。',
+              style: const TextStyle(fontSize: 13, height: 1.5),
+            ),
+            if (notes.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 200),
+                child: SingleChildScrollView(
+                  child: Text(
+                    notes,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.55,
+                      color: context.neutral(0.65),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (release.apkUrl != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                '下载后打开 APK 即可覆盖安装，签名与当前版本一致。',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.5,
+                  color: context.neutral(0.5),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('稍后'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _openUrl(release.pageUrl);
+            },
+            child: const Text('发布页'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _openUrl(release.apkUrl ?? release.pageUrl);
+            },
+            child: Text(release.apkUrl == null ? '去下载' : '下载 APK'),
           ),
         ],
       ),

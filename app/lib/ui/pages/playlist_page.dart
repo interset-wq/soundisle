@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/mini_player.dart';
+import '../widgets/song_list_locator.dart';
 import '../widgets/song_tile.dart';
 
 class PlaylistPage extends StatefulWidget {
@@ -44,7 +45,8 @@ class PlaylistPage extends StatefulWidget {
   State<PlaylistPage> createState() => _PlaylistPageState();
 }
 
-class _PlaylistPageState extends State<PlaylistPage> {
+class _PlaylistPageState extends State<PlaylistPage>
+    with SongListLocator<PlaylistPage> {
   List<Song> _songs = [];
   bool _loading = true;
   String? _error;
@@ -92,14 +94,25 @@ class _PlaylistPageState extends State<PlaylistPage> {
     final cover = app.api.coverUrl(widget.cover, source: widget.source);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isWide = screenWidth > 900;
+    final currentIndex = currentSongIndex(_songs, player);
 
     return Scaffold(
       bottomNavigationBar: player.hasSong
           ? const SafeArea(top: false, child: MiniPlayer())
           : null,
+      floatingActionButton: currentIndex < 0
+          ? null
+          : FloatingActionButton.small(
+              tooltip: '定位当前播放',
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              foregroundColor: AppColors.accent,
+              onPressed: () => revealCurrentSong(_songs, player),
+              child: const Icon(Icons.gps_fixed_rounded, size: 20),
+            ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(
+          controller: listController,
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
@@ -334,10 +347,12 @@ class _PlaylistPageState extends State<PlaylistPage> {
               )
             else
               SliverList.builder(
+                key: sliverKey,
                 itemCount: _songs.length,
                 itemBuilder: (context, index) {
                   final song = _songs[index];
                   return SongTile(
+                    key: rowKeyAt(index, currentIndex),
                     song: song,
                     queue: _songs,
                     index: index,
@@ -369,7 +384,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   );
                 },
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: 40)),
+            const SliverToBoxAdapter(child: SizedBox(height: 96)),
           ],
         ),
       ),

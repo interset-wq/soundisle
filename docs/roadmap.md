@@ -8,9 +8,10 @@
 Android 是当前唯一验收平台。通知、下载、媒体库、后台播放等问题先在 Android 上收口，
 稳定后再开始 Windows/macOS/Linux 与 iOS 适配，避免多平台同时改动导致问题难以定位。
 
-Linux 目前只完成「能构建、能运行」的验证：sidecar、media_kit 与基础播放正常，但 UI 仍是
-手机布局，在大屏上观感不佳。因此 **暂不把 Linux 包作为 Release 资产发布**，等完成
-桌面布局与交互适配（宽屏分栏、窗口尺寸、键盘快捷键、悬停态等）后再单独发桌面版本。
+Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar、media_kit 与基础播放正常；
+桌面端使用常驻 `NavigationRail`、内容区嵌套路由、居中限宽与两列列表，首页横滑卡片在大屏
+改为换行网格，播放页为双栏布局。但 **暂不把 Linux 包作为 Release 资产发布**，等完成剩余
+桌面交互（键盘快捷键、悬停态等）并整体验收后再单独发桌面版本。
 
 ## 1. 版本目标
 
@@ -59,6 +60,7 @@ Linux 目前只完成「能构建、能运行」的验证：sidecar、media_kit 
 | 新增-21 | 媒体通知常驻：暂停保留、不可误划，队列内可「停止播放」移除     | `main.dart`、`player_controller.dart`、`player_page.dart`  |
 | 新增-22 | 关于页可发送测试通知、直达媒体通知渠道设置，便于排查通知问题   | `MainActivity.kt`、`permissions.dart`、`settings_page.dart` |
 | 构建    | Android 只出 arm64-v8a 单包（Flutter + 插件 ABI 一并裁剪） | `build.gradle.kts`、`build_mobile_core.sh`、CI           |
+| 桌面-01 | Linux 桌面布局：常驻 NavigationRail、内容区嵌套路由、居中限宽、两列列表与双栏播放页 | `app_shell.dart`、`responsive.dart`、各页面、`my_application.cc` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

@@ -119,3 +119,39 @@ func containsPath(paths []string, want string) bool {
 	}
 	return false
 }
+
+func TestValidateMusicRootRejectsRootAndHome(t *testing.T) {
+	if !isDesktopPlatform() {
+		t.Skip("desktop-only guard")
+	}
+	if err := validateMusicRoot(filepath.Join(t.TempDir(), "Music")); err != nil {
+		t.Fatalf("normal music folder rejected: %v", err)
+	}
+	if err := validateMusicRoot(string(filepath.Separator)); err == nil {
+		t.Fatal("filesystem root should be rejected")
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		if err := validateMusicRoot(home); err == nil {
+			t.Fatal("home directory should be rejected")
+		}
+	}
+}
+
+func TestUpdateSettingsRejectsFilesystemRoot(t *testing.T) {
+	if !isDesktopPlatform() {
+		t.Skip("desktop-only guard")
+	}
+	store, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	settings := store.Settings()
+	before := settings.DownloadDir
+	settings.DownloadDir = string(filepath.Separator)
+	if _, err := store.UpdateSettings(settings); err == nil {
+		t.Fatal("expected the filesystem root to be rejected")
+	}
+	if got := store.Settings().DownloadDir; got != before {
+		t.Fatalf("download dir changed after rejected update: %q", got)
+	}
+}

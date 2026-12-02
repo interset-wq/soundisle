@@ -180,6 +180,9 @@ func (s *Store) UpdateSettings(next Settings) (Settings, error) {
 	if next.FilenameTemplate == "" {
 		next.FilenameTemplate = "{artist} - {name}"
 	}
+	if err := validateMusicRoot(next.DownloadDir); err != nil {
+		return Settings{}, err
+	}
 	if len(next.DefaultSearch) == 0 {
 		next.DefaultSearch = append([]string(nil), defaultSearchSources...)
 	}

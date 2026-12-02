@@ -65,6 +65,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-02 | 桌面交互：键盘快捷键（播放/切歌/搜索/切页/返回）、卡片悬停与右键歌曲菜单 | `desktop_shortcuts.dart`、`song_tile.dart`、`common.dart`、`settings_page.dart` |
 | 桌面-03 | 本地音乐目录：音乐库/下载中心/设置内直接打开目录，本地歌曲右键定位文件 | `platform_actions.dart`、`library_page.dart`、`downloads_page.dart`、`settings_page.dart`、`song_tile.dart` |
 | 桌面-04 | 桌面公共音乐目录：新下载默认 `~/Music/声屿`，自动扫描 `~/Music`，旧私有下载目录继续可读可播 | `local_roots.go`、`state.go`、`library.go`、`stream.go` |
+| 桌面-05 | 设置页用系统文件夹选择器修改下载目录，选中目录同时作为扫描根；拒绝磁盘根目录与用户主目录 | `settings_page.dart`、`local_roots.go`、`state.go` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -116,6 +117,28 @@ func localRoots(settings Settings, dataDir string) []string {
 		}
 	}
 	return roots
+}
+
+// validateMusicRoot rejects choices that would make the library scan the whole
+// filesystem. Desktop users pick folders with a native dialog, so guarding the
+// drive root and the home directory keeps one accidental click from walking
+// every file on the machine.
+func validateMusicRoot(path string) error {
+	if !isDesktopPlatform() {
+		return nil
+	}
+	clean := filepath.Clean(strings.TrimSpace(path))
+	if clean == "." || clean == "" {
+		return nil
+	}
+	if filepath.Dir(clean) == clean {
+		return errors.New("不能使用磁盘根目录作为音乐目录")
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" &&
+		filepath.Clean(home) == clean {
+		return errors.New("请选择用户主目录下的具体音乐文件夹")
+	}
+	return nil
 }
 
 // pathWithin reports whether target is root itself or lives below it.

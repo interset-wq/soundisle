@@ -1,3 +1,4 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -193,7 +194,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ],
                     ),
             ),
-            _sectionTitle('下载', '修改下载目录与文件命名规则'),
+            _sectionTitle('下载', '修改下载目录、本地音乐扫描范围与文件命名规则'),
             SectionCard(
               padding: EdgeInsets.zero,
               child: Column(
@@ -222,7 +223,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ],
                     ),
                     onTap: () async {
-                      final value = await _askText(context, '下载目录', app.settings.downloadDir);
+                      final value = await _chooseDownloadDir(context, app);
                       if (value == null || value.trim().isEmpty) return;
                       await _updateSettings(app, downloadDir: value.trim());
                     },
@@ -930,6 +931,29 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (error) {
       if (mounted) showAppSnack(context, '$error');
     }
+  }
+
+  /// Desktop users pick a folder with the native dialog; other platforms keep
+  /// the text prompt because they have no file-manager integration.
+  Future<String?> _chooseDownloadDir(BuildContext context, AppState app) async {
+    final current = app.settings.downloadDir.trim();
+    if (canOpenDirectories) {
+      try {
+        return await getDirectoryPath(
+          initialDirectory: current.isEmpty ? null : current,
+          confirmButtonText: '选择此文件夹',
+        );
+      } catch (_) {
+        // Fall back to typing the path when the native dialog is unavailable.
+      }
+    }
+    if (!context.mounted) return null;
+    return _askText(
+      context,
+      '下载目录',
+      current,
+      description: '新下载会保存到这里，这个目录也会作为本地音乐库自动扫描。',
+    );
   }
 
   Future<String?> _askText(BuildContext context, String title, String initial,

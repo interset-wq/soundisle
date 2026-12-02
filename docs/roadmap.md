@@ -10,8 +10,8 @@ Android 是当前唯一验收平台。通知、下载、媒体库、后台播放
 
 Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar、media_kit 与基础播放正常；
 桌面端使用常驻 `NavigationRail`、内容区嵌套路由、居中限宽与两列列表，首页横滑卡片在大屏
-改为换行网格，播放页为双栏布局。但 **暂不把 Linux 包作为 Release 资产发布**，等完成剩余
-桌面交互（键盘快捷键、悬停态等）并整体验收后再单独发桌面版本。
+改为换行网格，播放页为双栏布局。键盘快捷键、悬停态、右键歌曲菜单和本地目录打开也已完成。
+**暂不把 Linux 包作为 Release 资产发布**，等整体验收与发布准备完成后再单独发桌面版本。
 
 ## 1. 版本目标
 
@@ -62,6 +62,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 构建    | Android 只出 arm64-v8a 单包（Flutter + 插件 ABI 一并裁剪） | `build.gradle.kts`、`build_mobile_core.sh`、CI           |
 | 桌面-01 | Linux 桌面布局：常驻 NavigationRail、内容区嵌套路由、居中限宽、两列列表与双栏播放页 | `app_shell.dart`、`responsive.dart`、各页面、`my_application.cc` |
 | 桌面-02 | 桌面交互：键盘快捷键（播放/切歌/搜索/切页/返回）、卡片悬停与右键歌曲菜单 | `desktop_shortcuts.dart`、`song_tile.dart`、`common.dart`、`settings_page.dart` |
+| 桌面-03 | 本地音乐目录：音乐库/下载中心/设置内直接打开目录，本地歌曲右键定位文件 | `platform_actions.dart`、`library_page.dart`、`downloads_page.dart`、`settings_page.dart`、`song_tile.dart` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

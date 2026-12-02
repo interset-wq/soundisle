@@ -8,6 +8,7 @@ import '../../core/app_state.dart';
 import '../../core/backend.dart';
 import '../../core/models.dart';
 import '../../core/permissions.dart';
+import '../../core/platform_actions.dart';
 import '../../core/update_checker.dart';
 import '../responsive.dart';
 import '../theme.dart';
@@ -201,7 +202,25 @@ class _SettingsPageState extends State<SettingsPage> {
                     leading: const Icon(Icons.folder_rounded),
                     title: const Text('下载目录'),
                     subtitle: Text(app.settings.downloadDir, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (canOpenDirectories)
+                          IconButton(
+                            tooltip: '在文件管理器中打开',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => openInFileManager(
+                              context,
+                              app.settings.downloadDir,
+                            ),
+                            icon: const Icon(
+                              Icons.folder_open_rounded,
+                              size: 20,
+                            ),
+                          ),
+                        const Icon(Icons.chevron_right_rounded, size: 20),
+                      ],
+                    ),
                     onTap: () async {
                       final value = await _askText(context, '下载目录', app.settings.downloadDir);
                       if (value == null || value.trim().isEmpty) return;

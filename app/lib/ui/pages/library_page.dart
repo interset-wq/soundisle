@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/app_state.dart';
 import '../../core/local_grouping.dart';
 import '../../core/models.dart';
+import '../../core/platform_actions.dart';
 import '../../core/player_controller.dart';
 import '../../core/storage_bridge.dart';
 import '../responsive.dart';
@@ -315,6 +316,18 @@ class _LocalTabState extends State<_LocalTab> {
                           onPressed: widget.onOpenSearch,
                           child: const Text('去搜索音乐'),
                         ),
+                        if (canOpenDirectories)
+                          OutlinedButton.icon(
+                            onPressed: () => openInFileManager(
+                              context,
+                              app.settings.downloadDir,
+                            ),
+                            icon: const Icon(
+                              Icons.folder_open_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('打开本地音乐目录'),
+                          ),
                         if (StorageBridge.supported)
                           OutlinedButton(
                             onPressed: app.importingExported
@@ -561,6 +574,14 @@ class _LocalTabState extends State<_LocalTab> {
                 ? '${allSongs.length} 首歌曲'
                 : app.settings.downloadDir),
       actions: [
+        if (canOpenDirectories)
+          IconButton(
+            tooltip: '在文件管理器中打开本地音乐目录',
+            visualDensity: VisualDensity.compact,
+            onPressed: () =>
+                openInFileManager(context, app.settings.downloadDir),
+            icon: const Icon(Icons.folder_open_rounded, size: 20),
+          ),
         if (allSongs.isNotEmpty && !_selecting)
           PopupMenuButton<LocalSortMode>(
             tooltip: '排序方式',

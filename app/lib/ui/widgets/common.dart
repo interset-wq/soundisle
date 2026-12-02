@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/platform_actions.dart';
 import '../theme.dart';
 
 class SectionHeader extends StatelessWidget {
@@ -237,6 +238,53 @@ void showAppSnack(BuildContext context, String message) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 3)));
+}
+
+/// Reveals [path] in the system file manager and reports the result.
+Future<void> openInFileManager(BuildContext context, String path) async {
+  final target = path.trim();
+  if (target.isEmpty) {
+    showAppSnack(context, '还没有设置本地音乐目录');
+    return;
+  }
+  final opened = await openDirectory(target);
+  if (!context.mounted) return;
+  showAppSnack(
+    context,
+    opened ? '已在文件管理器中打开' : '无法打开目录，请手动前往：$target',
+  );
+}
+
+/// Round translucent back button used on top of blurred cover headers.
+///
+/// Shared by playlist, ranking and collection detail pages so the back affordance
+/// is identical everywhere.
+class CoverBackButton extends StatelessWidget {
+  const CoverBackButton({super.key, this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+      onPressed: onPressed ?? () => Navigator.maybePop(context),
+      icon: Container(
+        padding: const EdgeInsets.all(6),
+        // The scrim sits on top of the blurred cover in both themes, so the
+        // icon stays white instead of following onSurface.
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.38),
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.arrow_back_ios_new_rounded,
+          size: 16,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
 }
 
 /// Gently lifts tappable cards when a mouse hovers over them.

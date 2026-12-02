@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../../core/platform_actions.dart';
 import '../pages/playlist_page.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -384,6 +386,18 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                         showLocalAssetsSheet(pageContext, song);
                       },
                     ),
+                    if (canOpenDirectories && song.link.isNotEmpty)
+                      ListTile(
+                        leading: const Icon(Icons.folder_open_rounded),
+                        title: const Text('在文件管理器中显示'),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          openInFileManager(
+                            pageContext,
+                            File(song.link).parent.path,
+                          );
+                        },
+                      ),
                   ],
                   ListTile(
                     leading: Icon(

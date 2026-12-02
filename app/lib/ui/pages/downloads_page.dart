@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../core/player_controller.dart';
+import '../../core/platform_actions.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -91,6 +92,13 @@ class _DownloadsPageState extends State<DownloadsPage> {
       appBar: AppBar(
         title: const Text('下载中心', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          if (canOpenDirectories)
+            IconButton(
+              tooltip: '在文件管理器中打开下载目录',
+              icon: const Icon(Icons.folder_open_rounded, size: 21),
+              onPressed: () =>
+                  openInFileManager(context, app.settings.downloadDir),
+            ),
           if (missingAssets > 0)
             IconButton(
               tooltip: '补全全部歌词/封面',

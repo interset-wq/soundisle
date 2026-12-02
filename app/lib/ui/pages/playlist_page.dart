@@ -131,23 +131,7 @@ class _PlaylistPageState extends State<PlaylistPage>
                 expandedHeight: isWide ? 330 : 300,
                 pinned: true,
                 backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                leading: IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: Container(
-                    padding: const EdgeInsets.all(6),
-                    // The scrim sits on top of the blurred cover in both themes,
-                    // so the icon stays white instead of following onSurface.
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.38),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+                leading: const CoverBackButton(),
                 actions: [
                   IconButton(
                     onPressed: () => _showCollectionActions(context, app),

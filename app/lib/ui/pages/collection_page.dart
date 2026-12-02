@@ -60,6 +60,7 @@ class CollectionPage extends StatelessWidget {
                 pinned: true,
                 expandedHeight: 280,
                 backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                leading: const CoverBackButton(),
                 actions: [
                   IconButton(
                     onPressed: () => _showActions(context, app, collection),

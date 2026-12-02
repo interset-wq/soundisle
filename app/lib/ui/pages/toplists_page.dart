@@ -351,6 +351,7 @@ class _TopListSongsPageState extends State<TopListSongsPage>
                 pinned: true,
                 expandedHeight: 280,
                 backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                leading: const CoverBackButton(),
                 flexibleSpace: FlexibleSpaceBar(
                   background: Stack(
                     fit: StackFit.expand,

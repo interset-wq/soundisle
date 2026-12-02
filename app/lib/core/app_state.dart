@@ -14,6 +14,16 @@ class AppState extends ChangeNotifier {
 
   final ApiClient api;
 
+  /// Minimum gap between automatic desktop rescans when the window regains
+  /// focus. Kept here so both the shell and tests use the same rule.
+  static const Duration autoRescanInterval = Duration(seconds: 30);
+
+  /// Pure helper for the focus-triggered rescan throttle.
+  static bool scanDue(DateTime? lastScan, DateTime now) {
+    if (lastScan == null) return true;
+    return now.difference(lastScan) >= autoRescanInterval;
+  }
+
   List<SourceInfo> sources = const [];
   List<String> defaultSources = const [];
   AppSettings settings = const AppSettings();
@@ -167,7 +177,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> rescanLibrary() async {
+    if (scanning) return;
     scanning = true;
+    _lastLibraryScan = DateTime.now();
     notifyListeners();
     try {
       localSongs = await api.rescanLibrary();
@@ -175,6 +187,16 @@ class AppState extends ChangeNotifier {
       scanning = false;
       notifyListeners();
     }
+  }
+
+  DateTime? _lastLibraryScan;
+
+  /// Refreshes the local library when the desktop window regains focus, unless
+  /// a scan is already running or the last one was recent.
+  Future<void> rescanLibraryIfStale() async {
+    if (!ready || scanning) return;
+    if (!scanDue(_lastLibraryScan, DateTime.now())) return;
+    await rescanLibrary();
   }
 
   /// Removes several downloaded files and refreshes the local list.

@@ -193,6 +193,7 @@ class _TopListRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
+        hoverColor: context.neutral(0.06),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(10),

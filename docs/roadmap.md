@@ -61,6 +61,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 新增-22 | 关于页可发送测试通知、直达媒体通知渠道设置，便于排查通知问题   | `MainActivity.kt`、`permissions.dart`、`settings_page.dart` |
 | 构建    | Android 只出 arm64-v8a 单包（Flutter + 插件 ABI 一并裁剪） | `build.gradle.kts`、`build_mobile_core.sh`、CI           |
 | 桌面-01 | Linux 桌面布局：常驻 NavigationRail、内容区嵌套路由、居中限宽、两列列表与双栏播放页 | `app_shell.dart`、`responsive.dart`、各页面、`my_application.cc` |
+| 桌面-02 | 桌面交互：键盘快捷键（播放/切歌/搜索/切页/返回）、卡片悬停与右键歌曲菜单 | `desktop_shortcuts.dart`、`song_tile.dart`、`common.dart`、`settings_page.dart` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

@@ -57,9 +57,11 @@ class SongTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
+        hoverColor: context.neutral(0.06),
         onTap:
             onTap ?? () => playSongList(context, queue ?? [song], index ?? 0),
         onLongPress: onLongPress,
+        onSecondaryTap: () => showSongActions(context, song),
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: 12,
@@ -655,6 +657,7 @@ class PlaylistCard extends StatelessWidget {
       width: width,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
+        hoverColor: context.neutral(0.055),
         onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -750,6 +753,7 @@ class CollectionCard extends StatelessWidget {
       width: width,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
+        hoverColor: context.neutral(0.055),
         onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

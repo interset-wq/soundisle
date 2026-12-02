@@ -13,6 +13,7 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/common.dart';
+import '../widgets/desktop_shortcuts.dart';
 import 'login_page.dart';
 
 const _repoUrl = 'https://github.com/interset-wq/soundisle';
@@ -277,6 +278,19 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
               ),
             ),
+            if (MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop) ...[
+              _sectionTitle('桌面', '键盘操作与快捷方式'),
+              SectionCard(
+                padding: EdgeInsets.zero,
+                child: ListTile(
+                  leading: const Icon(Icons.keyboard_alt_outlined),
+                  title: const Text('键盘快捷键'),
+                  subtitle: const Text('空格播放/暂停，Ctrl+F 搜索，Esc 返回'),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => showDesktopShortcutHelp(context),
+                ),
+              ),
+            ],
             _sectionTitle('关于', null),
             SectionCard(
               padding: EdgeInsets.zero,

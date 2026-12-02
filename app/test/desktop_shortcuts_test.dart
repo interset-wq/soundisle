@@ -1,0 +1,96 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:soundisle/core/api_client.dart';
+import 'package:soundisle/core/app_state.dart';
+import 'package:soundisle/core/player_controller.dart';
+import 'package:soundisle/ui/widgets/desktop_shortcuts.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('desktop shortcuts fire search, tabs and back', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+
+    var searched = 0;
+    var back = 0;
+    int? selected;
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: app.api),
+          ChangeNotifierProvider.value(value: app),
+          ChangeNotifierProvider.value(value: player),
+        ],
+        child: MaterialApp(
+          home: DesktopShortcuts(
+            onSearch: () => searched++,
+            onBack: () => back++,
+            onSelectTab: (index) => selected = index,
+            child: const Scaffold(body: Text('content')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(searched, 1);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(selected, 2);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(back, 1);
+  });
+
+  testWidgets('space is not stolen from a focused text field', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: app.api),
+          ChangeNotifierProvider.value(value: app),
+          ChangeNotifierProvider.value(value: player),
+        ],
+        child: MaterialApp(
+          home: DesktopShortcuts(
+            onSearch: () {},
+            onBack: () {},
+            onSelectTab: (_) {},
+            child: Scaffold(
+              body: TextField(controller: controller, autofocus: true),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.enterText(find.byType(TextField), 'a b');
+    expect(controller.text, 'a b');
+    // Space must remain available to the text field, not toggle playback.
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(tester.takeException(), isNull);
+  });
+}

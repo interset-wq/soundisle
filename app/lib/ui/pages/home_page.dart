@@ -125,13 +125,15 @@ class _HomePageState extends State<HomePage> {
                 for (var index = 0;
                     index < app.recentSongs.take(12).length;
                     index++)
-                  _RecentSongCard(
-                    song: app.recentSongs[index],
-                    coverUrl: app.api.coverUrl(
-                      app.recentSongs[index].cover,
-                      source: app.recentSongs[index].source,
+                  HoverLift(
+                    child: _RecentSongCard(
+                      song: app.recentSongs[index],
+                      coverUrl: app.api.coverUrl(
+                        app.recentSongs[index].cover,
+                        source: app.recentSongs[index].source,
+                      ),
+                      onTap: () => playSongList(context, app.recentSongs, index),
                     ),
-                    onTap: () => playSongList(context, app.recentSongs, index),
                   ),
               ],
             ),
@@ -146,10 +148,12 @@ class _HomePageState extends State<HomePage> {
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
                 final song = app.recentSongs[index];
-                return _RecentSongCard(
-                  song: song,
-                  coverUrl: app.api.coverUrl(song.cover, source: song.source),
-                  onTap: () => playSongList(context, app.recentSongs, index),
+                return HoverLift(
+                  child: _RecentSongCard(
+                    song: song,
+                    coverUrl: app.api.coverUrl(song.cover, source: song.source),
+                    onTap: () => playSongList(context, app.recentSongs, index),
+                  ),
                 );
               },
             ),
@@ -254,10 +258,12 @@ class _HomePageState extends State<HomePage> {
               runSpacing: 18,
               children: [
                 for (final playlist in _recommend.take(recommendLimit))
-                  PlaylistCard(
-                    playlist: playlist,
-                    width: 160,
-                    onTap: () => openPlaylist(context, playlist),
+                  HoverLift(
+                    child: PlaylistCard(
+                      playlist: playlist,
+                      width: 160,
+                      onTap: () => openPlaylist(context, playlist),
+                    ),
                   ),
               ],
             ),
@@ -272,10 +278,12 @@ class _HomePageState extends State<HomePage> {
               separatorBuilder: (_, _) => const SizedBox(width: 14),
               itemBuilder: (context, index) {
                 final playlist = _recommend[index];
-                return PlaylistCard(
-                  playlist: playlist,
-                  width: 142,
-                  onTap: () => openPlaylist(context, playlist),
+                return HoverLift(
+                  child: PlaylistCard(
+                    playlist: playlist,
+                    width: 142,
+                    onTap: () => openPlaylist(context, playlist),
+                  ),
                 );
               },
             ),

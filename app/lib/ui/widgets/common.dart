@@ -238,3 +238,43 @@ void showAppSnack(BuildContext context, String message) {
   messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 3)));
 }
+
+/// Gently lifts tappable cards when a mouse hovers over them.
+///
+/// Pointer-only: touch devices never fire hover events, so phone layouts keep
+/// their existing behaviour.
+class HoverLift extends StatefulWidget {
+  const HoverLift({
+    super.key,
+    required this.child,
+    this.scale = 1.02,
+    this.duration = const Duration(milliseconds: 150),
+  });
+
+  final Widget child;
+  final double scale;
+  final Duration duration;
+
+  @override
+  State<HoverLift> createState() => _HoverLiftState();
+}
+
+class _HoverLiftState extends State<HoverLift> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedScale(
+        scale: _hovered ? widget.scale : 1,
+        duration: widget.duration,
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
+}
+

@@ -6,6 +6,7 @@ import 'pages/search_page.dart';
 import 'pages/settings_page.dart';
 import 'theme.dart';
 import 'widgets/brand_mark.dart';
+import 'widgets/desktop_shortcuts.dart';
 import 'widgets/mini_player.dart';
 
 class AppShell extends StatefulWidget {
@@ -46,6 +47,22 @@ class _AppShellState extends State<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _searchKey.currentState?.focusSearch(),
     );
+  }
+
+  /// Esc / Alt+Left on desktop: close dialogs first, then the top detail
+  /// route, otherwise fall back to the home tab like the Android back button.
+  void _desktopBack() {
+    final root = Navigator.of(context, rootNavigator: true);
+    if (root.canPop()) {
+      root.maybePop();
+      return;
+    }
+    final navigator = _contentNavigatorKey.currentState;
+    if (navigator != null && navigator.canPop()) {
+      navigator.maybePop();
+      return;
+    }
+    if (_index.value != 0) _select(0);
   }
 
   /// Android back returns to the home tab before leaving the app, matching the
@@ -174,10 +191,19 @@ class _AppShellState extends State<AppShell> {
           );
         }
 
+        final Widget body = wide
+            ? DesktopShortcuts(
+                onSearch: _openSearch,
+                onBack: _desktopBack,
+                onSelectTab: _select,
+                child: shell,
+              )
+            : shell;
+
         return PopScope(
           canPop: index == 0,
           onPopInvokedWithResult: _handleBack,
-          child: shell,
+          child: body,
         );
       },
     );

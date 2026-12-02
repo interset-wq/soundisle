@@ -833,10 +833,12 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
                         final playlist = group.playlists[index];
-                        return PlaylistCard(
-                          playlist: playlist,
-                          width: tileWidth,
-                          onTap: () => openPlaylist(context, playlist, type: type),
+                        return HoverLift(
+                          child: PlaylistCard(
+                            playlist: playlist,
+                            width: tileWidth,
+                            onTap: () => openPlaylist(context, playlist, type: type),
+                          ),
                         );
                       },
                       childCount: group.playlists.length,

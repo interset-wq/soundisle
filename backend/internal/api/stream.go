@@ -197,12 +197,7 @@ func (m *StreamManager) resolveDirect(ctx context.Context, song model.Song) (*st
 		if err != nil {
 			return nil, "", err
 		}
-		root, err := filepath.Abs(m.store.Settings().DownloadDir)
-		if err != nil {
-			return nil, "", err
-		}
-		rel, err := filepath.Rel(root, abs)
-		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		if !withinLocalRoots(abs, localRoots(m.store.Settings(), m.dataDir)) {
 			return nil, "", errors.New("本地文件不在音乐目录中")
 		}
 		info, err := os.Stat(abs)

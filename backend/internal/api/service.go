@@ -431,7 +431,7 @@ func (s *Service) ApplyLocalAssets(path string, song model.Song) (model.Song, er
 		return model.Song{}, errors.New("本地音乐库未初始化")
 	}
 	if !s.Library.Within(path) {
-		return model.Song{}, errors.New("只能补全下载目录内的本地歌曲")
+		return model.Song{}, errors.New("只能补全音乐目录内的本地歌曲")
 	}
 	if s.Downloads == nil {
 		return model.Song{}, errors.New("下载服务未初始化")

@@ -94,3 +94,33 @@ func TestResolveLocalMissingFile(t *testing.T) {
 		t.Fatal("expected missing local file to fail")
 	}
 }
+
+func TestResolveLocalServesPublicMusic(t *testing.T) {
+	music := t.TempDir()
+	t.Setenv("SOUNDISLE_MUSIC_DIR", music)
+	dataDir := t.TempDir()
+	store, err := OpenStore(dataDir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	path := filepath.Join(music, "Artist - Song.mp3")
+	if err := os.WriteFile(path, []byte("ID3fake"), 0o644); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+
+	manager := NewStreamManager(dataDir, store)
+	entry, _, err := manager.Resolve(context.Background(), model.Song{
+		ID:     "local:" + path,
+		Source: "local",
+		Name:   "Song",
+		Artist: "Artist",
+		Link:   path,
+		Ext:    "mp3",
+	})
+	if err != nil {
+		t.Fatalf("resolve public music: %v", err)
+	}
+	if entry.FilePath != path {
+		t.Fatalf("file path = %q, want %q", entry.FilePath, path)
+	}
+}

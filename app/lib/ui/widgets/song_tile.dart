@@ -495,7 +495,10 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                           context: context,
                           builder: (context) => AlertDialog(
                             title: const Text('删除本地文件'),
-                            content: Text('确定从设备中删除「${song.name}」吗？此操作无法撤销。'),
+                            content: Text(
+                              '确定从磁盘删除「${song.name}」吗？此操作无法撤销，'
+                              '会同时删除同名歌词与封面文件。',
+                            ),
                             actions: [
                               TextButton(
                                 onPressed: () => Navigator.pop(context, false),

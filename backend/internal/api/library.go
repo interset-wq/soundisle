@@ -174,24 +174,27 @@ func (l *Library) Scan() ([]model.Song, error) {
 		return nil, err
 	}
 	next := map[string]*localEntry{}
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d == nil || d.IsDir() {
+	for _, root := range localRoots(settings, l.dataDir) {
+		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+			if err != nil || d == nil || d.IsDir() {
+				return nil
+			}
+			ext := strings.ToLower(filepath.Ext(path))
+			if !audioExtensions[ext] {
+				return nil
+			}
+			info, err := d.Info()
+			if err != nil {
+				return nil
+			}
+			entry := l.entryFor(path, info)
+			next[path] = entry
 			return nil
-		}
-		ext := strings.ToLower(filepath.Ext(path))
-		if !audioExtensions[ext] {
-			return nil
-		}
-		info, err := d.Info()
+		})
 		if err != nil {
-			return nil
+			// A permission error in one library root must not hide the others.
+			continue
 		}
-		entry := l.entryFor(path, info)
-		next[path] = entry
-		return nil
-	})
-	if err != nil {
-		return nil, err
 	}
 	l.mu.Lock()
 	l.entries = next
@@ -395,13 +398,7 @@ func (l *Library) ServeCover(w http.ResponseWriter, r *http.Request) {
 }
 
 func (l *Library) within(path string) bool {
-	clean := filepath.Clean(path)
-	root := filepath.Clean(l.store.Settings().DownloadDir)
-	rel, err := filepath.Rel(root, clean)
-	if err != nil {
-		return false
-	}
-	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	return withinLocalRoots(path, localRoots(l.store.Settings(), l.dataDir))
 }
 
 // Within reports whether path belongs to the managed local library. Handlers
@@ -415,7 +412,7 @@ func (l *Library) Within(path string) bool {
 // reuses them while the audio file itself is unchanged.
 func (l *Library) Refresh(path string) (model.Song, error) {
 	if !l.within(path) {
-		return model.Song{}, errors.New("只能读取下载目录内的文件")
+		return model.Song{}, errors.New("只能读取音乐目录内的文件")
 	}
 	info, err := os.Stat(path)
 	if err != nil || info.IsDir() {
@@ -438,7 +435,7 @@ func (l *Library) Refresh(path string) (model.Song, error) {
 // fields clear the override, falling back to the tags or the file name.
 func (l *Library) UpdateMeta(path, name, artist, album string) (model.Song, error) {
 	if !l.within(path) {
-		return model.Song{}, errors.New("只能编辑下载目录内的文件")
+		return model.Song{}, errors.New("只能编辑音乐目录内的文件")
 	}
 	if info, err := os.Stat(path); err != nil || info.IsDir() {
 		return model.Song{}, errors.New("本地文件不存在")
@@ -471,7 +468,7 @@ func (l *Library) UpdateMeta(path, name, artist, album string) (model.Song, erro
 
 func (l *Library) Delete(path string) error {
 	if !l.within(path) {
-		return errors.New("只能删除下载目录内的文件")
+		return errors.New("只能删除音乐目录内的文件")
 	}
 	if err := os.Remove(path); err != nil {
 		return err
@@ -518,8 +515,8 @@ func removeSidecars(audioPath string) {
 	}
 }
 
-// DeleteMany removes several files from the download directory. Paths outside
-// that directory are rejected individually so one bad entry cannot block the
+// DeleteMany removes several files from the local library. Paths outside the
+// library roots are rejected individually so one bad entry cannot block the
 // rest of the batch.
 func (l *Library) DeleteMany(paths []string) (int, []string) {
 	deleted := 0

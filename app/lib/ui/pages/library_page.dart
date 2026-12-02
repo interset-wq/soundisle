@@ -248,7 +248,8 @@ class _LocalTabState extends State<_LocalTab> {
       builder: (context) => AlertDialog(
         title: Text('删除 ${picked.length} 首本地文件'),
         content: const Text(
-          '确定从设备中删除选中的歌曲吗？此操作无法撤销。\n\n只会删除 App 内的副本，系统 Music/声屿 中的文件会保留。',
+          '确定从磁盘删除选中的歌曲吗？此操作无法撤销。\n\n'
+          '会删除实际音频文件及同名歌词/封面，包括系统 Music 目录中的原文件。',
         ),
         actions: [
           TextButton(
@@ -306,6 +307,8 @@ class _LocalTabState extends State<_LocalTab> {
                     title: '还没有本地音乐',
                     subtitle: StorageBridge.supported
                         ? '从歌曲菜单下载，或把之前保存在 Music/声屿 的歌曲导回来'
+                        : canOpenDirectories
+                        ? '把音频放进系统 Music 目录或下载目录，然后点「重新扫描」即可入库'
                         : '从歌曲菜单下载后，文件会保存到下载目录并自动出现在这里',
                     action: Wrap(
                       spacing: 10,

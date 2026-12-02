@@ -58,7 +58,7 @@ func OpenStore(dataDir string) (*Store, error) {
 	s.state = persistedState{
 		Cookies: map[string]string{},
 		Settings: Settings{
-			DownloadDir:      filepath.Join(dataDir, "downloads"),
+			DownloadDir:      defaultDownloadDir(dataDir),
 			FilenameTemplate: "{artist} - {name}",
 			EmbedLyrics:      true,
 			DefaultSearch:    append([]string(nil), defaultSearchSources...),
@@ -76,14 +76,34 @@ func OpenStore(dataDir string) (*Store, error) {
 	if s.state.Cookies == nil {
 		s.state.Cookies = map[string]string{}
 	}
+	changed := false
 	if strings.TrimSpace(s.state.Settings.DownloadDir) == "" {
-		s.state.Settings.DownloadDir = filepath.Join(dataDir, "downloads")
+		s.state.Settings.DownloadDir = defaultDownloadDir(dataDir)
+		changed = true
+	}
+	// Desktop builds used to hide downloads in app data. Move the setting to
+	// the public Music folder for existing installs; the old folder stays
+	// readable as a local library root, so files and restored queues still work.
+	if isDesktopPlatform() &&
+		filepath.Clean(s.state.Settings.DownloadDir) == filepath.Clean(legacyDownloadDir(dataDir)) {
+		target := defaultDownloadDir(dataDir)
+		if target != "" &&
+			filepath.Clean(target) != filepath.Clean(s.state.Settings.DownloadDir) &&
+			os.MkdirAll(target, 0o755) == nil {
+			s.state.Settings.DownloadDir = target
+			changed = true
+		}
 	}
 	if strings.TrimSpace(s.state.Settings.FilenameTemplate) == "" {
 		s.state.Settings.FilenameTemplate = "{artist} - {name}"
 	}
 	if len(s.state.Settings.DefaultSearch) == 0 {
 		s.state.Settings.DefaultSearch = append([]string(nil), defaultSearchSources...)
+	}
+	if changed {
+		if err := s.saveLocked(); err != nil {
+			return nil, err
+		}
 	}
 	if err := os.MkdirAll(s.state.Settings.DownloadDir, 0o755); err != nil {
 		return nil, err

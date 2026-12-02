@@ -259,3 +259,78 @@ func TestRefreshPicksUpNewCoverVersion(t *testing.T) {
 		t.Fatalf("cover URL did not change after replacing artwork: %q", second.Cover)
 	}
 }
+
+func TestScanIncludesPublicMusicDir(t *testing.T) {
+	music := t.TempDir()
+	t.Setenv("SOUNDISLE_MUSIC_DIR", music)
+	dataDir := t.TempDir()
+	store, err := OpenStore(dataDir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	path := filepath.Join(music, "Artist - Public.mp3")
+	if err := os.WriteFile(path, []byte("audio"), 0o644); err != nil {
+		t.Fatalf("write music file: %v", err)
+	}
+
+	lib := NewLibrary(dataDir, store)
+	songs, err := lib.Scan()
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if len(songs) != 1 || songs[0].Link != path {
+		t.Fatalf("songs = %+v, want the file in %q", songs, music)
+	}
+	if !lib.Within(path) {
+		t.Fatalf("public music file %q should be within the library", path)
+	}
+}
+
+func TestScanIncludesLegacyPrivateDownloads(t *testing.T) {
+	music := t.TempDir()
+	t.Setenv("SOUNDISLE_MUSIC_DIR", music)
+	dataDir := t.TempDir()
+	store, err := OpenStore(dataDir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	legacy := filepath.Join(dataDir, "downloads")
+	if err := os.MkdirAll(legacy, 0o755); err != nil {
+		t.Fatalf("mkdir legacy: %v", err)
+	}
+	path := filepath.Join(legacy, "Artist - Old.mp3")
+	if err := os.WriteFile(path, []byte("audio"), 0o644); err != nil {
+		t.Fatalf("write legacy file: %v", err)
+	}
+
+	lib := NewLibrary(dataDir, store)
+	songs, err := lib.Scan()
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if len(songs) != 1 || songs[0].Link != path {
+		t.Fatalf("songs = %+v, want the file in %q", songs, legacy)
+	}
+	if !lib.Within(path) {
+		t.Fatalf("legacy file %q should remain playable", path)
+	}
+}
+
+func TestLibraryRejectsFilesOutsideEveryRoot(t *testing.T) {
+	music := t.TempDir()
+	t.Setenv("SOUNDISLE_MUSIC_DIR", music)
+	dataDir := t.TempDir()
+	store, err := OpenStore(dataDir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	outside := filepath.Join(t.TempDir(), "secret.mp3")
+	if err := os.WriteFile(outside, []byte("audio"), 0o644); err != nil {
+		t.Fatalf("write outside file: %v", err)
+	}
+
+	lib := NewLibrary(dataDir, store)
+	if lib.Within(outside) {
+		t.Fatalf("file %q outside every root must be rejected", outside)
+	}
+}

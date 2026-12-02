@@ -8,6 +8,7 @@ import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/song_tile.dart';
@@ -333,65 +334,80 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
     if (!_sourcesInitialized && app.ready) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _initSources());
     }
+    final desktop =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
+    final sourceChips = [
+      for (final source in searchable)
+        FilterChip(
+          label: Text(source.name),
+          selected: _selectedSources.contains(source.id),
+          showCheckmark: false,
+          visualDensity: VisualDensity.compact,
+          labelStyle: TextStyle(
+            fontSize: 11.5,
+            fontWeight: _selectedSources.contains(source.id) ? FontWeight.w700 : FontWeight.w500,
+            color: _selectedSources.contains(source.id) ? context.invertedFill : context.neutral(0.55),
+          ),
+          selectedColor: AppColors.accent.withValues(alpha: 0.24),
+          backgroundColor: context.neutral(0.045),
+          side: BorderSide.none,
+          onSelected: (_) => _toggleSource(source.id),
+        ),
+    ];
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            _searchHeader(context),
-            if (searchable.isNotEmpty)
-              SizedBox(
-                height: 42,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                  itemCount: searchable.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 7),
-                  itemBuilder: (context, index) {
-                    final source = searchable[index];
-                    final selected = _selectedSources.contains(source.id);
-                    return FilterChip(
-                      label: Text(source.name),
-                      selected: selected,
-                      showCheckmark: false,
-                      visualDensity: VisualDensity.compact,
-                      labelStyle: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? context.invertedFill : context.neutral(0.55),
-                      ),
-                      selectedColor: AppColors.accent.withValues(alpha: 0.24),
-                      backgroundColor: context.neutral(0.045),
-                      side: BorderSide.none,
-                      onSelected: (_) => _toggleSource(source.id),
-                    );
-                  },
-                ),
-              ),
-            TabBar(
-              controller: _tabController,
-              indicatorSize: TabBarIndicatorSize.label,
-              indicatorColor: AppColors.accent,
-              dividerColor: Colors.transparent,
-              labelColor: Theme.of(context).colorScheme.onSurface,
-              unselectedLabelColor: context.neutral(0.42),
-              labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-              unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-              tabs: const [
-                Tab(text: '单曲'),
-                Tab(text: '歌单'),
-                Tab(text: '专辑'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
+        child: ContentFrame(
+          maxWidth: kHomeMaxWidth,
+          child: Column(
+            children: [
+              _searchHeader(context),
+              if (searchable.isNotEmpty)
+                if (desktop)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                    child: Wrap(
+                      spacing: 7,
+                      runSpacing: 6,
+                      children: sourceChips,
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: 42,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                      itemCount: sourceChips.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 7),
+                      itemBuilder: (_, index) => sourceChips[index],
+                    ),
+                  ),
+              TabBar(
                 controller: _tabController,
-                children: [
-                  for (final type in _searchTypes) _buildTypeTab(type),
+                indicatorSize: TabBarIndicatorSize.label,
+                indicatorColor: AppColors.accent,
+                dividerColor: Colors.transparent,
+                labelColor: Theme.of(context).colorScheme.onSurface,
+                unselectedLabelColor: context.neutral(0.42),
+                labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                tabs: const [
+                  Tab(text: '单曲'),
+                  Tab(text: '歌单'),
+                  Tab(text: '专辑'),
                 ],
               ),
-            ),
-          ],
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    for (final type in _searchTypes) _buildTypeTab(type),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -726,7 +742,12 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
                 ),
               ),
             ),
-            SliverList.builder(
+            SliverGrid.builder(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: songListColumns(context),
+                mainAxisExtent: kSongRowExtent,
+                crossAxisSpacing: 8,
+              ),
               itemCount: group.songs.length,
               itemBuilder: (context, index) {
                 final song = group.songs[index];

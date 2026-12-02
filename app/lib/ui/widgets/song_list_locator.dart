@@ -32,6 +32,7 @@ mixin SongListLocator<T extends StatefulWidget> on State<T> {
     List<Song> songs,
     PlayerController player, {
     bool animate = true,
+    int columns = 1,
   }) async {
     final index = currentSongIndex(songs, player);
     if (index < 0 || !listController.hasClients) return;
@@ -41,8 +42,9 @@ mixin SongListLocator<T extends StatefulWidget> on State<T> {
     final listStart = render is RenderSliver
         ? render.constraints.precedingScrollExtent
         : 0.0;
+    final row = index ~/ columns;
     final estimated =
-        (listStart + index * _rowExtent - position.viewportDimension * 0.32)
+        (listStart + row * _rowExtent - position.viewportDimension * 0.32)
             .clamp(0.0, position.maxScrollExtent);
 
     if (animate) {

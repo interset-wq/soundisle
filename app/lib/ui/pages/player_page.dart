@@ -9,6 +9,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../core/word_lyric.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
@@ -90,10 +91,70 @@ class _PlayerPageState extends State<PlayerPage> {
           SafeArea(
             child: Column(
               children: [
-                _topBar(context, song, app, player),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: kListMaxWidth),
+                    child: _topBar(context, song, app, player),
+                  ),
+                ),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
+                      final wide =
+                          constraints.maxWidth >= AppBreakpoints.desktop;
+                      if (wide) {
+                        // Desktop: artwork on the left, metadata and transport
+                        // controls on the right, centered in the window.
+                        final artSize =
+                            (constraints.maxWidth * 0.34).clamp(280.0, 460.0);
+                        return Center(
+                          child: ConstrainedBox(
+                            constraints:
+                                const BoxConstraints(maxWidth: kListMaxWidth),
+                            child: SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(),
+                              padding:
+                                  const EdgeInsets.fromLTRB(40, 12, 40, 24),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  SizedBox(
+                                    width: artSize + 24,
+                                    child: _artwork(
+                                      context,
+                                      song,
+                                      cover,
+                                      dark,
+                                      artSize: artSize,
+                                      compact: false,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 48),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _titleRow(context, song, app, player),
+                                        const SizedBox(height: 18),
+                                        _progress(context, player, song),
+                                        const SizedBox(height: 10),
+                                        _controls(context, player),
+                                        const SizedBox(height: 18),
+                                        _bottomActions(
+                                          context,
+                                          player,
+                                          app,
+                                          song,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }
                       final compact = constraints.maxHeight < 560;
                       final topPadding = compact ? 4.0 : 10.0;
                       final available = constraints.maxHeight - topPadding - 12;
@@ -113,59 +174,13 @@ class _PlayerPageState extends State<PlayerPage> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              SwipeToSkip(
-                                onNext: () => player.next(),
-                                onPrevious: () => player.previous(),
-                                child: _showLyrics
-                                    ? SizedBox(
-                                        height:
-                                            compact ? artSize * 0.9 : artSize,
-                                        child: _lyricsView(context, player),
-                                      )
-                                    : Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 4,
-                                        ),
-                                        child: Stack(
-                                          children: [
-                                            Container(
-                                              decoration: BoxDecoration(
-                                                borderRadius:
-                                                    BorderRadius.circular(26),
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color: Colors.black
-                                                        .withValues(
-                                                          alpha: dark
-                                                              ? 0.38
-                                                              : 0.16,
-                                                        ),
-                                                    blurRadius: 34,
-                                                    offset: const Offset(0, 16),
-                                                  ),
-                                                ],
-                                              ),
-                                              child: CoverArt(
-                                                url: cover,
-                                                size: artSize,
-                                                radius: 26,
-                                                seed: song.name,
-                                                heroTag: 'player-cover',
-                                              ),
-                                            ),
-                                            if (song.source == 'local' &&
-                                                song.extra['hasCover'] == '0')
-                                              Positioned(
-                                                right: 12,
-                                                bottom: 12,
-                                                child: _coverFixChip(
-                                                  context,
-                                                  song,
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
+                              _artwork(
+                                context,
+                                song,
+                                cover,
+                                dark,
+                                artSize: artSize,
+                                compact: compact,
                               ),
                               SizedBox(height: compact ? 12 : 16),
                               _titleRow(context, song, app, player),
@@ -197,6 +212,73 @@ class _PlayerPageState extends State<PlayerPage> {
             ),
         ],
       ),
+    );
+  }
+
+  /// Artwork or lyrics, plus the swipe-to-skip gesture. Shared by the phone
+  /// column and the two-pane desktop layout.
+  Widget _artwork(
+    BuildContext context,
+    Song song,
+    String cover,
+    bool dark, {
+    required double artSize,
+    required bool compact,
+  }) {
+    final player = context.read<PlayerController>();
+    return SwipeToSkip(
+      onNext: () => player.next(),
+      onPrevious: () => player.previous(),
+      child: _showLyrics
+          ? SizedBox(
+              height:
+                  compact ? artSize * 0.9 : artSize,
+              child: _lyricsView(context, player),
+            )
+          : Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: 4,
+              ),
+              child: Stack(
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius:
+                          BorderRadius.circular(26),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black
+                              .withValues(
+                                alpha: dark
+                                    ? 0.38
+                                    : 0.16,
+                              ),
+                          blurRadius: 34,
+                          offset: const Offset(0, 16),
+                        ),
+                      ],
+                    ),
+                    child: CoverArt(
+                      url: cover,
+                      size: artSize,
+                      radius: 26,
+                      seed: song.name,
+                      heroTag: 'player-cover',
+                    ),
+                  ),
+                  if (song.source == 'local' &&
+                      song.extra['hasCover'] == '0')
+                    Positioned(
+                      right: 12,
+                      bottom: 12,
+                      child: _coverFixChip(
+                        context,
+                        song,
+                      ),
+                    ),
+                ],
+              ),
+            ),
     );
   }
 

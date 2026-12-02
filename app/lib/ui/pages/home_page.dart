@@ -6,6 +6,7 @@ import '../../core/app_state.dart';
 import '../../core/daily_mix.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/common.dart';
@@ -90,6 +91,15 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final player = context.watch<PlayerController>();
+    final desktop =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
+    final contentWidth =
+        MediaQuery.sizeOf(context).width.clamp(0.0, kHomeMaxWidth) - 40;
+    // Two rows of 160px recommendation cards, whatever the window width.
+    final recommendColumns = ((contentWidth + 14) / (160 + 14))
+        .floor()
+        .clamp(1, 20);
+    final recommendLimit = desktop ? recommendColumns * 2 : 20;
     final local = app.localSongs.take(6).toList();
     // Deterministic for the whole day; cheap to rebuild (local data only).
     final daily = buildDailyMix(
@@ -105,23 +115,45 @@ class _HomePageState extends State<HomePage> {
           action: '播放全部',
           onAction: () => playSongList(context, app.recentSongs, 0),
         ),
-        SizedBox(
-          height: 176,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
+        if (desktop)
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: app.recentSongs.take(12).length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final song = app.recentSongs[index];
-              return _RecentSongCard(
-                song: song,
-                coverUrl: app.api.coverUrl(song.cover, source: song.source),
-                onTap: () => playSongList(context, app.recentSongs, index),
-              );
-            },
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 16,
+              children: [
+                for (var index = 0;
+                    index < app.recentSongs.take(12).length;
+                    index++)
+                  _RecentSongCard(
+                    song: app.recentSongs[index],
+                    coverUrl: app.api.coverUrl(
+                      app.recentSongs[index].cover,
+                      source: app.recentSongs[index].source,
+                    ),
+                    onTap: () => playSongList(context, app.recentSongs, index),
+                  ),
+              ],
+            ),
+          )
+        else
+          SizedBox(
+            height: 176,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: app.recentSongs.take(12).length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final song = app.recentSongs[index];
+                return _RecentSongCard(
+                  song: song,
+                  coverUrl: app.api.coverUrl(song.cover, source: song.source),
+                  onTap: () => playSongList(context, app.recentSongs, index),
+                );
+              },
+            ),
           ),
-        ),
       ],
       if (daily.isNotEmpty) ...[
         SectionHeader(
@@ -214,23 +246,40 @@ class _HomePageState extends State<HomePage> {
             MaterialPageRoute(builder: (_) => const PlaylistsPage()),
           ),
         ),
-        SizedBox(
-          height: 222,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
+        if (desktop)
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: _recommend.length.clamp(0, 20),
-            separatorBuilder: (_, _) => const SizedBox(width: 14),
-            itemBuilder: (context, index) {
-              final playlist = _recommend[index];
-              return PlaylistCard(
-                playlist: playlist,
-                width: 142,
-                onTap: () => openPlaylist(context, playlist),
-              );
-            },
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 18,
+              children: [
+                for (final playlist in _recommend.take(recommendLimit))
+                  PlaylistCard(
+                    playlist: playlist,
+                    width: 160,
+                    onTap: () => openPlaylist(context, playlist),
+                  ),
+              ],
+            ),
+          )
+        else
+          SizedBox(
+            height: 222,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: _recommend.length.clamp(0, 20),
+              separatorBuilder: (_, _) => const SizedBox(width: 14),
+              itemBuilder: (context, index) {
+                final playlist = _recommend[index];
+                return PlaylistCard(
+                  playlist: playlist,
+                  width: 142,
+                  onTap: () => openPlaylist(context, playlist),
+                );
+              },
+            ),
           ),
-        ),
       ],
       if (_hot.isNotEmpty) ...[
         SectionHeader(
@@ -239,37 +288,7 @@ class _HomePageState extends State<HomePage> {
           action: '播放全部',
           onAction: () => playSongList(context, _hot, 0),
         ),
-        ..._hot.take(8).toList().asMap().entries.map((entry) {
-          final index = entry.key;
-          final song = entry.value;
-          return SongTile(
-            song: song,
-            queue: _hot,
-            index: index,
-            selected: player.current?.key == song.key,
-            playing: player.playing && player.current?.key == song.key,
-            dense: true,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${index + 1}',
-                  style: TextStyle(fontSize: 11, color: context.neutral(0.25)),
-                ),
-                const SizedBox(width: 2),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.more_horiz_rounded,
-                    size: 19,
-                    color: context.neutral(0.4),
-                  ),
-                  onPressed: () => showSongActions(context, song),
-                ),
-              ],
-            ),
-          );
-        }),
+        ..._hotRows(context, player, desktop),
       ],
       if (_topLists.isNotEmpty) ...[
         SectionHeader(
@@ -279,27 +298,48 @@ class _HomePageState extends State<HomePage> {
           onAction: () => Navigator.of(context)
               .push(MaterialPageRoute(builder: (_) => const TopListsPage())),
         ),
-        SizedBox(
-          height: 84,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
+        if (desktop)
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: _topLists.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              final topList = _topLists[index];
-              return TopListCard(
-                topList: topList,
-                width: 208,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => TopListSongsPage(topList: topList),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final topList in _topLists)
+                  TopListCard(
+                    topList: topList,
+                    width: 224,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => TopListSongsPage(topList: topList),
+                      ),
+                    ),
                   ),
-                ),
-              );
-            },
+              ],
+            ),
+          )
+        else
+          SizedBox(
+            height: 84,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: _topLists.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final topList = _topLists[index];
+                return TopListCard(
+                  topList: topList,
+                  width: 208,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => TopListSongsPage(topList: topList),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
       ],
       if (local.isNotEmpty) ...[
         SectionHeader(
@@ -325,38 +365,98 @@ class _HomePageState extends State<HomePage> {
       const SizedBox(height: 30),
     ];
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        slivers: [
-          SliverToBoxAdapter(child: _hero(context, app)),
-          if (_loading)
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 420, child: LoadingList(count: 6)),
-            )
-          else if (_error != null)
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 320,
-                child: EmptyState(
-                  icon: Icons.wifi_off_rounded,
-                  title: '加载失败',
-                  subtitle: _error,
-                  action: FilledButton(
-                    onPressed: _load,
-                    child: const Text('重试'),
+    return ContentFrame(
+      maxWidth: kHomeMaxWidth,
+      child: RefreshIndicator(
+        onRefresh: _load,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          slivers: [
+            SliverToBoxAdapter(child: _hero(context, app)),
+            if (_loading)
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 420, child: LoadingList(count: 6)),
+              )
+            else if (_error != null)
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 320,
+                  child: EmptyState(
+                    icon: Icons.wifi_off_rounded,
+                    title: '加载失败',
+                    subtitle: _error,
+                    action: FilledButton(
+                      onPressed: _load,
+                      child: const Text('重试'),
+                    ),
                   ),
                 ),
-              ),
-            )
-          else
-            SliverList(delegate: SliverChildListDelegate(rows)),
-        ],
+              )
+            else
+              SliverList(delegate: SliverChildListDelegate(rows)),
+          ],
+        ),
       ),
     );
+  }
+
+  /// Hot songs use two columns on desktop so the row does not stretch across
+  /// the whole window with a mostly empty right side.
+  List<Widget> _hotRows(
+    BuildContext context,
+    PlayerController player,
+    bool desktop,
+  ) {
+    final hot = _hot.take(8).toList();
+    Widget tile(int index) {
+      final song = hot[index];
+      return SongTile(
+        song: song,
+        queue: _hot,
+        index: index,
+        selected: player.current?.key == song.key,
+        playing: player.playing && player.current?.key == song.key,
+        dense: true,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${index + 1}',
+              style: TextStyle(fontSize: 11, color: context.neutral(0.25)),
+            ),
+            const SizedBox(width: 2),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.more_horiz_rounded,
+                size: 19,
+                color: context.neutral(0.4),
+              ),
+              onPressed: () => showSongActions(context, song),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (!desktop) return [for (var i = 0; i < hot.length; i++) tile(i)];
+    return [
+      for (var i = 0; i < hot.length; i += 2)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              Expanded(child: tile(i)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: i + 1 < hot.length ? tile(i + 1) : const SizedBox(),
+              ),
+            ],
+          ),
+        ),
+    ];
   }
 
   Widget _hero(BuildContext context, AppState app) {
@@ -479,10 +579,14 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   const Spacer(),
-                  Semantics(
-                    button: true,
-                    label: '搜索歌曲、歌手、歌单或粘贴链接',
-                    child: Material(
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: Semantics(
+                        button: true,
+                        label: '搜索歌曲、歌手、歌单或粘贴链接',
+                        child: Material(
                       color: context.neutral(0.09),
                       borderRadius: BorderRadius.circular(16),
                       child: InkWell(
@@ -534,6 +638,8 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                     ),
+                  ),
+                  ),
                   ),
                   const SizedBox(height: 18),
                 ],

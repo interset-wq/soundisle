@@ -7,6 +7,7 @@ import '../../core/local_grouping.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../core/storage_bridge.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
@@ -40,6 +41,8 @@ class _LibraryPageState extends State<LibraryPage>
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final favoriteCount = app.favorites?.songs.length ?? 0;
+    final desktop =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
     return Scaffold(
       appBar: AppBar(
         title: const Text('音乐库', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -53,8 +56,9 @@ class _LibraryPageState extends State<LibraryPage>
         ],
         bottom: TabBar(
           controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
+          // Desktop tabs share the width instead of scrolling sideways.
+          isScrollable: !desktop,
+          tabAlignment: desktop ? TabAlignment.fill : TabAlignment.start,
           indicatorSize: TabBarIndicatorSize.label,
           dividerColor: Colors.transparent,
           labelColor: Theme.of(context).colorScheme.onSurface,
@@ -75,14 +79,17 @@ class _LibraryPageState extends State<LibraryPage>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _LocalTab(onOpenSearch: widget.onOpenSearch),
-          const _FavoritesTab(),
-          _CollectionsTab(onOpenSearch: widget.onOpenSearch),
-          const _DownloadsTab(),
-        ],
+      body: ContentFrame(
+        maxWidth: kHomeMaxWidth,
+        child: TabBarView(
+          controller: _tabController,
+          children: [
+            _LocalTab(onOpenSearch: widget.onOpenSearch),
+            const _FavoritesTab(),
+            _CollectionsTab(onOpenSearch: widget.onOpenSearch),
+            const _DownloadsTab(),
+          ],
+        ),
       ),
     );
   }
@@ -390,11 +397,11 @@ class _LocalTabState extends State<_LocalTab> {
   }
 
   Widget _modeChips() {
-    return SizedBox(
-      height: 42,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
         children: [
           _ModeChip(
             icon: Icons.list_rounded,
@@ -402,14 +409,12 @@ class _LocalTabState extends State<_LocalTab> {
             selected: _groupMode == LocalGroupMode.none,
             onTap: () => _setGroupMode(LocalGroupMode.none),
           ),
-          const SizedBox(width: 8),
           _ModeChip(
             icon: Icons.person_rounded,
             label: '歌手',
             selected: _groupMode == LocalGroupMode.artist,
             onTap: () => _setGroupMode(LocalGroupMode.artist),
           ),
-          const SizedBox(width: 8),
           _ModeChip(
             icon: Icons.album_rounded,
             label: '专辑',
@@ -422,11 +427,16 @@ class _LocalTabState extends State<_LocalTab> {
   }
 
   Widget _songList(List<Song> songs, PlayerController player) {
-    return ListView.builder(
+    return GridView.builder(
       physics: const AlwaysScrollableScrollPhysics(
         parent: BouncingScrollPhysics(),
       ),
       padding: const EdgeInsets.only(bottom: 130),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: songListColumns(context),
+        mainAxisExtent: kSongRowExtent,
+        crossAxisSpacing: 8,
+      ),
       itemCount: songs.length,
       itemBuilder: (context, index) => _songTile(
         song: songs[index],
@@ -1005,9 +1015,14 @@ class _FavoritesTab extends StatelessWidget {
                   title: '还没有喜欢的歌曲',
                   subtitle: '播放时点击心形按钮，喜欢的音乐会出现在这里',
                 )
-              : ListView.builder(
+              : GridView.builder(
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 130),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: songListColumns(context),
+                    mainAxisExtent: kSongRowExtent,
+                    crossAxisSpacing: 8,
+                  ),
                   itemCount: songs.length,
                   itemBuilder: (context, index) {
                     final song = songs[index];

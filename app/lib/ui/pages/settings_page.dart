@@ -9,6 +9,7 @@ import '../../core/backend.dart';
 import '../../core/models.dart';
 import '../../core/permissions.dart';
 import '../../core/update_checker.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/common.dart';
@@ -113,287 +114,290 @@ class _SettingsPageState extends State<SettingsPage> {
       appBar: AppBar(
         title: const Text('设置', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
-      body: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 140),
-        children: [
-          _sectionTitle('默认搜索源', '搜索时会同时查询勾选的平台'),
-          SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final source in app.sources.where((e) => e.search))
-                      FilterChip(
-                        label: Text(source.name),
-                        selected: app.defaultSources.contains(source.id),
-                        showCheckmark: false,
-                        labelStyle: TextStyle(
-                          fontSize: 12,
-                          fontWeight: app.defaultSources.contains(source.id) ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                        selectedColor: AppColors.accent.withValues(alpha: 0.24),
-                        backgroundColor: context.neutral(0.045),
-                        side: BorderSide.none,
-                        onSelected: (selected) async {
-                          final next = List<String>.from(app.defaultSources);
-                          if (selected) {
-                            if (!next.contains(source.id)) next.add(source.id);
-                          } else {
-                            if (next.length <= 1) {
-                              showAppSnack(context, '至少保留一个搜索源');
-                              return;
-                            }
-                            next.remove(source.id);
-                          }
-                          await app.setDefaultSources(next);
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: () {
-                        final all = app.sources.where((e) => e.search).map((e) => e.id).toList();
-                        app.setDefaultSources(all);
-                      },
-                      child: const Text('全选', style: TextStyle(fontSize: 11.5)),
-                    ),
-                    TextButton(
-                      onPressed: () => app.setDefaultSources(const ['netease', 'qq', 'kugou', 'kuwo', 'migu']),
-                      child: const Text('恢复默认', style: TextStyle(fontSize: 11.5)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          _sectionTitle('账号与登录', '扫码或填写 Cookie 后可播放会员歌曲、查看我的歌单'),
-          SectionCard(
-            padding: EdgeInsets.zero,
-            child: _loadingCookies
-                ? const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
-                : Column(
+      body: ContentFrame(
+        maxWidth: kSettingsMaxWidth,
+        child: ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 140),
+          children: [
+            _sectionTitle('默认搜索源', '搜索时会同时查询勾选的平台'),
+            SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      for (final source in app.sources)
-                        if (source.qrLogin || source.note.isNotEmpty || app.defaultSources.contains(source.id))
-                          _accountTile(context, app, source),
-                      if (app.sources.isEmpty)
-                        const ListTile(title: Text('暂无音乐源')),
+                      for (final source in app.sources.where((e) => e.search))
+                        FilterChip(
+                          label: Text(source.name),
+                          selected: app.defaultSources.contains(source.id),
+                          showCheckmark: false,
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: app.defaultSources.contains(source.id) ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                          selectedColor: AppColors.accent.withValues(alpha: 0.24),
+                          backgroundColor: context.neutral(0.045),
+                          side: BorderSide.none,
+                          onSelected: (selected) async {
+                            final next = List<String>.from(app.defaultSources);
+                            if (selected) {
+                              if (!next.contains(source.id)) next.add(source.id);
+                            } else {
+                              if (next.length <= 1) {
+                                showAppSnack(context, '至少保留一个搜索源');
+                                return;
+                              }
+                              next.remove(source.id);
+                            }
+                            await app.setDefaultSources(next);
+                          },
+                        ),
                     ],
                   ),
-          ),
-          _sectionTitle('下载', '修改下载目录与文件命名规则'),
-          SectionCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.folder_rounded),
-                  title: const Text('下载目录'),
-                  subtitle: Text(app.settings.downloadDir, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                  onTap: () async {
-                    final value = await _askText(context, '下载目录', app.settings.downloadDir);
-                    if (value == null || value.trim().isEmpty) return;
-                    await _updateSettings(app, downloadDir: value.trim());
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.drive_file_rename_outline_rounded),
-                  title: const Text('文件命名'),
-                  subtitle: Text(app.settings.filenameTemplate),
-                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                  onTap: () async {
-                    final value = await _askText(
-                      context,
-                      '文件命名模板',
-                      app.settings.filenameTemplate,
-                      hint: '例如 {artist} - {name}',
-                      description: '可用变量：{artist} 歌手、{name} 歌名、{album} 专辑、{source} 平台',
-                    );
-                    if (value == null || value.trim().isEmpty) return;
-                    await app.setFilenameTemplate(value.trim());
-                    if (context.mounted) showAppSnack(context, '已保存');
-                  },
-                ),
-              ],
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          final all = app.sources.where((e) => e.search).map((e) => e.id).toList();
+                          app.setDefaultSources(all);
+                        },
+                        child: const Text('全选', style: TextStyle(fontSize: 11.5)),
+                      ),
+                      TextButton(
+                        onPressed: () => app.setDefaultSources(const ['netease', 'qq', 'kugou', 'kuwo', 'migu']),
+                        child: const Text('恢复默认', style: TextStyle(fontSize: 11.5)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          _sectionTitle('外观', '选择跟随系统、浅色或深色界面'),
-          SectionCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<String>(
-                      expandedInsets: EdgeInsets.zero,
-                      segments: const [
-                        ButtonSegment(
-                          value: 'system',
-                          icon: Icon(Icons.brightness_auto_rounded, size: 16),
-                          label: Text('跟随系统'),
-                        ),
-                        ButtonSegment(
-                          value: 'light',
-                          icon: Icon(Icons.light_mode_rounded, size: 16),
-                          label: Text('浅色'),
-                        ),
-                        ButtonSegment(
-                          value: 'dark',
-                          icon: Icon(Icons.dark_mode_rounded, size: 16),
-                          label: Text('深色'),
-                        ),
-                      ],
-                      selected: {themeMode},
-                      showSelectedIcon: false,
-                      onSelectionChanged: (values) async {
-                        await app.setThemeMode(values.first);
-                        if (context.mounted) showAppSnack(context, '外观已更新');
-                      },
-                    ),
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.open_in_full_rounded),
-                  title: const Text('点歌后进入播放页'),
-                  subtitle: const Text('关闭后点歌只开始播放，停留当前列表'),
-                  trailing: Switch(
-                    value: app.tapSongOpensPlayer,
-                    onChanged: (value) => app.setTapSongOpensPlayer(value),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _sectionTitle('关于', null),
-          SectionCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const BrandMark(size: 26, radius: 8),
-                  title: const Text('声屿'),
-                  subtitle: Text(
-                    '版本 ${_appVersion.isEmpty ? '—' : _appVersion} · 核心 ${_coreVersion.isEmpty ? '—' : _coreVersion}',
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                  onTap: () => _showAboutSheet(context),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.system_update_alt_rounded),
-                  title: const Text('检查更新'),
-                  subtitle: Text(
-                    _checkingUpdate ? '正在从 GitHub 检查…' : '手动检查是否有新的正式版本',
-                  ),
-                  trailing: _checkingUpdate
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.chevron_right_rounded, size: 20),
-                  onTap: _checkingUpdate ? null : _checkForUpdate,
-                ),
-                if (_notificationStatus != null)
-                  ListTile(
-                    leading: Icon(
-                      _notificationStatus!.enabled
-                          ? Icons.notifications_active_rounded
-                          : Icons.notifications_off_rounded,
-                      color: _notificationColor(context),
-                    ),
-                    title: const Text('播放通知'),
-                    subtitle: Text(_notificationStatus!.label),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+            _sectionTitle('账号与登录', '扫码或填写 Cookie 后可播放会员歌曲、查看我的歌单'),
+            SectionCard(
+              padding: EdgeInsets.zero,
+              child: _loadingCookies
+                  ? const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
+                  : Column(
                       children: [
-                        IconButton(
-                          tooltip: '刷新通知状态',
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.refresh_rounded, size: 20),
-                          onPressed: _refreshNotificationStatus,
-                        ),
-                        const Icon(Icons.chevron_right_rounded, size: 20),
+                        for (final source in app.sources)
+                          if (source.qrLogin || source.note.isNotEmpty || app.defaultSources.contains(source.id))
+                            _accountTile(context, app, source),
+                        if (app.sources.isEmpty)
+                          const ListTile(title: Text('暂无音乐源')),
                       ],
                     ),
-                    onTap: AppPermissions.openChannelSettings,
-                  ),
-                if (_notificationStatus != null)
+            ),
+            _sectionTitle('下载', '修改下载目录与文件命名规则'),
+            SectionCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
                   ListTile(
-                    leading: const Icon(Icons.notification_add_rounded),
-                    title: const Text('发送测试通知'),
-                    subtitle: const Text('不播放音乐，只验证通知权限与渠道是否正常'),
-                    trailing: const Icon(Icons.send_rounded, size: 18),
-                    onTap: _sendTestNotification,
+                    leading: const Icon(Icons.folder_rounded),
+                    title: const Text('下载目录'),
+                    subtitle: Text(app.settings.downloadDir, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                    onTap: () async {
+                      final value = await _askText(context, '下载目录', app.settings.downloadDir);
+                      if (value == null || value.trim().isEmpty) return;
+                      await _updateSettings(app, downloadDir: value.trim());
+                    },
                   ),
-                ListTile(
-                  leading: const Icon(Icons.dns_rounded),
-                  title: const Text('本地音乐核心'),
-                  subtitle: Text(context.read<ApiClient>().baseUrl),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.storage_rounded),
-                  title: const Text('数据目录'),
-                  subtitle: Text(BackendService.instance.handle?.dataDir ?? '-'),
-                ),
-              ],
+                  ListTile(
+                    leading: const Icon(Icons.drive_file_rename_outline_rounded),
+                    title: const Text('文件命名'),
+                    subtitle: Text(app.settings.filenameTemplate),
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                    onTap: () async {
+                      final value = await _askText(
+                        context,
+                        '文件命名模板',
+                        app.settings.filenameTemplate,
+                        hint: '例如 {artist} - {name}',
+                        description: '可用变量：{artist} 歌手、{name} 歌名、{album} 专辑、{source} 平台',
+                      );
+                      if (value == null || value.trim().isEmpty) return;
+                      await app.setFilenameTemplate(value.trim());
+                      if (context.mounted) showAppSnack(context, '已保存');
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
-          _sectionTitle('开源与反馈', '声屿以 AGPL-3.0 开源，欢迎参与改进'),
-          _starCard(context),
-          const SizedBox(height: 10),
-          SectionCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.code_rounded),
-                  title: const Text('GitHub 仓库'),
-                  subtitle: const Text('interset-wq/soundisle'),
-                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                  onTap: () => _openUrl(_repoUrl),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.bug_report_outlined),
-                  title: const Text('问题反馈'),
-                  subtitle: const Text('报告 Bug、提出功能建议'),
-                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                  onTap: () => _openUrl(_issuesUrl),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.new_releases_outlined),
-                  title: const Text('版本发布'),
-                  subtitle: const Text('查看更新日志与历史版本'),
-                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                  onTap: () => _openUrl(_releasesUrl),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: const Text('开源许可'),
-                  subtitle: const Text('AGPL-3.0 · 查看许可证全文'),
-                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                  onTap: () => _openUrl(_licenseUrl),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.library_books_outlined),
-                  title: const Text('第三方许可'),
-                  subtitle: const Text('Flutter · just_audio · music-lib 等'),
-                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                  onTap: _showLicenses,
-                ),
-              ],
+            _sectionTitle('外观', '选择跟随系统、浅色或深色界面'),
+            SectionCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<String>(
+                        expandedInsets: EdgeInsets.zero,
+                        segments: const [
+                          ButtonSegment(
+                            value: 'system',
+                            icon: Icon(Icons.brightness_auto_rounded, size: 16),
+                            label: Text('跟随系统'),
+                          ),
+                          ButtonSegment(
+                            value: 'light',
+                            icon: Icon(Icons.light_mode_rounded, size: 16),
+                            label: Text('浅色'),
+                          ),
+                          ButtonSegment(
+                            value: 'dark',
+                            icon: Icon(Icons.dark_mode_rounded, size: 16),
+                            label: Text('深色'),
+                          ),
+                        ],
+                        selected: {themeMode},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (values) async {
+                          await app.setThemeMode(values.first);
+                          if (context.mounted) showAppSnack(context, '外观已更新');
+                        },
+                      ),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.open_in_full_rounded),
+                    title: const Text('点歌后进入播放页'),
+                    subtitle: const Text('关闭后点歌只开始播放，停留当前列表'),
+                    trailing: Switch(
+                      value: app.tapSongOpensPlayer,
+                      onChanged: (value) => app.setTapSongOpensPlayer(value),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            _sectionTitle('关于', null),
+            SectionCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const BrandMark(size: 26, radius: 8),
+                    title: const Text('声屿'),
+                    subtitle: Text(
+                      '版本 ${_appVersion.isEmpty ? '—' : _appVersion} · 核心 ${_coreVersion.isEmpty ? '—' : _coreVersion}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                    onTap: () => _showAboutSheet(context),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.system_update_alt_rounded),
+                    title: const Text('检查更新'),
+                    subtitle: Text(
+                      _checkingUpdate ? '正在从 GitHub 检查…' : '手动检查是否有新的正式版本',
+                    ),
+                    trailing: _checkingUpdate
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.chevron_right_rounded, size: 20),
+                    onTap: _checkingUpdate ? null : _checkForUpdate,
+                  ),
+                  if (_notificationStatus != null)
+                    ListTile(
+                      leading: Icon(
+                        _notificationStatus!.enabled
+                            ? Icons.notifications_active_rounded
+                            : Icons.notifications_off_rounded,
+                        color: _notificationColor(context),
+                      ),
+                      title: const Text('播放通知'),
+                      subtitle: Text(_notificationStatus!.label),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: '刷新通知状态',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.refresh_rounded, size: 20),
+                            onPressed: _refreshNotificationStatus,
+                          ),
+                          const Icon(Icons.chevron_right_rounded, size: 20),
+                        ],
+                      ),
+                      onTap: AppPermissions.openChannelSettings,
+                    ),
+                  if (_notificationStatus != null)
+                    ListTile(
+                      leading: const Icon(Icons.notification_add_rounded),
+                      title: const Text('发送测试通知'),
+                      subtitle: const Text('不播放音乐，只验证通知权限与渠道是否正常'),
+                      trailing: const Icon(Icons.send_rounded, size: 18),
+                      onTap: _sendTestNotification,
+                    ),
+                  ListTile(
+                    leading: const Icon(Icons.dns_rounded),
+                    title: const Text('本地音乐核心'),
+                    subtitle: Text(context.read<ApiClient>().baseUrl),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.storage_rounded),
+                    title: const Text('数据目录'),
+                    subtitle: Text(BackendService.instance.handle?.dataDir ?? '-'),
+                  ),
+                ],
+              ),
+            ),
+            _sectionTitle('开源与反馈', '声屿以 AGPL-3.0 开源，欢迎参与改进'),
+            _starCard(context),
+            const SizedBox(height: 10),
+            SectionCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.code_rounded),
+                    title: const Text('GitHub 仓库'),
+                    subtitle: const Text('interset-wq/soundisle'),
+                    trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                    onTap: () => _openUrl(_repoUrl),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.bug_report_outlined),
+                    title: const Text('问题反馈'),
+                    subtitle: const Text('报告 Bug、提出功能建议'),
+                    trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                    onTap: () => _openUrl(_issuesUrl),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.new_releases_outlined),
+                    title: const Text('版本发布'),
+                    subtitle: const Text('查看更新日志与历史版本'),
+                    trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                    onTap: () => _openUrl(_releasesUrl),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.description_outlined),
+                    title: const Text('开源许可'),
+                    subtitle: const Text('AGPL-3.0 · 查看许可证全文'),
+                    trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                    onTap: () => _openUrl(_licenseUrl),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.library_books_outlined),
+                    title: const Text('第三方许可'),
+                    subtitle: const Text('Flutter · just_audio · music-lib 等'),
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                    onTap: _showLicenses,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

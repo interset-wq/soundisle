@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../core/player_controller.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/download_tile.dart';
@@ -54,6 +55,35 @@ class _DownloadsPageState extends State<DownloadsPage> {
               (e.lyricPath.isEmpty || e.coverPath.isEmpty),
         )
         .length;
+    final filterChips = [
+      for (final filter in _DownloadFilter.values)
+        ChoiceChip(
+          label: Text(
+            '${switch (filter) {
+              _DownloadFilter.all => '全部',
+              _DownloadFilter.active => '进行中',
+              _DownloadFilter.done => '已完成',
+              _DownloadFilter.failed => '失败',
+            }} ${switch (filter) {
+              _DownloadFilter.all => tasks.length,
+              _DownloadFilter.active => active.length,
+              _DownloadFilter.done => done.length,
+              _DownloadFilter.failed => failed.length,
+            }}',
+          ),
+          selected: filter == _filter,
+          showCheckmark: false,
+          labelStyle: TextStyle(
+            fontSize: 12,
+            fontWeight: filter == _filter ? FontWeight.w700 : FontWeight.w500,
+            color: filter == _filter ? context.invertedFill : context.neutral(0.55),
+          ),
+          selectedColor: AppColors.accent.withValues(alpha: 0.25),
+          backgroundColor: context.neutral(0.05),
+          side: BorderSide.none,
+          onSelected: (_) => setState(() => _filter = filter),
+        ),
+    ];
     return Scaffold(
       bottomNavigationBar: player.hasSong
           ? const SafeArea(top: false, child: MiniPlayer())
@@ -83,85 +113,68 @@ class _DownloadsPageState extends State<DownloadsPage> {
             ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: app.refreshDownloads,
-        child: Column(
-          children: [
-            _SummaryCard(
-              activeCount: active.length,
-              doneCount: done.length,
-              failedCount: failed.length,
-              doneBytes: doneBytes,
-              onClearFinished: () async {
-                final removed = await app.clearFinishedDownloads();
-                if (context.mounted && removed > 0) {
-                  showAppSnack(context, '已清除 $removed 条下载记录');
-                }
-              },
-            ),
-            SizedBox(
-              height: 44,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: _DownloadFilter.values.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final filter = _DownloadFilter.values[index];
-                  final count = switch (filter) {
-                    _DownloadFilter.all => tasks.length,
-                    _DownloadFilter.active => active.length,
-                    _DownloadFilter.done => done.length,
-                    _DownloadFilter.failed => failed.length,
-                  };
-                  final selected = filter == _filter;
-                  return ChoiceChip(
-                    label: Text(
-                      '${switch (filter) {
-                        _DownloadFilter.all => '全部',
-                        _DownloadFilter.active => '进行中',
-                        _DownloadFilter.done => '已完成',
-                        _DownloadFilter.failed => '失败',
-                      }} $count',
-                    ),
-                    selected: selected,
-                    showCheckmark: false,
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? context.invertedFill : context.neutral(0.55),
-                    ),
-                    selectedColor: AppColors.accent.withValues(alpha: 0.25),
-                    backgroundColor: context.neutral(0.05),
-                    side: BorderSide.none,
-                    onSelected: (_) => setState(() => _filter = filter),
-                  );
+      body: ContentFrame(
+        maxWidth: kListMaxWidth,
+        child: RefreshIndicator(
+          onRefresh: app.refreshDownloads,
+          child: Column(
+            children: [
+              _SummaryCard(
+                activeCount: active.length,
+                doneCount: done.length,
+                failedCount: failed.length,
+                doneBytes: doneBytes,
+                onClearFinished: () async {
+                  final removed = await app.clearFinishedDownloads();
+                  if (context.mounted && removed > 0) {
+                    showAppSnack(context, '已清除 $removed 条下载记录');
+                  }
                 },
               ),
-            ),
-            const SizedBox(height: 6),
-            Expanded(
-              child: visible.isEmpty
-                  ? EmptyState(
-                      icon: Icons.download_for_offline_outlined,
-                      title: tasks.isEmpty ? '暂无下载任务' : '该状态暂无任务',
-                      subtitle: tasks.isEmpty
-                          ? '歌曲、专辑和歌单都可以一键下载到本地'
-                          : null,
-                    )
-                  : ListView.separated(
-                      physics: const AlwaysScrollableScrollPhysics(
-                        parent: BouncingScrollPhysics(),
+              if (MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: filterChips,
+                  ),
+                )
+              else
+                SizedBox(
+                  height: 44,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: filterChips.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (_, index) => filterChips[index],
+                  ),
+                ),
+              const SizedBox(height: 6),
+              Expanded(
+                child: visible.isEmpty
+                    ? EmptyState(
+                        icon: Icons.download_for_offline_outlined,
+                        title: tasks.isEmpty ? '暂无下载任务' : '该状态暂无任务',
+                        subtitle: tasks.isEmpty
+                            ? '歌曲、专辑和歌单都可以一键下载到本地'
+                            : null,
+                      )
+                    : ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                        itemCount: visible.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 2),
+                        itemBuilder: (context, index) =>
+                            DownloadTile(task: visible[index]),
                       ),
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                      itemCount: visible.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 2),
-                      itemBuilder: (context, index) =>
-                          DownloadTile(task: visible[index]),
-                    ),
-            ),
+              ),
           ],
         ),
+      ),
       ),
     );
   }

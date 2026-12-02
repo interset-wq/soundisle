@@ -16,7 +16,9 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
-  gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+  GtkWidget* window = gtk_widget_get_toplevel(GTK_WIDGET(view));
+  gtk_widget_show(window);
+  gtk_window_present(GTK_WINDOW(window));
 }
 
 // Implements GApplication::activate.
@@ -52,7 +54,14 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "声屿");
   }
 
-  gtk_window_set_default_size(window, 1280, 720);
+  gtk_window_set_default_size(window, 1280, 800);
+
+  // Keep the window above the desktop breakpoint so the phone layout and its
+  // horizontal carousels never appear in a resized desktop window.
+  GdkGeometry geometry;
+  geometry.min_width = 960;
+  geometry.min_height = 600;
+  gtk_window_set_geometry_hints(window, nullptr, &geometry, GDK_HINT_MIN_SIZE);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

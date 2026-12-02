@@ -17,14 +17,32 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final GlobalKey<SearchPageState> _searchKey = GlobalKey<SearchPageState>();
-  int _index = 0;
+  final GlobalKey<NavigatorState> _contentNavigatorKey =
+      GlobalKey<NavigatorState>();
+  final ValueNotifier<int> _index = ValueNotifier<int>(0);
 
+  late final List<Widget> _pages = <Widget>[
+    HomePage(onOpenSearch: _openSearch, onOpenLibrary: () => _select(2)),
+    SearchPage(key: _searchKey, showBack: false),
+    LibraryPage(onOpenSearch: _openSearch),
+    const SettingsPage(),
+  ];
+
+  @override
+  void dispose() {
+    _index.dispose();
+    super.dispose();
+  }
+
+  /// Detail pages live in the content navigator on desktop, so the rail stays
+  /// visible. Selecting a destination closes any detail page first.
   void _select(int index) {
-    setState(() => _index = index);
+    _contentNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+    _index.value = index;
   }
 
   void _openSearch() {
-    setState(() => _index = 1);
+    _select(1);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _searchKey.currentState?.focusSearch(),
     );
@@ -34,87 +52,18 @@ class _AppShellState extends State<AppShell> {
   /// stock music app. On the home tab the system handles the exit normally.
   void _handleBack(bool didPop, Object? result) {
     if (didPop) return;
-    if (_index != 0) _select(0);
+    if (_index.value != 0) _select(0);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 920;
-
-    final pages = <Widget>[
-      HomePage(onOpenSearch: _openSearch, onOpenLibrary: () => _select(2)),
-      SearchPage(key: _searchKey, showBack: false),
-      LibraryPage(onOpenSearch: _openSearch),
-      const SettingsPage(),
-    ];
-
-    final Widget shell;
-    if (wide) {
-      shell = Scaffold(
-        body: Row(
+  /// Tab content plus the mini player, shared by the phone shell and the
+  /// desktop content navigator.
+  Widget _content() {
+    return ValueListenableBuilder<int>(
+      valueListenable: _index,
+      builder: (context, index, _) {
+        return Column(
           children: [
-            SafeArea(
-              right: false,
-              child: NavigationRail(
-                selectedIndex: _index,
-                onDestinationSelected: _select,
-                labelType: NavigationRailLabelType.all,
-                minWidth: 78,
-                groupAlignment: -0.9,
-                leading: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 14),
-                  child: BrandMark(size: 38, radius: 12),
-                ),
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.home_rounded),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: Text('首页'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.search_rounded),
-                    selectedIcon: Icon(Icons.search_rounded),
-                    label: Text('搜索'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.library_music_rounded),
-                    selectedIcon: Icon(Icons.library_music_rounded),
-                    label: Text('音乐库'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.settings_rounded),
-                    selectedIcon: Icon(Icons.settings_rounded),
-                    label: Text('设置'),
-                  ),
-                ],
-              ),
-            ),
-            const VerticalDivider(width: 1),
-            Expanded(
-              child: Column(
-                children: [
-                  Expanded(
-                    child: IndexedStack(index: _index, children: pages),
-                  ),
-                  const AnimatedSize(
-                    duration: Duration(milliseconds: 240),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
-                    child: MiniPlayer(),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      shell = Scaffold(
-        body: Column(
-          children: [
-            Expanded(
-              child: IndexedStack(index: _index, children: pages),
-            ),
+            Expanded(child: IndexedStack(index: index, children: _pages)),
             const AnimatedSize(
               duration: Duration(milliseconds: 240),
               curve: Curves.easeOutCubic,
@@ -122,46 +71,115 @@ class _AppShellState extends State<AppShell> {
               child: MiniPlayer(),
             ),
           ],
-        ),
-        bottomNavigationBar: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Divider(height: 1, thickness: 1, color: context.subtleBorder),
-            NavigationBar(
-              selectedIndex: _index,
-              onDestinationSelected: _select,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: '首页',
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: _index,
+      builder: (context, index, _) {
+        final wide = MediaQuery.sizeOf(context).width >= 920;
+
+        final Widget shell;
+        if (wide) {
+          shell = Scaffold(
+            body: Row(
+              children: [
+                SafeArea(
+                  right: false,
+                  child: NavigationRail(
+                    selectedIndex: index,
+                    onDestinationSelected: _select,
+                    labelType: NavigationRailLabelType.all,
+                    minWidth: 78,
+                    groupAlignment: -0.9,
+                    leading: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: BrandMark(size: 38, radius: 12),
+                    ),
+                    destinations: const [
+                      NavigationRailDestination(
+                        icon: Icon(Icons.home_rounded),
+                        selectedIcon: Icon(Icons.home_rounded),
+                        label: Text('首页'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.search_rounded),
+                        selectedIcon: Icon(Icons.search_rounded),
+                        label: Text('搜索'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.library_music_rounded),
+                        selectedIcon: Icon(Icons.library_music_rounded),
+                        label: Text('音乐库'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.settings_rounded),
+                        selectedIcon: Icon(Icons.settings_rounded),
+                        label: Text('设置'),
+                      ),
+                    ],
+                  ),
                 ),
-                NavigationDestination(
-                  icon: Icon(Icons.search_rounded),
-                  selectedIcon: Icon(Icons.search_rounded),
-                  label: '搜索',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.library_music_outlined),
-                  selectedIcon: Icon(Icons.library_music_rounded),
-                  label: '音乐库',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings_rounded),
-                  label: '设置',
+                const VerticalDivider(width: 1),
+                Expanded(
+                  child: Navigator(
+                    key: _contentNavigatorKey,
+                    onGenerateRoute: (_) => MaterialPageRoute(
+                      builder: (_) => _content(),
+                    ),
+                  ),
                 ),
               ],
             ),
-          ],
-        ),
-      );
-    }
+          );
+        } else {
+          shell = Scaffold(
+            body: _content(),
+            bottomNavigationBar: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Divider(height: 1, thickness: 1, color: context.subtleBorder),
+                NavigationBar(
+                  selectedIndex: index,
+                  onDestinationSelected: _select,
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home_rounded),
+                      label: '首页',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.search_rounded),
+                      selectedIcon: Icon(Icons.search_rounded),
+                      label: '搜索',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.library_music_outlined),
+                      selectedIcon: Icon(Icons.library_music_rounded),
+                      label: '音乐库',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.settings_outlined),
+                      selectedIcon: Icon(Icons.settings_rounded),
+                      label: '设置',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
 
-    return PopScope(
-      canPop: _index == 0,
-      onPopInvokedWithResult: _handleBack,
-      child: shell,
+        return PopScope(
+          canPop: index == 0,
+          onPopInvokedWithResult: _handleBack,
+          child: shell,
+        );
+      },
     );
   }
 }

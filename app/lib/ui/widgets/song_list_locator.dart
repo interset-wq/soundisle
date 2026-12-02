@@ -61,7 +61,7 @@ mixin SongListLocator<T extends StatefulWidget> on State<T> {
     if (!mounted) return;
 
     final rowContext = _currentRowKey.currentContext;
-    if (rowContext == null) return;
+    if (rowContext == null || !rowContext.mounted) return;
     await Scrollable.ensureVisible(
       rowContext,
       alignment: 0.32,

@@ -57,6 +57,8 @@ class BackendService {
       '--data-dir',
       dataDir,
       '--json',
+      '--managed-by',
+      'app',
     ]);
     _process = process;
     process.stderr.transform(utf8.decoder).listen((line) {

@@ -10,10 +10,10 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 
 	"github.com/interset/music-app/backend/internal/api"
+	"github.com/interset/music-app/backend/internal/corepath"
 )
 
 func main() {
@@ -23,12 +23,13 @@ func main() {
 		dataDir = flag.String("data-dir", "", "application data directory")
 		token   = flag.String("token", "", "API token (generated when empty)")
 		asJSON  = flag.Bool("json", true, "print a single JSON line with the listening port")
+		managed = flag.String("managed-by", "core", "who started this process (app, cli, core)")
 	)
 	flag.Parse()
 
 	dir := *dataDir
 	if dir == "" {
-		dir = defaultDataDir()
+		dir = corepath.DataDir()
 	}
 	if *token == "" {
 		*token = os.Getenv("SOUNDISLE_TOKEN")
@@ -47,6 +48,21 @@ func main() {
 	port := service.Port(listener)
 	baseURL := "http://" + hostForURL(listener.Addr()) + fmt.Sprintf(":%d", port)
 
+	_, discoveryErr := corepath.WriteDiscovery(corepath.Discovery{
+		Port:      port,
+		Token:     *token,
+		PID:       os.Getpid(),
+		BaseURL:   baseURL,
+		DataDir:   dir,
+		Version:   api.Version,
+		ManagedBy: *managed,
+	})
+	if discoveryErr != nil {
+		log.Printf("write discovery file: %v", discoveryErr)
+	} else {
+		defer corepath.RemoveDiscovery(os.Getpid())
+	}
+
 	if *asJSON {
 		payload, _ := json.Marshal(map[string]any{
 			"port": port, "token": *token, "baseUrl": baseURL, "dataDir": dir,
@@ -60,13 +76,6 @@ func main() {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	<-sig
 	_ = listener.Close()
-}
-
-func defaultDataDir() string {
-	if dir, err := os.UserConfigDir(); err == nil && dir != "" {
-		return filepath.Join(dir, "Soundisle")
-	}
-	return filepath.Join(".", "data")
 }
 
 func hostForURL(addr net.Addr) string {

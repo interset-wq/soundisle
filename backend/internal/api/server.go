@@ -196,7 +196,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		sources = q["source"]
 	}
 	limit, _ := strconv.Atoi(q.Get("limit"))
-	resp := s.Search(r.Context(), q.Get("q"), q.Get("type"), sources, limit)
+	resp := s.Search(r.Context(), q.Get("q"), q.Get("type"), sources, limit, q.Get("quality"))
 	writeJSON(w, http.StatusOK, resp)
 }
 

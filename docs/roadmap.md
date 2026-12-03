@@ -11,7 +11,8 @@ Android 是当前唯一验收平台。通知、下载、媒体库、后台播放
 Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar、media_kit 与基础播放正常；
 桌面端使用常驻 `NavigationRail`、内容区嵌套路由、居中限宽与两列列表，首页横滑卡片在大屏
 改为换行网格，播放页为双栏布局。键盘快捷键、悬停态、右键歌曲菜单、本地目录打开以及
-公共 `Music` 目录自动扫描也已完成。**暂不把 Linux 包作为 Release 资产发布**，等整体验收与
+公共 `Music` 目录自动扫描也已完成。新增 `soundisle-cli`、MCP server 与 core 发现文件，
+桌面包内同时分发 core 与 CLI。**暂不把 Linux 包作为 Release 资产发布**，等整体验收与
 发布准备完成后再单独发桌面版本。
 
 ## 1. 版本目标
@@ -67,6 +68,8 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-04 | 桌面公共音乐目录：新下载默认 `~/Music/声屿`，自动扫描 `~/Music`，旧私有下载目录继续可读可播 | `local_roots.go`、`state.go`、`library.go`、`stream.go` |
 | 桌面-05 | 设置页用系统文件夹选择器修改下载目录，选中目录同时作为扫描根；拒绝磁盘根目录与用户主目录 | `settings_page.dart`、`local_roots.go`、`state.go` |
 | 桌面-06 | 窗口重新获得焦点时自动刷新本地库，30 秒节流避免频繁全量扫描 | `app_shell.dart`、`app_state.dart` |
+| 桌面-07 | core 启动写发现文件 `~/.local/state/soundisle/core.json`，退出自动删除；新增 `soundisle-cli`（search/download/downloads/status/library/sources/resolve/stop）与 `soundisle mcp` | `main.go`、`internal/corepath`、`cmd/soundisle-cli` |
+| 桌面-08 | 搜索按歌手/版本/时长/码率稳定排序，新增 `quality=studio`；下载跨音源回退改为严格校验，拒绝 Live/Remix/翻唱/铃声/错误时长，并记录实际来源 | `ranking.go`、`service.go`、`stream.go`、`downloads.go` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

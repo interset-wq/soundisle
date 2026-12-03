@@ -22,11 +22,16 @@ type SearchGroup struct {
 }
 
 type SearchResponse struct {
-	Query  string        `json:"query"`
-	Type   string        `json:"type"`
-	Groups []SearchGroup `json:"groups"`
-	Total  int           `json:"total"`
-	TookMs int64         `json:"tookMs"`
+	Query   string        `json:"query"`
+	Type    string        `json:"type"`
+	Quality string        `json:"quality,omitempty"`
+	Groups  []SearchGroup `json:"groups"`
+	// Results is the cross-source ranking used by the CLI and agents. It is
+	// also handy for the UI when it wants "best match" rather than per-source
+	// groups. Groups keep their source layout for backwards compatibility.
+	Results []model.Song `json:"results,omitempty"`
+	Total   int          `json:"total"`
+	TookMs  int64        `json:"tookMs"`
 }
 
 type DetailResponse struct {
@@ -76,10 +81,11 @@ func normalizeSources(requested []string) []string {
 	return out
 }
 
-func (s *Service) Search(ctx context.Context, query, searchType string, sources []string, limit int) SearchResponse {
+func (s *Service) Search(ctx context.Context, query, searchType string, sources []string, limit int, quality string) SearchResponse {
 	started := time.Now()
 	query = strings.TrimSpace(query)
 	searchType = strings.TrimSpace(searchType)
+	quality = strings.TrimSpace(quality)
 	if searchType == "" {
 		searchType = "song"
 	}
@@ -90,7 +96,7 @@ func (s *Service) Search(ctx context.Context, query, searchType string, sources 
 	if len(sources) == 0 {
 		sources = s.Store.Settings().DefaultSearch
 	}
-	resp := SearchResponse{Query: query, Type: searchType, Groups: make([]SearchGroup, len(sources))}
+	resp := SearchResponse{Query: query, Type: searchType, Quality: quality, Groups: make([]SearchGroup, len(sources))}
 	if query == "" {
 		resp.TookMs = time.Since(started).Milliseconds()
 		return resp
@@ -169,6 +175,18 @@ func (s *Service) Search(ctx context.Context, query, searchType string, sources 
 		}(i, source)
 	}
 	wg.Wait()
+	if searchType == "" || searchType == "song" {
+		flat := make([]model.Song, 0, limit*len(resp.Groups))
+		for i := range resp.Groups {
+			resp.Groups[i].Songs = rankSongs(query, resp.Groups[i].Songs, quality)
+			flat = append(flat, resp.Groups[i].Songs...)
+		}
+		flat = rankSongs(query, flat, quality)
+		if len(flat) > limit {
+			flat = flat[:limit]
+		}
+		resp.Results = flat
+	}
 	total := 0
 	for _, g := range resp.Groups {
 		total += len(g.Songs) + len(g.Playlists)

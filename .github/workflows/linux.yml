@@ -69,6 +69,7 @@ jobs:
           BUNDLE="app/build/linux/x64/release/bundle"
           test -x "$BUNDLE/soundisle"
           test -x "$BUNDLE/soundisle-core"
+          test -x "$BUNDLE/soundisle-cli"
           test -x "$BUNDLE/lib/libfile_selector_linux_plugin.so"
           if ldd "$BUNDLE/soundisle" | grep -q "not found"; then
             echo "::error::Release binary has unresolved shared libraries"

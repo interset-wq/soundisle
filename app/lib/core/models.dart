@@ -444,6 +444,10 @@ class DownloadTask {
     this.received = 0,
     this.repairing = false,
     this.songKey = '',
+    this.fallback = false,
+    this.actualSource = '',
+    this.actualName = '',
+    this.actualArtist = '',
   });
 
   final String id;
@@ -467,6 +471,13 @@ class DownloadTask {
   /// True while the backend is fetching missing lyrics/cover for this task.
   final bool repairing;
 
+  /// Set when the requested source could not provide audio and the core used
+  /// a strictly matched track from another source instead.
+  final bool fallback;
+  final String actualSource;
+  final String actualName;
+  final String actualArtist;
+
   double get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : 0;
 
   factory DownloadTask.fromJson(Map<String, dynamic> json) => DownloadTask(
@@ -484,6 +495,10 @@ class DownloadTask {
         total: (json['total'] as num?)?.toInt() ?? 0,
         received: (json['received'] as num?)?.toInt() ?? 0,
         repairing: json['repairing'] == true,
+        fallback: json['fallback'] == true,
+        actualSource: '${json['actualSource'] ?? ''}',
+        actualName: '${json['actualName'] ?? ''}',
+        actualArtist: '${json['actualArtist'] ?? ''}',
         songKey: () {
           final song = json['song'];
           if (song is! Map) return '';

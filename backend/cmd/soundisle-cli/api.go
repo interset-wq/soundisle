@@ -1,0 +1,200 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/guohuiyuan/music-lib/model"
+	coreapi "github.com/interset/music-app/backend/internal/api"
+)
+
+var errTimeout = errors.New("timed out waiting for downloads")
+
+// API wraps the core HTTP endpoints with typed helpers shared by the CLI and
+// the MCP server.
+type API struct {
+	client *Client
+}
+
+func newAPI(client *Client) *API { return &API{client: client} }
+
+type SearchGroup struct {
+	Source    string           `json:"source"`
+	Name      string           `json:"name"`
+	Songs     []model.Song     `json:"songs,omitempty"`
+	Playlists []model.Playlist `json:"playlists,omitempty"`
+	Error     string           `json:"error,omitempty"`
+}
+
+type SearchResponse struct {
+	Query   string        `json:"query"`
+	Type    string        `json:"type"`
+	Quality string        `json:"quality,omitempty"`
+	Groups  []SearchGroup `json:"groups"`
+	Results []model.Song  `json:"results,omitempty"`
+	Total   int           `json:"total"`
+	TookMs  int64         `json:"tookMs"`
+}
+
+type DownloadResponse struct {
+	Tasks   []coreapi.DownloadTask `json:"tasks"`
+	Total   int                    `json:"total"`
+	Skipped int                    `json:"skipped"`
+}
+
+type DownloadsResponse struct {
+	Tasks      []coreapi.DownloadTask `json:"tasks"`
+	Downloaded []string               `json:"downloaded"`
+}
+
+type LibraryResponse struct {
+	Songs []model.Song `json:"songs"`
+	Total int          `json:"total"`
+}
+
+type SourcesResponse struct {
+	Sources  []coreapi.SourceInfo `json:"sources"`
+	Defaults []string             `json:"defaults"`
+}
+
+type HealthResponse struct {
+	OK      bool    `json:"ok"`
+	Version string  `json:"version"`
+	Uptime  float64 `json:"uptime"`
+}
+
+type ResolveResponse struct {
+	URL            string `json:"url"`
+	Ext            string `json:"ext"`
+	Preview        bool   `json:"preview"`
+	ExpiresIn      int    `json:"expiresIn"`
+	Source         string `json:"source"`
+	Fallback       bool   `json:"fallback"`
+	ResolvedSource string `json:"resolvedSource"`
+	ResolvedName   string `json:"resolvedName"`
+	ResolvedArtist string `json:"resolvedArtist"`
+}
+
+func (a *API) Search(ctx context.Context, query string, sources []string, typ string, limit int, quality string) (SearchResponse, error) {
+	values := url.Values{}
+	values.Set("q", query)
+	if typ != "" {
+		values.Set("type", typ)
+	}
+	if limit > 0 {
+		values.Set("limit", strconv.Itoa(limit))
+	}
+	if quality != "" {
+		values.Set("quality", quality)
+	}
+	for _, source := range sources {
+		for _, part := range strings.Split(source, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				values.Add("sources", part)
+			}
+		}
+	}
+	var out SearchResponse
+	err := a.client.getJSON(ctx, "/api/search", values, &out)
+	return out, err
+}
+
+func (a *API) Download(ctx context.Context, songs []model.Song) (DownloadResponse, error) {
+	var out DownloadResponse
+	err := a.client.postJSON(ctx, "/api/download", map[string]any{"songs": songs}, &out)
+	return out, err
+}
+
+func (a *API) Downloads(ctx context.Context) (DownloadsResponse, error) {
+	var out DownloadsResponse
+	err := a.client.getJSON(ctx, "/api/downloads", nil, &out)
+	return out, err
+}
+
+func (a *API) Library(ctx context.Context, query string, offset, limit int) (LibraryResponse, error) {
+	values := url.Values{}
+	if query != "" {
+		values.Set("q", query)
+	}
+	if offset > 0 {
+		values.Set("offset", strconv.Itoa(offset))
+	}
+	if limit > 0 {
+		values.Set("limit", strconv.Itoa(limit))
+	}
+	var out LibraryResponse
+	err := a.client.getJSON(ctx, "/api/library", values, &out)
+	return out, err
+}
+
+func (a *API) ScanLibrary(ctx context.Context) (LibraryResponse, error) {
+	var out LibraryResponse
+	err := a.client.postJSON(ctx, "/api/library/scan", nil, &out)
+	return out, err
+}
+
+func (a *API) Sources(ctx context.Context) (SourcesResponse, error) {
+	var out SourcesResponse
+	err := a.client.getJSON(ctx, "/api/sources", nil, &out)
+	return out, err
+}
+
+func (a *API) Health(ctx context.Context) (HealthResponse, error) {
+	var out HealthResponse
+	err := a.client.getJSON(ctx, "/api/health", nil, &out)
+	return out, err
+}
+
+func (a *API) Resolve(ctx context.Context, song model.Song) (ResolveResponse, error) {
+	var out ResolveResponse
+	err := a.client.postJSON(ctx, "/api/play", map[string]any{"song": song}, &out)
+	return out, err
+}
+
+// Wait blocks until every task id reaches a terminal state or the timeout
+// expires. progress, when non-nil, is called after each poll.
+func (a *API) Wait(ctx context.Context, ids []string, timeout int, progress func(DownloadsResponse)) (DownloadsResponse, error) {
+	if timeout <= 0 {
+		timeout = 600
+	}
+	deadline := time.Now().Add(time.Duration(timeout) * time.Second)
+	wanted := map[string]bool{}
+	for _, id := range ids {
+		wanted[id] = true
+	}
+	for {
+		out, err := a.Downloads(ctx)
+		if err != nil {
+			return out, err
+		}
+		if progress != nil {
+			progress(out)
+		}
+		pending := false
+		for _, task := range out.Tasks {
+			if !wanted[task.ID] {
+				continue
+			}
+			switch task.Status {
+			case "done", "failed", "canceled":
+			default:
+				pending = true
+			}
+		}
+		if !pending {
+			return out, nil
+		}
+		if time.Now().After(deadline) {
+			return out, errTimeout
+		}
+		select {
+		case <-ctx.Done():
+			return out, ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+}

@@ -114,6 +114,29 @@ cd app && flutter run -d linux    # 或 windows / macos
 「重新扫描」即可，右键本地歌曲也能直接定位文件。从文件管理器切回窗口时也会自动刷新
 本地库（30 秒节流），新放进目录的歌不用手动扫描。
 
+### 命令行与 agent 接入
+
+Linux 桌面包同时附带 `soundisle-cli`。它会自动发现正在运行的 core；
+没有时用 `soundisle-core` 启动一个，并复用 `~/.local/state/soundisle/core.json`
+里的端口与 token，不需要 `ps` / `ss` 反查。
+
+```bash
+soundisle search "周杰伦 七里香" --source qq,kugou --limit 5
+soundisle download "周杰伦 七里香" --wait
+soundisle downloads --status done --json
+soundisle library --scan
+soundisle status
+```
+
+`download` 默认使用 `--quality studio`，并在跨音源回退时严格校验歌手、版本与时长；
+找不到可信版本会失败，而不是把 Live/翻唱/铃声写进曲库。回退成功时任务会带上
+`fallback`、`actualSource`、`actualName` 字段。
+
+`soundisle mcp` 在 stdin/stdout 上启动 MCP server，暴露 `search`、`download`、
+`downloads`、`library`、`status`、`sources`、`resolve` 等 tool，可直接接入
+Claude Desktop、Codex 或其他 MCP 客户端。完整说明见
+[`docs/agent-cli.md`](docs/agent-cli.md)。
+
 ## iOS
 
 ```bash
@@ -130,6 +153,13 @@ cd app && flutter build ios
 
 - 白名单：`/api/health`、`/api/stream/*`、`/api/library/stream`
 - 其余接口：`X-Music-Token` 请求头或 `?token=` 参数
+
+core 启动后会写入 `~/.local/state/soundisle/core.json`（遵循 `XDG_STATE_HOME`），
+包含 `baseUrl`、`token`、`pid`、`dataDir`、`version` 与 `managedBy`，退出时自动删除。
+这是 CLI、MCP 和外部 agent 的官方发现入口。
+
+搜索接口 `GET /api/search` 额外支持 `quality=studio`，并返回跨音源排序后的
+`results` 数组；`groups` 仍按音源分组以兼容旧客户端。
 
 数据（设置、收藏、歌单、Cookie、下载）以 JSON 文件保存在应用数据目录，不使用 SQLite。
 

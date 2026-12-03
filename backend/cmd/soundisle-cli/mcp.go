@@ -1,0 +1,479 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/guohuiyuan/music-lib/model"
+	"github.com/interset/music-app/backend/internal/corepath"
+)
+
+// mcpServer implements the Model Context Protocol over stdio. Each JSON-RPC
+// message is one line, which is the transport used by MCP clients such as
+// Claude Desktop, Codex and editor integrations.
+type mcpServer struct {
+	api    *API
+	client *Client
+}
+
+type rpcRequest struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+type rpcResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Result  any             `json:"result,omitempty"`
+	Error   *rpcError       `json:"error,omitempty"`
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+type mcpTool struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+}
+
+func cmdMCP(ctx context.Context, opts globalOptions) int {
+	client, err := opts.connect()
+	if err != nil {
+		return fail(err)
+	}
+	defer client.Close(true)
+	server := &mcpServer{api: newAPI(client), client: client}
+	if err := server.serve(ctx, os.Stdin, os.Stdout); err != nil {
+		return fail(err)
+	}
+	return 0
+}
+
+func (s *mcpServer) serve(ctx context.Context, in io.Reader, out io.Writer) error {
+	scanner := bufio.NewScanner(in)
+	scanner.Buffer(make([]byte, 0, 64*1024), 8<<20)
+	encoder := json.NewEncoder(out)
+	for scanner.Scan() {
+		line := bytes.TrimSpace(scanner.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		var req rpcRequest
+		if err := json.Unmarshal(line, &req); err != nil {
+			_ = encoder.Encode(rpcResponse{
+				JSONRPC: "2.0",
+				ID:      json.RawMessage("null"),
+				Error:   &rpcError{Code: -32700, Message: "parse error: " + err.Error()},
+			})
+			continue
+		}
+		// Notifications (no id) never get a response.
+		if len(req.ID) == 0 || string(req.ID) == "null" {
+			continue
+		}
+		result, rpcErr := s.handle(ctx, req)
+		resp := rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: result, Error: rpcErr}
+		if rpcErr != nil {
+			resp.Result = nil
+		}
+		if err := encoder.Encode(resp); err != nil {
+			return err
+		}
+	}
+	return scanner.Err()
+}
+
+func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError) {
+	switch req.Method {
+	case "initialize":
+		version := "2024-11-05"
+		var params struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		if json.Unmarshal(req.Params, &params) == nil && params.ProtocolVersion != "" {
+			version = params.ProtocolVersion
+		}
+		return map[string]any{
+			"protocolVersion": version,
+			"capabilities": map[string]any{
+				"tools": map[string]any{},
+			},
+			"serverInfo": map[string]any{
+				"name":    "soundisle",
+				"version": cliVersion,
+			},
+			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or library to verify the result.",
+		}, nil
+	case "ping":
+		return map[string]any{}, nil
+	case "tools/list":
+		return map[string]any{"tools": mcpTools()}, nil
+	case "tools/call":
+		var params struct {
+			Name      string         `json:"name"`
+			Arguments map[string]any `json:"arguments"`
+		}
+		if err := json.Unmarshal(req.Params, &params); err != nil {
+			return nil, &rpcError{Code: -32602, Message: "invalid params: " + err.Error()}
+		}
+		if params.Name == "" {
+			return nil, &rpcError{Code: -32602, Message: "tool name is required"}
+		}
+		payload, err := s.callTool(ctx, params.Name, params.Arguments)
+		if err != nil {
+			return map[string]any{
+				"content": []map[string]any{{"type": "text", "text": "error: " + err.Error()}},
+				"isError": true,
+			}, nil
+		}
+		text, err := json.MarshalIndent(payload, "", "  ")
+		if err != nil {
+			return nil, &rpcError{Code: -32603, Message: err.Error()}
+		}
+		return map[string]any{
+			"content": []map[string]any{{"type": "text", "text": string(text)}},
+			"isError": false,
+		}, nil
+	default:
+		return nil, &rpcError{Code: -32601, Message: "method not found: " + req.Method}
+	}
+}
+
+func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]any) (any, error) {
+	switch name {
+	case "search":
+		query := stringArg(args, "query")
+		if query == "" {
+			return nil, errors.New("query is required")
+		}
+		return s.api.Search(ctx, query, stringListArg(args, "sources", "source"),
+			firstNonEmpty(stringArg(args, "type"), "song"), intArg(args, "limit", 20),
+			stringArg(args, "quality"))
+	case "download":
+		songs, err := s.resolveSongs(ctx, args)
+		if err != nil {
+			return nil, err
+		}
+		queued, err := s.api.Download(ctx, songs)
+		if err != nil {
+			return nil, err
+		}
+		if !boolArg(args, "wait", false) || len(queued.Tasks) == 0 {
+			return queued, nil
+		}
+		ids := make([]string, 0, len(queued.Tasks))
+		for _, task := range queued.Tasks {
+			ids = append(ids, task.ID)
+		}
+		final, waitErr := s.api.Wait(ctx, ids, intArg(args, "timeoutSeconds", 180), nil)
+		result := map[string]any{
+			"queued": queued,
+			"final":  final,
+		}
+		if waitErr == errTimeout {
+			result["timedOut"] = true
+		} else if waitErr != nil {
+			return nil, waitErr
+		}
+		return result, nil
+	case "downloads":
+		out, err := s.api.Downloads(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if status := stringArg(args, "status"); status != "" {
+			filtered := out
+			filtered.Tasks = nil
+			for _, task := range out.Tasks {
+				if task.Status == status {
+					filtered.Tasks = append(filtered.Tasks, task)
+				}
+			}
+			out = filtered
+		}
+		return out, nil
+	case "library":
+		if boolArg(args, "scan", false) {
+			return s.api.ScanLibrary(ctx)
+		}
+		return s.api.Library(ctx, stringArg(args, "query"),
+			intArg(args, "offset", 0), intArg(args, "limit", 50))
+	case "status":
+		health, err := s.api.Health(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := map[string]any{
+			"coreVersion": health.Version,
+			"baseUrl":     s.client.BaseURL,
+			"dataDir":     s.client.DataDir,
+			"managedBy":   s.client.ManagedBy,
+			"discovery":   corepath.DiscoveryFile(),
+		}
+		if d, err := corepath.ReadDiscovery(); err == nil {
+			out["pid"] = d.PID
+		}
+		return out, nil
+	case "sources":
+		return s.api.Sources(ctx)
+	case "resolve":
+		song, err := s.resolveSong(ctx, args)
+		if err != nil {
+			return nil, err
+		}
+		out, err := s.api.Resolve(ctx, song)
+		if err != nil {
+			return nil, err
+		}
+		if out.URL != "" && len(out.URL) > 0 && out.URL[0] == '/' {
+			out.URL = s.client.BaseURL + out.URL
+		}
+		return out, nil
+	default:
+		return nil, fmt.Errorf("unknown tool %q", name)
+	}
+}
+
+// resolveSongs turns either explicit song objects or a search query into a
+// download list. Query mode picks the best ranked studio match.
+func (s *mcpServer) resolveSongs(ctx context.Context, args map[string]any) ([]model.Song, error) {
+	if raw, ok := args["songs"]; ok && raw != nil {
+		songs, err := decodeSongs(raw)
+		if err != nil {
+			return nil, err
+		}
+		if len(songs) > 0 {
+			return songs, nil
+		}
+	}
+	song, err := s.resolveSong(ctx, args)
+	if err != nil {
+		return nil, err
+	}
+	return []model.Song{song}, nil
+}
+
+func (s *mcpServer) resolveSong(ctx context.Context, args map[string]any) (model.Song, error) {
+	if raw, ok := args["song"]; ok && raw != nil {
+		songs, err := decodeSongs([]any{raw})
+		if err != nil {
+			return model.Song{}, err
+		}
+		if len(songs) == 0 {
+			return model.Song{}, errors.New("song is empty")
+		}
+		return songs[0], nil
+	}
+	query := stringArg(args, "query")
+	if query == "" {
+		return model.Song{}, errors.New("query or song is required")
+	}
+	quality := firstNonEmpty(stringArg(args, "quality"), "studio")
+	resp, err := s.api.Search(ctx, query, stringListArg(args, "sources", "source"),
+		"song", intArg(args, "limit", 10), quality)
+	if err != nil {
+		return model.Song{}, err
+	}
+	if len(resp.Results) == 0 {
+		return model.Song{}, fmt.Errorf("no match for %q", query)
+	}
+	return resp.Results[0], nil
+}
+
+func decodeSongs(raw any) ([]model.Song, error) {
+	payload, err := json.Marshal(raw)
+	if err != nil {
+		return nil, err
+	}
+	var songs []model.Song
+	if err := json.Unmarshal(payload, &songs); err == nil && len(songs) > 0 {
+		return songs, nil
+	}
+	var song model.Song
+	if err := json.Unmarshal(payload, &song); err != nil {
+		return nil, fmt.Errorf("invalid song object: %w", err)
+	}
+	if song.ID == "" || song.Source == "" {
+		return nil, errors.New("song needs at least id and source")
+	}
+	return []model.Song{song}, nil
+}
+
+func mcpTools() []mcpTool {
+	return []mcpTool{
+		{
+			Name:        "search",
+			Description: "Search songs across music sources. Results are ranked with studio recordings first; pass quality=studio to drop live/remix/ringtone versions.",
+			InputSchema: objectSchema(map[string]any{
+				"query":   stringProp("Search keywords, e.g. 周杰伦 七里香"),
+				"sources": arrayProp("Source ids such as qq, kugou, netease. Defaults to the configured sources."),
+				"type":    stringProp("song (default), playlist or album"),
+				"limit":   numberProp("Maximum results (default 20)"),
+				"quality": stringProp("studio to drop inferior versions"),
+			}, "query"),
+		},
+		{
+			Name:        "download",
+			Description: "Download one or more songs. Provide query to pick the best studio match, or songs with explicit song objects from search. Strict matching prevents silently substituting a live/remix/unrelated track.",
+			InputSchema: objectSchema(map[string]any{
+				"query":          stringProp("Search keywords when songs is not supplied"),
+				"songs":          songArrayProp("Explicit song objects returned by search"),
+				"sources":        arrayProp("Source ids used for query search"),
+				"limit":          numberProp("Candidates to search (default 10)"),
+				"quality":        stringProp("studio (default) or any"),
+				"wait":           boolProp("Wait for completion before returning"),
+				"timeoutSeconds": numberProp("Wait timeout (default 180)"),
+			}),
+		},
+		{
+			Name:        "downloads",
+			Description: "List download tasks and whether the audio came from another source via fallback.",
+			InputSchema: objectSchema(map[string]any{
+				"status": stringProp("done, failed, waiting or downloading"),
+			}),
+		},
+		{
+			Name:        "library",
+			Description: "List the local music library, or rescan the configured folders.",
+			InputSchema: objectSchema(map[string]any{
+				"query":  stringProp("Filter local songs"),
+				"offset": numberProp("Pagination offset"),
+				"limit":  numberProp("Maximum songs (default 50)"),
+				"scan":   boolProp("Rescan the music folders first"),
+			}),
+		},
+		{
+			Name:        "status",
+			Description: "Show the core version, base URL, data directory and discovery file.",
+			InputSchema: objectSchema(map[string]any{}),
+		},
+		{
+			Name:        "sources",
+			Description: "List available music sources and the default search set.",
+			InputSchema: objectSchema(map[string]any{}),
+		},
+		{
+			Name:        "resolve",
+			Description: "Resolve a song to a temporary playable stream URL and report whether another source was used.",
+			InputSchema: objectSchema(map[string]any{
+				"query":   stringProp("Search keywords when song is not supplied"),
+				"song":    objectProp("Explicit song object from search"),
+				"sources": arrayProp("Source ids used for query search"),
+				"limit":   numberProp("Candidates to search (default 10)"),
+			}),
+		},
+	}
+}
+
+func objectSchema(properties map[string]any, required ...string) map[string]any {
+	schema := map[string]any{
+		"type":       "object",
+		"properties": properties,
+	}
+	if len(required) > 0 {
+		schema["required"] = required
+	}
+	return schema
+}
+
+func stringProp(description string) map[string]any {
+	return map[string]any{"type": "string", "description": description}
+}
+
+func numberProp(description string) map[string]any {
+	return map[string]any{"type": "number", "description": description}
+}
+
+func boolProp(description string) map[string]any {
+	return map[string]any{"type": "boolean", "description": description}
+}
+
+func arrayProp(description string) map[string]any {
+	return map[string]any{
+		"type":        "array",
+		"description": description,
+		"items":       map[string]any{"type": "string"},
+	}
+}
+
+func songArrayProp(description string) map[string]any {
+	return map[string]any{
+		"type":        "array",
+		"description": description,
+		"items":       map[string]any{"type": "object"},
+	}
+}
+
+func objectProp(description string) map[string]any {
+	return map[string]any{"type": "object", "description": description}
+}
+
+func stringArg(args map[string]any, key string) string {
+	if args == nil {
+		return ""
+	}
+	if value, ok := args[key].(string); ok {
+		return value
+	}
+	return ""
+}
+
+func intArg(args map[string]any, key string, fallback int) int {
+	if args == nil {
+		return fallback
+	}
+	switch value := args[key].(type) {
+	case float64:
+		return int(value)
+	case int:
+		return value
+	case json.Number:
+		if parsed, err := value.Int64(); err == nil {
+			return int(parsed)
+		}
+	}
+	return fallback
+}
+
+func boolArg(args map[string]any, key string, fallback bool) bool {
+	if args == nil {
+		return fallback
+	}
+	if value, ok := args[key].(bool); ok {
+		return value
+	}
+	return fallback
+}
+
+func stringListArg(args map[string]any, keys ...string) []string {
+	if args == nil {
+		return nil
+	}
+	var out []string
+	for _, key := range keys {
+		switch value := args[key].(type) {
+		case string:
+			out = append(out, splitList(value)...)
+		case []any:
+			for _, item := range value {
+				if text, ok := item.(string); ok && text != "" {
+					out = append(out, text)
+				}
+			}
+		case []string:
+			out = append(out, value...)
+		}
+	}
+	return out
+}

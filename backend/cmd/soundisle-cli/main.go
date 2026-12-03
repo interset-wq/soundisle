@@ -1,0 +1,575 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/guohuiyuan/music-lib/model"
+	"github.com/interset/music-app/backend/internal/corepath"
+)
+
+const cliVersion = "0.1.0"
+
+type globalOptions struct {
+	json     bool
+	coreURL  string
+	token    string
+	coreBin  string
+	dataDir  string
+	stateDir string
+	version  bool
+}
+
+func main() {
+	os.Exit(run(os.Args[1:]))
+}
+
+func run(args []string) int {
+	var opts globalOptions
+	// --json is accepted before or after the subcommand. Remove it before the
+	// global flag parse so subcommand flag sets do not reject it.
+	args, jsonAnywhere := extractBoolFlag(args, "json")
+	fs := flag.NewFlagSet("soundisle", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	fs.BoolVar(&opts.json, "json", false, "print machine-readable JSON")
+	fs.StringVar(&opts.coreURL, "core", "", "connect to this core base URL instead of discovering one")
+	fs.StringVar(&opts.token, "token", "", "API token for --core (defaults to SOUNDISLE_TOKEN)")
+	fs.StringVar(&opts.coreBin, "core-bin", "", "path to soundisle-core when a core must be started")
+	fs.StringVar(&opts.dataDir, "data-dir", "", "data directory for a CLI-managed core")
+	fs.StringVar(&opts.stateDir, "state-dir", "", "directory holding the core discovery file")
+	fs.BoolVar(&opts.version, "version", false, "print the CLI version")
+	fs.Usage = func() { printUsage(os.Stderr) }
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	opts.json = opts.json || jsonAnywhere
+	if opts.stateDir != "" {
+		_ = os.Setenv("SOUNDISLE_STATE_DIR", opts.stateDir)
+	}
+	rest := fs.Args()
+	if opts.version || (len(rest) > 0 && rest[0] == "version") {
+		fmt.Printf("soundisle-cli %s\n", cliVersion)
+		return 0
+	}
+	if len(rest) == 0 {
+		printUsage(os.Stderr)
+		return 2
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	command, commandArgs := rest[0], rest[1:]
+	switch command {
+	case "help", "-h", "--help":
+		printUsage(os.Stdout)
+		return 0
+	case "search":
+		return cmdSearch(ctx, opts, commandArgs)
+	case "download":
+		return cmdDownload(ctx, opts, commandArgs)
+	case "downloads":
+		return cmdDownloads(ctx, opts, commandArgs)
+	case "status":
+		return cmdStatus(ctx, opts)
+	case "library":
+		return cmdLibrary(ctx, opts, commandArgs)
+	case "sources":
+		return cmdSources(ctx, opts)
+	case "resolve":
+		return cmdResolve(ctx, opts, commandArgs)
+	case "stop":
+		return cmdStop(opts)
+	case "mcp":
+		return cmdMCP(ctx, opts)
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", command)
+		printUsage(os.Stderr)
+		return 2
+	}
+}
+
+func (o globalOptions) connect() (*Client, error) {
+	token := o.token
+	if token == "" {
+		token = os.Getenv("SOUNDISLE_TOKEN")
+	}
+	return connect(connectOptions{
+		CoreURL: o.coreURL,
+		Token:   token,
+		CoreBin: o.coreBin,
+		DataDir: o.dataDir,
+	})
+}
+
+func cmdSearch(ctx context.Context, opts globalOptions, args []string) int {
+	fs := flag.NewFlagSet("search", flag.ContinueOnError)
+	var sources string
+	var typ, quality string
+	var limit int
+	fs.StringVar(&sources, "source", "", "comma-separated source ids (qq,kugou,...)")
+	fs.StringVar(&typ, "type", "song", "song, playlist or album")
+	fs.StringVar(&quality, "quality", "", "set to studio to drop live/remix/ringtone versions")
+	fs.IntVar(&limit, "limit", 20, "maximum results")
+	if err := parseInterspersed(fs, args); err != nil {
+		return 2
+	}
+	query := strings.Join(fs.Args(), " ")
+	if strings.TrimSpace(query) == "" {
+		fmt.Fprintln(os.Stderr, "usage: soundisle search <query> [--source qq,kugou] [--limit 10]")
+		return 2
+	}
+	client, err := opts.connect()
+	if err != nil {
+		return fail(err)
+	}
+	defer client.Close(true)
+	api := newAPI(client)
+	resp, err := api.Search(ctx, query, splitList(sources), typ, limit, quality)
+	if err != nil {
+		return fail(err)
+	}
+	if opts.json {
+		return printJSON(resp)
+	}
+	printSearch(resp)
+	return 0
+}
+
+func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
+	fs := flag.NewFlagSet("download", flag.ContinueOnError)
+	var sources, quality, songJSON string
+	var limit, timeout int
+	var wait bool
+	fs.StringVar(&sources, "source", "", "comma-separated source ids")
+	fs.StringVar(&quality, "quality", "studio", "studio (default) or any")
+	fs.IntVar(&limit, "limit", 10, "how many candidates to search per query")
+	fs.BoolVar(&wait, "wait", false, "wait until every download finishes")
+	fs.IntVar(&timeout, "timeout", 600, "seconds to wait with --wait")
+	fs.StringVar(&songJSON, "song-json", "", "download an explicit song object as JSON")
+	if err := parseInterspersed(fs, args); err != nil {
+		return 2
+	}
+
+	client, err := opts.connect()
+	if err != nil {
+		return fail(err)
+	}
+	// Leave a core we started running when there is a background download to
+	// finish; otherwise shut it down so no stray process remains.
+	keepRunning := false
+	defer func() { client.Close(!keepRunning) }()
+	api := newAPI(client)
+
+	var songs []model.Song
+	if strings.TrimSpace(songJSON) != "" {
+		var song model.Song
+		if err := json.Unmarshal([]byte(songJSON), &song); err != nil {
+			return fail(fmt.Errorf("invalid --song-json: %w", err))
+		}
+		songs = append(songs, song)
+	} else {
+		queries := fs.Args()
+		if len(queries) == 0 {
+			fmt.Fprintln(os.Stderr, "usage: soundisle download <query...> [--source qq,kugou] [--wait]")
+			return 2
+		}
+		for _, query := range queries {
+			if strings.TrimSpace(query) == "" {
+				continue
+			}
+			resp, searchErr := api.Search(ctx, query, splitList(sources), "song", limit, quality)
+			if searchErr != nil {
+				return fail(fmt.Errorf("search %q: %w", query, searchErr))
+			}
+			if len(resp.Results) == 0 {
+				fmt.Fprintf(os.Stderr, "no match for %q\n", query)
+				continue
+			}
+			chosen := resp.Results[0]
+			if !opts.json {
+				fmt.Fprintf(os.Stderr, "selected: %s - %s [%s]\n", chosen.Artist, chosen.Name, chosen.Source)
+			}
+			songs = append(songs, chosen)
+		}
+	}
+	if len(songs) == 0 {
+		return fail(fmt.Errorf("nothing to download"))
+	}
+
+	queued, err := api.Download(ctx, songs)
+	if err != nil {
+		return fail(err)
+	}
+	if opts.json && !wait {
+		return printJSON(queued)
+	}
+	printDownloadQueued(queued)
+
+	if !wait {
+		keepRunning = len(queued.Tasks) > 0
+		return 0
+	}
+	ids := make([]string, 0, len(queued.Tasks))
+	for _, task := range queued.Tasks {
+		ids = append(ids, task.ID)
+	}
+	if len(ids) == 0 {
+		// Everything was already downloaded.
+		return 0
+	}
+	tracker := &progressTracker{}
+	final, err := api.Wait(ctx, ids, timeout, func(snapshot DownloadsResponse) {
+		if !opts.json {
+			tracker.print(snapshot, ids)
+		}
+	})
+	if err != nil && err != errTimeout {
+		return fail(err)
+	}
+	if opts.json {
+		if code := printJSON(final); code != 0 {
+			return code
+		}
+	} else {
+		printDownloads(final, "")
+	}
+	if err == errTimeout {
+		fmt.Fprintf(os.Stderr, "still running after %ds; use `soundisle downloads` to check\n", timeout)
+		return 1
+	}
+	for _, task := range final.Tasks {
+		if task.Status == "failed" {
+			return 1
+		}
+	}
+	return 0
+}
+
+func cmdDownloads(ctx context.Context, opts globalOptions, args []string) int {
+	fs := flag.NewFlagSet("downloads", flag.ContinueOnError)
+	var status string
+	fs.StringVar(&status, "status", "", "filter by done, failed, waiting or downloading")
+	if err := parseInterspersed(fs, args); err != nil {
+		return 2
+	}
+	client, err := opts.connect()
+	if err != nil {
+		return fail(err)
+	}
+	defer client.Close(true)
+	out, err := newAPI(client).Downloads(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	if status != "" {
+		filtered := out
+		filtered.Tasks = nil
+		for _, task := range out.Tasks {
+			if task.Status == status {
+				filtered.Tasks = append(filtered.Tasks, task)
+			}
+		}
+		out = filtered
+	}
+	if opts.json {
+		return printJSON(out)
+	}
+	printDownloads(out, status)
+	return 0
+}
+
+func cmdStatus(ctx context.Context, opts globalOptions) int {
+	client, err := opts.connect()
+	if err != nil {
+		return fail(err)
+	}
+	defer client.Close(true)
+	health, err := newAPI(client).Health(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	info := map[string]any{
+		"cliVersion":  cliVersion,
+		"coreVersion": health.Version,
+		"baseUrl":     client.BaseURL,
+		"dataDir":     client.DataDir,
+		"managedBy":   client.ManagedBy,
+	}
+	if d, err := corepath.ReadDiscovery(); err == nil {
+		info["pid"] = d.PID
+		info["discoveryFile"] = corepath.DiscoveryFile()
+	}
+	if opts.json {
+		return printJSON(info)
+	}
+	fmt.Printf("core     %s\n", health.Version)
+	fmt.Printf("base URL %s\n", client.BaseURL)
+	if client.DataDir != "" {
+		fmt.Printf("data dir %s\n", client.DataDir)
+	}
+	if pid, ok := info["pid"]; ok {
+		fmt.Printf("pid      %v\n", pid)
+	}
+	fmt.Printf("discovery %s\n", corepath.DiscoveryFile())
+	return 0
+}
+
+func cmdLibrary(ctx context.Context, opts globalOptions, args []string) int {
+	fs := flag.NewFlagSet("library", flag.ContinueOnError)
+	var query string
+	var offset, limit int
+	var scan bool
+	fs.StringVar(&query, "query", "", "filter local songs")
+	fs.IntVar(&offset, "offset", 0, "pagination offset")
+	fs.IntVar(&limit, "limit", 50, "maximum songs")
+	fs.BoolVar(&scan, "scan", false, "rescan the music folders first")
+	if err := parseInterspersed(fs, args); err != nil {
+		return 2
+	}
+	client, err := opts.connect()
+	if err != nil {
+		return fail(err)
+	}
+	defer client.Close(true)
+	api := newAPI(client)
+	var out LibraryResponse
+	if scan {
+		out, err = api.ScanLibrary(ctx)
+	} else {
+		out, err = api.Library(ctx, query, offset, limit)
+	}
+	if err != nil {
+		return fail(err)
+	}
+	if opts.json {
+		return printJSON(out)
+	}
+	printLibrary(out)
+	return 0
+}
+
+func cmdSources(ctx context.Context, opts globalOptions) int {
+	client, err := opts.connect()
+	if err != nil {
+		return fail(err)
+	}
+	defer client.Close(true)
+	out, err := newAPI(client).Sources(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	if opts.json {
+		return printJSON(out)
+	}
+	printSources(out)
+	return 0
+}
+
+func cmdResolve(ctx context.Context, opts globalOptions, args []string) int {
+	fs := flag.NewFlagSet("resolve", flag.ContinueOnError)
+	var songJSON, sources string
+	var limit int
+	fs.StringVar(&songJSON, "song-json", "", "resolve an explicit song object as JSON")
+	fs.StringVar(&sources, "source", "", "comma-separated source ids")
+	fs.IntVar(&limit, "limit", 10, "candidates to search")
+	if err := parseInterspersed(fs, args); err != nil {
+		return 2
+	}
+	client, err := opts.connect()
+	if err != nil {
+		return fail(err)
+	}
+	defer client.Close(true)
+	api := newAPI(client)
+
+	var song model.Song
+	if strings.TrimSpace(songJSON) != "" {
+		if err := json.Unmarshal([]byte(songJSON), &song); err != nil {
+			return fail(fmt.Errorf("invalid --song-json: %w", err))
+		}
+	} else {
+		query := strings.Join(fs.Args(), " ")
+		if query == "" {
+			fmt.Fprintln(os.Stderr, "usage: soundisle resolve <query> [--source qq]")
+			return 2
+		}
+		resp, err := api.Search(ctx, query, splitList(sources), "song", limit, "studio")
+		if err != nil {
+			return fail(err)
+		}
+		if len(resp.Results) == 0 {
+			return fail(fmt.Errorf("no match for %q", query))
+		}
+		song = resp.Results[0]
+	}
+	out, err := api.Resolve(ctx, song)
+	if err != nil {
+		return fail(err)
+	}
+	if opts.json {
+		return printJSON(out)
+	}
+	fmt.Printf("%s\n", client.BaseURL+out.URL)
+	return 0
+}
+
+func cmdStop(opts globalOptions) int {
+	d, err := corepath.ReadDiscovery()
+	if err != nil {
+		if opts.json {
+			return printJSON(map[string]any{"ok": true, "stopped": false, "reason": "no running core"})
+		}
+		fmt.Println("no running core")
+		return 0
+	}
+	if d.ManagedBy != "cli" {
+		return fail(fmt.Errorf("the running core belongs to %s; refusing to stop it", firstNonEmpty(d.ManagedBy, "another process")))
+	}
+	process, err := os.FindProcess(d.PID)
+	if err != nil {
+		return fail(err)
+	}
+	_ = process.Signal(os.Interrupt)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if err := process.Signal(syscall.Signal(0)); err != nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	_ = process.Kill()
+	corepath.RemoveDiscovery(d.PID)
+	if opts.json {
+		return printJSON(map[string]any{"ok": true, "stopped": true, "pid": d.PID})
+	}
+	fmt.Printf("stopped core (pid %d)\n", d.PID)
+	return 0
+}
+
+// extractBoolFlag removes --name / -name from anywhere in args and reports
+// whether it was present.
+func extractBoolFlag(args []string, name string) ([]string, bool) {
+	out := make([]string, 0, len(args))
+	found := false
+	for _, arg := range args {
+		if arg == "--"+name || arg == "-"+name {
+			found = true
+			continue
+		}
+		out = append(out, arg)
+	}
+	return out, found
+}
+
+// parseInterspersed lets flags appear before or after positional arguments.
+// Go's flag package stops at the first positional, which would silently treat
+// `search "周杰伦" --source qq` as one long query.
+func parseInterspersed(fs *flag.FlagSet, args []string) error {
+	flags := make([]string, 0, len(args))
+	positional := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			positional = append(positional, args[i+1:]...)
+			break
+		}
+		if len(arg) < 2 || arg[0] != '-' || arg == "-" {
+			positional = append(positional, arg)
+			continue
+		}
+		name := strings.TrimLeft(arg, "-")
+		if eq := strings.IndexByte(name, '='); eq >= 0 {
+			flags = append(flags, arg)
+			continue
+		}
+		flags = append(flags, arg)
+		defined := fs.Lookup(name)
+		if defined == nil {
+			// Let fs.Parse produce the usual "flag provided but not defined"
+			// error instead of consuming the next positional as its value.
+			continue
+		}
+		if boolFlag, ok := defined.Value.(interface{ IsBoolFlag() bool }); ok && boolFlag.IsBoolFlag() {
+			continue
+		}
+		if i+1 < len(args) {
+			i++
+			flags = append(flags, args[i])
+		}
+	}
+	return fs.Parse(append(flags, positional...))
+}
+
+func splitList(value string) []string {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	parts := strings.Split(value, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+func fail(err error) int {
+	fmt.Fprintln(os.Stderr, "error:", err)
+	return 1
+}
+
+func printJSON(value any) int {
+	encoder := json.NewEncoder(os.Stdout)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(value); err != nil {
+		return fail(err)
+	}
+	return 0
+}
+
+func printUsage(w *os.File) {
+	fmt.Fprintf(w, `soundisle-cli %s - script and agent access to Soundisle
+
+Usage:
+  soundisle [global flags] <command> [command flags]
+
+Commands:
+  search <query>       Search songs across music sources
+  download <query...>  Search and enqueue downloads
+  downloads            List download tasks
+  status               Show core version and connection details
+  library              List or rescan local music
+  sources              List available music sources
+  resolve <query>      Resolve a song to a playable stream URL
+  stop                 Stop a core started by the CLI
+  mcp                  Run an MCP server on stdin/stdout
+  version              Print the CLI version
+
+Global flags:
+  --json               Machine-readable output
+  --core <url>         Connect to a running core instead of discovering one
+  --token <token>      Token for --core (or SOUNDISLE_TOKEN)
+  --core-bin <path>    soundisle-core path (or SOUNDISLE_CORE_BIN)
+  --data-dir <dir>     Data directory for a CLI-managed core
+  --state-dir <dir>    Directory holding the discovery file
+
+Examples:
+  soundisle search "周杰伦 七里香" --source qq,kugou --limit 5
+  soundisle download "周杰伦 七里香" --wait
+  soundisle downloads --status done --json
+  soundisle library --scan
+
+The CLI reuses a core advertised in %s.
+If none is running it starts one; downloads keep it alive so they can finish
+in the background. Use "soundisle stop" to shut it down.
+`, cliVersion, corepath.DiscoveryFile())
+}

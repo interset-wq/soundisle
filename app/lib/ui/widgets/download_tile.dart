@@ -95,6 +95,33 @@ class DownloadTile extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (task.fallback && task.status == 'done') ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.swap_horiz_rounded,
+                            size: 11,
+                            color: Colors.amber.withValues(alpha: 0.9),
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              task.actualArtist.isNotEmpty &&
+                                      task.actualArtist != task.artist
+                                  ? '实际音频来自 ${app.sourceName(task.actualSource)} · ${task.actualArtist}'
+                                  : '实际音频来自 ${app.sourceName(task.actualSource)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.amber.withValues(alpha: 0.9),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (task.status == 'downloading') ...[
                       const SizedBox(height: 6),
                       ClipRRect(

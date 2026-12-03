@@ -52,9 +52,11 @@ if [[ ! -x "$BUNDLE/soundisle" ]]; then
   exit 1
 fi
 
-echo "==> Bundling soundisle-core"
+echo "==> Bundling soundisle-core and soundisle-cli"
 cp "$ROOT/backend/bin/soundisle-core" "$BUNDLE/soundisle-core"
 chmod +x "$BUNDLE/soundisle-core"
+cp "$ROOT/backend/bin/soundisle-cli" "$BUNDLE/soundisle-cli"
+chmod +x "$BUNDLE/soundisle-cli"
 
 mkdir -p "$ROOT/dist"
 ARCHIVE="$ROOT/dist/soundisle-$VERSION-linux-$FLUTTER_ARCH.tar.gz"

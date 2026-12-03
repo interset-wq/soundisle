@@ -137,11 +137,22 @@ func (m *StreamManager) get(t string) (*streamEntry, bool) {
 	return e, true
 }
 
-// Resolve turns song metadata into a local stream token. When the requested
-// platform cannot provide audio (VIP-only, removed, geo-blocked...) it searches
-// the other platforms for the same track and transparently uses the first
-// working match, which mirrors what go-music-dl does in its web player.
+// Resolve turns song metadata into a local stream token for playback. When the
+// requested platform cannot provide audio (VIP-only, removed, geo-blocked...)
+// it may use a matching track from another platform so playback keeps working.
+// Downloads must use ResolveForDownload, which rejects loose matches.
 func (m *StreamManager) Resolve(ctx context.Context, song model.Song) (*streamEntry, string, error) {
+	return m.resolve(ctx, song, false)
+}
+
+// ResolveForDownload is the strict variant used when audio is written to the
+// user's library. A wrong version used to be silently persisted, so a loose
+// title match or a missing artist is not acceptable here: fail instead.
+func (m *StreamManager) ResolveForDownload(ctx context.Context, song model.Song) (*streamEntry, string, error) {
+	return m.resolve(ctx, song, true)
+}
+
+func (m *StreamManager) resolve(ctx context.Context, song model.Song, strict bool) (*streamEntry, string, error) {
 	entry, t, err := m.resolveDirect(ctx, song)
 	if err == nil {
 		return entry, t, nil
@@ -150,9 +161,12 @@ func (m *StreamManager) Resolve(ctx context.Context, song model.Song) (*streamEn
 	if strings.TrimSpace(song.Source) == "local" || strings.TrimSpace(song.Name) == "" {
 		return nil, "", err
 	}
-	altEntry, altToken, _, altErr := m.resolveFromOtherSources(ctx, song)
+	altEntry, altToken, _, altErr := m.resolveFromOtherSources(ctx, song, strict)
 	if altErr == nil && altEntry != nil {
 		return altEntry, altToken, nil
+	}
+	if strict {
+		return nil, "", fmt.Errorf("%s；未找到可信的其他音源版本，已停止下载（避免写入错误版本）", primaryErr.Error())
 	}
 	return nil, "", fmt.Errorf("%s；已尝试其他音源，仍未找到可播放版本", primaryErr.Error())
 }
@@ -289,7 +303,7 @@ func (m *StreamManager) resolveDirect(ctx context.Context, song model.Song) (*st
 
 // resolveFromOtherSources searches the mainstream platforms for the same track
 // and returns the first candidate that can actually resolve to audio.
-func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.Song) (*streamEntry, string, *model.Song, error) {
+func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.Song, strict bool) (*streamEntry, string, *model.Song, error) {
 	fctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 
@@ -338,8 +352,6 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 		close(results)
 	}()
 
-	wantTitle := normalizeTitle(song.Name)
-	wantArtist := normalizeTitle(song.Artist)
 	type candidate struct {
 		song  model.Song
 		score int
@@ -356,44 +368,28 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 			if found.Source == song.Source && found.ID == song.ID {
 				continue
 			}
-			title := normalizeTitle(found.Name)
-			if title == "" {
+			score, ok := scoreCandidate(song, found, strict)
+			if !ok {
 				continue
-			}
-			score := 0
-			switch {
-			case title == wantTitle:
-				score += 100
-			case strings.Contains(title, wantTitle) || strings.Contains(wantTitle, title):
-				score += 55
-			default:
-				continue
-			}
-			artist := normalizeTitle(found.Artist)
-			if wantArtist != "" && artist != "" {
-				switch {
-				case artist == wantArtist:
-					score += 50
-				case strings.Contains(artist, wantArtist) || strings.Contains(wantArtist, artist):
-					score += 30
-				}
-			}
-			if found.Duration > 0 && song.Duration > 0 && absInt(found.Duration-song.Duration) > 10 {
-				score -= 15
-			}
-			if found.Extra != nil && (found.Extra["preview"] == "true" || found.Extra["preview_only"] == "true") {
-				score -= 25
-			}
-			if found.IsVIP {
-				score -= 10
 			}
 			candidates = append(candidates, candidate{song: found, score: score})
 		}
 	}
 	if len(candidates) == 0 {
+		if strict {
+			return nil, "", nil, errors.New("其他音源没有找到可信的同名歌曲")
+		}
 		return nil, "", nil, errors.New("其他音源没有找到同名歌曲")
 	}
-	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].score > candidates[j].score })
+	sort.SliceStable(candidates, func(i, j int) bool {
+		if candidates[i].score != candidates[j].score {
+			return candidates[i].score > candidates[j].score
+		}
+		if candidates[i].song.Source != candidates[j].song.Source {
+			return candidates[i].song.Source < candidates[j].song.Source
+		}
+		return candidates[i].song.ID < candidates[j].song.ID
+	})
 
 	var lastErr error
 	for i, item := range candidates {
@@ -472,8 +468,6 @@ func (m *StreamManager) searchSimilar(song model.Song) []model.Song {
 		close(results)
 	}()
 
-	wantTitle := normalizeTitle(song.Name)
-	wantArtist := normalizeTitle(song.Artist)
 	type candidate struct {
 		song  model.Song
 		score int
@@ -490,33 +484,21 @@ func (m *StreamManager) searchSimilar(song model.Song) []model.Song {
 			if found.Source == song.Source && found.ID == song.ID {
 				continue
 			}
-			title := normalizeTitle(found.Name)
-			if title == "" {
+			score, ok := scoreCandidate(song, found, false)
+			if !ok {
 				continue
-			}
-			score := 0
-			switch {
-			case title == wantTitle:
-				score += 100
-			case strings.Contains(title, wantTitle) || strings.Contains(wantTitle, title):
-				score += 55
-			default:
-				continue
-			}
-			artist := normalizeTitle(found.Artist)
-			if wantArtist != "" && artist != "" {
-				switch {
-				case artist == wantArtist:
-					score += 50
-				case strings.Contains(artist, wantArtist) || strings.Contains(wantArtist, artist):
-					score += 30
-				}
 			}
 			candidates = append(candidates, candidate{song: found, score: score})
 		}
 	}
 	sort.SliceStable(candidates, func(i, j int) bool {
-		return candidates[i].score > candidates[j].score
+		if candidates[i].score != candidates[j].score {
+			return candidates[i].score > candidates[j].score
+		}
+		if candidates[i].song.Source != candidates[j].song.Source {
+			return candidates[i].song.Source < candidates[j].song.Source
+		}
+		return candidates[i].song.ID < candidates[j].song.ID
 	})
 	out := make([]model.Song, 0, len(candidates))
 	for _, item := range candidates {

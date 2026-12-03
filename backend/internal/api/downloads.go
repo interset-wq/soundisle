@@ -43,6 +43,14 @@ type DownloadTask struct {
 	Song      model.Song `json:"song"`
 	canceled  bool
 	Repairing bool `json:"repairing,omitempty"`
+
+	// Fallback records that the audio came from another platform because the
+	// requested one could not provide it. The fields let the UI and CLI show
+	// the actual version instead of silently pretending nothing happened.
+	Fallback     bool   `json:"fallback,omitempty"`
+	ActualSource string `json:"actualSource,omitempty"`
+	ActualName   string `json:"actualName,omitempty"`
+	ActualArtist string `json:"actualArtist,omitempty"`
 }
 
 type DownloadManager struct {
@@ -577,7 +585,15 @@ func (m *DownloadManager) process(id string) {
 	if !ok || task.canceled {
 		return
 	}
-	m.Update(id, func(t *DownloadTask) { t.Status = "downloading" })
+	m.Update(id, func(t *DownloadTask) {
+		t.Status = "downloading"
+		// A retry may resolve directly this time, so do not keep fallback
+		// metadata from the previous attempt.
+		t.Fallback = false
+		t.ActualSource = ""
+		t.ActualName = ""
+		t.ActualArtist = ""
+	})
 	defer func() {
 		if r := recover(); r != nil {
 			m.fail(id, fmt.Errorf("下载异常: %v", r))
@@ -588,10 +604,18 @@ func (m *DownloadManager) process(id string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
-	entry, _, err := m.streams.Resolve(ctx, task.Song)
+	entry, _, err := m.streams.ResolveForDownload(ctx, task.Song)
 	if err != nil {
 		m.fail(id, err)
 		return
+	}
+	if entry.FallbackSource != "" {
+		m.Update(id, func(t *DownloadTask) {
+			t.Fallback = true
+			t.ActualSource = entry.FallbackSource
+			t.ActualName = entry.FallbackName
+			t.ActualArtist = entry.FallbackArtist
+		})
 	}
 	ext := strings.TrimSpace(entry.Ext)
 	if ext == "" {

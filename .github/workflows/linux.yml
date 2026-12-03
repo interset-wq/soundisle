@@ -70,7 +70,8 @@ jobs:
           test -x "$BUNDLE/soundisle"
           test -x "$BUNDLE/soundisle-core"
           test -x "$BUNDLE/soundisle-cli"
-          test -x "$BUNDLE/lib/libfile_selector_linux_plugin.so"
+          # Shared libraries are not executable, so test -f, not test -x.
+          test -f "$BUNDLE/lib/libfile_selector_linux_plugin.so"
           if ldd "$BUNDLE/soundisle" | grep -q "not found"; then
             echo "::error::Release binary has unresolved shared libraries"
             ldd "$BUNDLE/soundisle"

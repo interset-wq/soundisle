@@ -12,6 +12,7 @@ import 'core/app_state.dart';
 import 'core/audio_handler.dart';
 import 'core/backend.dart';
 import 'core/media_session.dart';
+import 'core/mpris_service.dart';
 import 'core/permissions.dart';
 import 'core/player_bridge.dart';
 import 'core/player_controller.dart';
@@ -61,6 +62,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
   AppState? _appState;
   PlayerController? _player;
   PlayerBridge? _bridge;
+  MprisService? _mpris;
   bool _loading = true;
   String? _error;
 
@@ -88,6 +90,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _bridge?.dispose();
+    _mpris?.dispose();
     _player?.dispose();
     _appState?.dispose();
     _api?.close();
@@ -113,7 +116,12 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       await player.restoreSnapshot();
       final bridge = PlayerBridge(api, player);
       unawaited(bridge.start());
+      // Linux desktop shells look for the player over MPRIS. It is a no-op on
+      // every other platform, so phones are unaffected.
+      final mpris = MprisService(api, player);
+      unawaited(mpris.start());
       if (!mounted) {
+        mpris.dispose();
         bridge.dispose();
         player.dispose();
         api.close();
@@ -124,6 +132,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
         _appState = appState;
         _player = player;
         _bridge = bridge;
+        _mpris = mpris;
         _loading = false;
       });
     } catch (error) {

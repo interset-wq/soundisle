@@ -157,6 +157,8 @@ soundisle play                   # player 子命令的快捷写法
 - `player --json` 输出与 HTTP 接口一致的结构，便于脚本判断。
 - 这些命令要求桌面 App 正在运行并通过心跳上报状态；否则会返回
   `desktop app is not connected`，不会静默成功。
+- Linux 端同时注册 MPRIS，桌面媒体键与 `playerctl` 直接驱动同一个播放器，
+  不需要经过 CLI。
 - `play` / `next` 等需要已有歌曲：播放器为空时返回
   `nothing is loaded in the desktop player`；`volume` 与 `stop` 仍可用。
 - 命令只在 App 轮询窗口内有效，App 重启后不会重放旧的 toggle/next。

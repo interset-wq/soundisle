@@ -8,6 +8,7 @@
 /app/.dart_tool/
 /app/.flutter-plugins-dependencies
 /app/android/.gradle/
+/app/android/build/
 /app/android/local.properties
 /app/android/app/libs/*.aar
 /app/android/app/libs/*-sources.jar

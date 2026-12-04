@@ -13,6 +13,7 @@ import 'core/audio_handler.dart';
 import 'core/backend.dart';
 import 'core/media_session.dart';
 import 'core/permissions.dart';
+import 'core/player_bridge.dart';
 import 'core/player_controller.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/brand_mark.dart';
@@ -59,6 +60,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
   ApiClient? _api;
   AppState? _appState;
   PlayerController? _player;
+  PlayerBridge? _bridge;
   bool _loading = true;
   String? _error;
 
@@ -85,6 +87,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _bridge?.dispose();
     _player?.dispose();
     _appState?.dispose();
     _api?.close();
@@ -108,7 +111,10 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       MediaSession.onStopped = player.handleExternalStop;
       // Bring back the last queue and track, paused where the user left off.
       await player.restoreSnapshot();
+      final bridge = PlayerBridge(api, player);
+      unawaited(bridge.start());
       if (!mounted) {
+        bridge.dispose();
         player.dispose();
         api.close();
         return;
@@ -117,6 +123,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
         _api = api;
         _appState = appState;
         _player = player;
+        _bridge = bridge;
         _loading = false;
       });
     } catch (error) {

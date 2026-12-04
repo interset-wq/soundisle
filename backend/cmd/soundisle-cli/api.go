@@ -155,6 +155,25 @@ func (a *API) Resolve(ctx context.Context, song model.Song) (ResolveResponse, er
 	return out, err
 }
 
+func (a *API) PlayerState(ctx context.Context) (coreapi.PlayerSnapshot, error) {
+	var out coreapi.PlayerSnapshot
+	err := a.client.getJSON(ctx, "/api/player", nil, &out)
+	return out, err
+}
+
+func (a *API) PlayerCommand(ctx context.Context, action string, position, volume *float64) (coreapi.PlayerCommand, error) {
+	var out coreapi.PlayerCommand
+	body := map[string]any{"action": action}
+	if position != nil {
+		body["position"] = *position
+	}
+	if volume != nil {
+		body["volume"] = *volume
+	}
+	err := a.client.postJSON(ctx, "/api/player/commands", body, &out)
+	return out, err
+}
+
 // Wait blocks until every task id reaches a terminal state or the timeout
 // expires. progress, when non-nil, is called after each poll.
 func (a *API) Wait(ctx context.Context, ids []string, timeout int, progress func(DownloadsResponse)) (DownloadsResponse, error) {

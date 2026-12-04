@@ -70,6 +70,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-06 | 窗口重新获得焦点时自动刷新本地库，30 秒节流避免频繁全量扫描 | `app_shell.dart`、`app_state.dart` |
 | 桌面-07 | core 启动写发现文件 `~/.local/state/soundisle/core.json`，退出自动删除；新增 `soundisle-cli`（search/download/downloads/status/library/sources/resolve/stop）与 `soundisle mcp` | `main.go`、`internal/corepath`、`cmd/soundisle-cli` |
 | 桌面-08 | 搜索按歌手/版本/时长/码率稳定排序，新增 `quality=studio`；下载跨音源回退改为严格校验，拒绝 Live/Remix/翻唱/铃声/错误时长，并记录实际来源 | `ranking.go`、`service.go`、`stream.go`、`downloads.go` |
+| 桌面-09 | core 中转播放控制：桌面 App 心跳上报歌曲/进度/音量，CLI 与 MCP 可 play/pause/toggle/next/previous/seek/volume；App 未连接时明确失败 | `player.go`、`player_bridge.dart`、`cmd/soundisle-cli/player.go`、`mcp.go` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

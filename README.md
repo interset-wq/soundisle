@@ -126,16 +126,24 @@ soundisle download "周杰伦 七里香" --wait
 soundisle downloads --status done --json
 soundisle library --scan
 soundisle status
+soundisle player                    # 当前歌曲、进度、音量
+soundisle player play
+soundisle player next
+soundisle player volume 60
 ```
+
+播放控制通过 core 中转给已打开的桌面 App，音频仍由 App 的播放器输出；App 未运行时
+会明确报错，不会假装成功。`player` 支持 `play`、`pause`、`toggle`、`next`、
+`previous`、`stop`、`seek` 与 `volume`。
 
 `download` 默认使用 `--quality studio`，并在跨音源回退时严格校验歌手、版本与时长；
 找不到可信版本会失败，而不是把 Live/翻唱/铃声写进曲库。回退成功时任务会带上
 `fallback`、`actualSource`、`actualName` 字段。
 
 `soundisle mcp` 在 stdin/stdout 上启动 MCP server，暴露 `search`、`download`、
-`downloads`、`library`、`status`、`sources`、`resolve` 等 tool，可直接接入
-Claude Desktop、Codex 或其他 MCP 客户端。完整说明见
-[`docs/agent-cli.md`](docs/agent-cli.md)。
+`downloads`、`library`、`status`、`sources`、`resolve`、`player_status`、
+`player_control` 等 tool，可直接接入 Claude Desktop、Codex 或其他 MCP 客户端。
+完整说明见 [`docs/agent-cli.md`](docs/agent-cli.md)。
 
 ## iOS
 

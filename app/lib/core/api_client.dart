@@ -419,6 +419,41 @@ class ApiClient {
     return QrStatus(status: '${json['status'] ?? ''}', message: '${json['message'] ?? ''}');
   }
 
+  /// Reports playback state so the core, CLI and MCP tools can inspect it.
+  Future<void> reportPlayerState(Map<String, dynamic> state) async {
+    await _request('PUT', '/api/player', body: state);
+  }
+
+  /// Long-polls for transport commands queued by the core. The returned cursor
+  /// must be passed back on the next call so no command is applied twice.
+  Future<({int cursor, List<Map<String, dynamic>> commands})> pollPlayerCommands({
+    required int since,
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    final json = await _request(
+      'GET',
+      '/api/player/commands',
+      query: {
+        'since': since,
+        'timeout': timeout.inSeconds,
+      },
+      timeout: timeout + const Duration(seconds: 10),
+    ) as Map<String, dynamic>;
+    final raw = json['commands'];
+    final commands = <Map<String, dynamic>>[];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map) commands.add(item.cast<String, dynamic>());
+      }
+    }
+    return (cursor: (json['cursor'] as num?)?.toInt() ?? since, commands: commands);
+  }
+
+  /// Tells the core this player window is gone so commands stop being queued.
+  Future<void> disconnectPlayer(String clientId) async {
+    await _request('DELETE', '/api/player', query: {'clientId': clientId});
+  }
+
   /// URL for a cover image stored next to a local download.
   String localCoverUrl(String path) =>
       '$baseUrl/api/library/cover?path=${Uri.encodeQueryComponent(path)}&token=$token';

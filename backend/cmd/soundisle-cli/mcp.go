@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/guohuiyuan/music-lib/model"
 	"github.com/interset/music-app/backend/internal/corepath"
@@ -113,7 +114,7 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 				"name":    "soundisle",
 				"version": cliVersion,
 			},
-			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or library to verify the result.",
+			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or library to verify the result. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -240,6 +241,28 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 			out.URL = s.client.BaseURL + out.URL
 		}
 		return out, nil
+	case "player_status":
+		return s.api.PlayerState(ctx)
+	case "player_control":
+		action := strings.ToLower(strings.TrimSpace(stringArg(args, "action")))
+		if action == "" {
+			return nil, errors.New("action is required")
+		}
+		if action == "prev" {
+			action = "previous"
+		}
+		var position, volume *float64
+		if value, ok := numberArg(args, "position"); ok {
+			position = &value
+		}
+		if percent, ok := numberArg(args, "volumePercent"); ok {
+			if percent < 0 || percent > 100 {
+				return nil, errors.New("volumePercent must be between 0 and 100")
+			}
+			level := percent / 100
+			volume = &level
+		}
+		return s.api.PlayerCommand(ctx, action, position, volume)
 	default:
 		return nil, fmt.Errorf("unknown tool %q", name)
 	}
@@ -373,6 +396,20 @@ func mcpTools() []mcpTool {
 				"limit":   numberProp("Candidates to search (default 10)"),
 			}),
 		},
+		{
+			Name:        "player_status",
+			Description: "Show what the open desktop app is playing: current song, play/pause, position, duration, volume and queue position.",
+			InputSchema: objectSchema(map[string]any{}),
+		},
+		{
+			Name:        "player_control",
+			Description: "Control playback in the open desktop app. Use player_status first to check whether the app is connected.",
+			InputSchema: objectSchema(map[string]any{
+				"action":        enumProp("play, pause, toggle, next, previous, stop, seek or volume", "play", "pause", "toggle", "next", "previous", "stop", "seek", "volume"),
+				"position":      numberProp("Seek target in seconds (only for seek)"),
+				"volumePercent": numberProp("Volume percentage 0-100 (only for volume)"),
+			}, "action"),
+		},
 	}
 }
 
@@ -393,6 +430,14 @@ func stringProp(description string) map[string]any {
 
 func numberProp(description string) map[string]any {
 	return map[string]any{"type": "number", "description": description}
+}
+
+func enumProp(description string, values ...string) map[string]any {
+	return map[string]any{
+		"type":        "string",
+		"description": description,
+		"enum":        values,
+	}
 }
 
 func boolProp(description string) map[string]any {
@@ -444,6 +489,25 @@ func intArg(args map[string]any, key string, fallback int) int {
 		}
 	}
 	return fallback
+}
+
+// numberArg differs from intArg by reporting whether the key was present, so
+// callers can distinguish "0" from "not supplied".
+func numberArg(args map[string]any, key string) (float64, bool) {
+	if args == nil {
+		return 0, false
+	}
+	switch value := args[key].(type) {
+	case float64:
+		return value, true
+	case int:
+		return float64(value), true
+	case json.Number:
+		if parsed, err := value.Float64(); err == nil {
+			return parsed, true
+		}
+	}
+	return 0, false
 }
 
 func boolArg(args map[string]any, key string, fallback bool) bool {

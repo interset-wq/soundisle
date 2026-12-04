@@ -85,6 +85,10 @@ func run(args []string) int {
 		return cmdSources(ctx, opts)
 	case "resolve":
 		return cmdResolve(ctx, opts, commandArgs)
+	case "player":
+		return cmdPlayer(ctx, opts, commandArgs)
+	case "play", "pause", "toggle", "next", "prev", "previous", "volume", "seek":
+		return cmdPlayer(ctx, opts, append([]string{command}, commandArgs...))
 	case "stop":
 		return cmdStop(opts)
 	case "mcp":
@@ -550,6 +554,8 @@ Commands:
   library              List or rescan local music
   sources              List available music sources
   resolve <query>      Resolve a song to a playable stream URL
+  player [action]      Show or control playback (play, pause, toggle, next,
+                       previous, stop, seek <time>, volume <0-100>)
   stop                 Stop a core started by the CLI
   mcp                  Run an MCP server on stdin/stdout
   version              Print the CLI version

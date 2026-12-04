@@ -41,3 +41,43 @@ func TestParseInterspersedKeepsMultipleQueries(t *testing.T) {
 		t.Fatalf("positional args = %#v, want %#v", fs.Args(), want)
 	}
 }
+
+func TestParseClock(t *testing.T) {
+	valid := map[string]float64{
+		"0":        0,
+		"90":       90,
+		"90.5":     90.5,
+		"1:30":     90,
+		"01:02:03": 3723,
+		"0:00.5":   0.5,
+	}
+	for input, want := range valid {
+		got, err := parseClock(input)
+		if err != nil {
+			t.Errorf("parseClock(%q): %v", input, err)
+			continue
+		}
+		if got != want {
+			t.Errorf("parseClock(%q) = %v, want %v", input, got, want)
+		}
+	}
+	for _, input := range []string{"", "-1", "1:xx", "1:2:3:4", "1.5:30"} {
+		if _, err := parseClock(input); err == nil {
+			t.Errorf("parseClock(%q) should fail", input)
+		}
+	}
+}
+
+func TestFormatClock(t *testing.T) {
+	cases := map[float64]string{
+		0:    "0:00",
+		59.6: "1:00",
+		90:   "1:30",
+		3723: "1:02:03",
+	}
+	for input, want := range cases {
+		if got := formatClock(input); got != want {
+			t.Errorf("formatClock(%v) = %q, want %q", input, got, want)
+		}
+	}
+}

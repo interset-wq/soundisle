@@ -446,6 +446,7 @@ class PlayerController extends ChangeNotifier {
   bool get playing => player.playing;
   bool get preview => playInfo?.preview ?? false;
   Duration get position => player.position;
+  double get volume => player.volume;
   Duration? get duration => player.duration;
 
   Duration get effectiveDuration {

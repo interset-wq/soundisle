@@ -3,7 +3,7 @@
 声屿的核心能力现在有三层入口：
 
 1. **HTTP/JSON**：`soundisle-core` 的回环接口，桌面 App 与 CLI 共用；
-2. **CLI**：`soundisle-cli`，覆盖搜索、下载、任务、本地库与状态；
+2. **CLI**：`soundisle-cli`，覆盖搜索、下载、任务、本地库、状态与播放控制；
 3. **MCP**：`soundisle mcp`，把同样的能力暴露成 agent 可直接调用的 tool。
 
 三层都通过同一个发现文件定位 core，不需要再执行 `ss -tlnp` 或从 `ps` 里
@@ -63,6 +63,10 @@ soundisle status
 soundisle library --scan
 soundisle sources
 soundisle resolve "周杰伦 七里香"
+soundisle player
+soundisle player play
+soundisle player next
+soundisle player volume 60
 soundisle stop
 ```
 
@@ -131,6 +135,43 @@ soundisle search "七里香" --source qq
 下次任意命令会通过发现文件复用它。用 `soundisle stop` 关闭。CLI 托管的 core 日志写在
 数据目录的 `core.log`，不会占用调用方的 stdout/stderr。
 
+### player
+
+播放控制通过 core 中转，真正的音频仍由桌面 App 的播放器输出，所以队列、媒体键、
+音频焦点和通知都保持不变。
+
+```bash
+soundisle player                 # 当前歌曲、播放状态、进度、音量、队列位置
+soundisle player play
+soundisle player pause
+soundisle player toggle
+soundisle player next
+soundisle player previous
+soundisle player stop
+soundisle player seek 1:30       # 也接受纯秒数：90
+soundisle player volume 60       # 0-100
+soundisle play                   # player 子命令的快捷写法
+```
+
+- `play/pause/toggle/next/previous/seek/volume` 也可以直接作为顶层命令。
+- `player --json` 输出与 HTTP 接口一致的结构，便于脚本判断。
+- 这些命令要求桌面 App 正在运行并通过心跳上报状态；否则会返回
+  `desktop app is not connected`，不会静默成功。
+- `play` / `next` 等需要已有歌曲：播放器为空时返回
+  `nothing is loaded in the desktop player`；`volume` 与 `stop` 仍可用。
+- 命令只在 App 轮询窗口内有效，App 重启后不会重放旧的 toggle/next。
+- `soundisle player stop` 停止播放；`soundisle stop` 仍然只用于关闭 CLI 托管的 core。
+
+对应 HTTP 接口：
+
+```text
+GET    /api/player                 读取状态
+PUT    /api/player                 App 上报状态（含 clientId）
+DELETE /api/player                  App 退出时断开
+GET    /api/player/commands        App 长轮询命令（since / timeout）
+POST   /api/player/commands        入队 play/pause/toggle/next/previous/stop/seek/volume
+```
+
 ## MCP server
 
 ```bash
@@ -165,6 +206,8 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `status` | core 版本、base URL、数据目录、pid |
 | `sources` | 可用音源与默认搜索集合 |
 | `resolve` | 把歌曲解析成临时可播放 URL，并报告是否发生回退 |
+| `player_status` | 当前歌曲、播放状态、进度、音量与队列位置 |
+| `player_control` | 控制播放：`play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume` |
 
 `download` 的典型 agent 流程：
 

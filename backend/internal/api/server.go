@@ -29,6 +29,7 @@ type Service struct {
 	Streams   *StreamManager
 	Library   *Library
 	Downloads *DownloadManager
+	Player    *PlayerBroker
 	startedAt time.Time
 }
 
@@ -41,7 +42,7 @@ func NewService(dataDir, token string) (*Service, error) {
 	library := NewLibrary(dataDir, store)
 	s := &Service{
 		DataDir: dataDir, Token: token, Store: store, Streams: streams, Library: library,
-		Downloads: NewDownloadManager(store, streams), startedAt: time.Now(),
+		Downloads: NewDownloadManager(store, streams), Player: NewPlayerBroker(), startedAt: time.Now(),
 	}
 	_, _ = library.Scan()
 	return s, nil
@@ -68,6 +69,11 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/parse", s.handleParse)
 	mux.HandleFunc("POST /api/lyric", s.handleLyric)
 	mux.HandleFunc("POST /api/play", s.handlePlay)
+	mux.HandleFunc("GET /api/player", s.handlePlayerState)
+	mux.HandleFunc("PUT /api/player", s.handlePlayerState)
+	mux.HandleFunc("DELETE /api/player", s.handlePlayerState)
+	mux.HandleFunc("GET /api/player/commands", s.handlePlayerCommands)
+	mux.HandleFunc("POST /api/player/commands", s.handlePlayerCommands)
 	mux.HandleFunc("GET /api/stream/{token}", s.handleStream)
 	mux.HandleFunc("GET /api/cover", s.handleCover)
 	mux.HandleFunc("GET /api/library", s.handleLibrary)

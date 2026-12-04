@@ -1,0 +1,323 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/guohuiyuan/music-lib/model"
+)
+
+const (
+	// The desktop app reports its state every few seconds. Anything older than
+	// this window means the player window is gone, so control commands would
+	// have no effect.
+	playerConnectedWindow = 15 * time.Second
+	// Commands are only useful while the app is polling. Dropping stale ones
+	// keeps a restarted app from replaying an old toggle/next.
+	playerCommandTTL = 20 * time.Second
+	playerMaxWait    = 25 * time.Second
+)
+
+// PlayerSnapshot is the playback state reported by the desktop app. It is
+// deliberately flat so CLI and MCP clients can print it without special cases.
+type PlayerSnapshot struct {
+	Available   bool        `json:"available"`
+	Playing     bool        `json:"playing"`
+	Loading     bool        `json:"loading,omitempty"`
+	Position    float64     `json:"position"`
+	Duration    float64     `json:"duration"`
+	Volume      float64     `json:"volume"`
+	QueueLength int         `json:"queueLength,omitempty"`
+	Index       int         `json:"index,omitempty"`
+	Song        *model.Song `json:"song,omitempty"`
+	UpdatedAt   string      `json:"updatedAt,omitempty"`
+	ClientID    string      `json:"clientId,omitempty"`
+}
+
+// PlayerCommand is a transport action queued for the desktop app.
+type PlayerCommand struct {
+	ID        int64   `json:"id"`
+	Action    string  `json:"action"`
+	Position  float64 `json:"position,omitempty"`
+	Volume    float64 `json:"volume,omitempty"`
+	CreatedAt string  `json:"createdAt"`
+}
+
+// PlayerBroker keeps the latest state from the desktop player and queues
+// commands for it. The app long-polls Wait for commands, so no inbound
+// connection is needed and agents can drive playback over the same loopback
+// API as search and downloads.
+type PlayerBroker struct {
+	mu       sync.Mutex
+	state    PlayerSnapshot
+	stateAt  time.Time
+	commands []PlayerCommand
+	nextID   int64
+	changed  chan struct{}
+}
+
+func NewPlayerBroker() *PlayerBroker {
+	return &PlayerBroker{changed: make(chan struct{})}
+}
+
+func (b *PlayerBroker) notifyLocked() {
+	close(b.changed)
+	b.changed = make(chan struct{})
+}
+
+func (b *PlayerBroker) connectedLocked(now time.Time) bool {
+	return !b.stateAt.IsZero() && now.Sub(b.stateAt) <= playerConnectedWindow
+}
+
+// Available reports whether the desktop app is currently reporting state.
+func (b *PlayerBroker) Available() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.connectedLocked(time.Now())
+}
+
+// Snapshot returns the last reported state with the computed availability.
+func (b *PlayerBroker) Snapshot() PlayerSnapshot {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	now := time.Now()
+	out := b.state
+	out.Available = b.connectedLocked(now)
+	if !b.stateAt.IsZero() {
+		out.UpdatedAt = b.stateAt.UTC().Format(time.RFC3339)
+	}
+	out.ClientID = ""
+	return out
+}
+
+// UpdateState records a report from the app. A report carrying a new client id
+// means the app restarted, so pending commands from the previous window are
+// discarded instead of being replayed.
+func (b *PlayerBroker) UpdateState(next PlayerSnapshot) PlayerSnapshot {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	now := time.Now()
+	if next.ClientID != "" && next.ClientID != b.state.ClientID {
+		b.commands = nil
+	}
+	b.state = next
+	b.state.Position = maxFloat(next.Position, 0)
+	b.state.Duration = maxFloat(next.Duration, 0)
+	b.state.Volume = clampFloat(next.Volume, 0, 1)
+	if b.state.Song != nil && b.state.Song.Source == "" && b.state.Song.Name == "" {
+		b.state.Song = nil
+	}
+	b.state.ClientID = next.ClientID
+	b.stateAt = now
+
+	out := b.state
+	out.Available = true
+	out.UpdatedAt = now.UTC().Format(time.RFC3339)
+	out.ClientID = ""
+	return out
+}
+
+// Disconnect clears the state when the app exits. clientID guards against an
+// old window clearing the state of a newer one.
+func (b *PlayerBroker) Disconnect(clientID string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if clientID != "" && b.state.ClientID != "" && clientID != b.state.ClientID {
+		return
+	}
+	b.state = PlayerSnapshot{}
+	b.stateAt = time.Time{}
+	b.commands = nil
+}
+
+var (
+	errPlayerNotConnected = errors.New("desktop app is not connected; open Soundisle and try again")
+	errPlayerIdle         = errors.New("nothing is loaded in the desktop player; pick a song first")
+)
+
+// Enqueue validates and queues one transport command.
+func (b *PlayerBroker) Enqueue(action string, position, volume float64) (PlayerCommand, error) {
+	action = strings.ToLower(strings.TrimSpace(action))
+	switch action {
+	case "play", "pause", "toggle", "next", "previous", "stop":
+	case "seek":
+		if position < 0 {
+			return PlayerCommand{}, errors.New("seek position must be zero or greater")
+		}
+	case "volume":
+		if volume < 0 || volume > 1 {
+			return PlayerCommand{}, errors.New("volume must be between 0 and 1")
+		}
+	default:
+		return PlayerCommand{}, fmt.Errorf("unknown player action %q", action)
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.connectedLocked(time.Now()) {
+		return PlayerCommand{}, errPlayerNotConnected
+	}
+	if b.state.Song == nil && action != "stop" && action != "volume" {
+		return PlayerCommand{}, errPlayerIdle
+	}
+	b.pruneLocked(time.Now())
+	b.nextID++
+	command := PlayerCommand{
+		ID:        b.nextID,
+		Action:    action,
+		Position:  position,
+		Volume:    volume,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339),
+	}
+	b.commands = append(b.commands, command)
+	b.notifyLocked()
+	return command, nil
+}
+
+// Wait returns commands newer than since, blocking up to timeout for the next
+// one. The returned cursor is the latest command id issued so far.
+func (b *PlayerBroker) Wait(ctx context.Context, since int64, timeout time.Duration) ([]PlayerCommand, int64) {
+	if timeout < 0 {
+		timeout = 0
+	}
+	if timeout > playerMaxWait {
+		timeout = playerMaxWait
+	}
+	deadline := time.Now().Add(timeout)
+	for {
+		b.mu.Lock()
+		now := time.Now()
+		b.pruneLocked(now)
+		cursor := b.nextID
+		pending := make([]PlayerCommand, 0, len(b.commands))
+		for _, command := range b.commands {
+			if command.ID > since {
+				pending = append(pending, command)
+			}
+		}
+		if len(pending) > 0 || timeout == 0 {
+			b.mu.Unlock()
+			return pending, cursor
+		}
+		changed := b.changed
+		b.mu.Unlock()
+
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			b.mu.Lock()
+			cursor = b.nextID
+			b.mu.Unlock()
+			return nil, cursor
+		}
+		timer := time.NewTimer(remaining)
+		select {
+		case <-changed:
+			timer.Stop()
+		case <-timer.C:
+			timer.Stop()
+		case <-ctx.Done():
+			timer.Stop()
+			b.mu.Lock()
+			cursor = b.nextID
+			b.mu.Unlock()
+			return nil, cursor
+		}
+	}
+}
+
+func (b *PlayerBroker) pruneLocked(now time.Time) {
+	cutoff := now.Add(-playerCommandTTL)
+	keepFrom := 0
+	for keepFrom < len(b.commands) {
+		created, err := time.Parse(time.RFC3339, b.commands[keepFrom].CreatedAt)
+		if err == nil && created.After(cutoff) {
+			break
+		}
+		keepFrom++
+	}
+	if keepFrom > 0 {
+		b.commands = append([]PlayerCommand(nil), b.commands[keepFrom:]...)
+	}
+}
+
+func (s *Service) handlePlayerState(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.Player.Snapshot())
+	case http.MethodPut:
+		var state PlayerSnapshot
+		if err := decodeJSON(r, &state); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, s.Player.UpdateState(state))
+	case http.MethodDelete:
+		s.Player.Disconnect(r.URL.Query().Get("clientId"))
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Service) handlePlayerCommands(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		query := r.URL.Query()
+		since, _ := strconv.ParseInt(query.Get("since"), 10, 64)
+		seconds, _ := strconv.Atoi(query.Get("timeout"))
+		commands, cursor := s.Player.Wait(r.Context(), since, time.Duration(seconds)*time.Second)
+		if commands == nil {
+			commands = []PlayerCommand{}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"commands":  commands,
+			"cursor":    cursor,
+			"available": s.Player.Available(),
+		})
+	case http.MethodPost:
+		var payload struct {
+			Action   string  `json:"action"`
+			Position float64 `json:"position"`
+			Volume   float64 `json:"volume"`
+		}
+		if err := decodeJSON(r, &payload); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		command, err := s.Player.Enqueue(payload.Action, payload.Position, payload.Volume)
+		if err != nil {
+			status := http.StatusBadRequest
+			if errors.Is(err, errPlayerNotConnected) || errors.Is(err, errPlayerIdle) {
+				status = http.StatusConflict
+			}
+			writeError(w, status, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, command)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func maxFloat(a, b float64) float64 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func clampFloat(value, low, high float64) float64 {
+	if value < low {
+		return low
+	}
+	if value > high {
+		return high
+	}
+	return value
+}

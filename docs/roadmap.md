@@ -72,6 +72,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-08 | 搜索按歌手/版本/时长/码率稳定排序，新增 `quality=studio`；下载跨音源回退改为严格校验，拒绝 Live/Remix/翻唱/铃声/错误时长，并记录实际来源 | `ranking.go`、`service.go`、`stream.go`、`downloads.go` |
 | 桌面-09 | core 中转播放控制：桌面 App 心跳上报歌曲/进度/音量，CLI 与 MCP 可 play/pause/toggle/next/previous/seek/volume；App 未连接时明确失败 | `player.go`、`player_bridge.dart`、`cmd/soundisle-cli/player.go`、`mcp.go` |
 | 桌面-10 | Linux 注册 MPRIS：桌面媒体键、GNOME/KDE 媒体控件与 `playerctl` 可读取歌曲/封面/进度并控制播放、进度、音量、循环与随机 | `mpris_service.dart`、`main.dart` |
+| 桌面-11 | 稳定 HTTP 接口：`/api/v1` 前缀别名、`GET /api/v1/version` 与 `GET /api/v1/openapi.json`，health 返回 `apiVersion`；外部 agent 有了明确的兼容入口 | `server.go`、`openapi.json`、`openapi_test.go` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

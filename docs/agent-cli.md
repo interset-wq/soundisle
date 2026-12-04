@@ -135,6 +135,20 @@ soundisle search "七里香" --source qq
 下次任意命令会通过发现文件复用它。用 `soundisle stop` 关闭。CLI 托管的 core 日志写在
 数据目录的 `core.log`，不会占用调用方的 stdout/stderr。
 
+### HTTP API 与版本
+
+CLI/MCP 之外也可以直接走 HTTP。外部客户端应使用稳定的 `/api/v1` 前缀：
+
+```text
+GET /api/v1/version        # {name, version, apiVersion}，无需 token
+GET /api/v1/openapi.json   # OpenAPI 3.1 文档，无需 token
+GET /api/v1/health         # 运行状态与 apiVersion，无需 token
+```
+
+`/api/v1/<path>` 与 `/api/<path>` 行为完全一致；后者供随包分发的 App 使用，
+前者是给脚本和 agent 的兼容承诺。鉴权仍用 `X-Music-Token` 或 `?token=`，
+公开路径只有 health、version、OpenAPI、音频流和本地文件流。
+
 ### player
 
 播放控制通过 core 中转，真正的音频仍由桌面 App 的播放器输出，所以队列、媒体键、

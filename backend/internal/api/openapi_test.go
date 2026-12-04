@@ -1,0 +1,99 @@
+package api
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestVersionedAPIAlias(t *testing.T) {
+	service, err := NewService(t.TempDir(), "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(service.Handler())
+	defer server.Close()
+
+	call := func(path, token string) (*http.Response, []byte) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, server.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if token != "" {
+			req.Header.Set("X-Music-Token", token)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp, raw
+	}
+
+	// Health is open and reports the stable prefix under both paths.
+	for _, path := range []string{"/api/health", "/api/v1/health"} {
+		resp, raw := call(path, "")
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s = %d, body %s", path, resp.StatusCode, raw)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(raw, &body); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		if body["apiVersion"] != APIVersion || body["ok"] != true {
+			t.Fatalf("%s body = %v", path, body)
+		}
+	}
+
+	// Version and the OpenAPI document are public.
+	for _, path := range []string{"/api/version", "/api/v1/version"} {
+		resp, raw := call(path, "")
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s = %d, body %s", path, resp.StatusCode, raw)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(raw, &body); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		if body["apiVersion"] != APIVersion {
+			t.Fatalf("%s body = %v", path, body)
+		}
+	}
+	for _, path := range []string{"/api/openapi.json", "/api/v1/openapi.json"} {
+		resp, raw := call(path, "")
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s = %d, body %s", path, resp.StatusCode, raw)
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatalf("%s is not JSON: %v", path, err)
+		}
+		if doc["openapi"] == nil {
+			t.Fatalf("%s missing openapi field", path)
+		}
+	}
+
+	// The versioned alias keeps the same auth gate as the unversioned route.
+	if resp, _ := call("/api/v1/sources", ""); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated /api/v1/sources = %d", resp.StatusCode)
+	}
+	versioned, versionedRaw := call("/api/v1/sources", "test-token")
+	unversioned, unversionedRaw := call("/api/sources", "test-token")
+	if versioned.StatusCode != http.StatusOK {
+		t.Fatalf("/api/v1/sources = %d, body %s", versioned.StatusCode, versionedRaw)
+	}
+	if unversioned.StatusCode != http.StatusOK {
+		t.Fatalf("/api/sources = %d, body %s", unversioned.StatusCode, unversionedRaw)
+	}
+	if strings.TrimSpace(string(versionedRaw)) != strings.TrimSpace(string(unversionedRaw)) {
+		t.Fatalf("/api/v1/sources and /api/sources differ")
+	}
+}

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -99,7 +100,37 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/collections/{id}/songs", s.handleCollectionSongs)
 	mux.HandleFunc("POST /api/login/{source}/create", s.handleLoginCreate)
 	mux.HandleFunc("POST /api/login/{source}/check", s.handleLoginCheck)
-	return s.withAuth(mux)
+	mux.HandleFunc("GET /api/version", s.handleVersion)
+	mux.HandleFunc("GET /api/openapi.json", s.handleOpenAPI)
+	// External clients target the versioned prefix. Rewriting happens before
+	// auth so the same unauthenticated paths (/health, /version, /openapi.json)
+	// behave identically under /api and /api/v1.
+	return s.withVersionPrefix(s.withAuth(mux))
+}
+
+// APIVersion is the stable prefix for external clients. The unversioned /api
+// routes stay available for the bundled app, which is shipped together with
+// the core and can track changes directly.
+const APIVersion = "v1"
+
+//go:embed openapi.json
+var openAPIDocument []byte
+
+func (s *Service) withVersionPrefix(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		prefix := "/api/" + APIVersion
+		if r.URL.Path == prefix || strings.HasPrefix(r.URL.Path, prefix+"/") {
+			rest := strings.TrimPrefix(r.URL.Path, prefix)
+			clone := r.Clone(r.Context())
+			clone.URL.Path = "/api" + rest
+			if r.URL.RawPath != "" {
+				clone.URL.RawPath = ""
+			}
+			next.ServeHTTP(w, clone)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Service) withAuth(next http.Handler) http.Handler {
@@ -113,7 +144,11 @@ func (s *Service) withAuth(next http.Handler) http.Handler {
 			return
 		}
 		if path == "/api/health" {
-			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": Version, "uptime": time.Since(s.startedAt).Seconds()})
+			s.handleHealth(w, r)
+			return
+		}
+		if path == "/api/version" || path == "/api/openapi.json" {
+			next.ServeHTTP(w, r)
 			return
 		}
 		token := r.Header.Get("X-Music-Token")
@@ -129,6 +164,22 @@ func (s *Service) withAuth(next http.Handler) http.Handler {
 }
 
 const Version = "0.1.0"
+
+// handleVersion reports the core release and the stable API prefix. It is
+// unauthenticated so clients can discover compatibility before reading the
+// token from the discovery file.
+func (s *Service) handleVersion(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"name":       "soundisle-core",
+		"version":    Version,
+		"apiVersion": APIVersion,
+	})
+}
+
+func (s *Service) handleOpenAPI(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(openAPIDocument)
+}
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -147,7 +198,12 @@ func decodeJSON(r *http.Request, dst any) error {
 }
 
 func (s *Service) handleHealth(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": Version})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"version":    Version,
+		"apiVersion": APIVersion,
+		"uptime":     time.Since(s.startedAt).Seconds(),
+	})
 }
 
 func (s *Service) handleSources(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,1080 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Soundisle Core API",
+    "version": "0.1.0",
+    "description": "Loopback JSON API shared by the Soundisle desktop app, soundisle-cli and MCP tools. Use the discovery file at $XDG_STATE_HOME/soundisle/core.json to find baseUrl and token. The /api/v1 prefix is the stable surface for external clients; /api without a version remains available for the bundled app.",
+    "x-soundisle-api-version": "v1"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}",
+      "description": "Loopback core published in the discovery file",
+      "variables": {
+        "port": {
+          "default": "35871",
+          "description": "Ephemeral port chosen at startup"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "token": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "token": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Music-Token",
+        "description": "Token from the discovery file. ?token= is also accepted."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Song": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "artist",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string",
+            "description": "May contain several artists joined by /, ;, 、 or feat."
+          },
+          "album": {
+            "type": "string"
+          },
+          "album_id": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "integer",
+            "description": "Seconds"
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes"
+          },
+          "bitrate": {
+            "type": "integer",
+            "description": "kbps"
+          },
+          "source": {
+            "type": "string",
+            "description": "netease, qq, kugou, kuwo, migu, bilibili or local"
+          },
+          "url": {
+            "type": "string"
+          },
+          "ext": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "extra": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "is_vip": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Playlist": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "track_count": {
+            "type": "integer"
+          },
+          "play_count": {
+            "type": "integer"
+          },
+          "creator": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          }
+        }
+      },
+      "SourceInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "search": {
+            "type": "boolean"
+          },
+          "playlist": {
+            "type": "boolean"
+          },
+          "album": {
+            "type": "boolean"
+          },
+          "topList": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": "boolean"
+          },
+          "recommend": {
+            "type": "boolean"
+          },
+          "userPlaylist": {
+            "type": "boolean"
+          },
+          "qrLogin": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchGroup": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Song"
+            }
+          },
+          "playlists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Playlist"
+            }
+          },
+          "error": {
+            "type": "string"
+          },
+          "tookMs": {
+            "type": "integer"
+          }
+        }
+      },
+      "SearchResponse": {
+        "type": "object",
+        "required": [
+          "query",
+          "type",
+          "groups",
+          "total",
+          "tookMs"
+        ],
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "song",
+              "playlist",
+              "album"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "studio"
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchGroup"
+            }
+          },
+          "results": {
+            "type": "array",
+            "description": "Cross-source ranking, best studio recording first.",
+            "items": {
+              "$ref": "#/components/schemas/Song"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "tookMs": {
+            "type": "integer"
+          }
+        }
+      },
+      "PlayResponse": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Temporary stream path. Prefix with the core baseUrl."
+          },
+          "ext": {
+            "type": "string"
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "Seconds"
+          },
+          "source": {
+            "type": "string"
+          },
+          "fallback": {
+            "type": "boolean"
+          },
+          "resolvedSource": {
+            "type": "string"
+          },
+          "resolvedName": {
+            "type": "string"
+          },
+          "resolvedArtist": {
+            "type": "string"
+          }
+        }
+      },
+      "DownloadTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "album": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "downloading",
+              "done",
+              "failed",
+              "canceled"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "lyricPath": {
+            "type": "string"
+          },
+          "coverPath": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "received": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "partial": {
+            "type": "string"
+          },
+          "song": {
+            "$ref": "#/components/schemas/Song"
+          },
+          "fallback": {
+            "type": "boolean"
+          },
+          "actualSource": {
+            "type": "string"
+          },
+          "actualName": {
+            "type": "string"
+          },
+          "repairing": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PlayerSnapshot": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False when the desktop app has not reported state for 15 seconds."
+          },
+          "playing": {
+            "type": "boolean"
+          },
+          "loading": {
+            "type": "boolean"
+          },
+          "position": {
+            "type": "number",
+            "description": "Seconds"
+          },
+          "duration": {
+            "type": "number",
+            "description": "Seconds"
+          },
+          "volume": {
+            "type": "number",
+            "description": "0 to 1"
+          },
+          "queueLength": {
+            "type": "integer"
+          },
+          "index": {
+            "type": "integer"
+          },
+          "song": {
+            "$ref": "#/components/schemas/Song"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Set by the desktop app on PUT; used to ignore stale commands after a restart."
+          }
+        }
+      },
+      "PlayerCommand": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "play",
+              "pause",
+              "toggle",
+              "next",
+              "previous",
+              "stop",
+              "seek",
+              "volume"
+            ]
+          },
+          "position": {
+            "type": "number"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "summary": "Health and uptime",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Core is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "apiVersion": {
+                      "type": "string"
+                    },
+                    "uptime": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/version": {
+      "get": {
+        "summary": "Core and API version",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Version information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "apiVersion": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "summary": "This OpenAPI document",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "summary": "List music sources and the default search set",
+        "responses": {
+          "200": {
+            "description": "Sources",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SourceInfo"
+                      }
+                    },
+                    "defaults": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "summary": "Search songs or playlists across sources",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "song",
+                "playlist",
+                "album"
+              ],
+              "default": "song"
+            }
+          },
+          {
+            "name": "sources",
+            "in": "query",
+            "description": "Comma-separated source ids; repeat the parameter for the same result.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "qq,kugou"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "quality",
+            "in": "query",
+            "description": "studio drops live, remix, cover, ringtone and other inferior versions.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "studio"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/play": {
+      "post": {
+        "summary": "Resolve a song to a temporary playable stream",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "song"
+                ],
+                "properties": {
+                  "song": {
+                    "$ref": "#/components/schemas/Song"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Playable stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "No playable URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/download": {
+      "post": {
+        "summary": "Queue songs for download with strict cross-source fallback",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "songs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Song"
+                    }
+                  },
+                  "song": {
+                    "$ref": "#/components/schemas/Song"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Queued tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DownloadTask"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/downloads": {
+      "get": {
+        "summary": "List download tasks and finished files",
+        "responses": {
+          "200": {
+            "description": "Tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DownloadTask"
+                      }
+                    },
+                    "downloaded": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/downloads/{id}": {
+      "delete": {
+        "summary": "Remove a download task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/downloads/{id}/retry": {
+      "post": {
+        "summary": "Retry a failed or interrupted download",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadTask"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library": {
+      "get": {
+        "summary": "Browse the local music library",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local songs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "songs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Song"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library/scan": {
+      "post": {
+        "summary": "Rescan local music directories",
+        "responses": {
+          "200": {
+            "description": "Scan result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "songs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Song"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/player": {
+      "get": {
+        "summary": "Read the desktop player state",
+        "responses": {
+          "200": {
+            "description": "Player state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerSnapshot"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Report playback state from the desktop app",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayerSnapshot"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerSnapshot"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Disconnect the desktop app",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/player/commands": {
+      "get": {
+        "summary": "Long-poll transport commands for the desktop app",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          },
+          {
+            "name": "timeout",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 25,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pending commands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "commands": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PlayerCommand"
+                      }
+                    },
+                    "cursor": {
+                      "type": "integer"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Queue a transport command",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "play",
+                      "pause",
+                      "toggle",
+                      "next",
+                      "previous",
+                      "stop",
+                      "seek",
+                      "volume"
+                    ]
+                  },
+                  "position": {
+                    "type": "number",
+                    "description": "Seconds, only for seek"
+                  },
+                  "volume": {
+                    "type": "number",
+                    "description": "0 to 1, only for volume"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCommand"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Desktop app is not connected or the player is empty",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

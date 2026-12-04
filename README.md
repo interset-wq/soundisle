@@ -161,10 +161,12 @@ cd app && flutter build ios
 
 ## HTTP 接口
 
-核心只监听回环地址，除健康检查与音频流外都需要 token：
+核心只监听回环地址，除公开路径外都需要 token：
 
-- 白名单：`/api/health`、`/api/stream/*`、`/api/library/stream`
+- 白名单：`/api/health`、`/api/version`、`/api/openapi.json`、`/api/stream/*`、`/api/library/stream`
 - 其余接口：`X-Music-Token` 请求头或 `?token=` 参数
+- 外部客户端使用稳定的 `/api/v1` 前缀；它和 `/api` 行为一致，例如
+  `GET /api/v1/search`、`GET /api/v1/version`、`GET /api/v1/openapi.json`
 
 core 启动后会写入 `~/.local/state/soundisle/core.json`（遵循 `XDG_STATE_HOME`），
 包含 `baseUrl`、`token`、`pid`、`dataDir`、`version` 与 `managedBy`，退出时自动删除。

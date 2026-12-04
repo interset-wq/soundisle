@@ -61,6 +61,10 @@ soundisle downloads --status done
 soundisle downloads --json
 soundisle status
 soundisle library --scan
+soundisle playlists
+soundisle playlists create "通勤"
+soundisle playlists add pl_xxx "周杰伦 七里香"
+soundisle playlists show pl_xxx
 soundisle sources
 soundisle resolve "周杰伦 七里香"
 soundisle player
@@ -134,6 +138,26 @@ soundisle search "七里香" --source qq
 `download` 不带 `--wait` 时，如果 CLI 自己启动了 core，会把它留在后台继续下载；
 下次任意命令会通过发现文件复用它。用 `soundisle stop` 关闭。CLI 托管的 core 日志写在
 数据目录的 `core.log`，不会占用调用方的 stdout/stderr。
+
+### playlists
+
+本地歌单直接复用 App 的「收藏 / 歌单」数据，下载完成后可以让 agent 把歌曲归档，
+也可以先建歌单再逐步添加。`favorites` 是内置的「我喜欢的音乐」。
+
+```text
+soundisle playlists                      列出歌单（完整 id、名称、歌曲数）
+soundisle playlists show <id>            查看歌曲
+soundisle playlists create <name>        新建
+soundisle playlists rename <id> <name>   重命名
+soundisle playlists delete <id>          删除
+soundisle playlists add <id> <query...>  搜索并加入最匹配的录音室版本
+soundisle playlists add <id> --song-json '<json>'
+soundisle playlists remove <id> <song-id> [--source qq]
+```
+
+`add` 支持 `--source`、`--limit` 与 `--quality`，行为与 `download` 的选曲一致。
+`remove` 不传 `--source` 时会先在该歌单内查找；同一 id 出现在多个音源时会明确报错，
+要求补 `--source`，不会猜一个删除。`--json` 输出与 HTTP 的 collection 结构一致。
 
 ### HTTP API 与版本
 
@@ -219,6 +243,7 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `download` | 按关键词或显式 song 对象下载；`wait` 可同步等待 |
 | `downloads` | 任务列表，包含 `fallback` 与 `actualSource` |
 | `library` | 本地曲库列表；`scan=true` 重新扫描 |
+| `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
 | `status` | core 版本、base URL、数据目录、pid |
 | `sources` | 可用音源与默认搜索集合 |
 | `resolve` | 把歌曲解析成临时可播放 URL，并报告是否发生回退 |

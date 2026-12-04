@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -135,6 +136,57 @@ func (a *API) ScanLibrary(ctx context.Context) (LibraryResponse, error) {
 	var out LibraryResponse
 	err := a.client.postJSON(ctx, "/api/library/scan", nil, &out)
 	return out, err
+}
+
+// Collections are the local playlists shown in the app. The favorites list is
+// virtual and appears even when it has no explicit collection entry.
+func (a *API) Collections(ctx context.Context) ([]coreapi.Collection, error) {
+	var out struct {
+		Collections []coreapi.Collection `json:"collections"`
+	}
+	err := a.client.getJSON(ctx, "/api/collections", nil, &out)
+	return out.Collections, err
+}
+
+func (a *API) Collection(ctx context.Context, id string) (coreapi.Collection, error) {
+	var out coreapi.Collection
+	err := a.client.getJSON(ctx, collectionPath(id), nil, &out)
+	return out, err
+}
+
+func (a *API) CreateCollection(ctx context.Context, name string) (coreapi.Collection, error) {
+	var out coreapi.Collection
+	err := a.client.postJSON(ctx, "/api/collections", map[string]any{"name": name}, &out)
+	return out, err
+}
+
+func (a *API) RenameCollection(ctx context.Context, id, name string) (coreapi.Collection, error) {
+	var out coreapi.Collection
+	err := a.client.sendJSON(ctx, http.MethodPatch, collectionPath(id), nil, map[string]any{"name": name}, &out)
+	return out, err
+}
+
+func (a *API) DeleteCollection(ctx context.Context, id string) error {
+	return a.client.sendJSON(ctx, http.MethodDelete, collectionPath(id), nil, nil, nil)
+}
+
+func (a *API) AddCollectionSongs(ctx context.Context, id string, songs []model.Song) (coreapi.Collection, error) {
+	var out coreapi.Collection
+	err := a.client.postJSON(ctx, collectionPath(id)+"/songs", map[string]any{"songs": songs}, &out)
+	return out, err
+}
+
+func (a *API) RemoveCollectionSong(ctx context.Context, id, source, songID string) (coreapi.Collection, error) {
+	values := url.Values{}
+	values.Set("source", source)
+	values.Set("id", songID)
+	var out coreapi.Collection
+	err := a.client.sendJSON(ctx, http.MethodDelete, collectionPath(id)+"/songs", values, nil, &out)
+	return out, err
+}
+
+func collectionPath(id string) string {
+	return "/api/collections/" + url.PathEscape(id)
 }
 
 func (a *API) Sources(ctx context.Context) (SourcesResponse, error) {

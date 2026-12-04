@@ -145,7 +145,7 @@ soundisle player volume 60
 `fallback`、`actualSource`、`actualName` 字段。
 
 `soundisle mcp` 在 stdin/stdout 上启动 MCP server，暴露 `search`、`download`、
-`downloads`、`library`、`status`、`sources`、`resolve`、`player_status`、
+`downloads`、`library`、`playlists`、`status`、`sources`、`resolve`、`player_status`、
 `player_control` 等 tool，可直接接入 Claude Desktop、Codex 或其他 MCP 客户端。
 完整说明见 [`docs/agent-cli.md`](docs/agent-cli.md)。
 

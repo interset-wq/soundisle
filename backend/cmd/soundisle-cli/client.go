@@ -273,18 +273,15 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 }
 
 func (c *Client) getJSON(ctx context.Context, path string, query url.Values, out any) error {
-	raw, err := c.request(ctx, http.MethodGet, path, query, nil)
-	if err != nil {
-		return err
-	}
-	if out == nil {
-		return nil
-	}
-	return json.Unmarshal(raw, out)
+	return c.sendJSON(ctx, http.MethodGet, path, query, nil, out)
 }
 
 func (c *Client) postJSON(ctx context.Context, path string, body any, out any) error {
-	raw, err := c.request(ctx, http.MethodPost, path, nil, body)
+	return c.sendJSON(ctx, http.MethodPost, path, nil, body, out)
+}
+
+func (c *Client) sendJSON(ctx context.Context, method, path string, query url.Values, body any, out any) error {
+	raw, err := c.request(ctx, method, path, query, body)
 	if err != nil {
 		return err
 	}

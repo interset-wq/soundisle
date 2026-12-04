@@ -114,7 +114,7 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 				"name":    "soundisle",
 				"version": cliVersion,
 			},
-			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or library to verify the result. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback.",
+			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or library to verify the result. playlists manages the app's local playlists and favorites. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -210,6 +210,8 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 		}
 		return s.api.Library(ctx, stringArg(args, "query"),
 			intArg(args, "offset", 0), intArg(args, "limit", 50))
+	case "playlists":
+		return s.playlistsTool(ctx, args)
 	case "status":
 		health, err := s.api.Health(ctx)
 		if err != nil {
@@ -266,6 +268,93 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 	default:
 		return nil, fmt.Errorf("unknown tool %q", name)
 	}
+}
+
+// playlistsTool exposes the app's local collections to agents. The action is a
+// small CRUD surface instead of separate tools, so an MCP client only needs to
+// remember one name.
+func (s *mcpServer) playlistsTool(ctx context.Context, args map[string]any) (any, error) {
+	action := strings.ToLower(firstNonEmpty(stringArg(args, "action"), "list"))
+	id := strings.TrimSpace(stringArg(args, "id"))
+	requireID := func() error {
+		if id == "" {
+			return errors.New("id is required")
+		}
+		return nil
+	}
+	switch action {
+	case "list", "ls":
+		collections, err := s.api.Collections(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"collections": collections}, nil
+	case "show", "get":
+		if err := requireID(); err != nil {
+			return nil, err
+		}
+		return s.api.Collection(ctx, id)
+	case "create":
+		name := strings.TrimSpace(stringArg(args, "name"))
+		if name == "" {
+			return nil, errors.New("name is required")
+		}
+		return s.api.CreateCollection(ctx, name)
+	case "rename":
+		if err := requireID(); err != nil {
+			return nil, err
+		}
+		name := strings.TrimSpace(stringArg(args, "name"))
+		if name == "" {
+			return nil, errors.New("name is required")
+		}
+		return s.api.RenameCollection(ctx, id, name)
+	case "delete", "rm":
+		if err := requireID(); err != nil {
+			return nil, err
+		}
+		if err := s.api.DeleteCollection(ctx, id); err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": true, "id": id}, nil
+	case "add":
+		if err := requireID(); err != nil {
+			return nil, err
+		}
+		songs, err := s.resolveSongs(ctx, args)
+		if err != nil {
+			return nil, err
+		}
+		return s.api.AddCollectionSongs(ctx, id, songs)
+	case "remove_song":
+		if err := requireID(); err != nil {
+			return nil, err
+		}
+		songID := strings.TrimSpace(firstNonEmpty(stringArg(args, "songId"), stringArg(args, "songID")))
+		if songID == "" {
+			return nil, errors.New("songId is required")
+		}
+		source := strings.TrimSpace(firstNonEmpty(stringArg(args, "source"), firstListArg(args, "sources")))
+		if source == "" {
+			resolved, err := lookupSongSource(ctx, s.api, id, songID)
+			if err != nil {
+				return nil, err
+			}
+			source = resolved
+		}
+		return s.api.RemoveCollectionSong(ctx, id, source, songID)
+	default:
+		return nil, fmt.Errorf("unknown playlists action %q", action)
+	}
+}
+
+// firstListArg returns the first entry of an array/string source argument.
+func firstListArg(args map[string]any, key string) string {
+	values := stringListArg(args, key)
+	if len(values) == 0 {
+		return ""
+	}
+	return values[0]
 }
 
 // resolveSongs turns either explicit song objects or a search query into a
@@ -375,6 +464,22 @@ func mcpTools() []mcpTool {
 				"limit":  numberProp("Maximum songs (default 50)"),
 				"scan":   boolProp("Rescan the music folders first"),
 			}),
+		},
+		{
+			Name:        "playlists",
+			Description: "Manage the app's local playlists (collections). Use action=list to find ids, action=add with a query or explicit songs, and action=remove_song to take one song out. favorites is the built-in liked-songs playlist.",
+			InputSchema: objectSchema(map[string]any{
+				"action":  enumProp("list, show, create, rename, delete, add or remove_song", "list", "show", "create", "rename", "delete", "add", "remove_song"),
+				"id":      stringProp("Playlist id from action=list"),
+				"name":    stringProp("Playlist name for create or rename"),
+				"query":   stringProp("Search keywords for add when songs is not supplied"),
+				"songs":   songArrayProp("Explicit song objects from search for add"),
+				"sources": arrayProp("Source ids used for add search"),
+				"limit":   numberProp("Candidates to search (default 10)"),
+				"quality": stringProp("studio (default) or any, for add search"),
+				"songId":  stringProp("Song id to remove with remove_song"),
+				"source":  stringProp("Song source for remove_song; inferred when unambiguous"),
+			}, "action"),
 		},
 		{
 			Name:        "status",

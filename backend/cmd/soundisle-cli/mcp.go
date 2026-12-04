@@ -212,6 +212,11 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 			intArg(args, "offset", 0), intArg(args, "limit", 50))
 	case "playlists":
 		return s.playlistsTool(ctx, args)
+	case "history":
+		if mode := stringArg(args, "mode"); mode == "stats" {
+			return s.api.Stats(ctx)
+		}
+		return s.api.History(ctx, intArg(args, "limit", 50))
 	case "status":
 		health, err := s.api.Health(ctx)
 		if err != nil {
@@ -481,6 +486,14 @@ func mcpTools() []mcpTool {
 				"songId":  stringProp("Song id to remove with remove_song"),
 				"source":  stringProp("Song source for remove_song; inferred when unambiguous"),
 			}, "action"),
+		},
+		{
+			Name:        "history",
+			Description: "Recent plays and play-count stats from the desktop player. Use mode=recent (default) for the latest entries and mode=stats for aggregated counts, e.g. to ground recommendations in what the user actually plays.",
+			InputSchema: objectSchema(map[string]any{
+				"mode":  enumProp("recent (default) or stats", "recent", "stats"),
+				"limit": numberProp("Maximum recent entries (default 50)"),
+			}),
 		},
 		{
 			Name:        "status",

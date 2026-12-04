@@ -256,7 +256,15 @@ func (s *Service) handlePlayerState(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		writeJSON(w, http.StatusOK, s.Player.UpdateState(state))
+		prev := s.Player.Snapshot()
+		out := s.Player.UpdateState(state)
+		// A different song than the previous report means the user (or queue)
+		// started a new track: record it so agents can read real play history.
+		if state.Playing && state.Song != nil &&
+			historySongKey(state.Song) != historySongKey(prev.Song) {
+			s.History.Record(state.Song, time.Now())
+		}
+		writeJSON(w, http.StatusOK, out)
 	case http.MethodDelete:
 		s.Player.Disconnect(r.URL.Query().Get("clientId"))
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})

@@ -473,6 +473,39 @@
             "format": "date-time"
           }
         }
+      },
+      "HistoryEntry": {
+        "type": "object",
+        "properties": {
+          "song": {
+            "$ref": "#/components/schemas/Song"
+          },
+          "playedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HistoryStat": {
+        "type": "object",
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "playCount": {
+            "type": "integer"
+          },
+          "lastPlayedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     }
   },
@@ -1359,6 +1392,62 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/history": {
+      "get": {
+        "summary": "List recent plays from the desktop player",
+        "responses": {
+          "200": {
+            "description": "Recent history entries, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryEntry"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stats": {
+      "get": {
+        "summary": "Aggregate play counts across recorded history",
+        "responses": {
+          "200": {
+            "description": "Play-count statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totalPlays": {
+                      "type": "integer"
+                    },
+                    "uniqueSongs": {
+                      "type": "integer"
+                    },
+                    "top": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryStat"
+                      }
+                    }
+                  }
                 }
               }
             }

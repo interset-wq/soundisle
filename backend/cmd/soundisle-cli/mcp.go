@@ -219,6 +219,7 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 		}
 		out := map[string]any{
 			"coreVersion": health.Version,
+			"apiVersion":  health.APIVersion,
 			"baseUrl":     s.client.BaseURL,
 			"dataDir":     s.client.DataDir,
 			"managedBy":   s.client.ManagedBy,

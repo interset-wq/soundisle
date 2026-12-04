@@ -63,9 +63,10 @@ type SourcesResponse struct {
 }
 
 type HealthResponse struct {
-	OK      bool    `json:"ok"`
-	Version string  `json:"version"`
-	Uptime  float64 `json:"uptime"`
+	OK         bool    `json:"ok"`
+	Version    string  `json:"version"`
+	APIVersion string  `json:"apiVersion"`
+	Uptime     float64 `json:"uptime"`
 }
 
 type ResolveResponse struct {

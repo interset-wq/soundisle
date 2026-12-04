@@ -305,6 +305,7 @@ func cmdStatus(ctx context.Context, opts globalOptions) int {
 	info := map[string]any{
 		"cliVersion":  cliVersion,
 		"coreVersion": health.Version,
+		"apiVersion":  health.APIVersion,
 		"baseUrl":     client.BaseURL,
 		"dataDir":     client.DataDir,
 		"managedBy":   client.ManagedBy,
@@ -317,6 +318,9 @@ func cmdStatus(ctx context.Context, opts globalOptions) int {
 		return printJSON(info)
 	}
 	fmt.Printf("core     %s\n", health.Version)
+	if health.APIVersion != "" {
+		fmt.Printf("api      %s\n", health.APIVersion)
+	}
 	fmt.Printf("base URL %s\n", client.BaseURL)
 	if client.DataDir != "" {
 		fmt.Printf("data dir %s\n", client.DataDir)

@@ -81,6 +81,8 @@ func run(args []string) int {
 		return cmdStatus(ctx, opts)
 	case "library":
 		return cmdLibrary(ctx, opts, commandArgs)
+	case "history":
+		return cmdHistory(ctx, opts, commandArgs)
 	case "playlists", "playlist":
 		return cmdPlaylists(ctx, opts, commandArgs)
 	case "sources":
@@ -558,6 +560,7 @@ Commands:
   downloads            List download tasks
   status               Show core version and connection details
   library              List or rescan local music
+  history [mode]       Recent plays (recent) or play-count stats (stats)
   playlists [action]   List, show, create, rename, delete, add or remove
                        songs in local playlists
   sources              List available music sources

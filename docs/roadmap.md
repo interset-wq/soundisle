@@ -78,6 +78,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-14 | MPRIS 补全：`OpenUri`（file/http/core 路径）、`TrackList`（Tracks/GetTracksMetadata/AddTrack/RemoveTrack/GoTo）、Stopped 后从队列恢复、`LoopStatus=Playlist` 生效 | `mpris_service.dart`、`player_controller.dart` |
 | 桌面-15 | 下载音质与试听标记：`minBitrate` 硬下限（未知码率下载后按文件校验，不达标删除并失败）、`preferLossless` 优先无损、搜索结果 `extra.preview` 显式标记、严格模式拒绝试听片段 | `stream.go`、`downloads.go`、`ranking.go`、`server.go`、`queue.go` |
 | 桌面-16 | 事件推送：`GET /api/events`（SSE）与 `/api/events/recent`（JSON 长轮询）推送下载与播放变化，带 `seq` 续传；CLI `events` 与 MCP `events`/`wait_downloads` 让 agent 不再轮询任务列表 | `events.go`、`downloads.go`、`player.go`、`cmd/soundisle-cli/events.go`、`mcp.go` |
+| 桌面-17 | 曲库去重：按归一化歌手+歌名分组，保留无损/更大文件，默认 dry run；`library dedupe --apply` 与 `POST /api/library/dedupe` 原地改名为 `*.dup`（可恢复、扫描器忽略），MCP `library_cleanup` 同步 | `library_cleanup.go`、`server.go`、`api.go`、`main.go`、`mcp.go` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

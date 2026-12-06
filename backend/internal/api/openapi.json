@@ -617,6 +617,118 @@
             "description": "The long poll expired with no matching event."
           }
         }
+      },
+      "LibraryDuplicateFile": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "ext": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lossless": {
+            "type": "boolean"
+          },
+          "keep": {
+            "type": "boolean",
+            "description": "This copy would be (or was) kept."
+          }
+        }
+      },
+      "LibraryDuplicateGroup": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Normalized artist and title used for grouping."
+          },
+          "artist": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryDuplicateFile"
+            }
+          },
+          "keepPath": {
+            "type": "string"
+          },
+          "removePaths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keepBytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LibraryDuplicatesResponse": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryDuplicateGroup"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "DedupeSkip": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "DedupeResult": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "False for a dry run."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryDuplicateGroup"
+            }
+          },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Quarantined *.dup paths."
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DedupeSkip"
+            }
+          }
+        }
       }
     }
   },
@@ -1957,6 +2069,58 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EventsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library/duplicates": {
+      "get": {
+        "summary": "List local duplicates by artist and title",
+        "description": "Rescans the library, then groups files whose normalized artist and title match. The preferred copy is lossless, then the larger file, then the lexicographically smaller path.",
+        "responses": {
+          "200": {
+            "description": "Duplicate groups",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryDuplicatesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library/dedupe": {
+      "post": {
+        "summary": "Quarantine duplicate files",
+        "description": "Defaults to a dry run. With {\"apply\":true} every extra copy is renamed in place to '<name>.<ext>.dup', which the scanner ignores and a human can restore.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "apply": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Groups plus what was moved or skipped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DedupeResult"
                 }
               }
             }

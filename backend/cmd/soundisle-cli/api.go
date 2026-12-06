@@ -153,6 +153,20 @@ func (a *API) ScanLibrary(ctx context.Context) (LibraryResponse, error) {
 	return out, err
 }
 
+// LibraryDuplicates lists local files that share an artist and title.
+func (a *API) LibraryDuplicates(ctx context.Context) (coreapi.LibraryDuplicatesResponse, error) {
+	var out coreapi.LibraryDuplicatesResponse
+	err := a.client.getJSON(ctx, "/api/library/duplicates", nil, &out)
+	return out, err
+}
+
+// LibraryDedupe reports groups and, when apply is true, quarantines extras.
+func (a *API) LibraryDedupe(ctx context.Context, apply bool) (coreapi.DedupeResult, error) {
+	var out coreapi.DedupeResult
+	err := a.client.postJSON(ctx, "/api/library/dedupe", map[string]any{"apply": apply}, &out)
+	return out, err
+}
+
 // Collections are the local playlists shown in the app. The favorites list is
 // virtual and appears even when it has no explicit collection entry.
 func (a *API) Collections(ctx context.Context) ([]coreapi.Collection, error) {

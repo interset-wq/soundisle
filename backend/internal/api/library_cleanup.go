@@ -1,0 +1,222 @@
+package api
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// LibraryDuplicateFile is one candidate in a duplicate group. Keep marks the
+// version the dedupe action would retain.
+type LibraryDuplicateFile struct {
+	Path     string `json:"path"`
+	FileName string `json:"fileName"`
+	Ext      string `json:"ext"`
+	Size     int64  `json:"size"`
+	Lossless bool   `json:"lossless"`
+	Keep     bool   `json:"keep"`
+}
+
+// LibraryDuplicateGroup groups local files that share the same normalized
+// artist and title. Album/duration are not part of the key because older
+// downloads often lack them; the dry-run output lets a human inspect first.
+type LibraryDuplicateGroup struct {
+	Key       string                 `json:"key"`
+	Artist    string                 `json:"artist"`
+	Name      string                 `json:"name"`
+	Files     []LibraryDuplicateFile `json:"files"`
+	KeepPath  string                 `json:"keepPath"`
+	Remove    []string               `json:"removePaths"`
+	KeepBytes int64                  `json:"keepBytes"`
+}
+
+// DedupeSkip reports a file that could not be quarantined.
+type DedupeSkip struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+// DedupeResult is returned by the dry run and by the applied action.
+type DedupeResult struct {
+	Applied bool                    `json:"applied"`
+	Groups  []LibraryDuplicateGroup `json:"groups"`
+	Moved   []string                `json:"moved,omitempty"`
+	Skipped []DedupeSkip            `json:"skipped,omitempty"`
+}
+
+// LibraryDuplicatesResponse is the JSON body of GET /api/library/duplicates.
+type LibraryDuplicatesResponse struct {
+	Groups []LibraryDuplicateGroup `json:"groups"`
+	Count  int                     `json:"count"`
+}
+
+type dedupeItem struct {
+	path       string
+	artist     string
+	name       string
+	artistNorm string
+	nameNorm   string
+	ext        string
+	size       int64
+	lossless   bool
+}
+
+// Duplicates returns groups of files that normalize to the same artist/title.
+// Only groups with at least two existing files are returned.
+func (l *Library) Duplicates() []LibraryDuplicateGroup {
+	l.mu.RLock()
+	items := make([]dedupeItem, 0, len(l.entries))
+	for path, entry := range l.entries {
+		artist := strings.TrimSpace(entry.song.Artist)
+		name := strings.TrimSpace(entry.song.Name)
+		artistNorm := normalizeDedupeText(artist)
+		nameNorm := normalizeDedupeText(name)
+		if artistNorm == "" || nameNorm == "" {
+			continue
+		}
+		items = append(items, dedupeItem{
+			path: path, artist: artist, name: name,
+			artistNorm: artistNorm, nameNorm: nameNorm,
+			ext: strings.ToLower(entry.song.Ext), size: entry.size,
+			lossless: isLosslessExt(entry.song.Ext),
+		})
+	}
+	l.mu.RUnlock()
+
+	grouped := map[string][]dedupeItem{}
+	for _, item := range items {
+		key := item.artistNorm + "\x00" + item.nameNorm
+		grouped[key] = append(grouped[key], item)
+	}
+
+	groups := make([]LibraryDuplicateGroup, 0)
+	for key, files := range grouped {
+		if len(files) < 2 {
+			continue
+		}
+		sort.SliceStable(files, func(i, j int) bool {
+			return dedupeBetter(files[i], files[j])
+		})
+		group := LibraryDuplicateGroup{
+			Key:    key,
+			Artist: displayDedupeText(files[0].artist),
+			Name:   displayDedupeText(files[0].name),
+			Files:  make([]LibraryDuplicateFile, 0, len(files)),
+		}
+		for i, item := range files {
+			keep := i == 0
+			group.Files = append(group.Files, LibraryDuplicateFile{
+				Path: item.path, FileName: filepath.Base(item.path),
+				Ext: item.ext, Size: item.size, Lossless: item.lossless, Keep: keep,
+			})
+			if keep {
+				group.KeepPath = item.path
+				group.KeepBytes = item.size
+			} else {
+				group.Remove = append(group.Remove, item.path)
+			}
+		}
+		if len(group.Remove) > 0 {
+			groups = append(groups, group)
+		}
+	}
+	sort.Slice(groups, func(i, j int) bool {
+		left := strings.ToLower(groups[i].Artist + "\x00" + groups[i].Name)
+		right := strings.ToLower(groups[j].Artist + "\x00" + groups[j].Name)
+		if left != right {
+			return left < right
+		}
+		return groups[i].KeepPath < groups[j].KeepPath
+	})
+	return groups
+}
+
+// dedupeBetter sorts the preferred copy first: lossless, then larger file
+// (a good proxy for bitrate when tags do not carry one), then path for a
+// deterministic result across runs.
+func dedupeBetter(a, b dedupeItem) bool {
+	if a.lossless != b.lossless {
+		return a.lossless
+	}
+	if a.size != b.size {
+		return a.size > b.size
+	}
+	return a.path < b.path
+}
+
+func normalizeDedupeText(value string) string {
+	return strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(value))), " ")
+}
+
+// displayDedupeText keeps the original case but folds stray whitespace, so the
+// group header matches what a person expects without exposing tag noise.
+func displayDedupeText(value string) string {
+	return strings.Join(strings.Fields(value), " ")
+}
+
+// Dedupe groups duplicates and, when apply is true, renames every extra file to
+// "<name>.<ext>.dup". Renaming in place avoids cross-device moves and keeps the
+// files recoverable; the library scanner ignores the new extension.
+func (l *Library) Dedupe(apply bool) DedupeResult {
+	groups := l.Duplicates()
+	result := DedupeResult{Applied: apply, Groups: groups}
+	if !apply {
+		return result
+	}
+	for _, group := range groups {
+		if _, err := os.Stat(group.KeepPath); err != nil {
+			for _, path := range group.Remove {
+				result.Skipped = append(result.Skipped, DedupeSkip{Path: path, Reason: "保留文件不存在，已跳过整组"})
+			}
+			continue
+		}
+		for _, path := range group.Remove {
+			target := path + ".dup"
+			for i := 2; ; i++ {
+				if _, err := os.Stat(target); os.IsNotExist(err) {
+					break
+				}
+				target = fmt.Sprintf("%s.dup%d", path, i)
+			}
+			if err := os.Rename(path, target); err != nil {
+				result.Skipped = append(result.Skipped, DedupeSkip{Path: path, Reason: err.Error()})
+				continue
+			}
+			result.Moved = append(result.Moved, target)
+			l.mu.Lock()
+			delete(l.entries, path)
+			delete(l.meta, path)
+			l.mu.Unlock()
+		}
+	}
+	if len(result.Moved) > 0 {
+		_ = l.saveMeta()
+	}
+	return result
+}
+
+// handleLibraryDuplicates lists duplicate groups after a fresh scan so newly
+// downloaded files are included.
+func (s *Service) handleLibraryDuplicates(w http.ResponseWriter, r *http.Request) {
+	_, _ = s.Library.Scan()
+	groups := s.Library.Duplicates()
+	writeJSON(w, http.StatusOK, LibraryDuplicatesResponse{Groups: groups, Count: len(groups)})
+}
+
+// handleLibraryDedupe defaults to a dry run; only {"apply":true} moves files.
+func (s *Service) handleLibraryDedupe(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Apply bool `json:"apply"`
+	}
+	if err := decodeJSON(r, &payload); err != nil && !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	_, _ = s.Library.Scan()
+	writeJSON(w, http.StatusOK, s.Library.Dedupe(payload.Apply))
+}

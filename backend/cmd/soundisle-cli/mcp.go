@@ -213,6 +213,16 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 		}
 		return s.api.Library(ctx, stringArg(args, "query"),
 			intArg(args, "offset", 0), intArg(args, "limit", 50))
+	case "library_cleanup":
+		action := strings.ToLower(firstNonEmpty(stringArg(args, "action"), "duplicates"))
+		switch action {
+		case "duplicates", "list":
+			return s.api.LibraryDuplicates(ctx)
+		case "dedupe", "deduplicate":
+			return s.api.LibraryDedupe(ctx, boolArg(args, "apply", false))
+		default:
+			return nil, fmt.Errorf("unknown library_cleanup action %q", action)
+		}
 	case "playlists":
 		return s.playlistsTool(ctx, args)
 	case "history":
@@ -611,6 +621,14 @@ func mcpTools() []mcpTool {
 				"position":      numberProp("Seek target in seconds (only for seek)"),
 				"volumePercent": numberProp("Volume percentage 0-100 (only for volume)"),
 			}, "action"),
+		},
+		{
+			Name:        "library_cleanup",
+			Description: "Find local files that duplicate the same normalized artist and title, keeping the lossless/largest copy. action=dedupe defaults to a dry run; pass apply=true to rename extras to *.dup (recoverable, ignored by the scanner).",
+			InputSchema: objectSchema(map[string]any{
+				"action": enumProp("duplicates (default) or dedupe", "duplicates", "dedupe"),
+				"apply":  boolProp("With action=dedupe, actually quarantine extras"),
+			}),
 		},
 		{
 			Name:        "wait_downloads",

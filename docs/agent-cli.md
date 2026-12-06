@@ -307,6 +307,28 @@ curl -N -H "X-Music-Token: $TOKEN" \
   "http://127.0.0.1:35871/api/v1/events?type=download.done"
 ```
 
+### library dedupe
+
+同一首歌从不同音源下载多次后，曲库会出现重复文件。`library dedupe` 按**归一化歌手 +
+歌名**分组（忽略大小写与多余空白），默认只做 dry run：
+
+```bash
+soundisle library dedupe                 # 只列出重复组，不移动文件
+soundisle library dedupe --apply         # 把多余副本改名为 *.dup
+soundisle library dedupe --json          # 机器可读结果
+```
+
+保留顺序是：无损优先 → 文件更大优先（码率代理）→ 路径字典序，保证多次运行结果稳定。
+`--apply` 采用原地重命名而不是删除，`*.dup` 会被扫描器忽略，需要时可以手动改回。
+文件被占用或权限不足时会记录在 `skipped` 中，不会静默丢文件。
+
+对应 HTTP 接口（`/api/v1` 前缀行为相同）：
+
+```text
+GET  /api/library/duplicates     列出重复组与建议保留项
+POST /api/library/dedupe         默认 dry run；{"apply":true} 执行隔离
+```
+
 ## MCP server
 
 ```bash
@@ -340,6 +362,7 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `wait_downloads` | 等待指定任务（或全部进行中任务）结束，返回最终状态与 `timedOut` |
 | `events` | 读取或长轮询事件流；`since` 续传，`types` 过滤，`waitSeconds` 最多 25 秒 |
 | `library` | 本地曲库列表；`scan=true` 重新扫描 |
+| `library_cleanup` | 查找重复歌曲；`action=dedupe` 默认 dry run，`apply=true` 隔离为 `*.dup` |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
 | `status` | core 版本、base URL、数据目录、pid |
 | `sources` | 可用音源与默认搜索集合 |

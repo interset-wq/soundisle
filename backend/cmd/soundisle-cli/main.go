@@ -377,20 +377,30 @@ func cmdLibrary(ctx context.Context, opts globalOptions, args []string) int {
 	fs := flag.NewFlagSet("library", flag.ContinueOnError)
 	var query string
 	var offset, limit int
-	var scan bool
+	var scan, apply bool
 	fs.StringVar(&query, "query", "", "filter local songs")
 	fs.IntVar(&offset, "offset", 0, "pagination offset")
 	fs.IntVar(&limit, "limit", 50, "maximum songs")
 	fs.BoolVar(&scan, "scan", false, "rescan the music folders first")
+	fs.BoolVar(&apply, "apply", false, "with dedupe: actually move duplicates to *.dup")
 	if err := parseInterspersed(fs, args); err != nil {
 		return 2
 	}
+	rest := fs.Args()
 	client, err := opts.connect()
 	if err != nil {
 		return fail(err)
 	}
 	defer client.Close(true)
 	api := newAPI(client)
+	if len(rest) > 0 {
+		switch strings.ToLower(rest[0]) {
+		case "dedupe", "deduplicate", "duplicates":
+			return runLibraryDedupe(ctx, opts, api, apply)
+		default:
+			return usageError("soundisle library [dedupe [--apply]] [--scan] [--query ...]")
+		}
+	}
 	var out LibraryResponse
 	if scan {
 		out, err = api.ScanLibrary(ctx)
@@ -405,6 +415,56 @@ func cmdLibrary(ctx context.Context, opts globalOptions, args []string) int {
 	}
 	printLibrary(out)
 	return 0
+}
+
+func runLibraryDedupe(ctx context.Context, opts globalOptions, api *API, apply bool) int {
+	result, err := api.LibraryDedupe(ctx, apply)
+	if err != nil {
+		return fail(err)
+	}
+	if opts.json {
+		return printJSON(result)
+	}
+	if len(result.Groups) == 0 {
+		fmt.Println("no duplicate files")
+		return 0
+	}
+	for _, group := range result.Groups {
+		fmt.Printf("%s - %s\n", group.Artist, group.Name)
+		for _, file := range group.Files {
+			marker := "remove"
+			if file.Keep {
+				marker = "keep  "
+			}
+			lossless := ""
+			if file.Lossless {
+				lossless = " lossless"
+			}
+			fmt.Printf("  %s %-10s %s%s\n", marker, formatBytes(file.Size), file.Path, lossless)
+		}
+	}
+	if !result.Applied {
+		fmt.Printf("%d duplicate groups; dry run, use --apply to rename extras to *.dup\n", len(result.Groups))
+		return 0
+	}
+	fmt.Printf("moved %d files to *.dup\n", len(result.Moved))
+	for _, skip := range result.Skipped {
+		fmt.Fprintf(os.Stderr, "skipped %s: %s\n", skip.Path, skip.Reason)
+	}
+	return 0
+}
+
+func formatBytes(size int64) string {
+	const unit = 1024
+	if size < unit {
+		return fmt.Sprintf("%d B", size)
+	}
+	div, exp := int64(unit), 0
+	for n := size / unit; n >= unit; n /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(size)/float64(div), "KMGTPE"[exp])
 }
 
 func cmdSources(ctx context.Context, opts globalOptions) int {
@@ -598,7 +658,7 @@ Commands:
   download <query...>  Search and enqueue downloads (--min-bitrate, --prefer-lossless)
   downloads            List download tasks
   status               Show core version and connection details
-  library              List or rescan local music
+  library [dedupe]    List or rescan local music; dedupe finds duplicates
   history [mode]       Recent plays (recent) or play-count stats (stats)
   events               Stream download/playback events (--type, --since)
   playlists [action]   List, show, create, rename, delete, add or remove

@@ -104,6 +104,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /api/library/delete", s.handleLibraryDeleteMany)
 	mux.HandleFunc("PATCH /api/library/meta", s.handleLibraryMeta)
 	mux.HandleFunc("POST /api/library/assets", s.handleLibraryAssets)
+	mux.HandleFunc("GET /api/library/duplicates", s.handleLibraryDuplicates)
+	mux.HandleFunc("POST /api/library/dedupe", s.handleLibraryDedupe)
 	mux.HandleFunc("POST /api/download", s.handleDownload)
 	mux.HandleFunc("GET /api/downloads", s.handleDownloads)
 	mux.HandleFunc("DELETE /api/downloads/{id}", s.handleDeleteDownload)

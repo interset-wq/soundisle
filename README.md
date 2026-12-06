@@ -128,8 +128,13 @@ Linux 桌面包同时附带 `soundisle-cli`。它会自动发现正在运行的 
 soundisle search "周杰伦 七里香" --source qq,kugou --limit 5
 soundisle download "周杰伦 七里香" --wait
 soundisle downloads --status done --json
+soundisle downloads retry <id>          # 重新入队失败任务
 soundisle library --scan
 soundisle status
+soundisle settings                      # 查看下载目录、音源与主题
+soundisle settings --theme dark --sources netease,qq
+soundisle discover toplists --source qq,kugou   # 榜单
+soundisle discover hot --source netease        # 热门歌曲
 soundisle player                    # 当前歌曲、进度、音量
 soundisle player play
 soundisle player next
@@ -161,9 +166,10 @@ soundisle library dedupe --apply          # 多余副本改名为 *.dup
 `wait_downloads`，agent 不必再空转轮询任务列表。
 
 `soundisle mcp` 在 stdin/stdout 上启动 MCP server，暴露 `search`、`download`、
-`downloads`、`wait_downloads`、`events`、`library`、`library_cleanup`、`playlists`、
-`status`、`sources`、`resolve`、`player_status`、`player_control`、`queue_status`、
-`queue_control` 等 tool，可直接接入 Claude Desktop、Codex 或其他 MCP 客户端。
+`downloads`、`download_manage`、`wait_downloads`、`events`、`settings`、`discover`、
+`library`、`library_cleanup`、`playlists`、`status`、`sources`、`resolve`、
+`player_status`、`player_control`、`queue_status`、`queue_control` 等 tool，可直接接入
+Claude Desktop、Codex 或其他 MCP 客户端。
 
 完整说明见 [`docs/agent-cli.md`](docs/agent-cli.md)。
 

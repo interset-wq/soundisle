@@ -59,7 +59,11 @@ soundisle download "周杰伦 七里香" --wait
 soundisle download "七里香" "稻香" --source kugou --wait
 soundisle downloads --status done
 soundisle downloads --json
+soundisle downloads retry <id>
 soundisle status
+soundisle settings
+soundisle settings --theme dark --sources netease,qq
+soundisle discover toplists --source qq,kugou
 soundisle library --scan
 soundisle playlists
 soundisle playlists create "通勤"
@@ -151,6 +155,56 @@ Spotify 的试听源为 `"true"`，完整版本为 `"false"`；CLI 会显示「�
 `download` 不带 `--wait` 时，如果 CLI 自己启动了 core，会把它留在后台继续下载；
 下次任意命令会通过发现文件复用它。用 `soundisle stop` 关闭。CLI 托管的 core 日志写在
 数据目录的 `core.log`，不会占用调用方的 stdout/stderr。
+
+### downloads 管理
+
+`downloads` 默认列出任务；加上动作可以直接处理失败任务，不需要再回 App：
+
+```bash
+soundisle downloads --status failed
+soundisle downloads cancel <id>       # 停止并移除任务，清理 .part；不删除已完成文件
+soundisle downloads retry <id>        # 重新入队失败/中断的任务
+soundisle downloads repair <id>       # 补该任务的歌词与封面
+soundisle downloads repair --all      # 补所有缺歌词/封面的已完成任务
+```
+
+`cancel` 会先确认任务存在，id 写错会明确报 `not found`，不会静默成功。`retry`
+只接受失败或中断的任务，正在下载或已完成的任务会报错。
+
+### settings
+
+设置与桌面 App 共用同一份数据。命令不带参数时只读取，带参数时先读取再合并，
+不会把未指定的字段清空：
+
+```bash
+soundisle settings                                      # 查看
+soundisle settings --download-dir ~/Music/声屿
+soundisle settings --filename-template '{artist} - {name}'
+soundisle settings --sources netease,qq --theme dark
+soundisle settings --embed-lyrics=false
+soundisle settings --preferred-quality best
+```
+
+`--theme` 只接受 `system` / `light` / `dark`。`--download-dir` 会在核心侧创建目录并
+校验它位于允许的音乐根目录下。`--sources` 至少需要一个音源。
+
+### discover
+
+`discover` 对应桌面首页的发现区，让 agent 不只会关键词搜索：
+
+```bash
+soundisle discover recommend --source netease
+soundisle discover toplists --source qq,kugou
+soundisle discover toplist --source qq --id <chart-id>
+soundisle discover hot --source netease --limit 50
+soundisle discover categories --source netease
+soundisle discover category --source qq --id <category-id> --page 1 --limit 30
+soundisle discover user --source netease
+```
+
+返回的 playlist / song 对象可以直接传给 `download --song-json`、`playlists add`
+或 `queue replace`。榜单、分类和「我的歌单」依赖对应音源的登录状态；未登录时核心会
+返回该音源的错误，而不是伪造空结果。
 
 ### playlists
 
@@ -359,8 +413,11 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `search` | 跨音源搜索，支持 `quality=studio` |
 | `download` | 按关键词或显式 song 对象下载；`wait` 可同步等待；支持 `minBitrate` / `preferLossless` |
 | `downloads` | 任务列表，包含 `fallback`、`actualSource`、`actualBitrate`、`lossless` 与 `preview` |
+| `download_manage` | 管理任务：`cancel`/`retry`/`repair`/`repair_all`，不删除已完成音频 |
 | `wait_downloads` | 等待指定任务（或全部进行中任务）结束，返回最终状态与 `timedOut` |
 | `events` | 读取或长轮询事件流；`since` 续传，`types` 过滤，`waitSeconds` 最多 25 秒 |
+| `settings` | 读取或合并更新下载目录、命名模板、歌词嵌入、默认音源、音质与主题 |
+| `discover` | 首页发现：`recommend`/`toplists`/`categories`/`category`/`hot`/`user` |
 | `library` | 本地曲库列表；`scan=true` 重新扫描 |
 | `library_cleanup` | 查找重复歌曲；`action=dedupe` 默认 dry run，`apply=true` 隔离为 `*.dup` |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |

@@ -81,6 +81,10 @@ func run(args []string) int {
 		return cmdDownloads(ctx, opts, commandArgs)
 	case "status":
 		return cmdStatus(ctx, opts)
+	case "settings":
+		return cmdSettings(ctx, opts, commandArgs)
+	case "discover":
+		return cmdDiscover(ctx, opts, commandArgs)
 	case "library":
 		return cmdLibrary(ctx, opts, commandArgs)
 	case "history":
@@ -303,34 +307,99 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 func cmdDownloads(ctx context.Context, opts globalOptions, args []string) int {
 	fs := flag.NewFlagSet("downloads", flag.ContinueOnError)
 	var status string
+	var all bool
 	fs.StringVar(&status, "status", "", "filter by done, failed, waiting or downloading")
+	fs.BoolVar(&all, "all", false, "with repair, repair every finished task missing lyrics or cover")
 	if err := parseInterspersed(fs, args); err != nil {
 		return 2
 	}
+	action := ""
+	rest := fs.Args()
+	if len(rest) > 0 {
+		action = strings.ToLower(rest[0])
+		rest = rest[1:]
+	}
+
 	client, err := opts.connect()
 	if err != nil {
 		return fail(err)
 	}
 	defer client.Close(true)
-	out, err := newAPI(client).Downloads(ctx)
-	if err != nil {
-		return fail(err)
-	}
-	if status != "" {
-		filtered := out
-		filtered.Tasks = nil
-		for _, task := range out.Tasks {
-			if task.Status == status {
-				filtered.Tasks = append(filtered.Tasks, task)
-			}
+	api := newAPI(client)
+
+	switch action {
+	case "":
+		out, err := api.Downloads(ctx)
+		if err != nil {
+			return fail(err)
 		}
-		out = filtered
+		if status != "" {
+			filtered := out
+			filtered.Tasks = nil
+			for _, task := range out.Tasks {
+				if task.Status == status {
+					filtered.Tasks = append(filtered.Tasks, task)
+				}
+			}
+			out = filtered
+		}
+		if opts.json {
+			return printJSON(out)
+		}
+		printDownloads(out, status)
+		return 0
+	case "cancel", "remove", "rm", "delete":
+		if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
+			return fail(fmt.Errorf("usage: soundisle downloads cancel <id>"))
+		}
+		if err := api.CancelDownload(ctx, rest[0]); err != nil {
+			return fail(err)
+		}
+		if opts.json {
+			return printJSON(map[string]any{"ok": true, "id": rest[0]})
+		}
+		fmt.Printf("Removed download task %s\n", rest[0])
+		return 0
+	case "retry":
+		if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
+			return fail(fmt.Errorf("usage: soundisle downloads retry <id>"))
+		}
+		task, err := api.RetryDownload(ctx, rest[0])
+		if err != nil {
+			return fail(err)
+		}
+		if opts.json {
+			return printJSON(task)
+		}
+		fmt.Printf("Retrying %s (%s)\n", task.Name, task.ID)
+		return 0
+	case "repair":
+		if all {
+			queued, err := api.RepairDownloads(ctx)
+			if err != nil {
+				return fail(err)
+			}
+			if opts.json {
+				return printJSON(map[string]any{"queued": queued})
+			}
+			fmt.Printf("Queued sidecar repair for %d downloads\n", queued)
+			return 0
+		}
+		if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
+			return fail(fmt.Errorf("usage: soundisle downloads repair <id> | --all"))
+		}
+		task, err := api.RepairDownload(ctx, rest[0])
+		if err != nil {
+			return fail(err)
+		}
+		if opts.json {
+			return printJSON(task)
+		}
+		fmt.Printf("Repairing sidecars for %s (%s)\n", task.Name, task.ID)
+		return 0
+	default:
+		return fail(fmt.Errorf("unknown downloads action %q", action))
 	}
-	if opts.json {
-		return printJSON(out)
-	}
-	printDownloads(out, status)
-	return 0
 }
 
 func cmdStatus(ctx context.Context, opts globalOptions) int {
@@ -656,8 +725,10 @@ Usage:
 Commands:
   search <query>       Search songs across music sources
   download <query...>  Search and enqueue downloads (--min-bitrate, --prefer-lossless)
-  downloads            List download tasks
+  downloads [action]    List tasks, or cancel/retry/repair one (repair --all)
   status               Show core version and connection details
+  settings             Show download/theme/search preferences, or update them
+  discover [action]    Recommendations, charts, categories and hot songs
   library [dedupe]    List or rescan local music; dedupe finds duplicates
   history [mode]       Recent plays (recent) or play-count stats (stats)
   events               Stream download/playback events (--type, --since)

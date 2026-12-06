@@ -114,7 +114,7 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 				"name":    "soundisle",
 				"version": cliVersion,
 			},
-			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or wait_downloads to verify the result; events long-polls for completion instead of busy polling. playlists manages the app's local playlists and favorites. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback. queue_status/queue_control read and edit the app's queue, so an agent can start a specific song or album without touching the UI.",
+			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or wait_downloads to verify the result; events long-polls for completion instead of busy polling. download_manage cancels, retries or repairs tasks. settings reads and merges download/theme/search preferences. discover lists recommendations, charts, categories and hot songs so you can browse instead of only searching. playlists manages the app's local playlists and favorites. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback. queue_status/queue_control read and edit the app's queue, so an agent can start a specific song or album without touching the UI.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -207,6 +207,12 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 			out = filtered
 		}
 		return out, nil
+	case "download_manage":
+		return s.downloadManageTool(ctx, args)
+	case "settings":
+		return s.settingsTool(ctx, args)
+	case "discover":
+		return s.discoverTool(ctx, args)
 	case "library":
 		if boolArg(args, "scan", false) {
 			return s.api.ScanLibrary(ctx)
@@ -519,6 +525,147 @@ func decodeSongs(raw any) ([]model.Song, error) {
 	return []model.Song{song}, nil
 }
 
+// downloadManageTool cancels, retries or repairs tasks without making the
+// agent scrape the downloads list and guess which endpoint to call.
+func (s *mcpServer) downloadManageTool(ctx context.Context, args map[string]any) (any, error) {
+	action := strings.ToLower(firstNonEmpty(stringArg(args, "action"), ""))
+	id := strings.TrimSpace(stringArg(args, "id"))
+	switch action {
+	case "cancel", "remove", "delete":
+		if id == "" {
+			return nil, errors.New("id is required")
+		}
+		if err := s.api.CancelDownload(ctx, id); err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": true, "id": id}, nil
+	case "retry":
+		if id == "" {
+			return nil, errors.New("id is required")
+		}
+		return s.api.RetryDownload(ctx, id)
+	case "repair":
+		if id == "" {
+			return nil, errors.New("id is required; use action=repair_all for every task")
+		}
+		return s.api.RepairDownload(ctx, id)
+	case "repair_all":
+		queued, err := s.api.RepairDownloads(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"queued": queued}, nil
+	default:
+		return nil, fmt.Errorf("unknown download_manage action %q", action)
+	}
+}
+
+// settingsTool merges supplied fields onto the current settings, because the
+// core treats PUT /api/settings as a full replacement.
+func (s *mcpServer) settingsTool(ctx context.Context, args map[string]any) (any, error) {
+	action := strings.ToLower(firstNonEmpty(stringArg(args, "action"), "get"))
+	if action == "get" || action == "show" {
+		return s.api.Settings(ctx)
+	}
+	if action != "update" && action != "set" {
+		return nil, fmt.Errorf("unknown settings action %q", action)
+	}
+	current, err := s.api.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if value, ok := args["downloadDir"].(string); ok && strings.TrimSpace(value) != "" {
+		current.DownloadDir = strings.TrimSpace(value)
+	}
+	if value, ok := args["filenameTemplate"].(string); ok && strings.TrimSpace(value) != "" {
+		current.FilenameTemplate = strings.TrimSpace(value)
+	}
+	if _, ok := args["embedLyrics"]; ok {
+		current.EmbedLyrics = boolArg(args, "embedLyrics", current.EmbedLyrics)
+	}
+	if sources := stringListArg(args, "sources", "source"); len(sources) > 0 {
+		current.DefaultSearch = sources
+	}
+	if value, ok := args["preferredQuality"].(string); ok && strings.TrimSpace(value) != "" {
+		current.PreferredQuality = strings.TrimSpace(value)
+	}
+	if value, ok := args["themeMode"].(string); ok && strings.TrimSpace(value) != "" {
+		mode := strings.ToLower(strings.TrimSpace(value))
+		switch mode {
+		case "system", "light", "dark":
+			current.ThemeMode = mode
+		default:
+			return nil, errors.New("themeMode must be system, light or dark")
+		}
+	}
+	return s.api.UpdateSettings(ctx, current)
+}
+
+// discoverTool exposes the browsing surfaces from the desktop home page so an
+// agent can suggest charts or editorial playlists instead of only searching.
+func (s *mcpServer) discoverTool(ctx context.Context, args map[string]any) (any, error) {
+	action := strings.ToLower(firstNonEmpty(stringArg(args, "action"), "recommend"))
+	source := strings.TrimSpace(stringArg(args, "source"))
+	id := strings.TrimSpace(stringArg(args, "id"))
+	sources := stringListArg(args, "sources", "source")
+	limit := intArg(args, "limit", 0)
+	page := intArg(args, "page", 0)
+
+	switch action {
+	case "recommend", "recommendations":
+		playlists, err := s.api.Recommend(ctx, firstNonEmpty(source, "netease"))
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"playlists": playlists, "total": len(playlists)}, nil
+	case "toplists", "charts":
+		if id != "" {
+			if source == "" {
+				return nil, errors.New("source is required with id")
+			}
+			songs, err := s.api.TopListSongs(ctx, source, id)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"songs": songs, "total": len(songs)}, nil
+		}
+		groups, err := s.api.TopLists(ctx, sources)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"groups": groups}, nil
+	case "categories":
+		groups, err := s.api.Categories(ctx, sources)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"groups": groups}, nil
+	case "category":
+		if source == "" {
+			return nil, errors.New("source is required")
+		}
+		playlists, err := s.api.CategoryPlaylists(ctx, source, id, page, limit)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"playlists": playlists, "total": len(playlists)}, nil
+	case "hot", "hotsongs":
+		songs, err := s.api.HotSongs(ctx, source, limit)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"songs": songs}, nil
+	case "user", "mine":
+		playlists, err := s.api.UserPlaylists(ctx, source)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"playlists": playlists}, nil
+	default:
+		return nil, fmt.Errorf("unknown discover action %q", action)
+	}
+}
+
 func mcpTools() []mcpTool {
 	return []mcpTool{
 		{
@@ -552,6 +699,39 @@ func mcpTools() []mcpTool {
 			Description: "List download tasks and whether the audio came from another source via fallback.",
 			InputSchema: objectSchema(map[string]any{
 				"status": stringProp("done, failed, waiting or downloading"),
+			}),
+		},
+		{
+			Name:        "download_manage",
+			Description: "Manage download tasks without deleting audio files: cancel removes a task from the list, retry re-queues a failed or interrupted task, repair fetches missing lyrics/cover for one task, repair_all does it for every finished task that needs it.",
+			InputSchema: objectSchema(map[string]any{
+				"action": enumProp("cancel, retry, repair or repair_all", "cancel", "retry", "repair", "repair_all"),
+				"id":     stringProp("Download task id from downloads"),
+			}, "action"),
+		},
+		{
+			Name:        "settings",
+			Description: "Read or update installation preferences shared with the desktop app: download folder, filename template, embedded lyrics, default search sources, preferred quality and theme. Updates merge onto the current values.",
+			InputSchema: objectSchema(map[string]any{
+				"action":           enumProp("get (default) or update", "get", "update"),
+				"downloadDir":      stringProp("Folder new downloads are written to"),
+				"filenameTemplate": stringProp("File name pattern such as {artist} - {name}"),
+				"embedLyrics":      boolProp("Embed lyrics into downloaded files"),
+				"sources":          arrayProp("Default search sources, e.g. qq, kugou, netease"),
+				"preferredQuality": stringProp("Preferred download quality, e.g. best or studio"),
+				"themeMode":        enumProp("system, light or dark", "system", "light", "dark"),
+			}),
+		},
+		{
+			Name:        "discover",
+			Description: "Browse like the desktop home page instead of only searching: recommendations, charts, chart songs, categories, category playlists, hot songs and the signed-in user's playlists. Combine with playlist/add or download using the returned objects.",
+			InputSchema: objectSchema(map[string]any{
+				"action":  enumProp("recommend (default), toplists, categories, category, hot or user", "recommend", "toplists", "categories", "category", "hot", "user"),
+				"source":  stringProp("Source id such as netease, qq or kugou"),
+				"sources": arrayProp("Sources for toplists/categories; defaults to the configured set"),
+				"id":      stringProp("Chart id for toplists, or category id for category"),
+				"page":    numberProp("Category page"),
+				"limit":   numberProp("Maximum songs or playlists"),
 			}),
 		},
 		{

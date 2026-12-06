@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -129,6 +130,176 @@ func (a *API) Downloads(ctx context.Context) (DownloadsResponse, error) {
 	var out DownloadsResponse
 	err := a.client.getJSON(ctx, "/api/downloads", nil, &out)
 	return out, err
+}
+
+// CancelDownload removes a task from the list after checking that it exists,
+// so a typo fails clearly instead of reporting a successful no-op.
+func (a *API) CancelDownload(ctx context.Context, id string) error {
+	current, err := a.Downloads(ctx)
+	if err != nil {
+		return err
+	}
+	for _, task := range current.Tasks {
+		if task.ID == id {
+			return a.DeleteDownload(ctx, id)
+		}
+	}
+	return fmt.Errorf("download task %q not found", id)
+}
+
+// DeleteDownload removes a task from the list without deleting the audio file
+// that already finished.
+func (a *API) DeleteDownload(ctx context.Context, id string) error {
+	return a.client.sendJSON(ctx, http.MethodDelete, downloadPath(id), nil, nil, nil)
+}
+
+// RetryDownload re-queues a failed or interrupted task.
+func (a *API) RetryDownload(ctx context.Context, id string) (coreapi.DownloadTask, error) {
+	var out coreapi.DownloadTask
+	err := a.client.sendJSON(ctx, http.MethodPost, downloadPath(id)+"/retry", nil, nil, &out)
+	return out, err
+}
+
+// RepairDownload fetches missing lyrics/cover for one finished task.
+func (a *API) RepairDownload(ctx context.Context, id string) (coreapi.DownloadTask, error) {
+	var out coreapi.DownloadTask
+	err := a.client.sendJSON(ctx, http.MethodPost, downloadPath(id)+"/repair", nil, nil, &out)
+	return out, err
+}
+
+// RepairDownloads queues sidecar repair for every finished task that still
+// lacks lyrics or a cover. It returns how many tasks were queued.
+func (a *API) RepairDownloads(ctx context.Context) (int, error) {
+	var out struct {
+		Queued int `json:"queued"`
+	}
+	err := a.client.postJSON(ctx, "/api/downloads/repair", nil, &out)
+	return out.Queued, err
+}
+
+func downloadPath(id string) string {
+	return "/api/downloads/" + url.PathEscape(id)
+}
+
+// Settings reads the installation preferences shared with the desktop app.
+func (a *API) Settings(ctx context.Context) (coreapi.Settings, error) {
+	var out coreapi.Settings
+	err := a.client.getJSON(ctx, "/api/settings", nil, &out)
+	return out, err
+}
+
+// UpdateSettings replaces the whole settings object. Callers should read first
+// and merge, because the core treats this as a full update.
+func (a *API) UpdateSettings(ctx context.Context, settings coreapi.Settings) (coreapi.Settings, error) {
+	var out coreapi.Settings
+	err := a.client.sendJSON(ctx, http.MethodPut, "/api/settings", nil, settings, &out)
+	return out, err
+}
+
+// TopLists groups the charts offered by the requested sources.
+func (a *API) TopLists(ctx context.Context, sources []string) ([]coreapi.TopListGroup, error) {
+	values := url.Values{}
+	for _, source := range sources {
+		for _, part := range strings.Split(source, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				values.Add("sources", part)
+			}
+		}
+	}
+	var out struct {
+		Groups []coreapi.TopListGroup `json:"groups"`
+	}
+	err := a.client.getJSON(ctx, "/api/toplists", values, &out)
+	return out.Groups, err
+}
+
+// TopListSongs returns the songs of one chart.
+func (a *API) TopListSongs(ctx context.Context, source, id string) ([]model.Song, error) {
+	values := url.Values{}
+	values.Set("source", source)
+	values.Set("id", id)
+	var out struct {
+		Songs []model.Song `json:"songs"`
+	}
+	err := a.client.getJSON(ctx, "/api/toplist", values, &out)
+	return out.Songs, err
+}
+
+// Categories groups the playlist categories offered by the requested sources.
+func (a *API) Categories(ctx context.Context, sources []string) ([]coreapi.CategoryGroup, error) {
+	values := url.Values{}
+	for _, source := range sources {
+		for _, part := range strings.Split(source, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				values.Add("sources", part)
+			}
+		}
+	}
+	var out struct {
+		Groups []coreapi.CategoryGroup `json:"groups"`
+	}
+	err := a.client.getJSON(ctx, "/api/categories", values, &out)
+	return out.Groups, err
+}
+
+// CategoryPlaylists lists playlists inside one category, e.g. 华语流行.
+func (a *API) CategoryPlaylists(ctx context.Context, source, id string, page, limit int) ([]model.Playlist, error) {
+	values := url.Values{}
+	values.Set("source", source)
+	values.Set("id", id)
+	if page > 0 {
+		values.Set("page", strconv.Itoa(page))
+	}
+	if limit > 0 {
+		values.Set("limit", strconv.Itoa(limit))
+	}
+	var out struct {
+		Playlists []model.Playlist `json:"playlists"`
+	}
+	err := a.client.getJSON(ctx, "/api/category", values, &out)
+	return out.Playlists, err
+}
+
+// Recommend lists the source's editorial recommendations.
+func (a *API) Recommend(ctx context.Context, source string) ([]model.Playlist, error) {
+	values := url.Values{}
+	if source != "" {
+		values.Set("source", source)
+	}
+	var out struct {
+		Playlists []model.Playlist `json:"playlists"`
+	}
+	err := a.client.getJSON(ctx, "/api/recommend", values, &out)
+	return out.Playlists, err
+}
+
+// HotSongs lists a source's current popular songs.
+func (a *API) HotSongs(ctx context.Context, source string, limit int) ([]model.Song, error) {
+	values := url.Values{}
+	if source != "" {
+		values.Set("source", source)
+	}
+	if limit > 0 {
+		values.Set("limit", strconv.Itoa(limit))
+	}
+	var out struct {
+		Songs []model.Song `json:"songs"`
+	}
+	err := a.client.getJSON(ctx, "/api/hot", values, &out)
+	return out.Songs, err
+}
+
+// UserPlaylists lists playlists saved in the signed-in account of a source.
+func (a *API) UserPlaylists(ctx context.Context, source string) ([]model.Playlist, error) {
+	values := url.Values{}
+	if source != "" {
+		values.Set("source", source)
+	}
+	var out struct {
+		Playlists []model.Playlist `json:"playlists"`
+	}
+	err := a.client.getJSON(ctx, "/api/user_playlists", values, &out)
+	return out.Playlists, err
 }
 
 func (a *API) Library(ctx context.Context, query string, offset, limit int) (LibraryResponse, error) {

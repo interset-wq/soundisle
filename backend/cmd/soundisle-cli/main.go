@@ -266,8 +266,14 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 		fmt.Fprintf(os.Stderr, "still running after %ds; use `soundisle downloads` to check\n", timeout)
 		return 1
 	}
+	// Only the tasks requested by this command decide the exit code; older
+	// failed entries in the shared download history must not fail a new run.
+	wanted := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		wanted[id] = true
+	}
 	for _, task := range final.Tasks {
-		if task.Status == "failed" {
+		if wanted[task.ID] && task.Status == "failed" {
 			return 1
 		}
 	}

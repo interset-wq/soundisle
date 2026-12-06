@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/interset/music-app/backend/internal/api"
@@ -22,6 +23,7 @@ func main() {
 		addr    = flag.String("addr", "127.0.0.1:0", "listen address")
 		dataDir = flag.String("data-dir", "", "application data directory")
 		token   = flag.String("token", "", "API token (generated when empty)")
+		tokenF  = flag.String("token-file", "", "read the API token from this file (preferred over --token)")
 		asJSON  = flag.Bool("json", true, "print a single JSON line with the listening port")
 		managed = flag.String("managed-by", "core", "who started this process (app, cli, core)")
 	)
@@ -31,7 +33,16 @@ func main() {
 	if dir == "" {
 		dir = corepath.DataDir()
 	}
-	if *token == "" {
+	if *tokenF != "" {
+		raw, err := os.ReadFile(*tokenF)
+		if err != nil {
+			log.Fatalf("read token file: %v", err)
+		}
+		*token = strings.TrimSpace(string(raw))
+		if *token == "" {
+			log.Fatalf("token file %s is empty", *tokenF)
+		}
+	} else if *token == "" {
 		*token = os.Getenv("SOUNDISLE_TOKEN")
 	}
 	if *token == "" {

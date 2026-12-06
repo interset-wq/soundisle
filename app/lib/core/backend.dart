@@ -49,17 +49,35 @@ class BackendService {
     }
     final binary = _findDesktopBinary();
     debugPrint('music core: $binary');
-    final process = await Process.start(binary, [
-      '--addr',
-      '127.0.0.1:0',
-      '--token',
-      token,
-      '--data-dir',
-      dataDir,
-      '--json',
-      '--managed-by',
-      'app',
-    ]);
+    // Hand the token over through a 0600 file instead of argv so it does not
+    // appear in `ps` output. The file is removed once the core has started and
+    // has already read it.
+    final tokenFile = File(p.join(dataDir, '.core-token'));
+    await tokenFile.writeAsString(token, flush: true);
+    if (!Platform.isWindows) {
+      try {
+        await Process.run('chmod', ['600', tokenFile.path]);
+      } catch (_) {}
+    }
+    Process process;
+    try {
+      process = await Process.start(binary, [
+        '--addr',
+        '127.0.0.1:0',
+        '--token-file',
+        tokenFile.path,
+        '--data-dir',
+        dataDir,
+        '--json',
+        '--managed-by',
+        'app',
+      ]);
+    } catch (_) {
+      try {
+        await tokenFile.delete();
+      } catch (_) {}
+      rethrow;
+    }
     _process = process;
     process.stderr.transform(utf8.decoder).listen((line) {
       if (line.trim().isNotEmpty) debugPrint('core: ${line.trim()}');
@@ -83,10 +101,17 @@ class BackendService {
         completer.completeError(StateError('音乐核心已退出 (code $code)'));
       }
     });
-    final payload = await completer.future.timeout(
-      const Duration(seconds: 25),
-      onTimeout: () => throw StateError('音乐核心启动超时'),
-    );
+    Map<String, dynamic> payload;
+    try {
+      payload = await completer.future.timeout(
+        const Duration(seconds: 25),
+        onTimeout: () => throw StateError('音乐核心启动超时'),
+      );
+    } finally {
+      try {
+        await tokenFile.delete();
+      } catch (_) {}
+    }
     await sub.cancel();
     final port = payload['port'] as int;
     _handle = BackendHandle(

@@ -80,9 +80,25 @@ func startCore(opts connectOptions) (*Client, error) {
 		return nil, err
 	}
 	token := randomToken()
+	// Pass the token through a 0600 file so it does not show up in ps output or
+	// shell history. The file only needs to exist while the core starts.
+	tokenFile, err := os.CreateTemp(dir, ".core-token-")
+	if err != nil {
+		return nil, err
+	}
+	tokenPath := tokenFile.Name()
+	defer os.Remove(tokenPath)
+	if _, err := tokenFile.WriteString(token); err != nil {
+		tokenFile.Close()
+		return nil, err
+	}
+	_ = tokenFile.Chmod(0o600)
+	if err := tokenFile.Close(); err != nil {
+		return nil, err
+	}
 	cmd := exec.Command(bin,
 		"--addr", "127.0.0.1:0",
-		"--token", token,
+		"--token-file", tokenPath,
 		"--data-dir", dir,
 		"--json",
 		"--managed-by", "cli",

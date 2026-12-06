@@ -366,6 +366,7 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `SOUNDISLE_CORE_BIN` | `soundisle-core` 路径 |
 | `SOUNDISLE_CORE_URL` | 等价于 `--core` |
 | `SOUNDISLE_TOKEN` | 等价于 `--token` |
+| `SOUNDISLE_TOKEN_FILE` | 等价于 `--token-file`，从 0600 文件读取 token |
 | `SOUNDISLE_DATA_DIR` | CLI 托管 core 的数据目录 |
 | `SOUNDISLE_STATE_DIR` | 发现文件目录 |
 | `SOUNDISLE_MUSIC_DIR` | 公共音乐目录，测试时用于隔离 |
@@ -373,6 +374,9 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 ## 安全说明
 
 - core 只监听 `127.0.0.1`，token 仍会校验所有非白名单接口。
-- 发现文件只给当前用户读写；不要把 `core.json` 提交到仓库或发到公开渠道。
+- App 与 CLI 启动 core 时通过 `--token-file` 传入 token，`ps` 里看不到 token；
+  `--token` 与 `SOUNDISLE_TOKEN` 仍保留兼容。
+- 发现文件只给当前用户读写；token 文件用 0600，启动完成后立即删除。
+- 不要把 `core.json` 或 token 文件提交到仓库或发到公开渠道。
 - `soundisle stop` 只会停止 `managedBy=cli` 的 core；桌面 App 启动的 core 需要从
   App 退出。

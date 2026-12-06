@@ -18,13 +18,14 @@ import (
 const cliVersion = "0.1.0"
 
 type globalOptions struct {
-	json     bool
-	coreURL  string
-	token    string
-	coreBin  string
-	dataDir  string
-	stateDir string
-	version  bool
+	json      bool
+	coreURL   string
+	token     string
+	tokenFile string
+	coreBin   string
+	dataDir   string
+	stateDir  string
+	version   bool
 }
 
 func main() {
@@ -41,6 +42,7 @@ func run(args []string) int {
 	fs.BoolVar(&opts.json, "json", false, "print machine-readable JSON")
 	fs.StringVar(&opts.coreURL, "core", "", "connect to this core base URL instead of discovering one")
 	fs.StringVar(&opts.token, "token", "", "API token for --core (defaults to SOUNDISLE_TOKEN)")
+	fs.StringVar(&opts.tokenFile, "token-file", "", "read the API token from this file (or SOUNDISLE_TOKEN_FILE)")
 	fs.StringVar(&opts.coreBin, "core-bin", "", "path to soundisle-core when a core must be started")
 	fs.StringVar(&opts.dataDir, "data-dir", "", "data directory for a CLI-managed core")
 	fs.StringVar(&opts.stateDir, "state-dir", "", "directory holding the core discovery file")
@@ -115,6 +117,22 @@ func (o globalOptions) connect() (*Client, error) {
 	token := o.token
 	if token == "" {
 		token = os.Getenv("SOUNDISLE_TOKEN")
+	}
+	if token == "" {
+		path := o.tokenFile
+		if path == "" {
+			path = os.Getenv("SOUNDISLE_TOKEN_FILE")
+		}
+		if path != "" {
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return nil, fmt.Errorf("read token file: %w", err)
+			}
+			token = strings.TrimSpace(string(raw))
+			if token == "" {
+				return nil, fmt.Errorf("token file %s is empty", path)
+			}
+		}
 	}
 	return connect(connectOptions{
 		CoreURL: o.coreURL,
@@ -599,6 +617,7 @@ Global flags:
   --json               Machine-readable output
   --core <url>         Connect to a running core instead of discovering one
   --token <token>      Token for --core (or SOUNDISLE_TOKEN)
+  --token-file <path>  Read the token from a file (or SOUNDISLE_TOKEN_FILE)
   --core-bin <path>    soundisle-core path (or SOUNDISLE_CORE_BIN)
   --data-dir <dir>     Data directory for a CLI-managed core
   --state-dir <dir>    Directory holding the discovery file

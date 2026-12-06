@@ -87,6 +87,18 @@ type DownloadManager struct {
 	// A small gate keeps a "repair everything" tap from flooding the network.
 	repairOnce sync.Once
 	repairSem  chan struct{}
+
+	// onChange is notified outside the lock after every visible task mutation,
+	// so the event stream can follow downloads without polling the whole list.
+	onChange func(DownloadChange)
+}
+
+// DownloadChange describes one mutation made by the download manager. Before is
+// the zero task for newly queued entries, and Kind is queued, updated or removed.
+type DownloadChange struct {
+	Before DownloadTask
+	After  DownloadTask
+	Kind   string
 }
 
 const downloadHistoryLimit = 300
@@ -382,6 +394,9 @@ func (m *DownloadManager) EnqueueWithOptions(songs []model.Song, opts QualityOpt
 	if indexDirty {
 		m.saveIndex()
 	}
+	for i := range out {
+		m.notify(DownloadChange{After: out[i], Kind: "queued"})
+	}
 	for _, task := range out {
 		m.queue <- task.ID
 	}
@@ -402,11 +417,38 @@ func (m *DownloadManager) List() []DownloadTask {
 
 func (m *DownloadManager) Update(id string, fn func(*DownloadTask)) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	if task, ok := m.tasks[id]; ok {
-		fn(task)
-		task.UpdatedAt = time.Now()
-		m.dirty = true
+	task, ok := m.tasks[id]
+	if !ok {
+		m.mu.Unlock()
+		return
+	}
+	before := *task
+	fn(task)
+	task.UpdatedAt = time.Now()
+	m.dirty = true
+	after := *task
+	notify := m.onChange
+	m.mu.Unlock()
+	if notify != nil {
+		notify(DownloadChange{Before: before, After: after, Kind: "updated"})
+	}
+}
+
+// SetNotifier installs the callback used to mirror task changes into the event
+// stream. It must be called before downloads start; later replacements are safe
+// because the callback is read under the manager lock.
+func (m *DownloadManager) SetNotifier(fn func(DownloadChange)) {
+	m.mu.Lock()
+	m.onChange = fn
+	m.mu.Unlock()
+}
+
+func (m *DownloadManager) notify(change DownloadChange) {
+	m.mu.RLock()
+	fn := m.onChange
+	m.mu.RUnlock()
+	if fn != nil {
+		fn(change)
 	}
 }
 
@@ -423,12 +465,13 @@ func (m *DownloadManager) get(id string) (*DownloadTask, bool) {
 
 func (m *DownloadManager) Remove(id string) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	removed, existed := DownloadTask{}, false
 	if task, ok := m.tasks[id]; ok {
 		task.canceled = true
 		if task.Partial != "" {
 			_ = os.Remove(task.Partial)
 		}
+		removed, existed = *task, true
 		delete(m.tasks, id)
 	}
 	for i, existing := range m.order {
@@ -438,6 +481,10 @@ func (m *DownloadManager) Remove(id string) {
 		}
 	}
 	m.dirty = true
+	m.mu.Unlock()
+	if existed {
+		m.notify(DownloadChange{Before: removed, After: removed, Kind: "removed"})
+	}
 }
 
 // Retry re-queues a failed task. Completed tasks are rejected so a stray tap
@@ -471,6 +518,7 @@ func (m *DownloadManager) Retry(id string) (DownloadTask, error) {
 	m.dirty = true
 	m.mu.Unlock()
 
+	m.notify(DownloadChange{After: snapshot, Kind: "queued"})
 	m.queue <- id
 	return snapshot, nil
 }

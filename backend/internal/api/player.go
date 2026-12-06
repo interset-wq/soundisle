@@ -352,9 +352,13 @@ func (s *Service) handlePlayerState(w http.ResponseWriter, r *http.Request) {
 			historySongKey(state.Song) != historySongKey(prev.Song) {
 			s.History.Record(state.Song, time.Now())
 		}
+		if playbackChanged(prev, out) {
+			s.Events.Publish("playback.changed", map[string]any{"player": out})
+		}
 		writeJSON(w, http.StatusOK, out)
 	case http.MethodDelete:
 		s.Player.Disconnect(r.URL.Query().Get("clientId"))
+		s.Events.Publish("playback.changed", map[string]any{"player": s.Player.Snapshot()})
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")

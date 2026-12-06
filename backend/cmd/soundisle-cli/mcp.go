@@ -114,7 +114,7 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 				"name":    "soundisle",
 				"version": cliVersion,
 			},
-			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or library to verify the result. playlists manages the app's local playlists and favorites. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback. queue_status/queue_control read and edit the app's queue, so an agent can start a specific song or album without touching the UI.",
+			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or wait_downloads to verify the result; events long-polls for completion instead of busy polling. playlists manages the app's local playlists and favorites. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback. queue_status/queue_control read and edit the app's queue, so an agent can start a specific song or album without touching the UI.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -278,6 +278,24 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 		return s.api.Queue(ctx)
 	case "queue_control":
 		return s.queueTool(ctx, args)
+	case "events":
+		var sincePtr *int64
+		if value, ok := numberArg(args, "since"); ok {
+			since := int64(value)
+			sincePtr = &since
+		}
+		return s.api.Events(ctx, sincePtr, stringListArg(args, "types", "type"),
+			intArg(args, "waitSeconds", 0), intArg(args, "limit", 200))
+	case "wait_downloads":
+		final, err := s.api.Wait(ctx, stringListArg(args, "ids", "id"),
+			intArg(args, "timeoutSeconds", 180), nil)
+		result := map[string]any{"downloads": final}
+		if err == errTimeout {
+			result["timedOut"] = true
+		} else if err != nil {
+			return nil, err
+		}
+		return result, nil
 	default:
 		return nil, fmt.Errorf("unknown tool %q", name)
 	}
@@ -593,6 +611,24 @@ func mcpTools() []mcpTool {
 				"position":      numberProp("Seek target in seconds (only for seek)"),
 				"volumePercent": numberProp("Volume percentage 0-100 (only for volume)"),
 			}, "action"),
+		},
+		{
+			Name:        "wait_downloads",
+			Description: "Wait until the given download ids finish, or until no download is active when ids is empty. Returns the final tasks and timedOut instead of making the agent poll.",
+			InputSchema: objectSchema(map[string]any{
+				"ids":            arrayProp("Download task ids to wait for; omit to wait for all active tasks"),
+				"timeoutSeconds": numberProp("Wait timeout (default 180)"),
+			}),
+		},
+		{
+			Name:        "events",
+			Description: "Read recent core events, or long-poll for new ones. Types are download.queued/started/progress/done/failed/canceled and playback.changed. Pass the returned cursor back as since so nothing is missed.",
+			InputSchema: objectSchema(map[string]any{
+				"since":       numberProp("Sequence number to resume after; omit for live-only"),
+				"types":       arrayProp("Filter, e.g. download.done or a bare prefix like download"),
+				"waitSeconds": numberProp("Long-poll seconds (0-25, default 0)"),
+				"limit":       numberProp("Maximum events to return (default 200)"),
+			}),
 		},
 		{
 			Name:        "queue_status",

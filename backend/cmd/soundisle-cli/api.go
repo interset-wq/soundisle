@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -278,7 +279,8 @@ func (a *API) QueueCommand(ctx context.Context, action string, songs []model.Son
 }
 
 // Wait blocks until every task id reaches a terminal state or the timeout
-// expires. progress, when non-nil, is called after each poll.
+// expires. progress, when non-nil, is called after each poll. When ids is
+// empty, it waits until no task is waiting or downloading.
 func (a *API) Wait(ctx context.Context, ids []string, timeout int, progress func(DownloadsResponse)) (DownloadsResponse, error) {
 	if timeout <= 0 {
 		timeout = 600
@@ -298,7 +300,7 @@ func (a *API) Wait(ctx context.Context, ids []string, timeout int, progress func
 		}
 		pending := false
 		for _, task := range out.Tasks {
-			if !wanted[task.ID] {
+			if len(wanted) > 0 && !wanted[task.ID] {
 				continue
 			}
 			switch task.Status {
@@ -319,4 +321,42 @@ func (a *API) Wait(ctx context.Context, ids []string, timeout int, progress func
 		case <-time.After(time.Second):
 		}
 	}
+}
+
+// Event mirrors one entry of the core event stream. Data stays raw so the CLI
+// and MCP server can forward it without knowing every payload shape.
+type Event struct {
+	Seq  int64           `json:"seq"`
+	Type string          `json:"type"`
+	At   string          `json:"at"`
+	Data json.RawMessage `json:"data,omitempty"`
+}
+
+type EventsResponse struct {
+	Events   []Event `json:"events"`
+	Cursor   int64   `json:"cursor"`
+	TimedOut bool    `json:"timedOut"`
+}
+
+// Events long-polls the core event endpoint. since=nil starts from live events;
+// wait asks the server to hold the request open for a few seconds.
+func (a *API) Events(ctx context.Context, since *int64, types []string, wait, limit int) (EventsResponse, error) {
+	values := url.Values{}
+	if since != nil {
+		values.Set("since", strconv.FormatInt(*since, 10))
+	}
+	for _, typ := range types {
+		if typ = strings.TrimSpace(typ); typ != "" {
+			values.Add("type", typ)
+		}
+	}
+	if wait > 0 {
+		values.Set("wait", strconv.Itoa(wait))
+	}
+	if limit > 0 {
+		values.Set("limit", strconv.Itoa(limit))
+	}
+	var out EventsResponse
+	err := a.client.getJSON(ctx, "/api/events/recent", values, &out)
+	return out, err
 }

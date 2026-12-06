@@ -266,6 +266,47 @@ DELETE /api/queue/{index}            移除第 N 首
 MPRIS 也补齐了 `OpenUri`、`TrackList` 与 `LoopStatus=Playlist`：桌面环境可以直接把
 `file://`、`http(s)` 或 core 的 `/api/...` 地址交给播放器，并通过 `playerctl` 管理队列。
 
+### events
+
+下载与播放状态可以通过事件流订阅，不用反复轮询 `downloads` 或 `player`。事件带单调
+递增的 `seq`，断线后从上次的 `seq` 继续即可，不会漏事件。
+
+```bash
+soundisle events                                  # 实时输出下载与播放事件
+soundisle events --type download                  # 只看下载
+soundisle events --type download.done,download.failed
+soundisle events --since 0 --limit 50             # 回放缓冲区后退出
+soundisle events --timeout 30                     # 最多监听 30 秒
+soundisle events --json                           # 每行一个完整事件对象
+```
+
+```text
+download.started     started    <下载任务>
+download.progress    progress   <任务> 42%
+download.done        done       <任务> 320kbps
+playback.changed     playing    周杰伦 - 稻香
+```
+
+`--since` 省略时只收新事件；传 `0` 会先回放核心缓冲区（最多 500 条）再转入实时。
+事件类型：`download.queued`、`download.started`、`download.progress`、
+`download.done`、`download.failed`、`download.canceled`、`playback.changed`。
+`playback.changed` 只在歌曲、播放/暂停、加载状态、队列位置或循环/随机变化时发布，
+不会因为每秒的进度上报而刷屏；需要精确进度时仍读 `player_status`。
+
+对应 HTTP 接口（`/api/v1` 前缀行为相同）：
+
+```text
+GET /api/events             SSE 事件流，支持 since / Last-Event-ID / type / limit
+GET /api/events/recent      JSON 长轮询，支持 since / type / wait / limit
+```
+
+SSE 示例：
+
+```bash
+curl -N -H "X-Music-Token: $TOKEN" \
+  "http://127.0.0.1:35871/api/v1/events?type=download.done"
+```
+
 ## MCP server
 
 ```bash
@@ -296,6 +337,8 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `search` | 跨音源搜索，支持 `quality=studio` |
 | `download` | 按关键词或显式 song 对象下载；`wait` 可同步等待；支持 `minBitrate` / `preferLossless` |
 | `downloads` | 任务列表，包含 `fallback`、`actualSource`、`actualBitrate`、`lossless` 与 `preview` |
+| `wait_downloads` | 等待指定任务（或全部进行中任务）结束，返回最终状态与 `timedOut` |
+| `events` | 读取或长轮询事件流；`since` 续传，`types` 过滤，`waitSeconds` 最多 25 秒 |
 | `library` | 本地曲库列表；`scan=true` 重新扫描 |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
 | `status` | core 版本、base URL、数据目录、pid |
@@ -311,8 +354,10 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 1. `search` 拿到 `results`（`extra.preview=true` 的结果不要下载）；
 2. 把选中的 song 对象传给 `download`（或直接传 `query`）；
 3. 需要无损或最低码率时传 `minBitrate` / `preferLossless`；
-4. `downloads` 检查 `status`、`fallback` 与 `actualBitrate`；
-5. `library` 确认文件已经入库。
+4. 用 `wait_downloads` 等待结束，或先用 `events` 的 `cursor` 长轮询 `download.done` /
+   `download.failed`；
+5. 检查 `status`、`fallback` 与 `actualBitrate`；
+6. `library` 确认文件已经入库。
 
 ## 环境变量
 

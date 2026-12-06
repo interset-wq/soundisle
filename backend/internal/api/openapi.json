@@ -574,6 +574,49 @@
             "format": "date-time"
           }
         }
+      },
+      "Event": {
+        "type": "object",
+        "description": "One core notification. Types are download.queued, download.started, download.progress, download.done, download.failed, download.canceled and playback.changed.",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Monotonic sequence number; pass it back as since to resume."
+          },
+          "type": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Download events carry task (DownloadTask) and progress (0-1 when the size is known); playback.changed carries player (PlayerSnapshot)."
+          }
+        }
+      },
+      "EventsResponse": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            }
+          },
+          "cursor": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sequence to pass as since on the next call."
+          },
+          "timedOut": {
+            "type": "boolean",
+            "description": "The long poll expired with no matching event."
+          }
+        }
       }
     }
   },
@@ -1811,6 +1854,109 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "get": {
+        "summary": "Stream download and playback events (SSE)",
+        "description": "Server-sent events. Reconnects can send Last-Event-ID to resume. Without since the stream starts from live events; pass since=0 to replay the buffered tail.",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Replay events with a sequence greater than this."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated types or prefixes, e.g. download,download.done,playback.changed."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Close after N events."
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Resume cursor set automatically by EventSource."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event stream",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/recent": {
+      "get": {
+        "summary": "Read or long-poll events as JSON",
+        "description": "Non-streaming companion to /events for MCP tools and simple clients. Without since it starts from live events, so pass since=0 to replay the buffer.",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Seconds to wait for a matching event (0-25)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching events and the next cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsResponse"
                 }
               }
             }

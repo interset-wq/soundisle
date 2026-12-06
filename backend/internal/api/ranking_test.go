@@ -114,3 +114,47 @@ func TestRankSongsDeterministicTieBreak(t *testing.T) {
 		t.Fatalf("tie break should be stable and prefer the lower id, got %q then %q", first[0].ID, second[0].ID)
 	}
 }
+
+func TestRankSongsMarksPreviewExplicitly(t *testing.T) {
+	// Apple exposes only preview URLs; Spotify flags them itself. Both must
+	// surface preview=true so CLI/MCP clients can warn before downloading.
+	songs := []model.Song{
+		{ID: "1", Name: "晴天", Artist: "周杰伦", Source: "apple"},
+		{ID: "2", Name: "晴天", Artist: "周杰伦", Source: "spotify",
+			Extra: map[string]string{"preview_only": "true"}},
+		{ID: "3", Name: "晴天", Artist: "周杰伦", Source: "qq"},
+	}
+	ranked := rankSongs("周杰伦 晴天", songs, "")
+	if len(ranked) != 3 {
+		t.Fatalf("got %d songs, want 3", len(ranked))
+	}
+	for _, song := range ranked {
+		want := "true"
+		if song.Source == "qq" {
+			want = "false"
+		}
+		if got := song.Extra["preview"]; got != want {
+			t.Errorf("source %s preview = %q, want %q", song.Source, got, want)
+		}
+	}
+}
+
+func TestQualityOptions(t *testing.T) {
+	opts := QualityOptions{MinBitrate: 320, PreferLossless: true}
+	if !opts.allows(model.Song{Bitrate: 320, Ext: "mp3"}) {
+		t.Fatal("a candidate exactly at the floor must pass")
+	}
+	if opts.allows(model.Song{Bitrate: 128, Ext: "mp3"}) {
+		t.Fatal("a known bitrate below the floor must be filtered")
+	}
+	if !opts.allows(model.Song{Ext: "flac"}) {
+		t.Fatal("an unknown bitrate must pass so it can be verified after download")
+	}
+	if opts.scoreSong(model.Song{Bitrate: 320, Ext: "flac"}) <=
+		opts.scoreSong(model.Song{Bitrate: 320, Ext: "mp3"}) {
+		t.Fatal("lossless must outrank lossy at the same bitrate")
+	}
+	if !isLosslessExt(".FLAC") || isLosslessExt("mp3") {
+		t.Fatal("lossless extension detection is wrong")
+	}
+}

@@ -105,9 +105,22 @@ func (a *API) Search(ctx context.Context, query string, sources []string, typ st
 	return out, err
 }
 
-func (a *API) Download(ctx context.Context, songs []model.Song) (DownloadResponse, error) {
+// DownloadOptions mirrors the quality parameters accepted by POST /api/download.
+type DownloadOptions struct {
+	MinBitrate     int  `json:"minBitrate,omitempty"`
+	PreferLossless bool `json:"preferLossless,omitempty"`
+}
+
+func (a *API) Download(ctx context.Context, songs []model.Song, opts DownloadOptions) (DownloadResponse, error) {
 	var out DownloadResponse
-	err := a.client.postJSON(ctx, "/api/download", map[string]any{"songs": songs}, &out)
+	body := map[string]any{"songs": songs}
+	if opts.MinBitrate > 0 {
+		body["minBitrate"] = opts.MinBitrate
+	}
+	if opts.PreferLossless {
+		body["preferLossless"] = true
+	}
+	err := a.client.postJSON(ctx, "/api/download", body, &out)
 	return out, err
 }
 
@@ -222,6 +235,43 @@ func (a *API) PlayerCommand(ctx context.Context, action string, position, volume
 	}
 	if volume != nil {
 		body["volume"] = *volume
+	}
+	err := a.client.postJSON(ctx, "/api/player/commands", body, &out)
+	return out, err
+}
+
+// QueueState mirrors GET /api/queue.
+type QueueState struct {
+	Available   bool         `json:"available"`
+	Playing     bool         `json:"playing"`
+	Index       int          `json:"index"`
+	Loop        string       `json:"loop"`
+	Shuffle     bool         `json:"shuffle"`
+	QueueLength int          `json:"queueLength"`
+	Queue       []model.Song `json:"queue"`
+	Song        *model.Song  `json:"song"`
+}
+
+func (a *API) Queue(ctx context.Context) (QueueState, error) {
+	var out QueueState
+	err := a.client.getJSON(ctx, "/api/queue", nil, &out)
+	return out, err
+}
+
+// QueueCommand sends one queue-editing action through the same brokered command
+// channel the desktop app polls. index is nil for append/next, -1 for "after
+// the current track" on insert.
+func (a *API) QueueCommand(ctx context.Context, action string, songs []model.Song, index *int, loop string) (coreapi.PlayerCommand, error) {
+	var out coreapi.PlayerCommand
+	body := map[string]any{"action": action}
+	if songs != nil {
+		body["songs"] = songs
+	}
+	if index != nil {
+		body["index"] = *index
+	}
+	if loop != "" {
+		body["loop"] = loop
 	}
 	err := a.client.postJSON(ctx, "/api/player/commands", body, &out)
 	return out, err

@@ -114,7 +114,7 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 				"name":    "soundisle",
 				"version": cliVersion,
 			},
-			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or library to verify the result. playlists manages the app's local playlists and favorites. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback.",
+			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or library to verify the result. playlists manages the app's local playlists and favorites. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback. queue_status/queue_control read and edit the app's queue, so an agent can start a specific song or album without touching the UI.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -166,7 +166,10 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 		if err != nil {
 			return nil, err
 		}
-		queued, err := s.api.Download(ctx, songs)
+		queued, err := s.api.Download(ctx, songs, DownloadOptions{
+			MinBitrate:     intArg(args, "minBitrate", 0),
+			PreferLossless: boolArg(args, "preferLossless", false),
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -271,8 +274,68 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 			volume = &level
 		}
 		return s.api.PlayerCommand(ctx, action, position, volume)
+	case "queue_status":
+		return s.api.Queue(ctx)
+	case "queue_control":
+		return s.queueTool(ctx, args)
 	default:
 		return nil, fmt.Errorf("unknown tool %q", name)
+	}
+}
+
+// queueTool is the write side of the queue. Reads use queue_status so an agent
+// can inspect the queue without any arguments.
+func (s *mcpServer) queueTool(ctx context.Context, args map[string]any) (any, error) {
+	action := strings.ToLower(strings.TrimSpace(stringArg(args, "action")))
+	switch action {
+	case "replace":
+		songs, err := s.resolveSongs(ctx, args)
+		if err != nil {
+			return nil, err
+		}
+		index := intArg(args, "startIndex", 0)
+		return s.api.QueueCommand(ctx, "queue_replace", songs, &index, stringArg(args, "loop"))
+	case "append", "add":
+		songs, err := s.resolveSongs(ctx, args)
+		if err != nil {
+			return nil, err
+		}
+		return s.api.QueueCommand(ctx, "queue_append", songs, nil, "")
+	case "insert":
+		songs, err := s.resolveSongs(ctx, args)
+		if err != nil {
+			return nil, err
+		}
+		index := intArg(args, "index", -1)
+		return s.api.QueueCommand(ctx, "queue_insert", songs, &index, "")
+	case "remove":
+		if _, ok := args["index"]; !ok {
+			return nil, errors.New("index is required")
+		}
+		index := intArg(args, "index", -1)
+		if index < 0 {
+			return nil, errors.New("index must be zero or greater")
+		}
+		return s.api.QueueCommand(ctx, "queue_remove", nil, &index, "")
+	case "jump", "goto":
+		if _, ok := args["index"]; !ok {
+			return nil, errors.New("index is required")
+		}
+		index := intArg(args, "index", -1)
+		if index < 0 {
+			return nil, errors.New("index must be zero or greater")
+		}
+		return s.api.QueueCommand(ctx, "queue_jump", nil, &index, "")
+	case "next", "previous", "prev":
+		if action == "prev" {
+			action = "previous"
+		}
+		return s.api.QueueCommand(ctx, action, nil, nil, "")
+	case "clear":
+		index := -1
+		return s.api.QueueCommand(ctx, "queue_replace", []model.Song{}, &index, "")
+	default:
+		return nil, fmt.Errorf("unknown queue action %q", action)
 	}
 }
 
@@ -450,6 +513,8 @@ func mcpTools() []mcpTool {
 				"sources":        arrayProp("Source ids used for query search"),
 				"limit":          numberProp("Candidates to search (default 10)"),
 				"quality":        stringProp("studio (default) or any"),
+				"minBitrate":     numberProp("Hard floor in kbps; versions below it fail instead of being saved"),
+				"preferLossless": boolProp("Prefer flac/wav/ape when available (lossy is still used as fallback)"),
 				"wait":           boolProp("Wait for completion before returning"),
 				"timeoutSeconds": numberProp("Wait timeout (default 180)"),
 			}),
@@ -527,6 +592,26 @@ func mcpTools() []mcpTool {
 				"action":        enumProp("play, pause, toggle, next, previous, stop, seek or volume", "play", "pause", "toggle", "next", "previous", "stop", "seek", "volume"),
 				"position":      numberProp("Seek target in seconds (only for seek)"),
 				"volumePercent": numberProp("Volume percentage 0-100 (only for volume)"),
+			}, "action"),
+		},
+		{
+			Name:        "queue_status",
+			Description: "Show the desktop app's playback queue: songs, current index, loop mode and shuffle. Use this after queue_control to confirm the result.",
+			InputSchema: objectSchema(map[string]any{}),
+		},
+		{
+			Name:        "queue_control",
+			Description: "Edit the desktop app's queue. Use action=replace with songs or query to start playing from scratch; append/insert add songs; remove/jump use a zero-based index. This works even when nothing is playing.",
+			InputSchema: objectSchema(map[string]any{
+				"action":     enumProp("replace, append, insert, remove, jump, next, previous or clear", "replace", "append", "insert", "remove", "jump", "next", "previous", "clear"),
+				"songs":      songArrayProp("Explicit song objects from search"),
+				"query":      stringProp("Search keywords when songs is not supplied"),
+				"sources":    arrayProp("Source ids for query search"),
+				"limit":      numberProp("Candidates to search (default 10)"),
+				"quality":    stringProp("studio (default) or any, for query search"),
+				"index":      numberProp("Zero-based song index for remove/jump, or insert position for insert"),
+				"startIndex": numberProp("Start position for replace (default 0)"),
+				"loop":       enumProp("Repeat mode applied with replace", "none", "playlist", "track"),
 			}, "action"),
 		},
 	}

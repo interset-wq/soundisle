@@ -27,26 +27,34 @@ const (
 // PlayerSnapshot is the playback state reported by the desktop app. It is
 // deliberately flat so CLI and MCP clients can print it without special cases.
 type PlayerSnapshot struct {
-	Available   bool        `json:"available"`
-	Playing     bool        `json:"playing"`
-	Loading     bool        `json:"loading,omitempty"`
-	Position    float64     `json:"position"`
-	Duration    float64     `json:"duration"`
-	Volume      float64     `json:"volume"`
-	QueueLength int         `json:"queueLength,omitempty"`
-	Index       int         `json:"index,omitempty"`
-	Song        *model.Song `json:"song,omitempty"`
-	UpdatedAt   string      `json:"updatedAt,omitempty"`
-	ClientID    string      `json:"clientId,omitempty"`
+	Available   bool         `json:"available"`
+	Playing     bool         `json:"playing"`
+	Loading     bool         `json:"loading,omitempty"`
+	Position    float64      `json:"position"`
+	Duration    float64      `json:"duration"`
+	Volume      float64      `json:"volume"`
+	QueueLength int          `json:"queueLength,omitempty"`
+	Index       int          `json:"index,omitempty"`
+	Loop        string       `json:"loop,omitempty"`
+	Shuffle     bool         `json:"shuffle,omitempty"`
+	Queue       []model.Song `json:"queue,omitempty"`
+	Song        *model.Song  `json:"song,omitempty"`
+	UpdatedAt   string       `json:"updatedAt,omitempty"`
+	ClientID    string       `json:"clientId,omitempty"`
 }
 
-// PlayerCommand is a transport action queued for the desktop app.
+// PlayerCommand is a transport action queued for the desktop app. Transport
+// actions only use Action/Position/Volume; queue actions also carry Songs,
+// Index and Loop so one command can replace or edit the app's queue.
 type PlayerCommand struct {
-	ID        int64   `json:"id"`
-	Action    string  `json:"action"`
-	Position  float64 `json:"position,omitempty"`
-	Volume    float64 `json:"volume,omitempty"`
-	CreatedAt string  `json:"createdAt"`
+	ID        int64        `json:"id"`
+	Action    string       `json:"action"`
+	Position  float64      `json:"position,omitempty"`
+	Volume    float64      `json:"volume,omitempty"`
+	Songs     []model.Song `json:"songs,omitempty"`
+	Index     int          `json:"index,omitempty"`
+	Loop      string       `json:"loop,omitempty"`
+	CreatedAt string       `json:"createdAt"`
 }
 
 // PlayerBroker keeps the latest state from the desktop player and queues
@@ -180,6 +188,86 @@ func (b *PlayerBroker) Enqueue(action string, position, volume float64) (PlayerC
 	return command, nil
 }
 
+// EnqueueQueue validates and queues a queue-editing command. Unlike transport
+// actions, replacing or appending to the queue must work even when the app is
+// idle (no current song), so the idle check is skipped here.
+func (b *PlayerBroker) EnqueueQueue(action string, songs []model.Song, index int, loop string) (PlayerCommand, error) {
+	action = strings.ToLower(strings.TrimSpace(action))
+	loop = strings.ToLower(strings.TrimSpace(loop))
+	if loop != "" && loop != "none" && loop != "playlist" && loop != "track" {
+		return PlayerCommand{}, fmt.Errorf("loop must be none, playlist or track")
+	}
+	for _, song := range songs {
+		if strings.TrimSpace(song.ID) == "" || strings.TrimSpace(song.Source) == "" {
+			return PlayerCommand{}, errors.New("each song needs id and source")
+		}
+	}
+	needsSongs := func() error {
+		if len(songs) == 0 {
+			return errors.New("songs is required")
+		}
+		return nil
+	}
+	switch action {
+	case "queue_replace":
+		if len(songs) == 0 {
+			// An empty list clears the queue; there is no start position.
+			index = -1
+			break
+		}
+		if index < 0 {
+			return PlayerCommand{}, errors.New("startIndex must be zero or greater")
+		}
+		if index >= len(songs) {
+			return PlayerCommand{}, fmt.Errorf("startIndex %d is out of range for %d songs", index, len(songs))
+		}
+	case "queue_append":
+		if err := needsSongs(); err != nil {
+			return PlayerCommand{}, err
+		}
+	case "queue_insert":
+		if err := needsSongs(); err != nil {
+			return PlayerCommand{}, err
+		}
+		// -1 means "right after the current track"; the app resolves it.
+		if index < 0 {
+			index = -1
+		}
+	case "queue_remove", "queue_jump":
+		if index < 0 {
+			return PlayerCommand{}, errors.New("index must be zero or greater")
+		}
+	case "next", "previous":
+	default:
+		return PlayerCommand{}, fmt.Errorf("unknown queue action %q", action)
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.connectedLocked(time.Now()) {
+		return PlayerCommand{}, errPlayerNotConnected
+	}
+	switch action {
+	case "queue_remove", "queue_jump":
+		if known := len(b.state.Queue); known > 0 && index >= known {
+			return PlayerCommand{}, fmt.Errorf("index %d is out of range (queue has %d songs)", index, known)
+		}
+	}
+	b.pruneLocked(time.Now())
+	b.nextID++
+	command := PlayerCommand{
+		ID:        b.nextID,
+		Action:    action,
+		Songs:     songs,
+		Index:     index,
+		Loop:      loop,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339),
+	}
+	b.commands = append(b.commands, command)
+	b.notifyLocked()
+	return command, nil
+}
+
 // Wait returns commands newer than since, blocking up to timeout for the next
 // one. The returned cursor is the latest command id issued so far.
 func (b *PlayerBroker) Wait(ctx context.Context, since int64, timeout time.Duration) ([]PlayerCommand, int64) {
@@ -290,27 +378,148 @@ func (s *Service) handlePlayerCommands(w http.ResponseWriter, r *http.Request) {
 		})
 	case http.MethodPost:
 		var payload struct {
-			Action   string  `json:"action"`
-			Position float64 `json:"position"`
-			Volume   float64 `json:"volume"`
+			Action   string       `json:"action"`
+			Position float64      `json:"position"`
+			Volume   float64      `json:"volume"`
+			Songs    []model.Song `json:"songs"`
+			Index    int          `json:"index"`
+			Loop     string       `json:"loop"`
 		}
 		if err := decodeJSON(r, &payload); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		command, err := s.Player.Enqueue(payload.Action, payload.Position, payload.Volume)
+		var command PlayerCommand
+		var err error
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(payload.Action)), "queue_") {
+			command, err = s.Player.EnqueueQueue(payload.Action, payload.Songs, payload.Index, payload.Loop)
+		} else {
+			command, err = s.Player.Enqueue(payload.Action, payload.Position, payload.Volume)
+		}
 		if err != nil {
-			status := http.StatusBadRequest
-			if errors.Is(err, errPlayerNotConnected) || errors.Is(err, errPlayerIdle) {
-				status = http.StatusConflict
-			}
-			writeError(w, status, err.Error())
+			writePlayerError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, command)
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
+}
+
+// handleQueue exposes the desktop app's playback queue. Reads come from the
+// last snapshot; writes are brokered as commands, exactly like transport
+// actions, because the app owns the actual queue and audio.
+func (s *Service) handleQueue(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	snapshot := s.Player.Snapshot()
+	queue := snapshot.Queue
+	if queue == nil {
+		queue = []model.Song{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"available":   snapshot.Available,
+		"playing":     snapshot.Playing,
+		"index":       snapshot.Index,
+		"loop":        snapshot.Loop,
+		"shuffle":     snapshot.Shuffle,
+		"queueLength": len(queue),
+		"queue":       queue,
+		"song":        snapshot.Song,
+	})
+}
+
+func (s *Service) handleQueueReplace(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Songs      []model.Song `json:"songs"`
+		StartIndex int          `json:"startIndex"`
+		Loop       string       `json:"loop"`
+	}
+	if err := decodeJSON(r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.enqueueQueue(w, "queue_replace", payload.Songs, payload.StartIndex, payload.Loop)
+}
+
+func (s *Service) handleQueueAppend(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Songs []model.Song `json:"songs"`
+	}
+	if err := decodeJSON(r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.enqueueQueue(w, "queue_append", payload.Songs, 0, "")
+}
+
+func (s *Service) handleQueueInsert(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Songs []model.Song `json:"songs"`
+		Index *int         `json:"index"`
+	}
+	if err := decodeJSON(r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	index := -1
+	if payload.Index != nil {
+		index = *payload.Index
+	}
+	s.enqueueQueue(w, "queue_insert", payload.Songs, index, "")
+}
+
+func (s *Service) handleQueueRemove(w http.ResponseWriter, r *http.Request) {
+	index, err := strconv.Atoi(r.PathValue("index"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "index must be an integer")
+		return
+	}
+	s.enqueueQueue(w, "queue_remove", nil, index, "")
+}
+
+func (s *Service) handleQueueJump(w http.ResponseWriter, r *http.Request) {
+	index, err := strconv.Atoi(r.PathValue("index"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "index must be an integer")
+		return
+	}
+	s.enqueueQueue(w, "queue_jump", nil, index, "")
+}
+
+func (s *Service) handleQueueStep(w http.ResponseWriter, r *http.Request) {
+	action := r.PathValue("action")
+	switch action {
+	case "next", "previous":
+	default:
+		writeError(w, http.StatusNotFound, "unknown queue action")
+		return
+	}
+	command, err := s.Player.Enqueue(action, 0, 0)
+	if err != nil {
+		writePlayerError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, command)
+}
+
+func (s *Service) enqueueQueue(w http.ResponseWriter, action string, songs []model.Song, index int, loop string) {
+	command, err := s.Player.EnqueueQueue(action, songs, index, loop)
+	if err != nil {
+		writePlayerError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, command)
+}
+
+func writePlayerError(w http.ResponseWriter, err error) {
+	status := http.StatusBadRequest
+	if errors.Is(err, errPlayerNotConnected) || errors.Is(err, errPlayerIdle) {
+		status = http.StatusConflict
+	}
+	writeError(w, status, err.Error())
 }
 
 func maxFloat(a, b float64) float64 {

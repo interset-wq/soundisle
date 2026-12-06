@@ -147,6 +147,14 @@ func printDownloads(resp DownloadsResponse, status string) {
 		if task.Fallback {
 			note = fmt.Sprintf(" (from %s: %s)", firstNonEmpty(task.ActualSource, "other"), firstNonEmpty(task.ActualArtist, "?"))
 		}
+		if task.Lossless {
+			note += " lossless"
+		} else if task.ActualBitrate > 0 {
+			note += fmt.Sprintf(" %dkbps", task.ActualBitrate)
+		}
+		if task.Preview {
+			note += " preview"
+		}
 		errorText := ""
 		if task.Error != "" {
 			errorText = "  " + task.Error

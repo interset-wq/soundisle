@@ -102,7 +102,9 @@ soundisle search "七里香" --source qq
 ```
 
 跨音源结果按“歌手匹配度 → 版本类型 → 时长 → 码率”稳定排序。相同输入多次执行，
-顺序不会随音源返回顺序漂移。
+顺序不会随音源返回顺序漂移。每条结果还会写回 `extra.preview`：Apple Music 与
+Spotify 的试听源为 `"true"`，完整版本为 `"false"`；CLI 会显示「试听」，下载严格模式
+会直接拒绝这类片段。
 
 ### download
 
@@ -113,6 +115,8 @@ soundisle search "七里香" --source qq
 --wait                 同步等待完成
 --timeout 600          --wait 的超时秒数
 --song-json '<json>'   直接提交一首 search 返回的歌曲对象
+--min-bitrate 320      硬下限：低于该码率的版本不保存
+--prefer-lossless      优先 flac/wav/ape，找不到无损仍用有损最佳版本
 ```
 
 `download` 默认先搜索并选择排名最高的录音室版本，再交给核心下载。核心的跨音源
@@ -131,9 +135,18 @@ soundisle search "七里香" --source qq
   "fallback": true,
   "actualSource": "kugou",
   "actualName": "七里香",
-  "actualArtist": "周杰伦"
+  "actualArtist": "周杰伦",
+  "actualExt": "flac",
+  "actualBitrate": 892,
+  "lossless": true,
+  "preview": false
 }
 ```
+
+`--min-bitrate` 是硬下限：候选在搜索阶段已知码率时立即过滤；音源未提供码率时，
+下载完成后按文件大小与歌曲时长计算实际平均码率，低于下限（约 10% 容差）会删除刚写入
+的文件并让任务失败，不会静默保留低质版本。`--prefer-lossless` 只影响选择顺序，没有
+无损版本时仍会保存有损最佳版本。试听片段在下载严格模式下无条件拒绝。
 
 `download` 不带 `--wait` 时，如果 CLI 自己启动了 core，会把它留在后台继续下载；
 下次任意命令会通过发现文件复用它。用 `soundisle stop` 关闭。CLI 托管的 core 日志写在
@@ -212,6 +225,47 @@ GET    /api/player/commands        App 长轮询命令（since / timeout）
 POST   /api/player/commands        入队 play/pause/toggle/next/previous/stop/seek/volume
 ```
 
+### queue
+
+队列同样由 App 持有，CLI/MCP 只发送命令。与播放控制不同，替换或追加队列在 App
+空闲、没有当前歌曲时也能用，因此 agent 可以从零开始播放指定歌曲或专辑。
+
+```bash
+soundisle queue                    # 查看队列、当前曲目、循环与随机状态
+soundisle queue replace "周杰伦 七里香"   # 整体替换并从第 1 首开始播放
+soundisle play "周杰伦 七里香"          # queue replace 的快捷写法
+soundisle queue add "稻香"              # 追加到队尾
+soundisle queue insert "晴天"           # 插入到当前曲目之后
+soundisle queue insert "夜曲" --index 0 # 插入到指定位置
+soundisle queue remove 2               # 移除第 3 首（索引从 0 开始）
+soundisle queue jump 1                 # 跳到第 2 首播放
+soundisle queue next                   # 切到下一首
+soundisle queue prev                   # 切到上一首
+soundisle queue clear                  # 清空队列并停止
+```
+
+- `--song-json '<json>'` 可直接使用 `search` 返回的对象，多个查询按顺序加入。
+- `--loop none|playlist|track` 只在 `replace` 时应用。
+- `--start N` 指定 `replace` 的起始位置；`--index N` 指定 `insert` 的位置，
+  省略时插入到当前曲目之后。
+- `--json` 输出与 HTTP 结构一致，便于脚本确认命令内容。
+- 队列为空时 `next`/`prev` 不做事；`jump`/`remove` 越界会明确报错，不会假装成功。
+
+对应 HTTP 接口（`/api/v1` 前缀行为相同）：
+
+```text
+GET    /api/queue                    读取队列
+POST   /api/queue/replace            整体替换 {songs, startIndex, loop}
+POST   /api/queue/append             追加 {songs}
+POST   /api/queue/insert             插入 {songs, index?}
+POST   /api/queue/jump/{index}       跳到第 N 首
+POST   /api/queue/next|previous      切歌
+DELETE /api/queue/{index}            移除第 N 首
+```
+
+MPRIS 也补齐了 `OpenUri`、`TrackList` 与 `LoopStatus=Playlist`：桌面环境可以直接把
+`file://`、`http(s)` 或 core 的 `/api/...` 地址交给播放器，并通过 `playerctl` 管理队列。
+
 ## MCP server
 
 ```bash
@@ -240,8 +294,8 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | Tool | 说明 |
 | --- | --- |
 | `search` | 跨音源搜索，支持 `quality=studio` |
-| `download` | 按关键词或显式 song 对象下载；`wait` 可同步等待 |
-| `downloads` | 任务列表，包含 `fallback` 与 `actualSource` |
+| `download` | 按关键词或显式 song 对象下载；`wait` 可同步等待；支持 `minBitrate` / `preferLossless` |
+| `downloads` | 任务列表，包含 `fallback`、`actualSource`、`actualBitrate`、`lossless` 与 `preview` |
 | `library` | 本地曲库列表；`scan=true` 重新扫描 |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
 | `status` | core 版本、base URL、数据目录、pid |
@@ -249,13 +303,16 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `resolve` | 把歌曲解析成临时可播放 URL，并报告是否发生回退 |
 | `player_status` | 当前歌曲、播放状态、进度、音量与队列位置 |
 | `player_control` | 控制播放：`play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume` |
+| `queue_status` | 队列歌曲、当前索引、循环与随机状态 |
+| `queue_control` | 编辑队列：`replace`/`append`/`insert`/`remove`/`jump`/`next`/`previous`/`clear` |
 
 `download` 的典型 agent 流程：
 
-1. `search` 拿到 `results`；
+1. `search` 拿到 `results`（`extra.preview=true` 的结果不要下载）；
 2. 把选中的 song 对象传给 `download`（或直接传 `query`）；
-3. `downloads` 检查 `status` 与 `fallback`；
-4. `library` 确认文件已经入库。
+3. 需要无损或最低码率时传 `minBitrate` / `preferLossless`；
+4. `downloads` 检查 `status`、`fallback` 与 `actualBitrate`；
+5. `library` 确认文件已经入库。
 
 ## 环境变量
 

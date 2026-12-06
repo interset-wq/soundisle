@@ -16,6 +16,7 @@ const mprisBusName = 'org.mpris.MediaPlayer2.soundisle';
 const mprisObjectPath = '/org/mpris/MediaPlayer2';
 const _rootInterface = 'org.mpris.MediaPlayer2';
 const _playerInterface = 'org.mpris.MediaPlayer2.Player';
+const _trackListInterface = 'org.mpris.MediaPlayer2.TrackList';
 
 /// MPRIS uses three playback states; an idle queue is "Stopped", while a loaded
 /// but paused track stays "Paused" so the desktop widget can resume it.
@@ -59,6 +60,7 @@ class MprisService {
   bool _started = false;
   bool _running = false;
   String _lastProperties = '';
+  String _lastTracks = '';
 
   Future<void> start() async {
     if (_started || !Platform.isLinux) return;
@@ -108,18 +110,45 @@ class MprisService {
     final signature = properties.entries
         .map((entry) => '${entry.key}=${entry.value}')
         .join('|');
-    if (!force && signature == _lastProperties) return;
-    _lastProperties = signature;
-    unawaited(
-      object
-          .emitPropertiesChanged(
-            _playerInterface,
-            changedProperties: properties,
-          )
-          .catchError((Object error) {
-            debugPrint('mpris: emit failed: $error');
-          }),
-    );
+    final trackIds = player.queue.map(mprisTrackID).join('|');
+    final propertiesChanged = force || signature != _lastProperties;
+    final tracksChanged = force || trackIds != _lastTracks;
+    if (!propertiesChanged && !tracksChanged) return;
+
+    if (propertiesChanged) {
+      _lastProperties = signature;
+      unawaited(
+        object
+            .emitPropertiesChanged(
+              _playerInterface,
+              changedProperties: properties,
+            )
+            .catchError((Object error) {
+              debugPrint('mpris: emit failed: $error');
+            }),
+      );
+    }
+
+    // TrackList.Tracks changes whenever the queue changes; without this signal
+    // desktop widgets keep showing the old list until they poll again. It is
+    // independent of player properties, so an append while paused still emits.
+    if (tracksChanged) {
+      _lastTracks = trackIds;
+      unawaited(
+        object
+            .emitPropertiesChanged(
+              _trackListInterface,
+              changedProperties: {
+                'Tracks': DBusArray.objectPath(
+                  player.queue.map((song) => DBusObjectPath(mprisTrackID(song))),
+                ),
+              },
+            )
+            .catchError((Object error) {
+              debugPrint('mpris: track list emit failed: $error');
+            }),
+      );
+    }
   }
 
   Map<String, DBusValue> _playerProperties() {
@@ -148,8 +177,19 @@ class MprisService {
 
   Map<String, DBusValue> _metadata(Song? song) {
     if (song == null) return const {};
-    final art = api.coverUrl(song.cover, source: song.source);
+    final map = trackMetadata(song);
     final duration = player.effectiveDuration;
+    if (duration > Duration.zero) {
+      map['mpris:length'] = DBusInt64(duration.inMicroseconds);
+    }
+    return map;
+  }
+
+  /// Metadata for any queue entry, used by the TrackList interface. Unlike
+  /// [_metadata] this uses the song's own duration, not the live playback one.
+  Map<String, DBusValue> trackMetadata(Song song) {
+    final art = api.coverUrl(song.cover, source: song.source);
+    final duration = song.duration > 0 ? Duration(seconds: song.duration) : Duration.zero;
     final artists = splitArtistNames(song.artist);
     return {
       'mpris:trackid': DBusObjectPath(mprisTrackID(song)),
@@ -160,6 +200,37 @@ class MprisService {
       if (song.album.isNotEmpty) 'xesam:album': DBusString(song.album),
       if (art.isNotEmpty) 'mpris:artUrl': DBusString(art),
     };
+  }
+
+  /// Builds a minimal song entry for an MPRIS AddTrack/OpenUri argument. Such
+  /// URIs carry no provider metadata, so the title is derived from the path.
+  Song songFromUri(Uri uri) {
+    final segments = uri.pathSegments.where((e) => e.isNotEmpty).toList();
+    var base = segments.isEmpty ? uri.toString() : segments.last;
+    final dot = base.lastIndexOf('.');
+    if (dot > 0) base = base.substring(0, dot);
+    String name;
+    try {
+      name = Uri.decodeComponent(base).trim();
+    } catch (_) {
+      name = base.trim();
+    }
+    return Song(
+      id: uri.toString(),
+      name: name.isEmpty ? 'OpenUri' : name,
+      artist: '',
+      source: uri.scheme.isEmpty ? 'file' : uri.scheme,
+      url: uri.toString(),
+    );
+  }
+
+  /// Returns the queue index for a track object path, or -1.
+  int trackIndex(DBusObjectPath path) {
+    final tracks = player.queue;
+    for (var i = 0; i < tracks.length; i++) {
+      if (mprisTrackID(tracks[i]) == path.value) return i;
+    }
+    return -1;
   }
 
   Duration _clampPosition(Duration target) {
@@ -206,6 +277,26 @@ class MprisService {
     _emitChanged(force: true);
   }
 
+  /// Translates an MPRIS OpenUri argument into something the player can load.
+  /// Accepts file://, http(s) URLs, bare local paths and core /api paths; the
+  /// bundled app uses the latter for local library and stream URLs.
+  Uri? _resolveOpenUri(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return null;
+    final parsed = Uri.tryParse(text);
+    if (parsed == null) return null;
+    if (parsed.scheme.isEmpty) {
+      if (text.startsWith('/api/')) {
+        return Uri.tryParse('${api.baseUrl}$text');
+      }
+      return Uri.file(text);
+    }
+    return switch (parsed.scheme.toLowerCase()) {
+      'file' || 'http' || 'https' => parsed,
+      _ => null,
+    };
+  }
+
   /// Stops emitting and releases the bus name. Safe to call more than once.
   void dispose() {
     if (!_started) return;
@@ -219,6 +310,7 @@ class MprisService {
     _client = null;
     _object = null;
     _lastProperties = '';
+    _lastTracks = '';
     if (client == null) return;
     unawaited(() async {
       try {
@@ -262,6 +354,120 @@ class _MprisObject extends DBusObject {
           DBusIntrospectProperty(
             'SupportedMimeTypes',
             DBusSignature('as'),
+            access: read,
+          ),
+        ],
+      ),
+      DBusIntrospectInterface(
+        _trackListInterface,
+        methods: [
+          DBusIntrospectMethod(
+            'GetTracksMetadata',
+            args: [
+              DBusIntrospectArgument(
+                DBusSignature('ao'),
+                DBusArgumentDirection.in_,
+                name: 'TrackIds',
+              ),
+              DBusIntrospectArgument(
+                DBusSignature('aa{sv}'),
+                DBusArgumentDirection.out,
+                name: 'Metadata',
+              ),
+            ],
+          ),
+          DBusIntrospectMethod(
+            'AddTrack',
+            args: [
+              DBusIntrospectArgument(
+                DBusSignature('s'),
+                DBusArgumentDirection.in_,
+                name: 'Uri',
+              ),
+              DBusIntrospectArgument(
+                DBusSignature('o'),
+                DBusArgumentDirection.in_,
+                name: 'AfterTrack',
+              ),
+              DBusIntrospectArgument(
+                DBusSignature('b'),
+                DBusArgumentDirection.in_,
+                name: 'SetAsCurrent',
+              ),
+            ],
+          ),
+          DBusIntrospectMethod(
+            'RemoveTrack',
+            args: [
+              DBusIntrospectArgument(
+                DBusSignature('o'),
+                DBusArgumentDirection.in_,
+                name: 'TrackId',
+              ),
+            ],
+          ),
+          DBusIntrospectMethod(
+            'GoTo',
+            args: [
+              DBusIntrospectArgument(
+                DBusSignature('o'),
+                DBusArgumentDirection.in_,
+                name: 'TrackId',
+              ),
+            ],
+          ),
+        ],
+        signals: [
+          DBusIntrospectSignal(
+            'TrackAdded',
+            args: [
+              DBusIntrospectArgument(
+                DBusSignature('a{sv}'),
+                DBusArgumentDirection.out,
+                name: 'Metadata',
+              ),
+              DBusIntrospectArgument(
+                DBusSignature('o'),
+                DBusArgumentDirection.out,
+                name: 'AfterTrack',
+              ),
+            ],
+          ),
+          DBusIntrospectSignal(
+            'TrackRemoved',
+            args: [
+              DBusIntrospectArgument(
+                DBusSignature('o'),
+                DBusArgumentDirection.out,
+                name: 'TrackId',
+              ),
+            ],
+          ),
+          DBusIntrospectSignal(
+            'TrackMetadataChanged',
+            args: [
+              DBusIntrospectArgument(
+                DBusSignature('o'),
+                DBusArgumentDirection.out,
+                name: 'TrackId',
+              ),
+              DBusIntrospectArgument(
+                DBusSignature('a{sv}'),
+                DBusArgumentDirection.out,
+                name: 'Metadata',
+              ),
+            ],
+          ),
+        ],
+        properties: [
+          DBusIntrospectProperty(
+            'Tracks',
+            DBusSignature('ao'),
+            access: read,
+          ),
+          DBusIntrospectProperty(
+            'CanEditTracks',
+            DBusSignature('b'),
             access: read,
           ),
         ],
@@ -390,6 +596,9 @@ class _MprisObject extends DBusObject {
         _ => DBusMethodErrorResponse.unknownMethod(),
       };
     }
+    if (methodCall.interface == _trackListInterface) {
+      return _handleTrackList(methodCall);
+    }
     if (methodCall.interface != _playerInterface) {
       return DBusMethodErrorResponse.unknownInterface();
     }
@@ -397,17 +606,36 @@ class _MprisObject extends DBusObject {
     try {
       switch (methodCall.name) {
         case 'Next':
-          await player.next();
+          if (player.hasSong) {
+            await player.next();
+          } else {
+            await player.resumeStoppedQueue();
+          }
         case 'Previous':
-          await player.previous();
+          if (player.hasSong) {
+            await player.previous();
+          } else {
+            await player.resumeStoppedQueue();
+          }
         case 'Pause':
           await player.pause();
         case 'PlayPause':
-          if (player.hasSong) await player.toggle();
+          if (player.hasSong) {
+            await player.toggle();
+          } else {
+            await player.resumeStoppedQueue();
+          }
         case 'Stop':
           await player.stop();
         case 'Play':
-          if (player.hasSong && !player.playing) await player.toggle();
+          // After the queue is exhausted the player is paused with a loaded
+          // track, so toggle resumes it. If the user explicitly stopped first,
+          // replay the saved queue instead of leaving the media key dead.
+          if (player.hasSong) {
+            if (!player.playing) await player.toggle();
+          } else {
+            await player.resumeStoppedQueue();
+          }
         case 'Seek':
           if (methodCall.values.length != 1) {
             return DBusMethodErrorResponse.invalidArgs();
@@ -428,7 +656,14 @@ class _MprisObject extends DBusObject {
             );
           }
         case 'OpenUri':
-          return DBusMethodErrorResponse.failed('OpenUri is not supported');
+          if (methodCall.values.length != 1) {
+            return DBusMethodErrorResponse.invalidArgs();
+          }
+          final uri = service._resolveOpenUri(methodCall.values.first.asString());
+          if (uri == null) {
+            return DBusMethodErrorResponse.invalidArgs();
+          }
+          await player.playUri(uri);
         default:
           return DBusMethodErrorResponse.unknownMethod();
       }
@@ -437,6 +672,76 @@ class _MprisObject extends DBusObject {
     }
     service._emitChanged(force: true);
     return DBusMethodSuccessResponse();
+  }
+
+  Future<DBusMethodResponse> _handleTrackList(DBusMethodCall methodCall) async {
+    final player = service.player;
+    switch (methodCall.name) {
+      case 'GetTracksMetadata':
+        if (methodCall.values.length != 1) {
+          return DBusMethodErrorResponse.invalidArgs();
+        }
+        final metadata = <DBusValue>[];
+        for (final path in methodCall.values.first.asObjectPathArray()) {
+          final index = service.trackIndex(path);
+          if (index < 0) continue;
+          metadata.add(DBusDict.stringVariant(
+            service.trackMetadata(player.queue[index]),
+          ));
+        }
+        return DBusMethodSuccessResponse([
+          DBusArray(DBusSignature('a{sv}'), metadata),
+        ]);
+      case 'AddTrack':
+        if (methodCall.values.length != 3) {
+          return DBusMethodErrorResponse.invalidArgs();
+        }
+        final uri = service._resolveOpenUri(methodCall.values[0].asString());
+        if (uri == null) {
+          return DBusMethodErrorResponse.invalidArgs();
+        }
+        final song = service.songFromUri(uri);
+        // AfterTrack may be the special NoTrack path, which means "append".
+        final after = methodCall.values[1].asObjectPath();
+        final afterIndex = service.trackIndex(after);
+        final at = afterIndex >= 0 ? afterIndex + 1 : player.queue.length;
+        if (afterIndex >= 0) {
+          player.insertAfterCurrent([song], at: at);
+        } else {
+          player.appendToQueue([song]);
+        }
+        if (methodCall.values[2].asBoolean()) {
+          await player.jumpTo(at);
+        }
+        service._emitChanged(force: true);
+        return DBusMethodSuccessResponse();
+      case 'RemoveTrack':
+        if (methodCall.values.length != 1) {
+          return DBusMethodErrorResponse.invalidArgs();
+        }
+        final index =
+            service.trackIndex(methodCall.values.first.asObjectPath());
+        if (index < 0) {
+          return DBusMethodErrorResponse.failed('unknown track');
+        }
+        player.removeFromQueue(index);
+        service._emitChanged(force: true);
+        return DBusMethodSuccessResponse();
+      case 'GoTo':
+        if (methodCall.values.length != 1) {
+          return DBusMethodErrorResponse.invalidArgs();
+        }
+        final index =
+            service.trackIndex(methodCall.values.first.asObjectPath());
+        if (index < 0) {
+          return DBusMethodErrorResponse.failed('unknown track');
+        }
+        await player.jumpTo(index);
+        service._emitChanged(force: true);
+        return DBusMethodSuccessResponse();
+      default:
+        return DBusMethodErrorResponse.unknownMethod();
+    }
   }
 
   @override
@@ -495,10 +800,18 @@ class _MprisObject extends DBusObject {
       return {
         'CanQuit': const DBusBoolean(false),
         'CanRaise': const DBusBoolean(false),
-        'HasTrackList': const DBusBoolean(false),
+        'HasTrackList': const DBusBoolean(true),
         'Identity': const DBusString('声屿'),
-        'SupportedUriSchemes': DBusArray.string(const ['file']),
+        'SupportedUriSchemes': DBusArray.string(const ['file', 'http', 'https']),
         'SupportedMimeTypes': DBusArray.string(const []),
+      };
+    }
+    if (interface == _trackListInterface) {
+      return {
+        'Tracks': DBusArray.objectPath(
+          service.player.queue.map((song) => DBusObjectPath(mprisTrackID(song))),
+        ),
+        'CanEditTracks': const DBusBoolean(true),
       };
     }
     if (interface != _playerInterface) return null;

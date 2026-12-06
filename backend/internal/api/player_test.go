@@ -299,3 +299,182 @@ func TestPlayerHTTPEndpoints(t *testing.T) {
 		t.Fatalf("unauthenticated GET /api/player = %d", unauthorized.StatusCode)
 	}
 }
+
+func TestPlayerBrokerQueueCommands(t *testing.T) {
+	broker := NewPlayerBroker()
+	broker.UpdateState(PlayerSnapshot{ClientID: "app-1"})
+
+	songs := []model.Song{
+		{ID: "1", Source: "kugou", Name: "稻香", Artist: "周杰伦"},
+		{ID: "2", Source: "kugou", Name: "七里香", Artist: "周杰伦"},
+	}
+	// Replacing the queue must work while the app is idle; that is how an agent
+	// starts playback without the user picking a song first.
+	command, err := broker.EnqueueQueue("queue_replace", songs, 1, "playlist")
+	if err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	if command.Action != "queue_replace" || command.Index != 1 || len(command.Songs) != 2 || command.Loop != "playlist" {
+		t.Fatalf("unexpected command: %+v", command)
+	}
+
+	if _, err := broker.EnqueueQueue("queue_append", songs, 0, ""); err != nil {
+		t.Fatalf("append: %v", err)
+	}
+	inserted, err := broker.EnqueueQueue("queue_insert", songs[:1], -1, "")
+	if err != nil {
+		t.Fatalf("insert after current: %v", err)
+	}
+	if inserted.Index != -1 {
+		t.Fatalf("insert without an index must keep -1, got %d", inserted.Index)
+	}
+
+	// An empty replace clears the queue; no start index applies.
+	cleared, err := broker.EnqueueQueue("queue_replace", nil, -1, "")
+	if err != nil {
+		t.Fatalf("clear: %v", err)
+	}
+	if len(cleared.Songs) != 0 || cleared.Index != -1 {
+		t.Fatalf("unexpected clear command: %+v", cleared)
+	}
+
+	// Once the app reports the queue, out-of-range indexes must fail clearly
+	// instead of silently doing nothing on the other side.
+	broker.UpdateState(PlayerSnapshot{ClientID: "app-1", Queue: songs})
+	if _, err := broker.EnqueueQueue("queue_jump", nil, 5, ""); err == nil {
+		t.Fatal("jump beyond the reported queue should fail")
+	}
+	if _, err := broker.EnqueueQueue("queue_remove", nil, 1, ""); err != nil {
+		t.Fatalf("remove in range: %v", err)
+	}
+
+	cases := []struct {
+		name   string
+		action string
+		songs  []model.Song
+		index  int
+		loop   string
+	}{
+		{"unknown", "queue_explode", nil, 0, ""},
+		{"append without songs", "queue_append", nil, 0, ""},
+		{"insert without songs", "queue_insert", nil, 0, ""},
+		{"negative jump", "queue_jump", nil, -1, ""},
+		{"bad loop", "queue_replace", songs, 0, "forever"},
+		{"start out of range", "queue_replace", songs, 3, ""},
+		{"song without source", "queue_append", []model.Song{{ID: "x"}}, 0, ""},
+	}
+	for _, tc := range cases {
+		if _, err := broker.EnqueueQueue(tc.action, tc.songs, tc.index, tc.loop); err == nil {
+			t.Errorf("%s: expected an error", tc.name)
+		}
+	}
+}
+
+func TestQueueHTTP(t *testing.T) {
+	service, err := NewService(t.TempDir(), "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(service.Handler())
+	defer server.Close()
+
+	type result struct {
+		code int
+		body []byte
+	}
+	doJSON := func(path, method string, body any) result {
+		t.Helper()
+		var reader io.Reader
+		if body != nil {
+			raw, err := json.Marshal(body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reader = strings.NewReader(string(raw))
+		}
+		req, err := http.NewRequest(method, server.URL+path, reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Music-Token", "test-token")
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result{code: resp.StatusCode, body: raw}
+	}
+
+	// No app yet: queue reads are available but empty, and writes return 409.
+	if got := doJSON("/api/queue", http.MethodGet, nil); got.code != http.StatusOK {
+		t.Fatalf("empty queue GET = %d", got.code)
+	}
+	if got := doJSON("/api/queue/replace", http.MethodPost, map[string]any{
+		"songs": []model.Song{{ID: "1", Source: "kugou", Name: "稻香"}},
+	}); got.code != http.StatusConflict {
+		t.Fatalf("replace without app = %d", got.code)
+	}
+
+	// Simulate the desktop app reporting a queue.
+	service.Player.UpdateState(PlayerSnapshot{
+		ClientID: "app-1",
+		Playing:  true,
+		Index:    0,
+		Loop:     "playlist",
+		Queue:    []model.Song{{ID: "1", Source: "kugou", Name: "稻香"}},
+		Song:     &model.Song{ID: "1", Source: "kugou", Name: "稻香"},
+	})
+	got := doJSON("/api/queue", http.MethodGet, nil)
+	if got.code != http.StatusOK {
+		t.Fatalf("queue GET = %d", got.code)
+	}
+	var queue struct {
+		QueueLength int          `json:"queueLength"`
+		Loop        string       `json:"loop"`
+		Queue       []model.Song `json:"queue"`
+	}
+	if err := json.Unmarshal(got.body, &queue); err != nil {
+		t.Fatal(err)
+	}
+	if queue.QueueLength != 1 || queue.Loop != "playlist" || len(queue.Queue) != 1 {
+		t.Fatalf("unexpected queue: %+v", queue)
+	}
+
+	got = doJSON("/api/queue/replace", http.MethodPost, map[string]any{
+		"songs":      []model.Song{{ID: "1", Source: "kugou"}, {ID: "2", Source: "kugou"}},
+		"startIndex": 1,
+		"loop":       "playlist",
+	})
+	if got.code != http.StatusOK {
+		t.Fatalf("replace = %d: %s", got.code, got.body)
+	}
+	var command PlayerCommand
+	if err := json.Unmarshal(got.body, &command); err != nil {
+		t.Fatal(err)
+	}
+	if command.Action != "queue_replace" || command.Index != 1 || command.Loop != "playlist" {
+		t.Fatalf("unexpected command: %+v", command)
+	}
+
+	if got := doJSON("/api/queue/append", http.MethodPost, map[string]any{
+		"songs": []model.Song{{ID: "3", Source: "kugou"}},
+	}); got.code != http.StatusOK {
+		t.Fatalf("append = %d", got.code)
+	}
+	if got := doJSON("/api/queue/jump/0", http.MethodPost, nil); got.code != http.StatusOK {
+		t.Fatalf("jump = %d", got.code)
+	}
+	if got := doJSON("/api/queue/0", http.MethodDelete, nil); got.code != http.StatusOK {
+		t.Fatalf("remove = %d", got.code)
+	}
+	if got := doJSON("/api/queue/next", http.MethodPost, nil); got.code != http.StatusOK {
+		t.Fatalf("next = %d", got.code)
+	}
+}

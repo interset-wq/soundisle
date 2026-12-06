@@ -134,19 +134,30 @@ soundisle player                    # 当前歌曲、进度、音量
 soundisle player play
 soundisle player next
 soundisle player volume 60
+soundisle queue                     # 当前队列、循环与随机状态
+soundisle play "周杰伦 七里香"        # 替换队列并开始播放
+soundisle queue add "稻香"
+soundisle queue jump 1
 ```
 
 播放控制通过 core 中转给已打开的桌面 App，音频仍由 App 的播放器输出；App 未运行时
 会明确报错，不会假装成功。`player` 支持 `play`、`pause`、`toggle`、`next`、
-`previous`、`stop`、`seek` 与 `volume`。
+`previous`、`stop`、`seek` 与 `volume`。`queue` 支持 `replace`、`add`、`insert`、
+`remove`、`jump`、`next`、`prev` 与 `clear`，即使当前没有歌曲也能用，方便 agent
+从零开始播放。
 
 `download` 默认使用 `--quality studio`，并在跨音源回退时严格校验歌手、版本与时长；
-找不到可信版本会失败，而不是把 Live/翻唱/铃声写进曲库。回退成功时任务会带上
-`fallback`、`actualSource`、`actualName` 字段。
+找不到可信版本会失败，而不是把 Live/翻唱/铃声写进曲库。`--min-bitrate` 是硬下限，
+音源未提供码率时会在下载后按实际文件校验，不达标即删除并失败；
+`--prefer-lossless` 优先无损格式。回退成功时任务会带上 `fallback`、`actualSource`、
+`actualName`、`actualExt`、`actualBitrate`、`lossless` 与 `preview` 字段。搜索结果
+显式返回 `extra.preview`，试听片段在严格下载模式下会被拒绝。
 
 `soundisle mcp` 在 stdin/stdout 上启动 MCP server，暴露 `search`、`download`、
 `downloads`、`library`、`playlists`、`status`、`sources`、`resolve`、`player_status`、
-`player_control` 等 tool，可直接接入 Claude Desktop、Codex 或其他 MCP 客户端。
+`player_control`、`queue_status`、`queue_control` 等 tool，可直接接入 Claude Desktop、
+Codex 或其他 MCP 客户端。
+
 完整说明见 [`docs/agent-cli.md`](docs/agent-cli.md)。
 
 ## iOS
@@ -173,7 +184,8 @@ core 启动后会写入 `~/.local/state/soundisle/core.json`（遵循 `XDG_STATE
 这是 CLI、MCP 和外部 agent 的官方发现入口。
 
 搜索接口 `GET /api/search` 额外支持 `quality=studio`，并返回跨音源排序后的
-`results` 数组；`groups` 仍按音源分组以兼容旧客户端。
+`results` 数组；`groups` 仍按音源分组以兼容旧客户端。每条结果带
+`extra.preview = "true"|"false"`，Apple/Spotify 等试听源会被明确标记。
 
 数据（设置、收藏、歌单、Cookie、下载）以 JSON 文件保存在应用数据目录，不使用 SQLite。
 

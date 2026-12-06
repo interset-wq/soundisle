@@ -250,6 +250,9 @@ class PlayerController extends ChangeNotifier {
   List<Song> queue = [];
   int index = -1;
   Song? current;
+  // Kept across an explicit stop so MPRIS Play/media keys can wake the player
+  // from the Stopped state by replaying the queue that was just active.
+  List<Song> _stoppedQueue = const [];
   PlayInfo? playInfo;
   bool loading = false;
   String? errorText;
@@ -518,6 +521,63 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _loadSource(Song song, PlayInfo info) async {
     await player.setAudioSource(AudioSource.uri(Uri.parse(info.url)));
+  }
+
+  /// Plays a direct URL handed over by MPRIS OpenUri. The URI may be a local
+  /// file or a stream URL, so it bypasses the provider resolver and is not
+  /// persisted as a restorable queue (there is no provider id to re-resolve).
+  Future<void> playUri(Uri uri) async {
+    final song = Song(
+      id: uri.toString(),
+      name: _uriTitle(uri),
+      artist: '',
+      source: uri.scheme.isEmpty ? 'file' : uri.scheme,
+      url: uri.toString(),
+    );
+    queue = [song];
+    index = 0;
+    current = song;
+    loading = true;
+    errorText = null;
+    _publishMedia(song);
+    notifyListeners();
+    final generation = ++_loadGeneration;
+    try {
+      await player.setAudioSource(AudioSource.uri(uri));
+      if (generation != _loadGeneration || current?.key != song.key) return;
+      _sessionStarted = true;
+      unawaited(player.play().catchError((Object error) {
+        if (generation == _loadGeneration && current?.key == song.key) {
+          errorText = '$error';
+          notifyListeners();
+        }
+      }));
+      _ensureSessionWatch();
+      unawaited(_clearSnapshot());
+    } catch (error) {
+      if (generation == _loadGeneration && current?.key == song.key) {
+        errorText = error is ApiException ? error.message : '$error';
+      }
+    } finally {
+      if (generation == _loadGeneration && current?.key == song.key) {
+        loading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  static String _uriTitle(Uri uri) {
+    final segments = uri.pathSegments.where((e) => e.isNotEmpty).toList();
+    var base = segments.isEmpty ? uri.toString() : segments.last;
+    final dot = base.lastIndexOf('.');
+    if (dot > 0) base = base.substring(0, dot);
+    String decoded;
+    try {
+      decoded = Uri.decodeComponent(base).trim();
+    } catch (_) {
+      decoded = base.trim();
+    }
+    return decoded.isEmpty ? 'OpenUri' : decoded;
   }
 
   /// Mirrors the current track into the media notification. Called before the
@@ -795,6 +855,9 @@ class PlayerController extends ChangeNotifier {
     _persistTimer = null;
     _persistDebounce?.cancel();
     _persistDebounce = null;
+    if (queue.isNotEmpty) {
+      _stoppedQueue = List<Song>.of(queue);
+    }
     current = null;
     playInfo = null;
     loading = false;
@@ -958,13 +1021,94 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Replaces the whole queue and starts at [startIndex]. Used by the agent
+  /// queue API and MPRIS OpenUri, where the queue may arrive while nothing is
+  /// playing. An empty list clears the player.
+  Future<void> replaceQueue(List<Song> songs, {int startIndex = 0}) async {
+    final valid = songs.where((song) => song.id.isNotEmpty).toList(growable: false);
+    if (valid.isEmpty) {
+      await stop();
+      return;
+    }
+    final start = startIndex.clamp(0, valid.length - 1);
+    await playSong(
+      valid[start],
+      queue: valid,
+      startIndex: start,
+      shuffleRest: false,
+    );
+  }
+
+  /// Appends songs to the end of the queue without changing playback.
+  void appendToQueue(Iterable<Song> songs) {
+    final valid = songs.where((song) => song.id.isNotEmpty).toList(growable: false);
+    if (valid.isEmpty) return;
+    queue.addAll(valid);
+    _schedulePersist();
+    notifyListeners();
+  }
+
+  /// Inserts songs right after the current track (or at [at] when given).
+  void insertAfterCurrent(Iterable<Song> songs, {int? at}) {
+    final valid = songs.where((song) => song.id.isNotEmpty).toList(growable: false);
+    if (valid.isEmpty) return;
+    final position = (at ?? (index < 0 ? 0 : index + 1)).clamp(0, queue.length);
+    queue.insertAll(position, valid);
+    if (index >= position) index += valid.length;
+    _schedulePersist();
+    notifyListeners();
+  }
+
+  /// Jumps to a queue position and starts playing it.
+  Future<void> jumpTo(int position) async {
+    if (position < 0 || position >= queue.length) return;
+    await playSong(
+      queue[position],
+      queue: queue,
+      startIndex: position,
+      shuffleRest: false,
+    );
+  }
+
+  /// Wakes the player from an explicit stop. Media keys should never look
+  /// dead just because the notification was dismissed: replay the queue that
+  /// was active before the stop, or continue the current one if it survived.
+  Future<bool> resumeStoppedQueue() async {
+    if (queue.isNotEmpty) {
+      await jumpTo(0);
+      return true;
+    }
+    if (_stoppedQueue.isEmpty) return false;
+    await replaceQueue(List<Song>.of(_stoppedQueue));
+    return true;
+  }
+
+  /// Applies an MPRIS/agent loop setting without touching the other modes.
+  void setLoopMode(String loop) {
+    switch (loop.trim().toLowerCase()) {
+      case 'track':
+        setPlayMode(PlaybackMode.repeatOne);
+      case 'playlist':
+        setPlayMode(PlaybackMode.repeatAll);
+      case 'none':
+        setPlayMode(PlaybackMode.sequential);
+    }
+  }
+
   void removeFromQueue(int at) {
     if (at < 0 || at >= queue.length) return;
+    final removingCurrent = at == index;
     queue.removeAt(at);
     if (at < index) index -= 1;
-    if (at == index && queue.isNotEmpty) {
+    if (queue.isEmpty) {
+      if (removingCurrent) {
+        unawaited(stop());
+        return;
+      }
+      index = -1;
+    } else if (removingCurrent) {
       index = index.clamp(0, queue.length - 1);
-      playSong(queue[index]);
+      unawaited(playSong(queue[index]));
     }
     _schedulePersist();
     notifyListeners();

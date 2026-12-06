@@ -464,3 +464,87 @@ func TestDownloadIndexBackfillsFromFinishedTasks(t *testing.T) {
 		}
 	}
 }
+
+// newQualityTestManager prepares a local-library song whose size implies about
+// 100 kbps at a 10 second duration, so post-download bitrate checks are
+// deterministic without hitting a network provider.
+func newQualityTestManager(t *testing.T) (*DownloadManager, string, model.Song) {
+	t.Helper()
+	dir := t.TempDir()
+	store, err := OpenStore(dir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	downloads := filepath.Join(dir, "downloads")
+	settings := store.Settings()
+	settings.DownloadDir = downloads
+	if _, err := store.UpdateSettings(settings); err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+	if err := os.MkdirAll(downloads, 0o755); err != nil {
+		t.Fatalf("mkdir downloads: %v", err)
+	}
+	source := filepath.Join(downloads, "source.mp3")
+	if err := os.WriteFile(source, make([]byte, 125000), 0o644); err != nil {
+		t.Fatalf("write source: %v", err)
+	}
+	song := model.Song{
+		ID: "local-quality", Source: "local", Name: "Low", Artist: "Tester",
+		Duration: 10, Link: source, Ext: "mp3",
+	}
+	return newTestDownloadManager(t, dir, store), downloads, song
+}
+
+func TestDownloadQualityFloorRejectsLowBitrateFile(t *testing.T) {
+	m, downloads, song := newQualityTestManager(t)
+	tasks := m.EnqueueWithOptions([]model.Song{song}, QualityOptions{MinBitrate: 320})
+	if len(tasks) != 1 {
+		t.Fatalf("queued %d tasks, want 1", len(tasks))
+	}
+	m.process(tasks[0].ID)
+	task, ok := m.get(tasks[0].ID)
+	if !ok {
+		t.Fatal("task disappeared")
+	}
+	if task.Status != "failed" {
+		t.Fatalf("low bitrate download status = %q, want failed (%+v)", task.Status, task)
+	}
+	if !strings.Contains(task.Error, "kbps") {
+		t.Fatalf("error should explain the bitrate floor, got %q", task.Error)
+	}
+	if task.ActualBitrate <= 0 || task.ActualBitrate >= 320 {
+		t.Fatalf("actual bitrate = %d, want a value below 320", task.ActualBitrate)
+	}
+	if _, err := os.Stat(filepath.Join(downloads, "Tester - Low.mp3")); !os.IsNotExist(err) {
+		t.Fatalf("rejected file must be removed, stat err = %v", err)
+	}
+}
+
+func TestDownloadQualityFloorAcceptsMatchingBitrate(t *testing.T) {
+	m, downloads, song := newQualityTestManager(t)
+	tasks := m.EnqueueWithOptions([]model.Song{song}, QualityOptions{
+		MinBitrate:     64,
+		PreferLossless: true,
+	})
+	if len(tasks) != 1 {
+		t.Fatalf("queued %d tasks, want 1", len(tasks))
+	}
+	m.process(tasks[0].ID)
+	task, _ := m.get(tasks[0].ID)
+	if task.Status != "done" {
+		t.Fatalf("status = %q, want done (%+v)", task.Status, task)
+	}
+	if task.ActualBitrate < 90 || task.ActualBitrate > 110 {
+		t.Fatalf("actual bitrate = %d, want about 100", task.ActualBitrate)
+	}
+	if task.Lossless {
+		t.Fatal("mp3 must not be marked lossless")
+	}
+	if task.ActualExt != "mp3" {
+		t.Fatalf("actual ext = %q", task.ActualExt)
+	}
+	target := filepath.Join(downloads, "Tester - Low.mp3")
+	if stat, err := os.Stat(target); err != nil || stat.Size() != 125000 {
+		t.Fatalf("accepted file missing or wrong size: %v", err)
+	}
+}

@@ -101,7 +101,8 @@
             "type": "object",
             "additionalProperties": {
               "type": "string"
-            }
+            },
+            "description": "Provider metadata. Search results include extra.preview = \"true\"/\"false\"; preview clips cannot be downloaded in strict mode."
           },
           "is_vip": {
             "type": "boolean"
@@ -394,6 +395,31 @@
           "actualName": {
             "type": "string"
           },
+          "actualArtist": {
+            "type": "string"
+          },
+          "actualExt": {
+            "type": "string",
+            "description": "Real container extension of the saved file."
+          },
+          "actualBitrate": {
+            "type": "integer",
+            "description": "Measured average bitrate in kbps, derived from the file size and song duration."
+          },
+          "lossless": {
+            "type": "boolean"
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "True when the source only offered a preview clip. Strict downloads reject these, so a saved file should never be a preview."
+          },
+          "minBitrate": {
+            "type": "integer",
+            "description": "Floor requested when the task was queued."
+          },
+          "preferLossless": {
+            "type": "boolean"
+          },
           "repairing": {
             "type": "boolean"
           }
@@ -430,6 +456,24 @@
           "index": {
             "type": "integer"
           },
+          "loop": {
+            "type": "string",
+            "enum": [
+              "none",
+              "playlist",
+              "track"
+            ],
+            "description": "Repeat mode reported by the desktop app."
+          },
+          "shuffle": {
+            "type": "boolean"
+          },
+          "queue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Song"
+            }
+          },
           "song": {
             "$ref": "#/components/schemas/Song"
           },
@@ -459,7 +503,12 @@
               "previous",
               "stop",
               "seek",
-              "volume"
+              "volume",
+              "queue_replace",
+              "queue_append",
+              "queue_insert",
+              "queue_remove",
+              "queue_jump"
             ]
           },
           "position": {
@@ -467,6 +516,25 @@
           },
           "volume": {
             "type": "number"
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Song"
+            },
+            "description": "Queue payload for queue_replace, queue_append and queue_insert."
+          },
+          "index": {
+            "type": "integer",
+            "description": "Start index for queue_replace/queue_jump, song index for queue_remove, or insert position for queue_insert (-1/omitted means after the current track)."
+          },
+          "loop": {
+            "type": "string",
+            "enum": [
+              "none",
+              "playlist",
+              "track"
+            ]
           },
           "createdAt": {
             "type": "string",
@@ -753,6 +821,16 @@
                   },
                   "song": {
                     "$ref": "#/components/schemas/Song"
+                  },
+                  "minBitrate": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Hard floor in kbps. Candidates with a known bitrate below it are skipped; unknown bitrates are verified after download and the file is removed if it fails."
+                  },
+                  "preferLossless": {
+                    "type": "boolean",
+                    "description": "Prefer flac/wav/ape when a valid match exists. A lossy version is still used when no lossless one is available."
                   }
                 }
               }
@@ -778,6 +856,12 @@
                     },
                     "skipped": {
                       "type": "integer"
+                    },
+                    "minBitrate": {
+                      "type": "integer"
+                    },
+                    "preferLossless": {
+                      "type": "boolean"
                     }
                   }
                 }
@@ -1392,6 +1476,285 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue": {
+      "get": {
+        "summary": "Read the desktop app's playback queue",
+        "responses": {
+          "200": {
+            "description": "Current queue reported by the app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "playing": {
+                      "type": "boolean"
+                    },
+                    "index": {
+                      "type": "integer"
+                    },
+                    "loop": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "playlist",
+                        "track"
+                      ]
+                    },
+                    "shuffle": {
+                      "type": "boolean"
+                    },
+                    "queueLength": {
+                      "type": "integer"
+                    },
+                    "queue": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Song"
+                      }
+                    },
+                    "song": {
+                      "$ref": "#/components/schemas/Song"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue/replace": {
+      "post": {
+        "summary": "Replace the queue and start playing at startIndex",
+        "description": "Works even when the app has no current song, which is how an agent starts playback from scratch. An empty songs array clears the queue.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "songs"
+                ],
+                "properties": {
+                  "songs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Song"
+                    }
+                  },
+                  "startIndex": {
+                    "type": "integer",
+                    "default": 0
+                  },
+                  "loop": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "playlist",
+                      "track"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCommand"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Desktop app is not connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue/append": {
+      "post": {
+        "summary": "Append songs to the end of the queue",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "songs"
+                ],
+                "properties": {
+                  "songs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Song"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCommand"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue/insert": {
+      "post": {
+        "summary": "Insert songs after the current track",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "songs"
+                ],
+                "properties": {
+                  "songs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Song"
+                    }
+                  },
+                  "index": {
+                    "type": "integer",
+                    "description": "Insert position; omit for the position right after the current track."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCommand"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue/jump/{index}": {
+      "post": {
+        "summary": "Jump to a queue position and play it",
+        "parameters": [
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Queued command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCommand"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue/{index}": {
+      "delete": {
+        "summary": "Remove one song from the queue",
+        "parameters": [
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Queued command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCommand"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue/{action}": {
+      "post": {
+        "summary": "Step the queue forward or back",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "next",
+                "previous"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Queued command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCommand"
                 }
               }
             }

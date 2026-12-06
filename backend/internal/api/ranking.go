@@ -161,6 +161,22 @@ func rankSongs(query string, songs []model.Song, quality string) []model.Song {
 	}
 	out := make([]scored, 0, len(songs))
 	for _, song := range songs {
+		// Surface preview-only matches explicitly. Spotify marks them in Extra,
+		// but Apple's preview URL is implicit, so callers would otherwise only
+		// discover it after a strict download fails.
+		extra := make(map[string]string, len(song.Extra)+1)
+		for key, value := range song.Extra {
+			extra[key] = value
+		}
+		preview := extra["preview"] == "true" || extra["preview_only"] == "true" ||
+			strings.EqualFold(strings.TrimSpace(song.Source), "apple")
+		if preview {
+			extra["preview"] = "true"
+		} else {
+			extra["preview"] = "false"
+		}
+		song.Extra = extra
+
 		title := normalizeTitle(song.Name)
 		artist := normalizeTitle(song.Artist)
 		album := normalizeTitle(song.Album)

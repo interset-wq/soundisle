@@ -74,6 +74,9 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-10 | Linux 注册 MPRIS：桌面媒体键、GNOME/KDE 媒体控件与 `playerctl` 可读取歌曲/封面/进度并控制播放、进度、音量、循环与随机 | `mpris_service.dart`、`main.dart` |
 | 桌面-11 | 稳定 HTTP 接口：`/api/v1` 前缀别名、`GET /api/v1/version` 与 `GET /api/v1/openapi.json`，health 返回 `apiVersion`；外部 agent 有了明确的兼容入口 | `server.go`、`openapi.json`、`openapi_test.go` |
 | 桌面-12 | 歌单 agent 接口：`soundisle playlists` 与 MCP `playlists` 覆盖列表/查看/新建/重命名/删除/加歌/移歌，直接复用 App 的收藏与本地歌单 | `playlists.go`、`api.go`、`mcp.go` |
+| 桌面-13 | 队列 agent 接口：`GET /api/queue` 与 replace/append/insert/remove/jump/next/previous，CLI `queue`/`play` 与 MCP `queue_status`/`queue_control` 同步；空闲时也能从零开始播放 | `player.go`、`queue.go`、`player_bridge.dart`、`mcp.go` |
+| 桌面-14 | MPRIS 补全：`OpenUri`（file/http/core 路径）、`TrackList`（Tracks/GetTracksMetadata/AddTrack/RemoveTrack/GoTo）、Stopped 后从队列恢复、`LoopStatus=Playlist` 生效 | `mpris_service.dart`、`player_controller.dart` |
+| 桌面-15 | 下载音质与试听标记：`minBitrate` 硬下限（未知码率下载后按文件校验，不达标删除并失败）、`preferLossless` 优先无损、搜索结果 `extra.preview` 显式标记、严格模式拒绝试听片段 | `stream.go`、`downloads.go`、`ranking.go`、`server.go`、`queue.go` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

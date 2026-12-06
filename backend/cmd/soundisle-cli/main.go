@@ -91,7 +91,12 @@ func run(args []string) int {
 		return cmdResolve(ctx, opts, commandArgs)
 	case "player":
 		return cmdPlayer(ctx, opts, commandArgs)
+	case "queue":
+		return cmdQueue(ctx, opts, commandArgs)
 	case "play", "pause", "toggle", "next", "prev", "previous", "volume", "seek":
+		if command == "play" && len(commandArgs) > 0 {
+			return cmdQueue(ctx, opts, append([]string{"replace"}, commandArgs...))
+		}
 		return cmdPlayer(ctx, opts, append([]string{command}, commandArgs...))
 	case "stop":
 		return cmdStop(opts)
@@ -154,16 +159,21 @@ func cmdSearch(ctx context.Context, opts globalOptions, args []string) int {
 func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 	fs := flag.NewFlagSet("download", flag.ContinueOnError)
 	var sources, quality, songJSON string
-	var limit, timeout int
-	var wait bool
+	var limit, timeout, minBitrate int
+	var wait, preferLossless bool
 	fs.StringVar(&sources, "source", "", "comma-separated source ids")
 	fs.StringVar(&quality, "quality", "studio", "studio (default) or any")
 	fs.IntVar(&limit, "limit", 10, "how many candidates to search per query")
 	fs.BoolVar(&wait, "wait", false, "wait until every download finishes")
 	fs.IntVar(&timeout, "timeout", 600, "seconds to wait with --wait")
 	fs.StringVar(&songJSON, "song-json", "", "download an explicit song object as JSON")
+	fs.IntVar(&minBitrate, "min-bitrate", 0, "reject versions below this kbps")
+	fs.BoolVar(&preferLossless, "prefer-lossless", false, "prefer flac/wav/ape when available")
 	if err := parseInterspersed(fs, args); err != nil {
 		return 2
+	}
+	if minBitrate < 0 || minBitrate > 10000 {
+		return fail(fmt.Errorf("--min-bitrate must be between 0 and 10000"))
 	}
 
 	client, err := opts.connect()
@@ -212,7 +222,10 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 		return fail(fmt.Errorf("nothing to download"))
 	}
 
-	queued, err := api.Download(ctx, songs)
+	queued, err := api.Download(ctx, songs, DownloadOptions{
+		MinBitrate:     minBitrate,
+		PreferLossless: preferLossless,
+	})
 	if err != nil {
 		return fail(err)
 	}
@@ -556,7 +569,7 @@ Usage:
 
 Commands:
   search <query>       Search songs across music sources
-  download <query...>  Search and enqueue downloads
+  download <query...>  Search and enqueue downloads (--min-bitrate, --prefer-lossless)
   downloads            List download tasks
   status               Show core version and connection details
   library              List or rescan local music
@@ -567,6 +580,8 @@ Commands:
   resolve <query>      Resolve a song to a playable stream URL
   player [action]      Show or control playback (play, pause, toggle, next,
                        previous, stop, seek <time>, volume <0-100>)
+  queue [action]       Show or edit the playback queue (replace, add, insert,
+                       remove, jump, next, prev, clear)
   stop                 Stop a core started by the CLI
   mcp                  Run an MCP server on stdin/stdout
   version              Print the CLI version

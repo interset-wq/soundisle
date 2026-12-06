@@ -47,10 +47,19 @@ type DownloadTask struct {
 	// Fallback records that the audio came from another platform because the
 	// requested one could not provide it. The fields let the UI and CLI show
 	// the actual version instead of silently pretending nothing happened.
-	Fallback     bool   `json:"fallback,omitempty"`
-	ActualSource string `json:"actualSource,omitempty"`
-	ActualName   string `json:"actualName,omitempty"`
-	ActualArtist string `json:"actualArtist,omitempty"`
+	Fallback      bool   `json:"fallback,omitempty"`
+	ActualSource  string `json:"actualSource,omitempty"`
+	ActualName    string `json:"actualName,omitempty"`
+	ActualArtist  string `json:"actualArtist,omitempty"`
+	ActualExt     string `json:"actualExt,omitempty"`
+	ActualBitrate int    `json:"actualBitrate,omitempty"`
+	Lossless      bool   `json:"lossless,omitempty"`
+	Preview       bool   `json:"preview,omitempty"`
+
+	// Quality options are kept with the task so a retry uses the same floor and
+	// preference instead of silently falling back to any version.
+	MinBitrate     int  `json:"minBitrate,omitempty"`
+	PreferLossless bool `json:"preferLossless,omitempty"`
 }
 
 type DownloadManager struct {
@@ -301,6 +310,10 @@ func songIdentity(song model.Song) string {
 }
 
 func (m *DownloadManager) Enqueue(songs []model.Song) []DownloadTask {
+	return m.EnqueueWithOptions(songs, QualityOptions{})
+}
+
+func (m *DownloadManager) EnqueueWithOptions(songs []model.Song, opts QualityOptions) []DownloadTask {
 	now := time.Now()
 	out := make([]DownloadTask, 0, len(songs))
 	m.mu.Lock()
@@ -351,6 +364,7 @@ func (m *DownloadManager) Enqueue(songs []model.Song) []DownloadTask {
 			ID: id, Name: song.Name, Artist: song.Artist, Album: song.Album,
 			Cover: song.Cover, Source: song.Source, Status: "waiting",
 			CreatedAt: now, UpdatedAt: now, Song: song,
+			MinBitrate: opts.MinBitrate, PreferLossless: opts.PreferLossless,
 		}
 		m.tasks[id] = task
 		m.order = append(m.order, id)
@@ -604,11 +618,23 @@ func (m *DownloadManager) process(id string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
-	entry, _, err := m.streams.ResolveForDownload(ctx, task.Song)
+	entry, _, err := m.streams.ResolveForDownloadWithOptions(ctx, task.Song, QualityOptions{
+		MinBitrate:     task.MinBitrate,
+		PreferLossless: task.PreferLossless,
+	})
 	if err != nil {
 		m.fail(id, err)
 		return
 	}
+	ext := strings.TrimSpace(entry.Ext)
+	if ext == "" {
+		ext = "mp3"
+	}
+	m.Update(id, func(t *DownloadTask) {
+		t.Preview = entry.Preview
+		t.Lossless = isLosslessExt(ext)
+		t.ActualExt = ext
+	})
 	if entry.FallbackSource != "" {
 		m.Update(id, func(t *DownloadTask) {
 			t.Fallback = true
@@ -616,10 +642,6 @@ func (m *DownloadManager) process(id string) {
 			t.ActualName = entry.FallbackName
 			t.ActualArtist = entry.FallbackArtist
 		})
-	}
-	ext := strings.TrimSpace(entry.Ext)
-	if ext == "" {
-		ext = "mp3"
 	}
 	filename := buildFilename(settings.FilenameTemplate, task.Song, ext)
 	outDir := settings.DownloadDir
@@ -704,6 +726,34 @@ func (m *DownloadManager) process(id string) {
 		}
 	}
 	m.Update(id, func(t *DownloadTask) { t.Partial = "" })
+
+	// Providers frequently omit the bitrate in search results, so the exact
+	// floor cannot always be checked before downloading. Verify the real
+	// average bitrate from the written file now; a low-quality version is
+	// removed and the task fails instead of silently keeping it.
+	durationSeconds := task.Song.Duration
+	if durationSeconds <= 0 {
+		durationSeconds = entry.Song.Duration
+	}
+	lossless := isLosslessExt(ext)
+	actualBitrate := 0
+	if durationSeconds > 0 && written > 0 {
+		actualBitrate = int(written * 8 / int64(durationSeconds) / 1000)
+	}
+	m.Update(id, func(t *DownloadTask) {
+		t.ActualBitrate = actualBitrate
+		t.Lossless = lossless
+	})
+	if task.MinBitrate > 0 && !lossless && actualBitrate > 0 &&
+		actualBitrate*10 < task.MinBitrate*9 {
+		// Only remove a file this task produced; a reused file belongs to an
+		// earlier download and must not be deleted.
+		if !reused {
+			_ = os.Remove(target)
+		}
+		m.fail(id, fmt.Errorf("下载版本约 %d kbps，低于要求的 %d kbps，已放弃该文件", actualBitrate, task.MinBitrate))
+		return
+	}
 
 	// Lyrics and cover art are part of "downloaded", not optional extras: a
 	// local song without them looks broken in the player. Both requests are

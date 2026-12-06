@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'api_client.dart';
+import 'models.dart';
 import 'player_controller.dart';
 
 /// Connects the desktop player to the local core so CLI and MCP clients can
@@ -61,9 +62,18 @@ class PlayerBridge {
       'volume': player.volume,
       'queueLength': player.queue.length,
       'index': player.index,
+      'loop': _loopName(player.repeatMode),
+      'shuffle': player.shuffle,
+      'queue': player.queue.map((entry) => entry.toJson()).toList(growable: false),
       'song': song?.toJson(),
     };
   }
+
+  static String _loopName(PlaybackRepeatMode repeat) => switch (repeat) {
+        PlaybackRepeatMode.off => 'none',
+        PlaybackRepeatMode.all => 'playlist',
+        PlaybackRepeatMode.one => 'track',
+      };
 
   Future<void> _report() async {
     if (!_running || _reporting) return;
@@ -122,12 +132,45 @@ class PlayerBridge {
           await player.seek(Duration(milliseconds: ms));
         case 'volume':
           await player.setVolume(((command['volume'] as num?) ?? 0).toDouble().clamp(0.0, 1.0));
+        case 'queue_replace':
+          final loop = command['loop'];
+          if (loop is String && loop.isNotEmpty) player.setLoopMode(loop);
+          await player.replaceQueue(
+            _songsFromCommand(command['songs']),
+            startIndex: (command['index'] as num?)?.toInt() ?? 0,
+          );
+        case 'queue_append':
+          player.appendToQueue(_songsFromCommand(command['songs']));
+        case 'queue_insert':
+          final raw = command['index'];
+          player.insertAfterCurrent(
+            _songsFromCommand(command['songs']),
+            at: raw is num && raw >= 0 ? raw.toInt() : null,
+          );
+        case 'queue_remove':
+          final index = (command['index'] as num?)?.toInt();
+          if (index != null) player.removeFromQueue(index);
+        case 'queue_jump':
+          final index = (command['index'] as num?)?.toInt();
+          if (index != null) await player.jumpTo(index);
         default:
           debugPrint('player bridge: ignoring unknown action "$action"');
       }
     } catch (error) {
       debugPrint('player bridge: $action failed: $error');
     }
+  }
+
+  static List<Song> _songsFromCommand(Object? raw) {
+    if (raw is! List) return const [];
+    final songs = <Song>[];
+    for (final entry in raw) {
+      if (entry is Map) {
+        final song = Song.fromJson(Map<String, dynamic>.from(entry));
+        if (song.id.isNotEmpty) songs.add(song);
+      }
+    }
+    return songs;
   }
 
   /// Stops polling and tells the core this window is gone. Safe to call more

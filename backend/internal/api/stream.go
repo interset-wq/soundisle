@@ -49,6 +49,46 @@ type streamEntry struct {
 	FallbackArtist string
 }
 
+// QualityOptions is a download-time preference. MinBitrate is a hard floor
+// (when the candidate's bitrate is known); PreferLossless only changes the
+// order, so a lossy but otherwise valid match is still used when no lossless
+// version exists.
+type QualityOptions struct {
+	MinBitrate     int  `json:"minBitrate,omitempty"`
+	PreferLossless bool `json:"preferLossless,omitempty"`
+}
+
+func (q QualityOptions) enabled() bool {
+	return q.MinBitrate > 0 || q.PreferLossless
+}
+
+var losslessExtensions = map[string]bool{
+	"flac": true, "wav": true, "ape": true, "alac": true,
+	"dsf": true, "dff": true, "aiff": true, "aif": true,
+}
+
+func isLosslessExt(ext string) bool {
+	return losslessExtensions[strings.ToLower(strings.TrimPrefix(strings.TrimSpace(ext), "."))]
+}
+
+// scoreSong is a comparable quality signal: lossless first, then bitrate.
+func (q QualityOptions) scoreSong(song model.Song) int {
+	score := song.Bitrate
+	if q.PreferLossless && isLosslessExt(song.Ext) {
+		score += 100000
+	}
+	return score
+}
+
+// allows rejects candidates whose known bitrate is below the requested floor.
+// Unknown bitrates are allowed through and verified after the file is written.
+func (q QualityOptions) allows(song model.Song) bool {
+	if q.MinBitrate <= 0 || song.Bitrate <= 0 {
+		return true
+	}
+	return song.Bitrate >= q.MinBitrate
+}
+
 type StreamManager struct {
 	mu      sync.Mutex
 	entries map[string]*streamEntry
@@ -142,28 +182,74 @@ func (m *StreamManager) get(t string) (*streamEntry, bool) {
 // it may use a matching track from another platform so playback keeps working.
 // Downloads must use ResolveForDownload, which rejects loose matches.
 func (m *StreamManager) Resolve(ctx context.Context, song model.Song) (*streamEntry, string, error) {
-	return m.resolve(ctx, song, false)
+	return m.resolve(ctx, song, false, QualityOptions{})
 }
 
 // ResolveForDownload is the strict variant used when audio is written to the
 // user's library. A wrong version used to be silently persisted, so a loose
 // title match or a missing artist is not acceptable here: fail instead.
 func (m *StreamManager) ResolveForDownload(ctx context.Context, song model.Song) (*streamEntry, string, error) {
-	return m.resolve(ctx, song, true)
+	return m.resolve(ctx, song, true, QualityOptions{})
 }
 
-func (m *StreamManager) resolve(ctx context.Context, song model.Song, strict bool) (*streamEntry, string, error) {
-	entry, t, err := m.resolveDirect(ctx, song)
-	if err == nil {
-		return entry, t, nil
-	}
+// ResolveForDownloadWithOptions also applies a quality floor/preference. The
+// strict matching rules stay the same; quality only changes which trusted
+// version is chosen.
+func (m *StreamManager) ResolveForDownloadWithOptions(ctx context.Context, song model.Song, opts QualityOptions) (*streamEntry, string, error) {
+	return m.resolve(ctx, song, true, opts)
+}
+
+func (m *StreamManager) resolve(ctx context.Context, song model.Song, strict bool, opts QualityOptions) (*streamEntry, string, error) {
+	entry, token, err := m.resolveDirect(ctx, song)
 	primaryErr := err
-	if strings.TrimSpace(song.Source) == "local" || strings.TrimSpace(song.Name) == "" {
-		return nil, "", err
+	previewOnly := err == nil && entry.Preview
+	local := strings.EqualFold(strings.TrimSpace(song.Source), "local")
+
+	// A usable, non-preview direct match is the default result. Quality
+	// options only look elsewhere when another platform might offer a better
+	// version, and a local file can never be improved by cross-source search.
+	if err == nil && !previewOnly {
+		if !opts.enabled() || local {
+			if opts.MinBitrate > 0 && song.Bitrate > 0 && song.Bitrate < opts.MinBitrate {
+				return nil, "", fmt.Errorf("没有找到满足至少 %d kbps 的版本（当前 %d kbps）", opts.MinBitrate, song.Bitrate)
+			}
+			return entry, token, nil
+		}
 	}
-	altEntry, altToken, _, altErr := m.resolveFromOtherSources(ctx, song, strict)
+
+	if local || strings.TrimSpace(song.Name) == "" {
+		if previewOnly {
+			if strict {
+				return nil, "", errors.New("目标音源仅提供试听片段，已停止下载（避免写入不完整文件）")
+			}
+			return entry, token, nil
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		return entry, token, nil
+	}
+
+	altEntry, altToken, _, altErr := m.resolveFromOtherSources(ctx, song, strict, opts)
 	if altErr == nil && altEntry != nil {
+		// Prefer the better of the direct and fallback versions. With quality
+		// options enabled this can select a lossless/higher-bitrate source.
+		if err == nil && !previewOnly && opts.scoreSong(entry.Song) >= opts.scoreSong(altEntry.Song) {
+			return entry, token, nil
+		}
 		return altEntry, altToken, nil
+	}
+	if err == nil && !previewOnly {
+		if opts.MinBitrate > 0 && song.Bitrate > 0 && song.Bitrate < opts.MinBitrate {
+			return nil, "", fmt.Errorf("没有找到满足至少 %d kbps 的版本（当前 %d kbps）", opts.MinBitrate, song.Bitrate)
+		}
+		return entry, token, nil
+	}
+	if previewOnly {
+		if strict {
+			return nil, "", errors.New("仅找到试听片段，已停止下载（避免写入不完整文件）")
+		}
+		return entry, token, nil
 	}
 	if strict {
 		return nil, "", fmt.Errorf("%s；未找到可信的其他音源版本，已停止下载（避免写入错误版本）", primaryErr.Error())
@@ -303,7 +389,7 @@ func (m *StreamManager) resolveDirect(ctx context.Context, song model.Song) (*st
 
 // resolveFromOtherSources searches the mainstream platforms for the same track
 // and returns the first candidate that can actually resolve to audio.
-func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.Song, strict bool) (*streamEntry, string, *model.Song, error) {
+func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.Song, strict bool, opts QualityOptions) (*streamEntry, string, *model.Song, error) {
 	fctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 
@@ -372,10 +458,16 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 			if !ok {
 				continue
 			}
+			if !opts.allows(found) {
+				continue
+			}
 			candidates = append(candidates, candidate{song: found, score: score})
 		}
 	}
 	if len(candidates) == 0 {
+		if opts.MinBitrate > 0 || opts.PreferLossless {
+			return nil, "", nil, errors.New("其他音源没有找到满足音质要求的同名歌曲")
+		}
 		if strict {
 			return nil, "", nil, errors.New("其他音源没有找到可信的同名歌曲")
 		}
@@ -385,6 +477,9 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 		if candidates[i].score != candidates[j].score {
 			return candidates[i].score > candidates[j].score
 		}
+		if qi, qj := opts.scoreSong(candidates[i].song), opts.scoreSong(candidates[j].song); qi != qj {
+			return qi > qj
+		}
 		if candidates[i].song.Source != candidates[j].song.Source {
 			return candidates[i].song.Source < candidates[j].song.Source
 		}
@@ -393,12 +488,17 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 
 	var lastErr error
 	for i, item := range candidates {
-		if i >= 4 || fctx.Err() != nil {
+		if i >= 6 || fctx.Err() != nil {
 			break
 		}
 		entry, t, err := m.resolveDirect(fctx, item.song)
 		if err != nil {
 			lastErr = err
+			continue
+		}
+		// A preview fragment must never be persisted by a download.
+		if strict && entry.Preview {
+			lastErr = errors.New("候选版本仅提供试听片段")
 			continue
 		}
 		entry.FallbackSource = item.song.Source

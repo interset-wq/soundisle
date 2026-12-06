@@ -77,6 +77,13 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/player", s.handlePlayerState)
 	mux.HandleFunc("GET /api/player/commands", s.handlePlayerCommands)
 	mux.HandleFunc("POST /api/player/commands", s.handlePlayerCommands)
+	mux.HandleFunc("GET /api/queue", s.handleQueue)
+	mux.HandleFunc("POST /api/queue/replace", s.handleQueueReplace)
+	mux.HandleFunc("POST /api/queue/append", s.handleQueueAppend)
+	mux.HandleFunc("POST /api/queue/insert", s.handleQueueInsert)
+	mux.HandleFunc("POST /api/queue/jump/{index}", s.handleQueueJump)
+	mux.HandleFunc("POST /api/queue/{action}", s.handleQueueStep)
+	mux.HandleFunc("DELETE /api/queue/{index}", s.handleQueueRemove)
 	mux.HandleFunc("GET /api/history", s.handleHistory)
 	mux.HandleFunc("GET /api/stats", s.handleStats)
 	mux.HandleFunc("GET /api/stream/{token}", s.handleStream)
@@ -588,8 +595,10 @@ func (s *Service) handleLibraryAssets(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
 	var payload struct {
-		Songs []model.Song `json:"songs"`
-		Song  *model.Song  `json:"song"`
+		Songs          []model.Song `json:"songs"`
+		Song           *model.Song  `json:"song"`
+		MinBitrate     int          `json:"minBitrate"`
+		PreferLossless bool         `json:"preferLossless"`
 	}
 	if err := decodeJSON(r, &payload); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -602,11 +611,21 @@ func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "songs is required")
 		return
 	}
-	tasks := s.Downloads.Enqueue(payload.Songs)
+	if payload.MinBitrate < 0 || payload.MinBitrate > 10000 {
+		writeError(w, http.StatusBadRequest, "minBitrate must be between 0 and 10000 kbps")
+		return
+	}
+	opts := QualityOptions{
+		MinBitrate:     payload.MinBitrate,
+		PreferLossless: payload.PreferLossless,
+	}
+	tasks := s.Downloads.EnqueueWithOptions(payload.Songs, opts)
 	writeJSON(w, http.StatusAccepted, map[string]any{
-		"tasks":   tasks,
-		"total":   len(tasks),
-		"skipped": len(payload.Songs) - len(tasks),
+		"tasks":          tasks,
+		"total":          len(tasks),
+		"skipped":        len(payload.Songs) - len(tasks),
+		"minBitrate":     opts.MinBitrate,
+		"preferLossless": opts.PreferLossless,
 	})
 }
 

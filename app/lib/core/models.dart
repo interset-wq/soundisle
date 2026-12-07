@@ -111,6 +111,13 @@ List<String> splitArtistNames(String raw) {
         RegExp(r'\s+(?:feat\.?|ft\.?|featuring)\s+', caseSensitive: false),
         '\u0000',
       )
+      // Chinese providers also join collaborators with "&" (e.g.
+      // "张韶涵&潘玮柏"). Only split when it has no spaces around it so band
+      // names such as "Simon & Garfunkel" stay together.
+      .replaceAllMapped(
+        RegExp(r'(\S)[&＆](\S)'),
+        (match) => '${match[1]}\u0000${match[2]}',
+      )
       .replaceAll(RegExp(r'[;；/／、,，|｜]'), '\u0000');
   return marked
       .split('\u0000')

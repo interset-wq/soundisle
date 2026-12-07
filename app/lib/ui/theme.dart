@@ -85,7 +85,16 @@ class AppTheme {
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: const Color(0xFF0D0D15),
         indicatorColor: AppColors.accent.withValues(alpha: 0.22),
-        selectedLabelTextStyle: const TextStyle(fontWeight: FontWeight.w700),
+        // A label style without a colour inherits the ambient white text and
+        // disappears on the light rail, so set both colours explicitly.
+        selectedLabelTextStyle: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          fontWeight: FontWeight.w500,
+          color: scheme.onSurfaceVariant,
+        ),
         labelType: NavigationRailLabelType.all,
       ),
       sliderTheme: SliderThemeData(
@@ -183,7 +192,15 @@ class AppTheme {
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: Colors.white,
         indicatorColor: AppColors.accent.withValues(alpha: 0.16),
-        selectedLabelTextStyle: const TextStyle(fontWeight: FontWeight.w700),
+        // Keep the selected label readable on the white rail; see dark().
+        selectedLabelTextStyle: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          fontWeight: FontWeight.w500,
+          color: scheme.onSurfaceVariant,
+        ),
         labelType: NavigationRailLabelType.all,
       ),
       sliderTheme: SliderThemeData(

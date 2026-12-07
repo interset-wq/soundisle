@@ -16,6 +16,13 @@ void main() {
       expect(splitArtistNames('A Featuring B'), ['A', 'B']);
     });
 
+    test('splits compact ampersands but keeps spaced band names', () {
+      expect(splitArtistNames('张韶涵&潘玮柏'), ['张韶涵', '潘玮柏']);
+      expect(splitArtistNames('A＆B'), ['A', 'B']);
+      expect(splitArtistNames('Simon & Garfunkel'), ['Simon & Garfunkel']);
+      expect(splitArtistNames('Simon and Garfunkel'), ['Simon and Garfunkel']);
+    });
+
     test('keeps a single name intact', () {
       expect(splitArtistNames('冯沁苑(买辣椒也用券)'), ['冯沁苑(买辣椒也用券)']);
       expect(splitArtistNames('Simon & Garfunkel'), ['Simon & Garfunkel']);

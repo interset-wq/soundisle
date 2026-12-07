@@ -82,10 +82,19 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-18 | agent 补齐设置与发现：CLI/MCP 新增 `settings`（合并更新下载目录、模板、音源、主题）与 `discover`（推荐/榜单/分类/热门/我的歌单）；`downloads` 支持 cancel/retry/repair，MCP 新增 `download_manage` | `settings.go`、`discover.go`、`api.go`、`main.go`、`mcp.go` |
 | 桌面-19 | 本地曲目编辑：`library meta` 合并覆盖标题/歌手/专辑，`library complete` 从在线匹配补封面/歌词；MCP `library_edit` 同步，均不改写音频本身 | `library_edit.go`、`api.go`、`main.go`、`mcp.go` |
 | 桌面-20 | 随机播放 agent 控制：`queue_shuffle` 命令经 App `PlayerBridge` 应用，CLI `queue shuffle [on\|off\|toggle]`、MCP `queue_control action=shuffle` 与 App/MPRIS 状态同步 | `player.go`、`player_bridge.dart`、`queue.go`、`mcp.go` |
+| 桌面-21 | 合并预发布：Android 与 Linux 两个 workflow 调用 `scripts/publish_prerelease.sh`，把 APK、签名证书、Linux tar.gz 与 sha256 汇总到同一个 prerelease；`workflow_dispatch` 使用 `v<version>-preview.<sha>`，tag push 直接使用该 tag | `scripts/publish_prerelease.sh`、`android.yml`、`linux.yml` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 
 ## 3. 发布记录
+
+### 1.0.13（预发布）
+
+1. 版本号 `1.0.13+14`，合并预发布 tag `v1.0.13-preview.ecad018`，同一 release 同时提供 Android 与 Linux；
+2. 资产：`soundisle-android.apk`、`apk-certs.txt`、`soundisle-1.0.13-linux-x64.tar.gz`、`soundisle-1.0.13-linux-x64.tar.gz.sha256`；
+3. Linux 包 SHA-256：`7f8529d7dc810af3bf3ba3244a00eb4a4d535fe7052b0ae5de359ad532115cb6`，下载后已用 sha256 文件复核；
+4. 发布流程由 `scripts/publish_prerelease.sh` 统一创建/追加资产，两个平台并发时先完成者创建、后完成者 `--clobber` 上传；
+5. 预发布不参与 App 内更新检查，正式 Release 仍待整体验收后发布。
 
 ### 1.0.2
 

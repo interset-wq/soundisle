@@ -66,6 +66,15 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
+  // Flutter 3.50 enables Impeller by default on Linux. Its GLES backend can
+  // stall for several seconds while building the first frame of a new screen
+  // on older Intel GPUs (seen on HD 5300), which makes the desktop report the
+  // app as unresponsive until the frame finally lands. Skia is still the
+  // stable backend there, so use it unless someone opts in explicitly with
+  // SOUNDISLE_IMPELLER=1.
+  const gchar* impeller = g_getenv("SOUNDISLE_IMPELLER");
+  fl_dart_project_set_enable_impeller(
+      project, impeller != nullptr && g_strcmp0(impeller, "0") != 0);
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;

@@ -444,17 +444,25 @@ func cmdStatus(ctx context.Context, opts globalOptions) int {
 
 func cmdLibrary(ctx context.Context, opts globalOptions, args []string) int {
 	fs := flag.NewFlagSet("library", flag.ContinueOnError)
-	var query string
+	var query, name, artist, album, songJSON, source, quality string
 	var offset, limit int
 	var scan, apply bool
-	fs.StringVar(&query, "query", "", "filter local songs")
+	fs.StringVar(&query, "query", "", "filter local songs, or search keywords for complete")
 	fs.IntVar(&offset, "offset", 0, "pagination offset")
 	fs.IntVar(&limit, "limit", 50, "maximum songs")
 	fs.BoolVar(&scan, "scan", false, "rescan the music folders first")
 	fs.BoolVar(&apply, "apply", false, "with dedupe: actually move duplicates to *.dup")
+	fs.StringVar(&name, "name", "", "with meta: override the song title")
+	fs.StringVar(&artist, "artist", "", "with meta: override the artist")
+	fs.StringVar(&album, "album", "", "with meta: override the album")
+	fs.StringVar(&songJSON, "song-json", "", "with complete: online song object used for cover/lyrics")
+	fs.StringVar(&source, "source", "", "with complete: comma-separated search sources")
+	fs.StringVar(&quality, "quality", "studio", "with complete: studio (default) or any")
 	if err := parseInterspersed(fs, args); err != nil {
 		return 2
 	}
+	changed := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { changed[f.Name] = true })
 	rest := fs.Args()
 	client, err := opts.connect()
 	if err != nil {
@@ -466,8 +474,18 @@ func cmdLibrary(ctx context.Context, opts globalOptions, args []string) int {
 		switch strings.ToLower(rest[0]) {
 		case "dedupe", "deduplicate", "duplicates":
 			return runLibraryDedupe(ctx, opts, api, apply)
+		case "meta", "edit":
+			if len(rest) != 2 {
+				return usageError("soundisle library meta <path|local:id> [--name ...] [--artist ...] [--album ...]")
+			}
+			return runLibraryMeta(ctx, opts, api, rest[1], changed, name, artist, album)
+		case "complete", "assets":
+			if len(rest) != 2 {
+				return usageError("soundisle library complete <path|local:id> [--query ...] [--song-json ...]")
+			}
+			return runLibraryComplete(ctx, opts, api, rest[1], query, source, songJSON, quality, limit)
 		default:
-			return usageError("soundisle library [dedupe [--apply]] [--scan] [--query ...]")
+			return usageError("soundisle library [dedupe|meta|complete] [--scan] [--query ...]")
 		}
 	}
 	var out LibraryResponse

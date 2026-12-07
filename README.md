@@ -146,6 +146,8 @@ soundisle queue jump 1
 soundisle events --type download.done,download.failed   # 下载完成事件
 soundisle library dedupe                  # 查看重复歌曲，默认只预览
 soundisle library dedupe --apply          # 多余副本改名为 *.dup
+soundisle library meta "/music/song.mp3" --artist 周杰伦 --album 七里香
+soundisle library complete "/music/song.mp3"   # 补封面与歌词
 ```
 
 播放控制通过 core 中转给已打开的桌面 App，音频仍由 App 的播放器输出；App 未运行时
@@ -167,7 +169,7 @@ soundisle library dedupe --apply          # 多余副本改名为 *.dup
 
 `soundisle mcp` 在 stdin/stdout 上启动 MCP server，暴露 `search`、`download`、
 `downloads`、`download_manage`、`wait_downloads`、`events`、`settings`、`discover`、
-`library`、`library_cleanup`、`playlists`、`status`、`sources`、`resolve`、
+`library`、`library_cleanup`、`library_edit`、`playlists`、`status`、`sources`、`resolve`、
 `player_status`、`player_control`、`queue_status`、`queue_control` 等 tool，可直接接入
 Claude Desktop、Codex 或其他 MCP 客户端。
 

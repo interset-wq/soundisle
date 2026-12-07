@@ -114,7 +114,7 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 				"name":    "soundisle",
 				"version": cliVersion,
 			},
-			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or wait_downloads to verify the result; events long-polls for completion instead of busy polling. download_manage cancels, retries or repairs tasks. settings reads and merges download/theme/search preferences. discover lists recommendations, charts, categories and hot songs so you can browse instead of only searching. playlists manages the app's local playlists and favorites. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback. queue_status/queue_control read and edit the app's queue, so an agent can start a specific song or album without touching the UI.",
+			"instructions": "Soundisle music library tools. Use search to find songs, download with quality=studio to avoid live/remix substitutes, then downloads or wait_downloads to verify the result; events long-polls for completion instead of busy polling. download_manage cancels, retries or repairs tasks. settings reads and merges download/theme/search preferences. discover lists recommendations, charts, categories and hot songs so you can browse instead of only searching. library_edit overrides local tags or fetches missing cover/lyrics. playlists manages the app's local playlists and favorites. player_status/player_control read and drive the open desktop app (play, pause, next, volume) when the user asks to control playback. queue_status/queue_control read and edit the app's queue, so an agent can start a specific song or album without touching the UI.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -229,6 +229,8 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 		default:
 			return nil, fmt.Errorf("unknown library_cleanup action %q", action)
 		}
+	case "library_edit":
+		return s.libraryEditTool(ctx, args)
 	case "playlists":
 		return s.playlistsTool(ctx, args)
 	case "history":
@@ -666,6 +668,81 @@ func (s *mcpServer) discoverTool(ctx context.Context, args map[string]any) (any,
 	}
 }
 
+// libraryEditTool changes either the display metadata overrides or the
+// cover/lyrics sidecars of a local file. Audio data is never rewritten.
+func (s *mcpServer) libraryEditTool(ctx context.Context, args map[string]any) (any, error) {
+	action := strings.ToLower(firstNonEmpty(stringArg(args, "action"), "meta"))
+	target := firstNonEmpty(stringArg(args, "path"), stringArg(args, "songId"), stringArg(args, "songID"))
+	path, err := normalizeLocalPath(target)
+	if err != nil {
+		return nil, err
+	}
+
+	switch action {
+	case "meta", "edit":
+		current, _ := localSongForPath(ctx, s.api, path)
+		name, artist, album := current.Name, current.Artist, current.Album
+		changed := false
+		if value, ok := args["name"].(string); ok {
+			name, changed = value, true
+		}
+		if value, ok := args["artist"].(string); ok {
+			artist, changed = value, true
+		}
+		if value, ok := args["album"].(string); ok {
+			album, changed = value, true
+		}
+		if !changed {
+			return nil, errors.New("name, artist or album is required")
+		}
+		song, err := s.api.LibraryMeta(ctx, path, name, artist, album)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"song": song}, nil
+	case "complete", "assets":
+		var online model.Song
+		if raw, ok := args["song"]; ok && raw != nil {
+			songs, err := decodeSongs([]any{raw})
+			if err != nil {
+				return nil, err
+			}
+			online = songs[0]
+		} else {
+			query := strings.TrimSpace(stringArg(args, "query"))
+			if query == "" {
+				local, found := localSongForPath(ctx, s.api, path)
+				if !found {
+					return nil, errors.New("cannot infer a search query; pass query or song")
+				}
+				query = strings.TrimSpace(local.Artist + " " + local.Name)
+			}
+			if query == "" {
+				return nil, errors.New("query cannot be empty")
+			}
+			resp, err := s.api.Search(ctx, query, stringListArg(args, "sources", "source"),
+				"song", intArg(args, "limit", 10), firstNonEmpty(stringArg(args, "quality"), "studio"))
+			if err != nil {
+				return nil, err
+			}
+			if len(resp.Results) == 0 {
+				return nil, fmt.Errorf("no online match for %q", query)
+			}
+			online = resp.Results[0]
+		}
+		if online.Source == "" || online.Source == "local" {
+			return nil, errors.New("song needs an online source")
+		}
+		song, err := s.api.LibraryAssets(ctx, path, online)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"song": song, "usedOnline": online}, nil
+	default:
+		return nil, fmt.Errorf("unknown library_edit action %q", action)
+	}
+}
+
 func mcpTools() []mcpTool {
 	return []mcpTool{
 		{
@@ -808,6 +885,23 @@ func mcpTools() []mcpTool {
 			InputSchema: objectSchema(map[string]any{
 				"action": enumProp("duplicates (default) or dedupe", "duplicates", "dedupe"),
 				"apply":  boolProp("With action=dedupe, actually quarantine extras"),
+			}),
+		},
+		{
+			Name:        "library_edit",
+			Description: "Edit one local track without rewriting audio: action=meta overrides artist/title/album in the library, action=complete fetches missing cover and lyrics from an online match. Accepts a filesystem path or the local: song id from library.",
+			InputSchema: objectSchema(map[string]any{
+				"action":  enumProp("meta (default) or complete", "meta", "complete"),
+				"path":    stringProp("Absolute path or local: song id from library"),
+				"songId":  stringProp("Alias for path"),
+				"name":    stringProp("New title for action=meta"),
+				"artist":  stringProp("New artist for action=meta"),
+				"album":   stringProp("New album for action=meta"),
+				"query":   stringProp("Online search keywords for action=complete; inferred from the local tags when omitted"),
+				"sources": arrayProp("Sources for the complete search"),
+				"song":    objectProp("Explicit online song object for action=complete"),
+				"quality": stringProp("studio (default) or any, for the complete search"),
+				"limit":   numberProp("Candidates to search (default 10)"),
 			}),
 		},
 		{

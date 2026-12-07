@@ -383,6 +383,31 @@ GET  /api/library/duplicates     列出重复组与建议保留项
 POST /api/library/dedupe         默认 dry run；{"apply":true} 执行隔离
 ```
 
+### library meta / complete
+
+`library` 还可以修正单个本地文件的显示元数据，或从在线匹配补全缺失的封面与歌词。
+两者都不改写音频本身：元数据保存在 `local_meta.json`，封面/歌词写成同名 sidecar。
+
+```bash
+soundisle library meta "/music/周杰伦 - 七里香.mp3" --artist 周杰伦 --album 七里香
+soundisle library meta "local:/music/song.mp3" --name "七里香"
+soundisle library complete "/music/song.mp3"                 # 用本地歌手+歌名搜索
+soundisle library complete "/music/song.mp3" --query "周杰伦 七里香"
+soundisle library complete "/music/song.mp3" --song-json '<search 返回的对象>'
+```
+
+`meta` 会先读取当前条目，只覆盖显式传入的字段；未传的标题/歌手/专辑保持不变。
+`complete` 默认按本地标签搜索，`--quality studio` 会避开 Live/翻唱；也可以用
+`--song-json` 指定精确的在线来源。文件不在音乐目录内、路径不存在或找不到可用
+封面/歌词时会明确失败。
+
+对应 HTTP 接口：
+
+```text
+PATCH /api/library/meta      {path, name, artist, album}
+POST  /api/library/assets    {path, song}
+```
+
 ## MCP server
 
 ```bash
@@ -420,6 +445,7 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `discover` | 首页发现：`recommend`/`toplists`/`categories`/`category`/`hot`/`user` |
 | `library` | 本地曲库列表；`scan=true` 重新扫描 |
 | `library_cleanup` | 查找重复歌曲；`action=dedupe` 默认 dry run，`apply=true` 隔离为 `*.dup` |
+| `library_edit` | 编辑单个本地曲目：`meta` 覆盖标题/歌手/专辑，`complete` 从在线匹配补封面与歌词 |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
 | `status` | core 版本、base URL、数据目录、pid |
 | `sources` | 可用音源与默认搜索集合 |

@@ -196,6 +196,27 @@ func (a *API) UpdateSettings(ctx context.Context, settings coreapi.Settings) (co
 	return out, err
 }
 
+// LibraryMeta overrides the display metadata of one local file. The audio
+// file is not rewritten; the core stores the override next to the library.
+func (a *API) LibraryMeta(ctx context.Context, path, name, artist, album string) (model.Song, error) {
+	var out struct {
+		Song model.Song `json:"song"`
+	}
+	body := map[string]any{"path": path, "name": name, "artist": artist, "album": album}
+	err := a.client.sendJSON(ctx, http.MethodPatch, "/api/library/meta", nil, body, &out)
+	return out.Song, err
+}
+
+// LibraryAssets copies missing cover/lyrics for a local file from an online
+// song and refreshes the library entry.
+func (a *API) LibraryAssets(ctx context.Context, path string, song model.Song) (model.Song, error) {
+	var out struct {
+		Song model.Song `json:"song"`
+	}
+	err := a.client.postJSON(ctx, "/api/library/assets", map[string]any{"path": path, "song": song}, &out)
+	return out.Song, err
+}
+
 // TopLists groups the charts offered by the requested sources.
 func (a *API) TopLists(ctx context.Context, sources []string) ([]coreapi.TopListGroup, error) {
 	values := url.Values{}

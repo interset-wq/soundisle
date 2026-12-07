@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   # Keep CI on the same Flutter release the project is developed against.
@@ -83,6 +83,16 @@ jobs:
           name: soundisle-linux-x64
           path: dist/soundisle-*-linux-x64.tar.gz
           if-no-files-found: error
+
+      - name: Publish prerelease
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ARCHIVE="$(ls dist/soundisle-*-linux-x64.tar.gz)"
+          sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          cat "$ARCHIVE.sha256"
+          ./scripts/publish_prerelease.sh "$ARCHIVE" "$ARCHIVE.sha256"
 
       - name: Upload Linux package to summary
         if: success()

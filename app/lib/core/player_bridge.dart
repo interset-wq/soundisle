@@ -153,6 +153,13 @@ class PlayerBridge {
         case 'queue_jump':
           final index = (command['index'] as num?)?.toInt();
           if (index != null) await player.jumpTo(index);
+        case 'queue_shuffle':
+          final enabled = command['shuffle'];
+          if (enabled is bool) {
+            player.setPlayMode(
+              enabled ? PlaybackMode.shuffle : PlaybackMode.repeatAll,
+            );
+          }
         default:
           debugPrint('player bridge: ignoring unknown action "$action"');
       }

@@ -295,6 +295,9 @@ soundisle queue remove 2               # 移除第 3 首（索引从 0 开始）
 soundisle queue jump 1                 # 跳到第 2 首播放
 soundisle queue next                   # 切到下一首
 soundisle queue prev                   # 切到上一首
+soundisle queue shuffle on             # 打开随机播放
+soundisle queue shuffle off            # 关闭随机并恢复列表顺序
+soundisle queue shuffle                # 省略参数时切换当前状态
 soundisle queue clear                  # 清空队列并停止
 ```
 
@@ -453,7 +456,7 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `player_status` | 当前歌曲、播放状态、进度、音量与队列位置 |
 | `player_control` | 控制播放：`play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume` |
 | `queue_status` | 队列歌曲、当前索引、循环与随机状态 |
-| `queue_control` | 编辑队列：`replace`/`append`/`insert`/`remove`/`jump`/`next`/`previous`/`clear` |
+| `queue_control` | 编辑队列：`replace`/`append`/`insert`/`remove`/`jump`/`next`/`previous`/`shuffle`/`clear` |
 
 `download` 的典型 agent 流程：
 

@@ -484,6 +484,16 @@ func (a *API) QueueCommand(ctx context.Context, action string, songs []model.Son
 	return out, err
 }
 
+// QueueShuffle asks the desktop app to turn shuffle on or off.
+func (a *API) QueueShuffle(ctx context.Context, enabled bool) (coreapi.PlayerCommand, error) {
+	var out coreapi.PlayerCommand
+	err := a.client.postJSON(ctx, "/api/player/commands", map[string]any{
+		"action":  "queue_shuffle",
+		"shuffle": enabled,
+	}, &out)
+	return out, err
+}
+
 // Wait blocks until every task id reaches a terminal state or the timeout
 // expires. progress, when non-nil, is called after each poll. When ids is
 // empty, it waits until no task is waiting or downloading.

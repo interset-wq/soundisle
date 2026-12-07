@@ -302,6 +302,9 @@ func TestPlayerHTTPEndpoints(t *testing.T) {
 
 func TestPlayerBrokerQueueCommands(t *testing.T) {
 	broker := NewPlayerBroker()
+	if _, err := broker.EnqueueShuffle(true); err == nil {
+		t.Fatal("shuffle must require a connected app")
+	}
 	broker.UpdateState(PlayerSnapshot{ClientID: "app-1"})
 
 	songs := []model.Song{
@@ -346,6 +349,21 @@ func TestPlayerBrokerQueueCommands(t *testing.T) {
 	}
 	if _, err := broker.EnqueueQueue("queue_remove", nil, 1, ""); err != nil {
 		t.Fatalf("remove in range: %v", err)
+	}
+
+	shuffle, err := broker.EnqueueShuffle(true)
+	if err != nil {
+		t.Fatalf("shuffle on: %v", err)
+	}
+	if shuffle.Action != "queue_shuffle" || shuffle.Shuffle == nil || !*shuffle.Shuffle {
+		t.Fatalf("unexpected shuffle command: %+v", shuffle)
+	}
+	off, err := broker.EnqueueShuffle(false)
+	if err != nil {
+		t.Fatalf("shuffle off: %v", err)
+	}
+	if off.Shuffle == nil || *off.Shuffle {
+		t.Fatalf("unexpected shuffle-off command: %+v", off)
 	}
 
 	cases := []struct {

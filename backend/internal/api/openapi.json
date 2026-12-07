@@ -539,8 +539,13 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "shuffle": {
+            "type": "boolean",
+            "description": "For queue_shuffle: true enables shuffle, false restores list order."
           }
-        }
+        },
+        "description": "A command queued for the desktop app. Queue edits and shuffle are applied by the app's player."
       },
       "HistoryEntry": {
         "type": "object",

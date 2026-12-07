@@ -293,3 +293,31 @@ func TestLibraryEditMetaFindsByPathAfterRename(t *testing.T) {
 		t.Fatalf("saved meta = %+v", saved)
 	}
 }
+
+func TestQueueControlShuffleToggles(t *testing.T) {
+	var body map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/queue":
+			_ = json.NewEncoder(w).Encode(map[string]any{"available": true, "shuffle": false, "queue": []any{}})
+		case r.Method == http.MethodPost && r.URL.Path == "/api/player/commands":
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("decode command: %v", err)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": 1, "action": "queue_shuffle", "shuffle": body["shuffle"]})
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := &Client{BaseURL: server.URL, Token: "token"}
+	s := &mcpServer{api: newAPI(client), client: client}
+	if _, err := s.queueTool(context.Background(), map[string]any{"action": "shuffle"}); err != nil {
+		t.Fatalf("shuffle toggle: %v", err)
+	}
+	if body["action"] != "queue_shuffle" || body["shuffle"] != true {
+		t.Fatalf("command = %+v", body)
+	}
+}

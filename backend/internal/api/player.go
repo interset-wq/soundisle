@@ -54,6 +54,7 @@ type PlayerCommand struct {
 	Songs     []model.Song `json:"songs,omitempty"`
 	Index     int          `json:"index,omitempty"`
 	Loop      string       `json:"loop,omitempty"`
+	Shuffle   *bool        `json:"shuffle,omitempty"`
 	CreatedAt string       `json:"createdAt"`
 }
 
@@ -334,6 +335,27 @@ func (b *PlayerBroker) pruneLocked(now time.Time) {
 	}
 }
 
+// EnqueueShuffle turns shuffle on or off. It is separate from EnqueueQueue so
+// the command carries an explicit boolean instead of overloading loop/index.
+func (b *PlayerBroker) EnqueueShuffle(enabled bool) (PlayerCommand, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.connectedLocked(time.Now()) {
+		return PlayerCommand{}, errPlayerNotConnected
+	}
+	b.pruneLocked(time.Now())
+	b.nextID++
+	command := PlayerCommand{
+		ID:        b.nextID,
+		Action:    "queue_shuffle",
+		Shuffle:   &enabled,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339),
+	}
+	b.commands = append(b.commands, command)
+	b.notifyLocked()
+	return command, nil
+}
+
 func (s *Service) handlePlayerState(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -388,6 +410,7 @@ func (s *Service) handlePlayerCommands(w http.ResponseWriter, r *http.Request) {
 			Songs    []model.Song `json:"songs"`
 			Index    int          `json:"index"`
 			Loop     string       `json:"loop"`
+			Shuffle  *bool        `json:"shuffle"`
 		}
 		if err := decodeJSON(r, &payload); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
@@ -395,9 +418,16 @@ func (s *Service) handlePlayerCommands(w http.ResponseWriter, r *http.Request) {
 		}
 		var command PlayerCommand
 		var err error
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(payload.Action)), "queue_") {
+		switch {
+		case strings.EqualFold(strings.TrimSpace(payload.Action), "queue_shuffle"):
+			if payload.Shuffle == nil {
+				writeError(w, http.StatusBadRequest, "shuffle is required")
+				return
+			}
+			command, err = s.Player.EnqueueShuffle(*payload.Shuffle)
+		case strings.HasPrefix(strings.ToLower(strings.TrimSpace(payload.Action)), "queue_"):
 			command, err = s.Player.EnqueueQueue(payload.Action, payload.Songs, payload.Index, payload.Loop)
-		} else {
+		default:
 			command, err = s.Player.Enqueue(payload.Action, payload.Position, payload.Volume)
 		}
 		if err != nil {

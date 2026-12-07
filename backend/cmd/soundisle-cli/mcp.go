@@ -367,6 +367,18 @@ func (s *mcpServer) queueTool(ctx context.Context, args map[string]any) (any, er
 			action = "previous"
 		}
 		return s.api.QueueCommand(ctx, action, nil, nil, "")
+	case "shuffle":
+		enabled := true
+		if value, ok := args["enabled"].(bool); ok {
+			enabled = value
+		} else {
+			state, err := s.api.Queue(ctx)
+			if err != nil {
+				return nil, err
+			}
+			enabled = !state.Shuffle
+		}
+		return s.api.QueueShuffle(ctx, enabled)
 	case "clear":
 		index := -1
 		return s.api.QueueCommand(ctx, "queue_replace", []model.Song{}, &index, "")
@@ -929,9 +941,9 @@ func mcpTools() []mcpTool {
 		},
 		{
 			Name:        "queue_control",
-			Description: "Edit the desktop app's queue. Use action=replace with songs or query to start playing from scratch; append/insert add songs; remove/jump use a zero-based index. This works even when nothing is playing.",
+			Description: "Edit the desktop app's queue. Use action=replace with songs or query to start playing from scratch; append/insert add songs; remove/jump use a zero-based index; shuffle toggles or sets shuffle. This works even when nothing is playing.",
 			InputSchema: objectSchema(map[string]any{
-				"action":     enumProp("replace, append, insert, remove, jump, next, previous or clear", "replace", "append", "insert", "remove", "jump", "next", "previous", "clear"),
+				"action":     enumProp("replace, append, insert, remove, jump, next, previous, shuffle or clear", "replace", "append", "insert", "remove", "jump", "next", "previous", "shuffle", "clear"),
 				"songs":      songArrayProp("Explicit song objects from search"),
 				"query":      stringProp("Search keywords when songs is not supplied"),
 				"sources":    arrayProp("Source ids for query search"),
@@ -940,6 +952,7 @@ func mcpTools() []mcpTool {
 				"index":      numberProp("Zero-based song index for remove/jump, or insert position for insert"),
 				"startIndex": numberProp("Start position for replace (default 0)"),
 				"loop":       enumProp("Repeat mode applied with replace", "none", "playlist", "track"),
+				"enabled":    boolProp("For shuffle: true to enable, false to disable; omit to toggle"),
 			}, "action"),
 		},
 	}

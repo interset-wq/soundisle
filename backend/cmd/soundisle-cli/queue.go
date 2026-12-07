@@ -111,6 +111,33 @@ func cmdQueue(ctx context.Context, opts globalOptions, args []string) int {
 		command, err := api.QueueCommand(ctx, action, nil, nil, "")
 		return queueResult(opts, command, err)
 
+	case "shuffle":
+		enabled := true
+		if len(rest) > 0 {
+			switch strings.ToLower(rest[0]) {
+			case "on", "true", "1":
+				enabled = true
+			case "off", "false", "0":
+				enabled = false
+			case "toggle":
+				state, err := api.Queue(ctx)
+				if err != nil {
+					return fail(err)
+				}
+				enabled = !state.Shuffle
+			default:
+				return fail(fmt.Errorf("shuffle expects on, off or toggle"))
+			}
+		} else {
+			state, err := api.Queue(ctx)
+			if err != nil {
+				return fail(err)
+			}
+			enabled = !state.Shuffle
+		}
+		command, err := api.QueueShuffle(ctx, enabled)
+		return queueResult(opts, command, err)
+
 	case "clear":
 		index := -1
 		command, err := api.QueueCommand(ctx, "queue_replace", []model.Song{}, &index, "")
@@ -218,6 +245,7 @@ func printQueueUsage(w *os.File) {
   soundisle queue remove <index>           Remove one queue entry
   soundisle queue jump <index>             Play a queue entry
   soundisle queue next|prev                Step the queue
+  soundisle queue shuffle [on|off|toggle]  Toggle shuffle playback
   soundisle queue clear                    Empty the queue and stop
 
 Options:

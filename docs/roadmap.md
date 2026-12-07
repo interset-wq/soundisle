@@ -81,6 +81,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-17 | 曲库去重：按归一化歌手+歌名分组，保留无损/更大文件，默认 dry run；`library dedupe --apply` 与 `POST /api/library/dedupe` 原地改名为 `*.dup`（可恢复、扫描器忽略），MCP `library_cleanup` 同步 | `library_cleanup.go`、`server.go`、`api.go`、`main.go`、`mcp.go` |
 | 桌面-18 | agent 补齐设置与发现：CLI/MCP 新增 `settings`（合并更新下载目录、模板、音源、主题）与 `discover`（推荐/榜单/分类/热门/我的歌单）；`downloads` 支持 cancel/retry/repair，MCP 新增 `download_manage` | `settings.go`、`discover.go`、`api.go`、`main.go`、`mcp.go` |
 | 桌面-19 | 本地曲目编辑：`library meta` 合并覆盖标题/歌手/专辑，`library complete` 从在线匹配补封面/歌词；MCP `library_edit` 同步，均不改写音频本身 | `library_edit.go`、`api.go`、`main.go`、`mcp.go` |
+| 桌面-20 | 随机播放 agent 控制：`queue_shuffle` 命令经 App `PlayerBridge` 应用，CLI `queue shuffle [on\|off\|toggle]`、MCP `queue_control action=shuffle` 与 App/MPRIS 状态同步 | `player.go`、`player_bridge.dart`、`queue.go`、`mcp.go` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

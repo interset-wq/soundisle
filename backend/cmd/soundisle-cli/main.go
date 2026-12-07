@@ -743,11 +743,11 @@ Usage:
 Commands:
   search <query>       Search songs across music sources
   download <query...>  Search and enqueue downloads (--min-bitrate, --prefer-lossless)
-  downloads [action]    List tasks, or cancel/retry/repair one (repair --all)
+  downloads [action]   List tasks, or cancel/retry/repair one (repair --all)
   status               Show core version and connection details
   settings             Show download/theme/search preferences, or update them
   discover [action]    Recommendations, charts, categories and hot songs
-  library [dedupe]    List or rescan local music; dedupe finds duplicates
+  library [action]     List or rescan local music; dedupe, meta or complete
   history [mode]       Recent plays (recent) or play-count stats (stats)
   events               Stream download/playback events (--type, --since)
   playlists [action]   List, show, create, rename, delete, add or remove
@@ -757,7 +757,7 @@ Commands:
   player [action]      Show or control playback (play, pause, toggle, next,
                        previous, stop, seek <time>, volume <0-100>)
   queue [action]       Show or edit the playback queue (replace, add, insert,
-                       remove, jump, next, prev, clear)
+                       remove, jump, next, prev, shuffle, clear)
   stop                 Stop a core started by the CLI
   mcp                  Run an MCP server on stdin/stdout
   version              Print the CLI version

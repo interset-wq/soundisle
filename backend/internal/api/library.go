@@ -431,6 +431,29 @@ func (l *Library) Refresh(path string) (model.Song, error) {
 	return entry.song, nil
 }
 
+// Inspect reads metadata for one audio file without adding it to the library.
+// MPRIS OpenUri uses it so an ad-hoc file shows the same artist, title and
+// cover as a scanned track instead of a raw file name.
+func (l *Library) Inspect(path string) (model.Song, error) {
+	abs, err := filepath.Abs(strings.TrimSpace(path))
+	if err != nil {
+		return model.Song{}, err
+	}
+	info, err := os.Stat(abs)
+	if err != nil || info.IsDir() {
+		return model.Song{}, errors.New("本地文件不存在")
+	}
+	if !audioExtensions[strings.ToLower(filepath.Ext(abs))] {
+		return model.Song{}, errors.New("不是支持的音频文件")
+	}
+	song := l.entryFor(abs, info).song
+	if !l.within(abs) {
+		// The cover endpoint only serves files under a library root.
+		song.Cover = ""
+	}
+	return song, nil
+}
+
 // UpdateMeta stores user-edited title/artist/album for a local track. Empty
 // fields clear the override, falling back to the tags or the file name.
 func (l *Library) UpdateMeta(path, name, artist, album string) (model.Song, error) {

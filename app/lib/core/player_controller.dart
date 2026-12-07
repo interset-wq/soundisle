@@ -56,6 +56,21 @@ enum PlaybackEndAction {
   advance,
 }
 
+/// Returns the direct URI for tracks handed over by MPRIS/agents. Such songs
+/// already carry a playable `file://` or `http(s)://` URL, so asking the core
+/// to resolve them again would search the providers and could silently play a
+/// different version. Provider and local-library songs keep the normal path.
+Uri? directPlaybackUri(Song song) {
+  final raw = song.url.trim();
+  if (raw.isEmpty) return null;
+  final uri = Uri.tryParse(raw);
+  if (uri == null) return null;
+  return switch (uri.scheme.toLowerCase()) {
+    'file' || 'http' || 'https' => uri,
+    _ => null,
+  };
+}
+
 /// Pure decision helper for end-of-track behaviour, kept separate from the
 /// audio player so it can be unit tested.
 PlaybackEndAction playbackEndAction({
@@ -490,7 +505,7 @@ class PlayerController extends ChangeNotifier {
     final generation = ++_loadGeneration;
     final resumeAt = _pendingResumeAt;
     try {
-      final info = await api.play(song);
+      final info = await _playInfoFor(song);
       if (generation != _loadGeneration ||
           current?.key != song.key ||
           _stopping) {
@@ -523,17 +538,46 @@ class PlayerController extends ChangeNotifier {
     await player.setAudioSource(AudioSource.uri(Uri.parse(info.url)));
   }
 
+  /// Resolves a song for playback. Direct file/http tracks bypass the core,
+  /// because resolving them by title would fall back to an unrelated provider
+  /// version. Everything else keeps the normal provider resolution.
+  Future<PlayInfo> _playInfoFor(Song song) async {
+    final direct = directPlaybackUri(song);
+    if (direct != null) return PlayInfo(url: direct.toString());
+    return api.play(song);
+  }
+
   /// Plays a direct URL handed over by MPRIS OpenUri. The URI may be a local
   /// file or a stream URL, so it bypasses the provider resolver and is not
   /// persisted as a restorable queue (there is no provider id to re-resolve).
   Future<void> playUri(Uri uri) async {
-    final song = Song(
+    final title = _uriTitle(uri);
+    var song = Song(
       id: uri.toString(),
-      name: _uriTitle(uri),
+      name: title,
       artist: '',
       source: uri.scheme.isEmpty ? 'file' : uri.scheme,
       url: uri.toString(),
     );
+    if (uri.scheme.toLowerCase() == 'file') {
+      final inspected = await api.inspectLocalFile(uri.toFilePath());
+      if (inspected != null) {
+        song = Song(
+          id: song.id,
+          name: inspected.name.isNotEmpty ? inspected.name : song.name,
+          artist: inspected.artist,
+          album: inspected.album,
+          duration: inspected.duration,
+          size: inspected.size,
+          bitrate: inspected.bitrate,
+          source: song.source,
+          url: song.url,
+          ext: inspected.ext,
+          cover: inspected.cover,
+          link: inspected.link,
+        );
+      }
+    }
     queue = [song];
     index = 0;
     current = song;
@@ -646,7 +690,7 @@ class PlayerController extends ChangeNotifier {
     unawaited(AppPermissions.requestNotificationPermission());
     final generation = ++_loadGeneration;
     try {
-      final info = await api.play(song);
+      final info = await _playInfoFor(song);
       // A second tap (or a restored session still loading) may have selected
       // another source while this request was in flight; never let the older
       // response replace the newer track.

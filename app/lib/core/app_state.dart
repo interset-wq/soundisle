@@ -148,6 +148,9 @@ class AppState extends ChangeNotifier {
   Future<void> initialize() async {
     unawaited(_loadUiPrefs());
     unawaited(_loadRecentSongs());
+    // Cover URLs appear in MPRIS/media metadata, so fetch the read-only cover
+    // credential before any player state can be published.
+    await api.ensureCoverToken();
     final results = await Future.wait([
       api.fetchSources(),
       api.fetchSettings(),

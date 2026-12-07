@@ -2650,6 +2650,62 @@
           }
         }
       }
+    },
+    "/api/v1/library/inspect": {
+      "get": {
+        "summary": "Read metadata for one local audio file",
+        "description": "Returns tags and sidecar cover metadata without adding the file to the library. Used by MPRIS OpenUri.",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Inspected song",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "song": {
+                      "$ref": "#/components/schemas/Song"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cover/token": {
+      "get": {
+        "summary": "Read the read-only cover credential",
+        "description": "Cover URLs may be exposed through MPRIS or media metadata. This token only authorizes image endpoints.",
+        "responses": {
+          "200": {
+            "description": "Cover credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

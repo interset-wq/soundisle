@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -203,7 +204,8 @@ func (m *StreamManager) resolve(ctx context.Context, song model.Song, strict boo
 	entry, token, err := m.resolveDirect(ctx, song)
 	primaryErr := err
 	previewOnly := err == nil && entry.Preview
-	local := strings.EqualFold(strings.TrimSpace(song.Source), "local")
+	local := strings.EqualFold(strings.TrimSpace(song.Source), "local") ||
+		strings.EqualFold(strings.TrimSpace(song.Source), "file")
 
 	// A usable, non-preview direct match is the default result. Quality
 	// options only look elsewhere when another platform might offer a better
@@ -282,13 +284,19 @@ func (m *StreamManager) resolveDirect(ctx context.Context, song model.Song) (*st
 	}
 
 	switch source {
-	case "local":
+	case "local", "file":
 		// Local library entries carry their absolute path in Link/Extra and are
-		// served straight from disk. They are never fetched from an upstream
-		// platform and never trigger cross-source fallback.
+		// served straight from disk. Direct file URLs from MPRIS/agents use the
+		// same path but arrive as file:// URLs. Neither is ever fetched from an
+		// upstream platform or allowed to trigger cross-source fallback.
 		path := strings.TrimSpace(song.Link)
 		if path == "" && song.Extra != nil {
 			path = strings.TrimSpace(song.Extra["path"])
+		}
+		if path == "" && strings.EqualFold(source, "file") {
+			if parsed, err := url.Parse(strings.TrimSpace(song.URL)); err == nil && parsed.Scheme == "file" {
+				path = parsed.Path
+			}
 		}
 		if path == "" {
 			return nil, "", errors.New("本地文件路径缺失，请重新扫描音乐库")

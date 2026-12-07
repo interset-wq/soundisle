@@ -209,16 +209,25 @@ class MprisService {
     var base = segments.isEmpty ? uri.toString() : segments.last;
     final dot = base.lastIndexOf('.');
     if (dot > 0) base = base.substring(0, dot);
-    String name;
+    String decoded;
     try {
-      name = Uri.decodeComponent(base).trim();
+      decoded = Uri.decodeComponent(base).trim();
     } catch (_) {
-      name = base.trim();
+      decoded = base.trim();
+    }
+    var artist = '';
+    var name = decoded;
+    // Local files follow the same "Artist - Title" convention the scanner
+    // accepts, so use it until the core tag reader has a chance to run.
+    final separator = decoded.indexOf(' - ');
+    if (separator > 0) {
+      artist = decoded.substring(0, separator).trim();
+      name = decoded.substring(separator + 3).trim();
     }
     return Song(
       id: uri.toString(),
       name: name.isEmpty ? 'OpenUri' : name,
-      artist: '',
+      artist: artist,
       source: uri.scheme.isEmpty ? 'file' : uri.scheme,
       url: uri.toString(),
     );
@@ -714,7 +723,9 @@ class _MprisObject extends DBusObject {
           await player.jumpTo(at);
         }
         service._emitChanged(force: true);
-        return DBusMethodSuccessResponse();
+        return DBusMethodSuccessResponse([
+          DBusObjectPath(mprisTrackID(song)),
+        ]);
       case 'RemoveTrack':
         if (methodCall.values.length != 1) {
           return DBusMethodErrorResponse.invalidArgs();

@@ -24,21 +24,22 @@ import (
 )
 
 type Service struct {
-	DataDir   string
-	Token     string
-	Store     *Store
-	Streams   *StreamManager
-	Library   *Library
-	Downloads *DownloadManager
-	Player    *PlayerBroker
-	History   *HistoryStore
-	Events    *EventHub
-	startedAt time.Time
+	DataDir    string
+	Token      string
+	CoverToken string
+	Store      *Store
+	Streams    *StreamManager
+	Library    *Library
+	Downloads  *DownloadManager
+	Player     *PlayerBroker
+	History    *HistoryStore
+	Events     *EventHub
+	startedAt  time.Time
 
 	downloadEvents *downloadEventPublisher
 }
 
-func NewService(dataDir, token string) (*Service, error) {
+func NewService(dataDir, authToken string) (*Service, error) {
 	store, err := OpenStore(dataDir)
 	if err != nil {
 		return nil, err
@@ -46,7 +47,7 @@ func NewService(dataDir, token string) (*Service, error) {
 	streams := NewStreamManager(dataDir, store)
 	library := NewLibrary(dataDir, store)
 	s := &Service{
-		DataDir: dataDir, Token: token, Store: store, Streams: streams, Library: library,
+		DataDir: dataDir, Token: authToken, CoverToken: token(), Store: store, Streams: streams, Library: library,
 		Downloads: NewDownloadManager(store, streams), Player: NewPlayerBroker(),
 		History: NewHistoryStore(dataDir), Events: NewEventHub(eventBufferLimit),
 		startedAt: time.Now(),
@@ -96,7 +97,9 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/events/recent", s.handleRecentEvents)
 	mux.HandleFunc("GET /api/stream/{token}", s.handleStream)
 	mux.HandleFunc("GET /api/cover", s.handleCover)
+	mux.HandleFunc("GET /api/cover/token", s.handleCoverToken)
 	mux.HandleFunc("GET /api/library", s.handleLibrary)
+	mux.HandleFunc("GET /api/library/inspect", s.handleLibraryInspect)
 	mux.HandleFunc("POST /api/library/scan", s.handleScan)
 	mux.HandleFunc("GET /api/library/stream", s.handleLibraryStream)
 	mux.HandleFunc("GET /api/library/cover", s.handleLibraryCover)
@@ -176,9 +179,19 @@ func (s *Service) withAuth(next http.Handler) http.Handler {
 		if token == "" {
 			token = r.URL.Query().Get("token")
 		}
-		if token == "" || token != s.Token {
+		if token == "" {
 			writeError(w, http.StatusUnauthorized, "unauthorized")
 			return
+		}
+		if token != s.Token {
+			// MPRIS and media notifications need image URLs, but those URLs are
+			// visible to other session processes. The cover token is read-only
+			// and only valid on the two cover endpoints.
+			coverPath := path == "/api/cover" || path == "/api/library/cover"
+			if !coverPath || s.CoverToken == "" || token != s.CoverToken {
+				writeError(w, http.StatusUnauthorized, "unauthorized")
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -453,6 +466,13 @@ func (s *Service) handleStream(w http.ResponseWriter, r *http.Request) {
 	s.Streams.Serve(w, r, r.PathValue("token"))
 }
 
+// handleCoverToken hands the app a read-only credential for cover URLs. It is
+// fetched with the main token; the cover token itself cannot call any other
+// endpoint, so exposing it through MPRIS metadata does not leak control.
+func (s *Service) handleCoverToken(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"token": s.CoverToken})
+}
+
 func (s *Service) handleCover(w http.ResponseWriter, r *http.Request) {
 	raw := r.URL.Query().Get("url")
 	source := r.URL.Query().Get("source")
@@ -502,6 +522,22 @@ func (s *Service) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	songs := s.Library.Songs(query, offset, limit)
 	writeJSON(w, http.StatusOK, map[string]any{"songs": songs, "total": s.Library.Count()})
+}
+
+// handleLibraryInspect reads tags for a single file without adding it to the
+// library. It backs MPRIS OpenUri metadata for files that were never scanned.
+func (s *Service) handleLibraryInspect(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimSpace(r.URL.Query().Get("path"))
+	if path == "" {
+		writeError(w, http.StatusBadRequest, "path is required")
+		return
+	}
+	song, err := s.Library.Inspect(path)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"song": song})
 }
 
 func (s *Service) handleScan(w http.ResponseWriter, r *http.Request) {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -92,6 +93,57 @@ func TestResolveLocalMissingFile(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected missing local file to fail")
+	}
+}
+
+func TestResolveFileURIPlaysExactLocalFile(t *testing.T) {
+	dataDir := t.TempDir()
+	store, err := OpenStore(dataDir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	path := filepath.Join(store.Settings().DownloadDir, "Artist - Song.mp3")
+	if err := os.WriteFile(path, []byte("ID3fake"), 0o644); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+	fileURL := (&url.URL{Scheme: "file", Path: path}).String()
+
+	manager := NewStreamManager(dataDir, store)
+	entry, _, err := manager.Resolve(context.Background(), model.Song{
+		ID:     fileURL,
+		Source: "file",
+		Name:   "Artist - Song",
+		URL:    fileURL,
+		Ext:    "mp3",
+	})
+	if err != nil {
+		t.Fatalf("resolve file URL: %v", err)
+	}
+	if entry.FilePath != path {
+		t.Fatalf("file path = %q, want %q", entry.FilePath, path)
+	}
+}
+
+func TestResolveFileURIOutsideRootsDoesNotFallBack(t *testing.T) {
+	dataDir := t.TempDir()
+	store, err := OpenStore(dataDir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	outside := filepath.Join(t.TempDir(), "Artist - Song.mp3")
+	if err := os.WriteFile(outside, []byte("ID3fake"), 0o644); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+	fileURL := (&url.URL{Scheme: "file", Path: outside}).String()
+
+	manager := NewStreamManager(dataDir, store)
+	if _, _, err := manager.Resolve(context.Background(), model.Song{
+		ID:     fileURL,
+		Source: "file",
+		Name:   "Artist - Song",
+		URL:    fileURL,
+	}); err == nil {
+		t.Fatal("expected file outside library roots to fail without a provider fallback")
 	}
 }
 

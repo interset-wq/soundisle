@@ -62,11 +62,28 @@ class ApiClient {
   final String baseUrl;
   final String token;
   final http.Client _client;
+  String _coverToken = '';
 
   Map<String, String> get _headers => {
         'X-Music-Token': token,
         'Accept': 'application/json',
       };
+
+  /// Loads the read-only credential used in cover URLs. MPRIS and Android
+  /// media metadata expose those URLs, so they must never contain the main
+  /// control token. Failure is non-fatal: covers keep using the main token
+  /// inside the app.
+  Future<void> ensureCoverToken() async {
+    if (_coverToken.isNotEmpty) return;
+    try {
+      final json = await _request('GET', '/api/cover/token') as Map<String, dynamic>;
+      _coverToken = '${json['token'] ?? ''}';
+    } catch (_) {
+      // Keep the app usable even if the core is older or temporarily busy.
+    }
+  }
+
+  String get _coverCredential => _coverToken.isEmpty ? token : _coverToken;
 
   Uri _uri(String path, [Map<String, dynamic>? query]) {
     final values = <String, String>{};
@@ -307,6 +324,20 @@ class ApiClient {
         .toList();
   }
 
+  /// Reads tags for one local file without adding it to the library. Returns
+  /// null when the core cannot inspect it, so callers can fall back to the
+  /// file name.
+  Future<Song?> inspectLocalFile(String path) async {
+    try {
+      final json = await _request('GET', '/api/library/inspect', query: {'path': path}) as Map<String, dynamic>;
+      final raw = json['song'];
+      if (raw is! Map) return null;
+      return Song.fromJson(raw.cast<String, dynamic>());
+    } on ApiException {
+      return null;
+    }
+  }
+
   Future<void> deleteLocalSong(Song song) async {
     final path = song.extra['path'] ?? '';
     if (path.isEmpty) return;
@@ -456,19 +487,19 @@ class ApiClient {
 
   /// URL for a cover image stored next to a local download.
   String localCoverUrl(String path) =>
-      '$baseUrl/api/library/cover?path=${Uri.encodeQueryComponent(path)}&token=$token';
+      '$baseUrl/api/library/cover?path=${Uri.encodeQueryComponent(path)}&token=$_coverCredential';
 
   String coverUrl(String? raw, {String source = ''}) {
     if (raw == null || raw.trim().isEmpty) return '';
     if (raw.startsWith('/api/library/cover')) {
       final separator = raw.contains('?') ? '&' : '?';
-      return '$baseUrl$raw${separator}token=$token';
+      return '$baseUrl$raw${separator}token=$_coverCredential';
     }
     if (raw.startsWith('/api/')) {
       final separator = raw.contains('?') ? '&' : '?';
-      return '$baseUrl$raw${separator}token=$token';
+      return '$baseUrl$raw${separator}token=$_coverCredential';
     }
-    return '$baseUrl/api/cover?url=${Uri.encodeQueryComponent(raw)}&source=$source&token=$token';
+    return '$baseUrl/api/cover?url=${Uri.encodeQueryComponent(raw)}&source=$source&token=$_coverCredential';
   }
 
   void close() => _client.close();

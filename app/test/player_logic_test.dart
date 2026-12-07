@@ -60,6 +60,42 @@ void main() {
     });
   });
 
+  group('directPlaybackUri', () {
+    test('keeps file and http URLs out of provider resolution', () {
+      final file = Song(
+        id: 'file:///music/a.mp3',
+        name: 'a',
+        artist: '',
+        source: 'file',
+        url: 'file:///music/a.mp3',
+      );
+      expect(directPlaybackUri(file), Uri.parse('file:///music/a.mp3'));
+
+      final remote = Song(
+        id: 'https://example.com/a.mp3',
+        name: 'a',
+        artist: '',
+        source: 'https',
+        url: 'https://example.com/a.mp3',
+      );
+      expect(directPlaybackUri(remote), Uri.parse('https://example.com/a.mp3'));
+    });
+
+    test('leaves provider and local-library songs alone', () {
+      expect(directPlaybackUri(testSong('1')), isNull);
+      expect(
+        directPlaybackUri(Song(
+          id: 'local:/music/a.mp3',
+          name: 'a',
+          artist: '',
+          source: 'local',
+          url: '/api/library/stream?path=%2Fmusic%2Fa.mp3',
+        )),
+        isNull,
+      );
+    });
+  });
+
   group('playbackEndAction', () {
     test('sleep timer wins over repeat-one', () {
       expect(

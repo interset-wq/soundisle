@@ -157,8 +157,23 @@ func newProvider(id, cookie string) (*provider, error) {
 	case "bilibili":
 		v := bilibili.New(cookie)
 		p.name, p.instance = "哔哩哔哩", v
-		p.search, p.searchList = v.Search, v.SearchPlaylist
-		p.listSongs = v.GetPlaylistSongs
+		// Upstream returns the video title and uploader. Rewrite them into
+		// song/artist metadata before they reach the UI or ranking.
+		p.search = func(keyword string) ([]model.Song, error) {
+			songs, err := v.Search(keyword)
+			if err != nil {
+				return songs, err
+			}
+			return cleanBilibiliSongs(songs, keyword), nil
+		}
+		p.searchList = v.SearchPlaylist
+		p.listSongs = func(id string) ([]model.Song, error) {
+			songs, err := v.GetPlaylistSongs(id)
+			if err != nil {
+				return songs, err
+			}
+			return cleanBilibiliSongs(songs, ""), nil
+		}
 		p.downloadURL, p.lyric = v.GetDownloadURL, v.GetLyrics
 	case "joox":
 		v := joox.New(cookie)

@@ -87,6 +87,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-23 | 切页/滚动卡顿：Linux 打包单字体 CJK 回退（Droid Sans Fallback，4MB），`FontLoader` 注册并用于所有文本样式，避免 fontconfig 反复打开 7 个约 19MB 的 Noto CJK `.ttc`；系统字体缺失时中文仍正常 | `main.dart`、`theme.dart`、`build_linux.sh`、`app/linux/assets/fonts/` |
 | 桌面-24 | 队列重复歌曲：`next`/`previous`/移除当前项改为按显式索引切换，不再因按 key 查找而卡在第一份；补单元测试 | `player_controller.dart`、`loading_state_test.dart` |
 | 桌面-25 | 本地文件错播：App 不再把 `file`/`http(s)` 当远程流交给 core；core 对 `file` 与 `local` 一致只读本地文件并禁止跨源回退；MPRIS `OpenUri` 本地文件读取标签，`AddTrack` 返回 object path；MPRIS 封面改用只读 CoverToken | `player_controller.dart`、`stream.go`、`mpris_service.dart`、`server.go` |
+| 桌面-26 | B 站元信息清洗：视频标题解析为歌曲/歌手/专辑，UP 主与原始标题保留在 `extra`；伴奏/翻唱/Live/KTV/钢琴等标记附加到歌名，继续被 `quality=studio` 降权；搜索、歌单、链接解析统一清洗 | `bilibili_meta.go`、`provider.go`、`service.go` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 
@@ -107,6 +108,13 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 3. 随包附带单字体 CJK 回退（Droid Sans Fallback，Apache-2.0），避免 fontconfig 在切页/滚动时反复打开 7 个约 19MB 的 Noto CJK `.ttc`；系统缺少中文字体时界面仍正常；
 4. 队列中重复歌曲的上一首/下一首按显式索引切换，不再卡住，并补单元测试；
 5. Linux 包 SHA-256：`affcace92b8b0b70b360a9f5c7ac16a33f9825dc00c0648306c23a52ef91a6d9`。
+
+### 1.0.13 B 站音源优化（预发布）
+
+1. 搜索、歌单与链接解析统一把 B 站视频标题清洗为歌曲名、歌手与专辑；无法确定时回退 UP 主，原始标题与 UP 主保留在 `extra.raw_title` / `extra.uploader`；
+2. 版本标记（伴奏、翻唱、Live、KTV、钢琴版等）附加到歌名，`quality=studio` 继续过滤；
+3. 搜索时用查询词辅助判断“歌手 - 歌名”顺序，避免把视频标题、歌词或 UP 主当成歌手；多标题合集与纯歌词视频回退 UP 主；
+4. 表驱动测试覆盖真实标题样例、重复清洗幂等与 `quality=studio` 降权。
 
 ### 1.0.2
 

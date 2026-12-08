@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:provider/provider.dart';
 
@@ -19,8 +20,35 @@ import 'core/player_controller.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/brand_mark.dart';
 
+/// Registers the CJK fallback bundled with the Linux desktop build.
+///
+/// Without it Flutter resolves every missing CJK glyph through fontconfig,
+/// which repeatedly opens the system's ~19 MB Noto CJK `.ttc` collections and
+/// makes tab switches and scrolling crawl on slower machines. The font ships
+/// next to the binary in `data/fonts` rather than as a Flutter asset so the
+/// Android APK does not grow by 4 MB. If the file is missing, text still
+/// renders through the system fallback; only speed is affected.
+Future<void> _loadBundledCjkFont() async {
+  if (!Platform.isLinux) return;
+  try {
+    final executable = File(Platform.resolvedExecutable);
+    final font = File(
+      '${executable.parent.path}/data/fonts/DroidSansFallbackFull.ttf',
+    );
+    if (!await font.exists()) return;
+    final bytes = await font.readAsBytes();
+    final loader = FontLoader(bundledCjkFontFamily)
+      ..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+    await loader.load();
+  } catch (_) {
+    // The system fallback still covers CJK, just less efficiently.
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await _loadBundledCjkFont();
 
   SoundisleAudioHandler? audioHandler;
   if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {

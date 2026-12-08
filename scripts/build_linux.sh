@@ -58,6 +58,14 @@ chmod +x "$BUNDLE/soundisle-core"
 cp "$ROOT/backend/bin/soundisle-cli" "$BUNDLE/soundisle-cli"
 chmod +x "$BUNDLE/soundisle-cli"
 
+# A single-face CJK fallback keeps text layout cheap on Linux; see
+# app/lib/main.dart. It lives next to the app instead of in Flutter assets so
+# the Android build stays small.
+echo "==> Bundling CJK fallback font"
+mkdir -p "$BUNDLE/data/fonts"
+cp "$APP/linux/assets/fonts/DroidSansFallbackFull.ttf" "$BUNDLE/data/fonts/"
+cp "$APP/linux/assets/fonts/LICENSE.txt" "$BUNDLE/data/fonts/"
+
 mkdir -p "$ROOT/dist"
 ARCHIVE="$ROOT/dist/soundisle-$VERSION-linux-$FLUTTER_ARCH.tar.gz"
 echo "==> Packing $ARCHIVE"

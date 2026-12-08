@@ -1,5 +1,20 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+/// Family name of the bundled CJK fallback font loaded on Linux in `main()`.
+const String bundledCjkFontFamily = 'SoundisleCJK';
+
+/// Fallback families for the theme's text styles.
+///
+/// Linux ships a single-face CJK font because Flutter otherwise resolves
+/// missing glyphs through fontconfig, which opens several ~19 MB Noto CJK
+/// `.ttc` collections during layout. That dominated tab switches and scrolling
+/// on slower machines, so the Linux build registers its own fallback instead.
+/// Other platforms keep their (fast) system fallback.
+List<String> get bundledFontFallback =>
+    Platform.isLinux ? const [bundledCjkFontFamily] : const [];
 
 class AppColors {
   static const accent = Color(0xFF7B6CFF);
@@ -58,6 +73,7 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.darkBackground,
       splashFactory: InkSparkle.splashFactory,
+      fontFamilyFallback: bundledFontFallback,
     );
     return base.copyWith(
       textTheme: _textTheme(base.textTheme),
@@ -79,7 +95,11 @@ class AppTheme {
         backgroundColor: const Color(0xFF101018),
         indicatorColor: AppColors.accent.withValues(alpha: 0.22),
         height: 68,
-        labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        labelTextStyle: WidgetStateProperty.all(TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          fontFamilyFallback: bundledFontFallback,
+        )),
         elevation: 0,
       ),
       navigationRailTheme: NavigationRailThemeData(
@@ -90,10 +110,12 @@ class AppTheme {
         selectedLabelTextStyle: TextStyle(
           fontWeight: FontWeight.w700,
           color: scheme.onSurface,
+          fontFamilyFallback: bundledFontFallback,
         ),
         unselectedLabelTextStyle: TextStyle(
           fontWeight: FontWeight.w500,
           color: scheme.onSurfaceVariant,
+          fontFamilyFallback: bundledFontFallback,
         ),
         labelType: NavigationRailLabelType.all,
       ),
@@ -119,7 +141,11 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF2E2E42),
-        contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13.5),
+        contentTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 13.5,
+          fontFamilyFallback: bundledFontFallback,
+        ),
         actionTextColor: AppColors.accent,
         closeIconColor: Colors.white70,
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -128,7 +154,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.06),
-        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.42)),
+        hintStyle: TextStyle(
+          color: Colors.white.withValues(alpha: 0.42),
+          fontFamilyFallback: bundledFontFallback,
+        ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
@@ -165,6 +194,7 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.lightBackground,
       splashFactory: InkSparkle.splashFactory,
+      fontFamilyFallback: bundledFontFallback,
     );
     return base.copyWith(
       textTheme: _textTheme(base.textTheme),
@@ -186,7 +216,11 @@ class AppTheme {
         backgroundColor: Colors.white,
         indicatorColor: AppColors.accent.withValues(alpha: 0.16),
         height: 68,
-        labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        labelTextStyle: WidgetStateProperty.all(TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          fontFamilyFallback: bundledFontFallback,
+        )),
         elevation: 0,
       ),
       navigationRailTheme: NavigationRailThemeData(
@@ -196,10 +230,12 @@ class AppTheme {
         selectedLabelTextStyle: TextStyle(
           fontWeight: FontWeight.w700,
           color: scheme.onSurface,
+          fontFamilyFallback: bundledFontFallback,
         ),
         unselectedLabelTextStyle: TextStyle(
           fontWeight: FontWeight.w500,
           color: scheme.onSurfaceVariant,
+          fontFamilyFallback: bundledFontFallback,
         ),
         labelType: NavigationRailLabelType.all,
       ),
@@ -225,7 +261,11 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF2E2E42),
-        contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13.5),
+        contentTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 13.5,
+          fontFamilyFallback: bundledFontFallback,
+        ),
         actionTextColor: AppColors.accent,
         closeIconColor: Colors.white70,
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -234,7 +274,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.black.withValues(alpha: 0.04),
-        hintStyle: TextStyle(color: scheme.onSurface.withValues(alpha: 0.42)),
+        hintStyle: TextStyle(
+          color: scheme.onSurface.withValues(alpha: 0.42),
+          fontFamilyFallback: bundledFontFallback,
+        ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
@@ -278,18 +321,24 @@ class AppTheme {
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: scheme.onSurface,
+          fontFamilyFallback: bundledFontFallback,
         ),
         secondaryLabelStyle: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: scheme.onSurface,
+          fontFamilyFallback: bundledFontFallback,
         ),
       );
 
   static SegmentedButtonThemeData _segmentedTheme(ColorScheme scheme) => SegmentedButtonThemeData(
         style: ButtonStyle(
           visualDensity: VisualDensity.compact,
-          textStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          textStyle: WidgetStateProperty.all(TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            fontFamilyFallback: bundledFontFallback,
+          )),
           side: WidgetStateProperty.all(BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6))),
           shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
         ),
@@ -298,12 +347,22 @@ class AppTheme {
   static FilledButtonThemeData _filledButtonTheme() => FilledButtonThemeData(
         style: FilledButton.styleFrom(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+          textStyle: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            fontFamilyFallback: bundledFontFallback,
+          ),
         ),
       );
 
   static TextButtonThemeData _textButtonTheme() => TextButtonThemeData(
-        style: TextButton.styleFrom(textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        style: TextButton.styleFrom(
+          textStyle: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            fontFamilyFallback: bundledFontFallback,
+          ),
+        ),
       );
 
   static SystemUiOverlayStyle _overlayStyle(Brightness brightness) {

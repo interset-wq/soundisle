@@ -83,6 +83,10 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-19 | 本地曲目编辑：`library meta` 合并覆盖标题/歌手/专辑，`library complete` 从在线匹配补封面/歌词；MCP `library_edit` 同步，均不改写音频本身 | `library_edit.go`、`api.go`、`main.go`、`mcp.go` |
 | 桌面-20 | 随机播放 agent 控制：`queue_shuffle` 命令经 App `PlayerBridge` 应用，CLI `queue shuffle [on\|off\|toggle]`、MCP `queue_control action=shuffle` 与 App/MPRIS 状态同步 | `player.go`、`player_bridge.dart`、`queue.go`、`mcp.go` |
 | 桌面-21 | 合并预发布：Android 与 Linux 两个 workflow 调用 `scripts/publish_prerelease.sh`，把 APK、签名证书、Linux tar.gz 与 sha256 汇总到同一个 prerelease；`workflow_dispatch` 使用 `v<version>-preview.<sha>`，tag push 直接使用该 tag | `scripts/publish_prerelease.sh`、`android.yml`、`linux.yml` |
+| 桌面-22 | Linux 默认走 XWayland：Wayland 分数缩放下 GTK 协商 GL 帧会卡十几秒，首帧与切页像卡死；`SOUNDISLE_WAYLAND=1` 切回原生 Wayland，显式 `GDK_BACKEND` 优先 | `app/linux/runner/main.cc` |
+| 桌面-23 | 切页/滚动卡顿：Linux 打包单字体 CJK 回退（Droid Sans Fallback，4MB），`FontLoader` 注册并用于所有文本样式，避免 fontconfig 反复打开 7 个约 19MB 的 Noto CJK `.ttc`；系统字体缺失时中文仍正常 | `main.dart`、`theme.dart`、`build_linux.sh`、`app/linux/assets/fonts/` |
+| 桌面-24 | 队列重复歌曲：`next`/`previous`/移除当前项改为按显式索引切换，不再因按 key 查找而卡在第一份；补单元测试 | `player_controller.dart`、`loading_state_test.dart` |
+| 桌面-25 | 本地文件错播：App 不再把 `file`/`http(s)` 当远程流交给 core；core 对 `file` 与 `local` 一致只读本地文件并禁止跨源回退；MPRIS `OpenUri` 本地文件读取标签，`AddTrack` 返回 object path；MPRIS 封面改用只读 CoverToken | `player_controller.dart`、`stream.go`、`mpris_service.dart`、`server.go` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 
@@ -95,6 +99,14 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 3. Linux 包 SHA-256：`7f8529d7dc810af3bf3ba3244a00eb4a4d535fe7052b0ae5de359ad532115cb6`，下载后已用 sha256 文件复核；
 4. 发布流程由 `scripts/publish_prerelease.sh` 统一创建/追加资产，两个平台并发时先完成者创建、后完成者 `--clobber` 上传；
 5. 预发布不参与 App 内更新检查，正式 Release 仍待整体验收后发布。
+
+### 1.0.13 桌面验收修复（预发布）
+
+1. 预发布 tag `v1.0.13-preview.6b86d03`，同一 release 追加 Android 与 Linux 资产；
+2. Linux 默认走 XWayland，规避 Wayland 分数缩放下 GL 帧协商卡顿：首帧约 14s → 0.34s；`SOUNDISLE_WAYLAND=1` 可切回原生 Wayland，显式 `GDK_BACKEND` 优先；
+3. 随包附带单字体 CJK 回退（Droid Sans Fallback，Apache-2.0），避免 fontconfig 在切页/滚动时反复打开 7 个约 19MB 的 Noto CJK `.ttc`；系统缺少中文字体时界面仍正常；
+4. 队列中重复歌曲的上一首/下一首按显式索引切换，不再卡住，并补单元测试；
+5. Linux 包 SHA-256：`affcace92b8b0b70b360a9f5c7ac16a33f9825dc00c0648306c23a52ef91a6d9`。
 
 ### 1.0.2
 

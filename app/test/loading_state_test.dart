@@ -263,4 +263,41 @@ void main() {
         songs.map((e) => e.key).toList());
     expect(controller.index, 2);
   });
+
+  test('next and previous keep duplicate queue entries distinct', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
+    addTearDown(controller.dispose);
+
+    const repeated = Song(
+      id: 'local-1',
+      name: '重复的歌曲',
+      artist: '歌手',
+      source: 'local',
+    );
+    const other = Song(
+      id: 'local-2',
+      name: '另一首',
+      artist: '歌手',
+      source: 'local',
+    );
+    final queue = <Song>[repeated, other, repeated];
+    await controller
+        .playSong(repeated, queue: queue, startIndex: 0)
+        .timeout(const Duration(seconds: 2));
+
+    // Looking the song up by key would always land on the first copy, so
+    // "next" stayed stuck on the same track when a queue had duplicates.
+    await controller.next().timeout(const Duration(seconds: 2));
+    expect(controller.index, 1);
+    expect(controller.current?.key, other.key);
+
+    await controller.next().timeout(const Duration(seconds: 2));
+    expect(controller.index, 2);
+    expect(controller.current?.key, repeated.key);
+
+    await controller.previous().timeout(const Duration(seconds: 2));
+    expect(controller.index, 1);
+    expect(controller.current?.key, other.key);
+  });
 }

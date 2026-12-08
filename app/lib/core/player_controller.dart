@@ -1017,7 +1017,14 @@ class PlayerController extends ChangeNotifier {
     } else {
       index += 1;
     }
-    await playSong(queue[index]);
+    // Pass the position explicitly: looking the song up by key would always
+    // find the first copy, so duplicate entries in a queue got stuck.
+    await playSong(
+      queue[index],
+      queue: queue,
+      startIndex: index,
+      shuffleRest: false,
+    );
   }
 
   /// Pauses when headphones are unplugged or a Bluetooth headset disconnects,
@@ -1044,7 +1051,13 @@ class PlayerController extends ChangeNotifier {
       return;
     }
     index = index <= 0 ? queue.length - 1 : index - 1;
-    await playSong(queue[index]);
+    // See [next]: an explicit index keeps duplicate queue entries distinct.
+    await playSong(
+      queue[index],
+      queue: queue,
+      startIndex: index,
+      shuffleRest: false,
+    );
   }
 
   void playNext(Song song) {
@@ -1152,7 +1165,12 @@ class PlayerController extends ChangeNotifier {
       index = -1;
     } else if (removingCurrent) {
       index = index.clamp(0, queue.length - 1);
-      unawaited(playSong(queue[index]));
+      unawaited(playSong(
+        queue[index],
+        queue: queue,
+        startIndex: index,
+        shuffleRest: false,
+      ));
     }
     _schedulePersist();
     notifyListeners();

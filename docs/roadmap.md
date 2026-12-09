@@ -115,7 +115,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 2. 版本标记（伴奏、翻唱、Live、KTV、钢琴版等）附加到歌名，`quality=studio` 继续过滤；
 3. 搜索时用查询词辅助判断“歌手 - 歌名”顺序，避免把视频标题、歌词或 UP 主当成歌手；多标题合集与纯歌词视频回退 UP 主；
 4. 表驱动测试覆盖真实标题样例、重复清洗幂等与 `quality=studio` 降权；
-5. 预发布 tag `v1.0.13-preview.d4595d4`，Android 与 Linux 资产齐全；Linux 包 SHA-256：`6cc6787c334887e3c74ee1d20eb12d96f996fd98574e10154335090f022696b7`（CI 构建日志）。
+5. 预发布 tag `v1.0.13-preview.d4595d4`，Android 与 Linux 资产齐全；Linux 包 SHA-256：`6cc6787c334887e3c74ee1d20eb12d96f996fd98574e10154335090f022696b7`（已下载复核，包内含单字体 CJK 回退）。
 
 ### 1.0.2
 

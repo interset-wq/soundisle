@@ -103,6 +103,9 @@ void main() {
     expect(player.queue.map((e) => e.name), ['第二首']);
     expect(player.index, 0);
     expect(player.current?.name, '第二首');
+    // Let the 800ms snapshot debounce fire before the test zone closes;
+    // otherwise the fake timer stays pending and the binding fails the test.
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('transport bar shows the idle state and toggles the queue', (

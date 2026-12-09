@@ -15,6 +15,12 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 桌面包内同时分发 core 与 CLI。**暂不把 Linux 包作为 Release 资产发布**，等整体验收与
 发布准备完成后再单独发桌面版本。
 
+Windows 已能构建、运行并通过冒烟验证：`build_windows.ps1` 一条命令产出带 core/CLI/skill
+的 zip，CI 在 `windows-latest` 上编译并上传；窗口标题、图标与 1280×720 初始尺寸、
+`%APPDATA%` 数据目录、公共 `Music` 自动扫描、文件夹选择器与本地播放均正常。关闭窗口后
+core 通过 `--parent-pid` 看门狗自行退出，不再残留端口与发现文件；命名互斥量保证单实例，
+重复双击只恢复已有窗口。系统媒体控件（SMTC）与安装器仍待后续补齐。
+
 ## 1. 版本目标
 
 1.0.2 不新增音乐源，只解决 1.0.1 真机验收暴露的问题，并把手感补齐：
@@ -92,6 +98,10 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 
 | 桌面-28 | agent 能力收口：MCP `resources/list`/`resources/read` 暴露 `soundisle://skill`；`library trash`（CLI/MCP）默认 dry run、改名为 `*.trash` 的可恢复隔离；`doctor`（CLI/MCP）逐项检查 core、目录写入、App 连接、音源与 cookie；新增 MCP 协议冒烟测试 | `mcp.go`、`doctor.go`、`library_cleanup.go`、`main.go`、`agent_tools_test.go` |
 | 桌面-29 | B 站元信息二次打磨：保留 `カタオモイ（单相思）` 的完整括号与译名；`Aimer - カタオモイ THE FIRST TAKE` 不再反转歌手/歌名并标为 Live；`试听` 作为营销噪声剥离，B 站 `preview` 恒为 false（试听仅 Apple/Spotify）；新增 `(乐谱)`/扒谱/TAB 谱识别，`quality=studio` 过滤；播放页显示 UP 主与原始标题入口 | `bilibili_meta.go`、`ranking.go`、`player_page.dart`、`SKILL.md`、`agent-cli.md` |
+| 桌面-30 | Windows 桌面端：`build_windows.ps1` 编译 core/CLI、Flutter release 并打包 `dist/soundisle-<version>-windows-x64.zip`；CI 在 `windows-latest` 构建、跑 Go/Flutter 测试并上传资产 | `scripts/build_windows.ps1`、`.github/workflows/windows.yml`、`app/windows/**` |
+| 桌面-31 | Windows 兼容修复：`file:///C:/…` 与 `file:C:%5C…` 统一解析为本地路径；Go 测试改用临时目录并兼容 CRLF/无 POSIX 权限位；Windows 上 CLI 绝对路径（含空格/中文）可正常匹配曲库 | `stream.go`、`stream_local_test.go`、`skill_test.go`、`corepath_test.go`、`agent_tools_test.go` |
+| 桌面-32 | 父进程看门狗：桌面 App 传 `--parent-pid`，Windows 关闭窗口后 core 在 2 秒内退出并删除 `core.json`，不再残留端口；App 侧仍保留快速清理路径 | `main.go`、`parent_watch.go`、`parent_windows.go`、`backend.dart`、`main.dart` |
+| 桌面-33 | Windows 桌面细节：命名互斥量保证单实例，重复启动只恢复已有窗口；新增 `docs/windows-verification.md` 记录构建、12 项冒烟清单与已验证结果 | `main.cpp`、`docs/windows-verification.md`、`README.md` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

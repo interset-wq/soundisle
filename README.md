@@ -2,9 +2,9 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
-声屿目标是跨平台音乐播放器（Android / iOS / Windows / macOS / Linux），当前以 **Android 为主平台**，
-先把 Android 的通知、下载、本地库与稳定性收口，再逐步适配其他系统。界面接近手机自带音乐 App，
-核心播放与曲库能力由内嵌的 Go 服务提供，不依赖任何云端部署。
+声屿目标是跨平台音乐播放器（Android / iOS / Windows / macOS / Linux）。Android 与 Linux
+已完成日常可用验收，Windows 正在适配；界面接近手机自带音乐 App，核心播放与曲库能力由内嵌的
+Go 服务提供，不依赖任何云端部署。
 
 - Flutter 负责全部 UI
 - Go 核心（[music-lib](https://github.com/guohuiyuan/music-lib)）监听 `127.0.0.1` 的 HTTP/JSON 接口
@@ -76,20 +76,31 @@ adb install -r app/build/app/outputs/flutter-apk/app-release.apk
 ## 构建桌面端
 
 ```bash
-# 开发调试：先编译 sidecar，再直接运行
+# Linux：开发调试先编译 sidecar，再直接运行
 ./scripts/build_backend.sh
-cd app && flutter run -d linux    # 或 windows / macos
+cd app && flutter run -d linux
 
-# 发布包：Go sidecar + Flutter release + 打包 tar.gz
+# Linux 发布包：Go sidecar + Flutter release + 打包 tar.gz
 ./scripts/build_linux.sh
+```
+
+```powershell
+# Windows：一条命令编译 sidecar、Flutter release 并打包 zip
+.\scripts\build_windows.ps1
+
+# 开发调试也可以先运行 scripts/build_windows.ps1 生成 core，再：
+cd app; flutter run -d windows
 ```
 
 `build_linux.sh` 会把 `soundisle-core` 放进 Flutter bundle，并生成
 `dist/soundisle-<version>-linux-x64.tar.gz`，解压后直接运行 `bundle/soundisle`。
+`build_windows.ps1` 生成 `dist/soundisle-<version>-windows-x64.zip`，解压后直接运行
+`soundisle.exe`；libmpv、CLI 与 agent skill 都已随包分发，无需额外安装。
 
 开发时 App 会自动在可执行文件目录 / `backend/bin` 查找 core，也可以设置
 `SOUNDISLE_BACKEND` 指向它。Linux 构建需要 `libgtk-3-dev` 等桌面开发库，
 播放还需要 libmpv（`sudo apt install libmpv2`；开发编译可装 `libmpv-dev`）。
+Windows 构建需要 Flutter、Go 与 Visual Studio 2022 的 C++ 桌面工具链。
 
 ### 桌面操作
 
@@ -108,6 +119,7 @@ cd app && flutter run -d linux    # 或 windows / macos
 Linux 端还会注册 MPRIS（`org.mpris.MediaPlayer2.soundisle`），GNOME/KDE 的媒体控件、
 锁屏媒体键和 `playerctl` 等工具能直接看到当前歌曲、封面与进度，并可控制播放、切歌、
 进度、音量、循环与随机模式。命令最终仍由 App 自己的播放器执行，队列与音频焦点不变。
+Windows 端暂时只响应窗口内的媒体键与快捷键，系统媒体控件（SMTC）集成仍在计划中。
 
 歌曲列表支持鼠标悬停高亮与右键操作，推荐卡片在悬停时轻微放大。
 
@@ -233,4 +245,5 @@ Android 验收步骤见 `docs/android-verification.md`，完整测试与排障�
 - 卸载会清空 App 内歌单/收藏/下载记录；已导出到 `Music/声屿` 的歌曲可在「音乐库 → 本地」一键导入
 - 本地音乐支持长按多选：全选、批量加入播放队列/歌单、批量删除（只删 App 内副本）
 - 本地音乐可按歌曲/歌手/专辑切换视图，分组可展开、整组播放与整组勾选
-- Windows / macOS 包需要在对应系统或 CI 上构建
+- Windows 只提供 x64 便携 zip，暂无 MSIX / 安装器；系统媒体控件（SMTC）尚未接入
+- macOS 包需要在 macOS 或 CI 上构建

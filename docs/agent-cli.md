@@ -14,8 +14,8 @@
 core 启动后写入：
 
 ```text
-$XDG_STATE_HOME/soundisle/core.json
-# 默认：~/.local/state/soundisle/core.json
+Linux:   $XDG_STATE_HOME/soundisle/core.json   # 默认 ~/.local/state/soundisle/core.json
+Windows: %APPDATA%\soundisle\core.json
 ```
 
 内容示例：
@@ -33,8 +33,10 @@ $XDG_STATE_HOME/soundisle/core.json
 }
 ```
 
-- 文件权限为 `0600`，目录为 `0700`，因为里面包含 API token。
+- POSIX 下文件权限为 `0600`，目录为 `0700`，因为里面包含 API token。
 - core 正常退出时会删除文件；写入/删除都带 pid 校验，旧进程不会误删新实例。
+- 桌面 App 启动 core 时会传 `--parent-pid`；App 退出（包括 Windows 直接结束进程）后
+  core 会在 2 秒内自行退出并清理发现文件。
 - `managedBy` 为 `app`、`cli` 或 `core`，用于区分桌面 App、CLI 托管和手动启动的 core。
 
 可用 `SOUNDISLE_STATE_DIR` 覆盖目录，便于测试或隔离多个实例。

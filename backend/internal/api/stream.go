@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -259,6 +260,43 @@ func (m *StreamManager) resolve(ctx context.Context, song model.Song, strict boo
 	return nil, "", fmt.Errorf("%s；已尝试其他音源，仍未找到可播放版本", primaryErr.Error())
 }
 
+// localPathFromFileURL converts a file:// URL into a native path. Windows
+// agents and MPRIS clients may send file:///C:/... or file:C:%5C...; both must
+// resolve to the same file the library scanner indexed.
+func localPathFromFileURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	parsed, err := url.Parse(raw)
+	var path string
+	if err == nil && strings.EqualFold(parsed.Scheme, "file") {
+		path = parsed.Path
+		if path == "" {
+			path = parsed.Opaque
+		}
+	} else {
+		// Some clients hand over `file:E:\Music\a.mp3`, which is not a valid
+		// URL but still clearly names a local file.
+		lower := strings.ToLower(raw)
+		if !strings.HasPrefix(lower, "file:") {
+			return ""
+		}
+		path = raw[len("file:"):]
+	}
+	if path == "" {
+		return ""
+	}
+	if unescaped, err := url.PathUnescape(path); err == nil {
+		path = unescaped
+	}
+	if runtime.GOOS == "windows" {
+		// file:///C:/Music/a.mp3 leaves a leading slash before the drive.
+		if len(path) >= 3 && path[0] == '/' && path[2] == ':' {
+			path = path[1:]
+		}
+		path = filepath.FromSlash(path)
+	}
+	return path
+}
+
 // resolveDirect resolves audio on the song's own platform.
 func (m *StreamManager) resolveDirect(ctx context.Context, song model.Song) (*streamEntry, string, error) {
 	if strings.TrimSpace(song.ID) == "" || strings.TrimSpace(song.Source) == "" {
@@ -294,9 +332,7 @@ func (m *StreamManager) resolveDirect(ctx context.Context, song model.Song) (*st
 			path = strings.TrimSpace(song.Extra["path"])
 		}
 		if path == "" && strings.EqualFold(source, "file") {
-			if parsed, err := url.Parse(strings.TrimSpace(song.URL)); err == nil && parsed.Scheme == "file" {
-				path = parsed.Path
-			}
+			path = localPathFromFileURL(song.URL)
 		}
 		if path == "" {
 			return nil, "", errors.New("本地文件路径缺失，请重新扫描音乐库")

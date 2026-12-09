@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -176,7 +177,7 @@ func TestDiscoverTopListsPassesSources(t *testing.T) {
 }
 
 func TestLibraryEditMetaPreservesOtherFields(t *testing.T) {
-	path := "/tmp/Artist - Song.mp3"
+	path := filepath.Join(t.TempDir(), "Artist - Song.mp3")
 	var saved map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -215,7 +216,7 @@ func TestLibraryEditMetaPreservesOtherFields(t *testing.T) {
 }
 
 func TestLibraryEditCompleteUsesExplicitSong(t *testing.T) {
-	path := "/tmp/Artist - Song.mp3"
+	path := filepath.Join(t.TempDir(), "Artist - Song.mp3")
 	var received struct {
 		Path string     `json:"path"`
 		Song model.Song `json:"song"`
@@ -254,7 +255,7 @@ func TestLibraryEditCompleteUsesExplicitSong(t *testing.T) {
 }
 
 func TestLibraryEditMetaFindsByPathAfterRename(t *testing.T) {
-	path := "/tmp/Artist - Song.mp3"
+	path := filepath.Join(t.TempDir(), "Artist - Song.mp3")
 	var saved map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {

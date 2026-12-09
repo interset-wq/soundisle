@@ -9,7 +9,9 @@ import (
 )
 
 func TestEmbeddedSkill(t *testing.T) {
-	text := string(skillMarkdown)
+	// Git may check the embedded markdown out with CRLF line endings on
+	// Windows; normalize before validating the frontmatter.
+	text := strings.ReplaceAll(string(skillMarkdown), "\r\n", "\n")
 	if !strings.HasPrefix(text, "---\n") {
 		t.Fatal("skill must start with YAML frontmatter")
 	}

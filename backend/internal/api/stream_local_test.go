@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -96,6 +97,13 @@ func TestResolveLocalMissingFile(t *testing.T) {
 	}
 }
 
+func fileURI(path string) string {
+	return (&url.URL{
+		Scheme: "file",
+		Path:   "/" + strings.TrimPrefix(filepath.ToSlash(path), "/"),
+	}).String()
+}
+
 func TestResolveFileURIPlaysExactLocalFile(t *testing.T) {
 	dataDir := t.TempDir()
 	store, err := OpenStore(dataDir)
@@ -106,7 +114,7 @@ func TestResolveFileURIPlaysExactLocalFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("ID3fake"), 0o644); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
-	fileURL := (&url.URL{Scheme: "file", Path: path}).String()
+	fileURL := fileURI(path)
 
 	manager := NewStreamManager(dataDir, store)
 	entry, _, err := manager.Resolve(context.Background(), model.Song{
@@ -134,7 +142,7 @@ func TestResolveFileURIOutsideRootsDoesNotFallBack(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("ID3fake"), 0o644); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
-	fileURL := (&url.URL{Scheme: "file", Path: outside}).String()
+	fileURL := fileURI(outside)
 
 	manager := NewStreamManager(dataDir, store)
 	if _, _, err := manager.Resolve(context.Background(), model.Song{

@@ -80,7 +80,7 @@ func cmdDoctor(ctx context.Context, opts globalOptions) int {
 	case discoveryErr == nil:
 		report.add("core", "warn", "发现文件已失效，CLI 启动了新的 core", "重启桌面 App 以刷新发现文件")
 	default:
-		report.add("core", "ok", "CLI 启动了一个临时 core", "")
+		report.add("core", "warn", "桌面 App 未运行，CLI 启动了临时 core（使用 CLI 数据目录）", "要检查 App 的下载目录/曲库，先打开桌面 App 再运行 doctor")
 	}
 	buildDoctor(ctx, &report, client, newAPI(client))
 	printDoctor(report, opts.json)

@@ -139,6 +139,29 @@ func TestRankSongsMarksPreviewExplicitly(t *testing.T) {
 	}
 }
 
+func TestRankSongsNeverMarksBilibiliPreview(t *testing.T) {
+	// Bilibili is a video platform: a video is the full upload, so no
+	// Bilibili result may be treated as a trial fragment even if the title
+	// says 试听 or an upstream field leaks preview_only.
+	songs := []model.Song{
+		{ID: "1", Name: "七里香", Artist: "周杰伦", Source: "bilibili",
+			Extra: map[string]string{"preview_only": "true"}},
+	}
+	ranked := rankSongs("周杰伦 七里香", songs, "")
+	if len(ranked) != 1 {
+		t.Fatalf("got %d songs, want 1", len(ranked))
+	}
+	if got := ranked[0].Extra["preview"]; got != "false" {
+		t.Errorf("bilibili preview = %q, want false", got)
+	}
+	if _, ok := ranked[0].Extra["preview_only"]; ok {
+		t.Error("bilibili must not carry preview_only")
+	}
+	if _, ok := scoreCandidate(model.Song{Name: "七里香", Artist: "周杰伦"}, ranked[0], true); !ok {
+		t.Error("a bilibili upload must pass strict download scoring")
+	}
+}
+
 func TestQualityOptions(t *testing.T) {
 	opts := QualityOptions{MinBitrate: 320, PreferLossless: true}
 	if !opts.allows(model.Song{Bitrate: 320, Ext: "mp3"}) {

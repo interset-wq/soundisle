@@ -91,6 +91,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-27 | agent skill：把“意图 → 工具”选择、song 对象传递、下载校验、播放/队列前提与破坏性操作确认写成内置 skill；`soundisle skill` 打印/安装到 OpenCode、Claude 或任意 skills 目录，MCP `initialize` 的 `instructions` 指向它，Linux 包附带 `data/skills/soundisle/SKILL.md` | `skill.go`、`skilldata/SKILL.md`、`mcp.go`、`build_linux.sh` |
 
 | 桌面-28 | agent 能力收口：MCP `resources/list`/`resources/read` 暴露 `soundisle://skill`；`library trash`（CLI/MCP）默认 dry run、改名为 `*.trash` 的可恢复隔离；`doctor`（CLI/MCP）逐项检查 core、目录写入、App 连接、音源与 cookie；新增 MCP 协议冒烟测试 | `mcp.go`、`doctor.go`、`library_cleanup.go`、`main.go`、`agent_tools_test.go` |
+| 桌面-29 | B 站元信息二次打磨：保留 `カタオモイ（单相思）` 的完整括号与译名；`Aimer - カタオモイ THE FIRST TAKE` 不再反转歌手/歌名并标为 Live；`试听` 作为营销噪声剥离，B 站 `preview` 恒为 false（试听仅 Apple/Spotify）；新增 `(乐谱)`/扒谱/TAB 谱识别，`quality=studio` 过滤；播放页显示 UP 主与原始标题入口 | `bilibili_meta.go`、`ranking.go`、`player_page.dart`、`SKILL.md`、`agent-cli.md` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

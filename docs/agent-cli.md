@@ -104,13 +104,15 @@ soundisle search "七里香" --source qq
 --source qq,kugou      指定音源，默认使用 App 设置
 --type song|playlist|album
 --limit N              返回数量
---quality studio       过滤 Live / Remix / Demo / 铃声 / 翻唱等版本
+--quality studio       过滤 Live / Remix / Demo / 铃声 / 翻唱 / 乐谱等版本
 ```
 
 跨音源结果按“歌手匹配度 → 版本类型 → 时长 → 码率”稳定排序。相同输入多次执行，
 顺序不会随音源返回顺序漂移。每条结果还会写回 `extra.preview`：Apple Music 与
 Spotify 的试听源为 `"true"`，完整版本为 `"false"`；CLI 会显示「试听」，下载严格模式
-会直接拒绝这类片段。
+会直接拒绝这类片段。B 站是视频站，上传的视频本身就是完整音频，因此 B 站结果的
+`extra.preview` 恒为 `"false"`；标题里的「试听」「录音棚试听」只是营销词，会被清洗，
+不会被当作试听片段。
 
 ### download
 

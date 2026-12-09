@@ -28,7 +28,7 @@ var (
 
 	// Marketing, quality and video-production noise. Longer alternatives come
 	// first so that e.g. 无损音质 is removed as a whole instead of leaving 音质.
-	bilibiliCJKNoiseRE = regexp.MustCompile(`(?:无损音质|无损|高音质|音质|母带|臻品|杜比|全景声|黑胶|超清|高清|蓝光|画质|珍藏画质|修复版|修复|重制版|重制|完整版|纯享版|纯享|动态歌词|歌词版|歌词视频|带歌词|歌词|中文字幕|字幕重置|字幕|官方版|官方|音乐视频|视频|自制|搬运|合集|合辑|精选|歌单|串烧|歌曲|推荐|神作|超治愈|私藏馆|私享馆|收藏|必听|单曲循环|好听|爷青回|开口跪|前方高能|耳机福利|音乐分享|分享|仅供|请支持正版|支持正版|买断谱|动态鼓谱|鼓谱|简谱|视唱|乐谱|琴谱|背景视频|背景|舞台|混剪|剪辑|饭制|教程|教学|竞速学习|高度还原|完美还原|还原|盘点|九首|戴上耳机|准备听歌|高端局|后台播放|地表最高|地表|经典|神曲|\d+首|\d+帧)`)
+	bilibiliCJKNoiseRE = regexp.MustCompile(`(?:无损音质|无损|高音质|音质|母带|臻品|杜比|全景声|黑胶|超清|高清|蓝光|画质|珍藏画质|修复版|修复|重制版|重制|完整版|纯享版|纯享|动态歌词|歌词版|歌词视频|带歌词|歌词|中文字幕|字幕重置|字幕|官方版|官方|音乐视频|视频|自制|搬运|合集|合辑|精选|歌单|串烧|歌曲|推荐|神作|超治愈|私藏馆|私享馆|收藏|必听|单曲循环|好听|爷青回|开口跪|前方高能|耳机福利|音乐分享|分享|仅供|请支持正版|支持正版|买断谱|动态鼓谱|鼓谱|简谱|视唱|乐谱|琴谱|扒谱|tab\s*谱|乐队改编|试听|背景视频|背景|舞台|混剪|剪辑|饭制|教程|教学|竞速学习|高度还原|完美还原|还原|盘点|九首|戴上耳机|准备听歌|高端局|后台播放|地表最高|地表|经典|神曲|\d+首|\d+帧)`)
 
 	bilibiliTrackNumberRE = regexp.MustCompile(`^\s*\d{1,3}[.、)．]\s*`)
 
@@ -75,7 +75,7 @@ var (
 	}{
 		{"伴奏", regexp.MustCompile(`(?i)(纯伴奏|伴奏|instrumental|off[\s-]?vocal|karaoke|カラオケ)`)},
 		{"KTV", regexp.MustCompile(`(?i)\bktv\b`)},
-		{"Live", regexp.MustCompile(`(?i)(\blive\b|现场|演唱会|\bconcert\b)`)},
+		{"Live", regexp.MustCompile(`(?i)(\blive\b|现场|演唱会|\bconcert\b|the\s+first\s+take)`)},
 		{"翻唱", regexp.MustCompile(`(?i)(翻唱|\bcover\b|covered|法语版|日语版|粤语版|英文版|中文版|国语版|女声版|男声版|童声版?)`)},
 		{"Remix", regexp.MustCompile(`(?i)(\bremix\b|混音|dj版|\bdj\b)`)},
 		{"Demo", regexp.MustCompile(`(?i)(\bdemo\b|小样)`)},
@@ -85,8 +85,11 @@ var (
 		{"加速版", regexp.MustCompile(`加速`)},
 		{"慢速版", regexp.MustCompile(`(慢速|降速)`)},
 		{"铃声", regexp.MustCompile(`(铃声|ringtone)`)},
-		{"试听", regexp.MustCompile(`(试听|preview)`)},
+		// Bilibili has no trial-segment concept: a video is the full uploaded
+		// file. "试听" in a title is marketing and is stripped as noise instead
+		// of being treated as a preview marker.
 		{"片段", regexp.MustCompile(`片段`)},
+		{"乐谱", regexp.MustCompile(`(?i)(扒谱|tab\s*谱|乐谱|简谱|琴谱|鼓谱|视唱)`)},
 		{"纯音乐", regexp.MustCompile(`(?i)(纯音乐|bgm|background\s*music)`)},
 		{"抖音", regexp.MustCompile(`抖音`)},
 	}
@@ -287,27 +290,78 @@ func resolveBilibiliBrackets(text string, qTokens []string, uploader string) str
 	if text == "" {
 		return ""
 	}
-	return bilibiliBracketRE.ReplaceAllStringFunc(text, func(match string) string {
-		inner := bilibiliBracketRE.FindStringSubmatch(match)
-		if len(inner) < 2 {
-			return " "
+	locs := bilibiliBracketRE.FindAllStringSubmatchIndex(text, -1)
+	if len(locs) == 0 {
+		return text
+	}
+	out := make([]byte, 0, len(text))
+	last := 0
+	for _, loc := range locs {
+		start, end := loc[0], loc[1]
+		out = append(out, text[last:start]...)
+		raw := text[start:end]
+		content := ""
+		if len(loc) >= 4 && loc[2] >= 0 {
+			content = trimBilibiliToken(stripBilibiliNoise(text[loc[2]:loc[3]]))
 		}
-		content := trimBilibiliToken(stripBilibiliNoise(inner[1]))
-		if content == "" {
-			return " "
+		replacement := " "
+		if content != "" {
+			lower := strings.ToLower(content)
+			switch {
+			case strings.HasPrefix(lower, "feat") || strings.HasPrefix(lower, "ft.") || strings.HasPrefix(lower, "with "):
+				replacement = " " + content + " "
+			case bilibiliVersionTag(content) != "" && !bilibiliTokenInQuery(content, qTokens):
+				replacement = " "
+			case bilibiliTokenInQuery(content, qTokens) || bilibiliTokenMatchesUploader(content, uploader):
+				replacement = " " + content + " "
+			case bilibiliAliasBracket(raw, text[:start], content):
+				// Keep a translation alias attached to the preceding token,
+				// so "カタオモイ (单相思)" stays one title instead of losing
+				// the alias or splitting it into a separate candidate.
+				for len(out) > 0 && (out[len(out)-1] == ' ' || out[len(out)-1] == '\t') {
+					out = out[:len(out)-1]
+				}
+				replacement = raw
+			}
 		}
-		lower := strings.ToLower(content)
-		if strings.HasPrefix(lower, "feat") || strings.HasPrefix(lower, "ft.") || strings.HasPrefix(lower, "with ") {
-			return " " + content + " "
+		out = append(out, replacement...)
+		last = end
+	}
+	out = append(out, text[last:]...)
+	return string(out)
+}
+
+// bilibiliAliasBracket reports whether a bracket is a short foreign-language
+// translation of the preceding token, e.g. カタオモイ（单相思）. Such aliases are
+// part of the song identity and must survive cleaning. Marketing and version
+// brackets are handled before this check.
+func bilibiliAliasBracket(raw, before, content string) bool {
+	runes := []rune(raw)
+	if len(runes) < 3 || (runes[0] != '（' && runes[0] != '(') {
+		return false
+	}
+	if containsASCII(content) {
+		return false
+	}
+	n := len([]rune(content))
+	if n < 2 || n > 10 {
+		return false
+	}
+	trimmed := strings.TrimRight(before, " \t")
+	if trimmed == "" {
+		return false
+	}
+	prev := []rune(trimmed)
+	return containsCJK(string(prev[len(prev)-1]))
+}
+
+func containsASCII(s string) bool {
+	for _, r := range s {
+		if r < 128 {
+			return true
 		}
-		if bilibiliVersionTag(content) != "" && !bilibiliTokenInQuery(content, qTokens) {
-			return " "
-		}
-		if bilibiliTokenInQuery(content, qTokens) || bilibiliTokenMatchesUploader(content, uploader) {
-			return " " + content + " "
-		}
-		return " "
-	})
+	}
+	return false
 }
 
 func filterBilibiliTokens(tokens []string) []string {
@@ -476,6 +530,23 @@ func assignBilibiliPair(a, b, uploader string, qTokens []string) (title, artist 
 		return b, a
 	}
 
+	// A kana title next to a Latin artist is almost always the song, e.g.
+	// "Aimer - カタオモイ" or "夜に駆ける / YOASOBI". Kana is a stronger
+	// signal than the query order, because Latin artist names are common.
+	aKana, bKana := bilibiliHasKana(a), bilibiliHasKana(b)
+	if aKana != bKana {
+		if aKana {
+			return a, b
+		}
+		return b, a
+	}
+	// Latin vs Han without kana: foreign uploads commonly write
+	// "Song - Artist" (Lemon - 米津玄師), while the reverse pair usually
+	// follows the same convention. Decide before the query-order rule.
+	if containsCJK(a) != containsCJK(b) {
+		return a, b
+	}
+
 	if len(qTokens) > 0 {
 		aIn := bilibiliTokenInQuery(a, qTokens)
 		bIn := bilibiliTokenInQuery(b, qTokens)
@@ -486,12 +557,8 @@ func assignBilibiliPair(a, b, uploader string, qTokens []string) (title, artist 
 			return b, a
 		}
 		if aIn && bIn {
-			// Foreign songs are commonly written "Song - Artist"; Chinese
-			// uploads lean towards "Artist - Song". Use the script mix as a
-			// tie breaker before assuming the query starts with the artist.
-			if containsCJK(a) != containsCJK(b) {
-				return a, b
-			}
+			// Same script: the query order is the strongest signal. Users
+			// type "artist song" far more often than "song artist".
 			first := normalizeTitle(qTokens[0])
 			na, nb := normalizeTitle(a), normalizeTitle(b)
 			if first == na {
@@ -507,12 +574,6 @@ func assignBilibiliPair(a, b, uploader string, qTokens []string) (title, artist 
 				return a, b
 			}
 		}
-	}
-
-	// Foreign songs are commonly written "Song - Artist"; Chinese uploads
-	// lean towards "Artist - Song". Use the script mix as a tie breaker.
-	if containsCJK(a) != containsCJK(b) {
-		return a, b
 	}
 	// Default to the common "Artist - Song" upload convention.
 	return b, a
@@ -761,8 +822,86 @@ func bilibiliSeparator(r rune, runes []rune, i int) bool {
 func trimBilibiliToken(s string) string {
 	s = strings.TrimSpace(s)
 	s = bilibiliTrackNumberRE.ReplaceAllString(s, "")
-	s = strings.Trim(s, `"'“”‘’「」『』《》〈〉()（）[]【】<>《》…—-–—|｜/\\_·•:：，,、。；;！!？?`)
-	return strings.TrimSpace(s)
+	// Trim punctuation but keep parentheses/brackets: `カタオモイ（单相思）`
+	// must not lose its closing `）`. Unmatched edge brackets are removed by
+	// the loop below.
+	s = strings.Trim(s, `"'“”‘’…—-–—|｜/\\_·•:：，,、。；;！!？?`)
+	runes := []rune(s)
+	for len(runes) > 0 {
+		first, last := runes[0], runes[len(runes)-1]
+		switch {
+		case bilibiliOpener(first) != 0 && bilibiliRuneIndex(runes[1:], bilibiliOpener(first)) < 0:
+			runes = runes[1:]
+		case bilibiliCloser(first) != 0 && bilibiliRuneIndex(runes[1:], bilibiliCloser(first)) < 0:
+			runes = runes[1:]
+		case bilibiliOpener(last) != 0 && bilibiliRuneIndex(runes[:len(runes)-1], bilibiliOpener(last)) < 0:
+			runes = runes[:len(runes)-1]
+		case bilibiliCloser(last) != 0 && bilibiliRuneIndex(runes[:len(runes)-1], bilibiliCloser(last)) < 0:
+			runes = runes[:len(runes)-1]
+		default:
+			return strings.TrimSpace(string(runes))
+		}
+	}
+	return ""
+}
+
+// bilibiliOpener returns the matching closer for an opening bracket, or 0.
+func bilibiliOpener(r rune) rune {
+	switch r {
+	case '（':
+		return '）'
+	case '(':
+		return ')'
+	case '【':
+		return '】'
+	case '[':
+		return ']'
+	case '《':
+		return '》'
+	case '「':
+		return '」'
+	case '『':
+		return '』'
+	case '〈':
+		return '〉'
+	case '<':
+		return '>'
+	}
+	return 0
+}
+
+// bilibiliCloser returns the matching opener for a closing bracket, or 0.
+func bilibiliCloser(r rune) rune {
+	switch r {
+	case '）':
+		return '（'
+	case ')':
+		return '('
+	case '】':
+		return '【'
+	case ']':
+		return '['
+	case '》':
+		return '《'
+	case '」':
+		return '「'
+	case '』':
+		return '『'
+	case '〉':
+		return '〈'
+	case '>':
+		return '<'
+	}
+	return 0
+}
+
+func bilibiliRuneIndex(runes []rune, target rune) int {
+	for i, r := range runes {
+		if r == target {
+			return i
+		}
+	}
+	return -1
 }
 
 func isASCIILetterOrDigit(r rune) bool {
@@ -772,6 +911,15 @@ func isASCIILetterOrDigit(r rune) bool {
 func containsCJK(s string) bool {
 	for _, r := range s {
 		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
+			return true
+		}
+	}
+	return false
+}
+
+func bilibiliHasKana(s string) bool {
+	for _, r := range s {
+		if unicode.In(r, unicode.Hiragana, unicode.Katakana) {
 			return true
 		}
 	}

@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_state.dart';
 import '../../core/models.dart';
@@ -498,6 +499,10 @@ class _PlayerPageState extends State<PlayerPage> {
                     ),
                 ],
               ),
+              if (song.source == 'bilibili') ...[
+                const SizedBox(height: 4),
+                _bilibiliSource(context, song),
+              ],
             ],
           ),
         ),
@@ -568,6 +573,92 @@ class _PlayerPageState extends State<PlayerPage> {
         ),
       ),
     );
+  }
+
+  /// Shows the Bilibili uploader and a way back to the source video. Bilibili
+  /// titles are video titles, so the cleaned song name can hide context; the
+  /// original title is always one tap away.
+  Widget _bilibiliSource(BuildContext context, Song song) {
+    final uploader = (song.extra['uploader'] ?? '').trim();
+    final rawTitle = (song.extra['raw_title'] ?? '').trim();
+    final bvid = (song.extra['bvid'] ?? '').trim();
+    final videoUrl = song.link.trim().isNotEmpty
+        ? song.link.trim()
+        : bvid.isNotEmpty
+            ? 'https://www.bilibili.com/video/$bvid'
+            : '';
+    final style = TextStyle(fontSize: 11.5, color: context.neutral(0.45));
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 10,
+      runSpacing: 2,
+      children: [
+        if (uploader.isNotEmpty) Text('UP 主：$uploader', style: style),
+        if (rawTitle.isNotEmpty)
+          InkWell(
+            onTap: () => _showBilibiliSource(context, rawTitle, videoUrl),
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(
+                '原始标题',
+                style: style.copyWith(
+                  decoration: TextDecoration.underline,
+                  decorationColor: context.neutral(0.24),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _showBilibiliSource(
+    BuildContext context,
+    String rawTitle,
+    String videoUrl,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('B 站原始信息'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('视频标题'),
+            const SizedBox(height: 6),
+            SelectableText(rawTitle),
+            if (videoUrl.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              const Text('视频地址'),
+              const SizedBox(height: 6),
+              SelectableText(videoUrl),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('关闭'),
+          ),
+          if (videoUrl.isNotEmpty)
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _openExternal(videoUrl);
+              },
+              child: const Text('打开视频'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openExternal(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Widget _progress(BuildContext context, PlayerController player, Song song) {

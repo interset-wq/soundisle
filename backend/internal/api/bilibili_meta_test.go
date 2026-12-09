@@ -215,6 +215,60 @@ func TestCleanBilibiliSong(t *testing.T) {
 			wantName: "稻香",
 			wantArt:  "jade云朵",
 		},
+		{
+			// Real result. "试听" is uploader marketing, not a preview and
+			// not a version marker, so it must not end up in the name.
+			name:     "studio audition word is noise",
+			title:    "《七里香》周杰伦丨百万级录音棚试听丨【Hi-Res无损】",
+			uploader: "十月Free-music",
+			query:    "周杰伦 七里香",
+			wantName: "七里香",
+			wantArt:  "周杰伦",
+		},
+		{
+			name:     "studio room prefix real title",
+			title:    "在百万豪装录音棚大声听 五月天《倔强》【Hi-res】",
+			uploader: "JLRS-LeoFM",
+			query:    "五月天 倔强",
+			wantName: "倔强",
+			wantArt:  "五月天",
+		},
+		{
+			// The full-width alias must stay balanced; an earlier trim cut
+			// the closing ） and produced カタオモイ（单相思.
+			name:     "fullwidth alias keeps closing bracket",
+			title:    "在百万豪装录音棚大声听Aimer《カタオモイ（单相思）》【Hi-res】",
+			uploader: "JLRS-LeoFM",
+			query:    "Aimer カタオモイ",
+			wantName: "カタオモイ（单相思）",
+			wantArt:  "Aimer",
+		},
+		{
+			// Latin artist + CJK song must follow query order, not the
+			// script-mix heuristic that used to reverse it.
+			name:     "the first take live without reversal",
+			title:    "Aimer - カタオモイ (单相思) THE FIRST TAKE 中日字幕",
+			uploader: "MILO45",
+			query:    "Aimer カタオモイ",
+			wantName: "カタオモイ(单相思) (Live)",
+			wantArt:  "Aimer",
+		},
+		{
+			name:     "sheet music marker",
+			title:    "【扒谱】カタオモイ 乐队改编 | Aimer",
+			uploader: "Tsuei_utopia",
+			query:    "Aimer カタオモイ",
+			wantName: "カタオモイ (乐谱)",
+			wantArt:  "Aimer",
+		},
+		{
+			name:     "bass tab sheet marker",
+			title:    "【bass TAB谱】Aimer - カタオモイ(Kataomoi)",
+			uploader: "西木野飞行场姬",
+			query:    "Aimer カタオモイ",
+			wantName: "カタオモイ (乐谱)",
+			wantArt:  "Aimer",
+		},
 	}
 
 	for _, tc := range cases {
@@ -276,6 +330,22 @@ func TestCleanBilibiliSongsQualityStudioDropsAccompaniment(t *testing.T) {
 		t.Fatalf("studio filter should drop the accompaniment, got %#v", ranked)
 	}
 	if ranked[0].Name != "稻香" {
+		t.Fatalf("studio version should remain, got %q", ranked[0].Name)
+	}
+}
+
+func TestCleanBilibiliSongsQualityStudioDropsSheetMusic(t *testing.T) {
+	songs := []model.Song{
+		bilibiliTestSong("【扒谱】カタオモイ 乐队改编 | Aimer", "Tsuei_utopia"),
+		bilibiliTestSong("Aimer - カタオモイ", "某搬运"),
+	}
+	cleanBilibiliSongs(songs, "Aimer カタオモイ")
+
+	ranked := rankSongs("Aimer カタオモイ", songs, "studio")
+	if len(ranked) != 1 {
+		t.Fatalf("studio filter should drop sheet-music videos, got %#v", ranked)
+	}
+	if ranked[0].Name != "カタオモイ" {
 		t.Fatalf("studio version should remain, got %q", ranked[0].Name)
 	}
 }

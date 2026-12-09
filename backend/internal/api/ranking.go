@@ -14,7 +14,7 @@ var inferiorMarkers = []string{
 	"live", "现场", "演唱会", "remix", "混音", "dj", "demo", "小样",
 	"片段", "铃声", "翻唱", "cover", "伴奏", "instrumental", "纯音乐",
 	"karaoke", "ktv", "抖音", "加速版", "慢速版", "女声版", "男声版",
-	"钢琴版", "吉他版", "8d", "试听",
+	"钢琴版", "吉他版", "8d", "试听", "乐谱", "扒谱", "tab谱",
 }
 
 func containsMarker(title string, marker string) bool {
@@ -163,13 +163,20 @@ func rankSongs(query string, songs []model.Song, quality string) []model.Song {
 	for _, song := range songs {
 		// Surface preview-only matches explicitly. Spotify marks them in Extra,
 		// but Apple's preview URL is implicit, so callers would otherwise only
-		// discover it after a strict download fails.
+		// discover it after a strict download fails. Bilibili is a video
+		// platform: the uploaded video is the whole track, so a title word like
+		// "试听" is marketing noise, never a preview marker.
 		extra := make(map[string]string, len(song.Extra)+1)
 		for key, value := range song.Extra {
 			extra[key] = value
 		}
-		preview := extra["preview"] == "true" || extra["preview_only"] == "true" ||
-			strings.EqualFold(strings.TrimSpace(song.Source), "apple")
+		source := strings.ToLower(strings.TrimSpace(song.Source))
+		preview := false
+		if source != "bilibili" {
+			preview = extra["preview"] == "true" || extra["preview_only"] == "true" || source == "apple"
+		} else {
+			delete(extra, "preview_only")
+		}
 		if preview {
 			extra["preview"] = "true"
 		} else {

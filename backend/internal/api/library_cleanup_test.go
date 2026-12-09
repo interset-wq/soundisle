@@ -306,3 +306,71 @@ func TestLibraryTrashAvoidsOverwritingExistingQuarantine(t *testing.T) {
 		t.Fatalf("existing quarantine was overwritten: %q, %v", raw, err)
 	}
 }
+
+func TestLibraryTrashHTTPDryRunAndApply(t *testing.T) {
+	dataDir := t.TempDir()
+	service, err := NewService(dataDir, "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	downloadDir := filepath.Join(dataDir, "library")
+	if err := os.MkdirAll(downloadDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settings := service.Store.Settings()
+	settings.DownloadDir = downloadDir
+	if _, err := service.Store.UpdateSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	song := filepath.Join(downloadDir, "Artist - Song.mp3")
+	writeFakeAudio(t, song, 16)
+	server := httptest.NewServer(service.Handler())
+	defer server.Close()
+
+	call := func(body string) []byte {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/library/trash", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Music-Token", "test-token")
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("POST /api/library/trash = %d: %s", resp.StatusCode, raw)
+		}
+		return raw
+	}
+
+	body, _ := json.Marshal(map[string]any{"paths": []string{song}})
+	var dry TrashResult
+	if err := json.Unmarshal(call(string(body)), &dry); err != nil {
+		t.Fatal(err)
+	}
+	if dry.Applied || len(dry.Items) != 1 || len(dry.Moved) != 0 {
+		t.Fatalf("dry run = %+v", dry)
+	}
+	if _, err := os.Stat(song); err != nil {
+		t.Fatalf("dry run moved the file: %v", err)
+	}
+
+	body, _ = json.Marshal(map[string]any{"paths": []string{song}, "apply": true})
+	var applied TrashResult
+	if err := json.Unmarshal(call(string(body)), &applied); err != nil {
+		t.Fatal(err)
+	}
+	if !applied.Applied || len(applied.Moved) != 1 {
+		t.Fatalf("apply = %+v", applied)
+	}
+	if _, err := os.Stat(song + ".trash"); err != nil {
+		t.Fatalf("file was not quarantined: %v", err)
+	}
+}

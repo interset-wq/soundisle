@@ -106,6 +106,7 @@ core 通过 `--parent-pid` 看门狗自行退出，不再残留端口与发现�
 | 桌面-34 | 窗口状态记忆：关闭时把大小/位置/最大化写入 `HKCU\Software\Soundisle\Window`，启动时恢复并裁剪到可见工作区；显示器变化导致越界时回退 1280×720 | `window_state.h`、`window_state.cpp`、`flutter_window.cpp`、`main.cpp` |
 | 桌面-35 | 检查更新识别桌面资产：Release 同时解析 APK、Windows zip 与 Linux tar.gz，按当前平台选择下载按钮与安装提示，不再在桌面上只显示「去下载」 | `update_checker.dart`、`settings_page.dart`、`update_checker_test.dart` |
 | 桌面-36 | 桌面宽屏播放壳：参照 MusicPlayer2 改为「左侧导航 + 内容 + 右侧可收起播放队列」三栏，底部整条播放控制栏（两端时间进度条、封面/歌曲、播放模式/上一首/播放/下一首/喜欢、音量、带数量角标的队列开关）；队列面板支持搜索过滤、拖动排序、悬停移除、保存为歌单、清空并保留当前曲；`Ctrl+P` 切换队列，开关状态持久化 | `app_shell.dart`、`desktop_player_bar.dart`、`play_queue_panel.dart`、`desktop_shortcuts.dart`、`app_state.dart`、`player_controller.dart` |
+| 桌面-37 | 宽屏播放页：左侧大封面 + 标题/收藏 + 进度/控制/操作，右侧常驻歌词栏（当前行居中、点击跳转、逐字高亮）；歌词时间轴支持 ±0.5 秒微调与一键恢复同步，偏移量写入 `lyrics.offset_ms` 并在重启后恢复 | `player_page.dart`、`player_controller.dart`、`lyric_offset_test.dart` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

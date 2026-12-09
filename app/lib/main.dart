@@ -122,6 +122,11 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
     _player?.dispose();
     _appState?.dispose();
     _api?.close();
+    // Windows closes the process without a Dart teardown in some paths; the
+    // core also watches --parent-pid, so this is just the fast path.
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      unawaited(BackendService.instance.stop());
+    }
     super.dispose();
   }
 

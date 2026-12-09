@@ -71,6 +71,8 @@ class BackendService {
         '--json',
         '--managed-by',
         'app',
+        '--parent-pid',
+        '$pid',
       ]);
     } catch (_) {
       try {

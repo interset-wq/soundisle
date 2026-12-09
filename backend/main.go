@@ -26,6 +26,7 @@ func main() {
 		tokenF  = flag.String("token-file", "", "read the API token from this file (preferred over --token)")
 		asJSON  = flag.Bool("json", true, "print a single JSON line with the listening port")
 		managed = flag.String("managed-by", "core", "who started this process (app, cli, core)")
+		parent  = flag.Int("parent-pid", 0, "exit when this process is gone (desktop app)")
 	)
 	flag.Parse()
 
@@ -85,6 +86,12 @@ func main() {
 
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+	// The desktop app starts the core with --parent-pid. Windows terminates
+	// the Flutter process without running Dart cleanup, so the core has to
+	// notice its parent is gone and shut down on its own.
+	if *parent > 0 {
+		go watchParent(*parent, sig)
+	}
 	<-sig
 	_ = listener.Close()
 }

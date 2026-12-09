@@ -58,7 +58,7 @@ cat > "$NOTES" <<EOF
 
 - 版本：$VERSION
 - 提交：\`${GITHUB_SHA:-unknown}\`
-- 平台：Android（arm64-v8a）、Linux x64
+- 平台：Android（arm64-v8a）、Linux x64、Windows x64
 
 ## 资产
 
@@ -66,6 +66,8 @@ cat > "$NOTES" <<EOF
 - \`apk-certs.txt\`：APK 签名证书信息，便于核对稳定签名。
 - \`soundisle-$VERSION-linux-x64.tar.gz\`：Linux 桌面端，解压后直接运行 \`bundle/soundisle\`。
 - \`soundisle-$VERSION-linux-x64.tar.gz.sha256\`：Linux 包校验值。
+- \`soundisle-$VERSION-windows-x64.zip\`：Windows 桌面端，解压后直接运行 \`soundisle.exe\`。
+- \`soundisle-$VERSION-windows-x64.zip.sha256\`：Windows 包校验值。
 
 ## 安装与运行
 
@@ -79,6 +81,8 @@ tar -xzf soundisle-$VERSION-linux-x64.tar.gz
 \`\`\`
 
 Linux 需要系统安装 \`libmpv\`（Debian/Ubuntu：\`sudo apt install libmpv2\`）。
+
+Windows 解压 \`soundisle-$VERSION-windows-x64.zip\` 后双击 \`soundisle.exe\`；音频库与 DLL 已随包分发，无需额外安装。
 
 这是预发布版本，正式 Release 仍待整体验收后发布。
 EOF

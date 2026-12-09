@@ -101,7 +101,9 @@ core 通过 `--parent-pid` 看门狗自行退出，不再残留端口与发现�
 | 桌面-30 | Windows 桌面端：`build_windows.ps1` 编译 core/CLI、Flutter release 并打包 `dist/soundisle-<version>-windows-x64.zip`；CI 在 `windows-latest` 构建、跑 Go/Flutter 测试并上传资产 | `scripts/build_windows.ps1`、`.github/workflows/windows.yml`、`app/windows/**` |
 | 桌面-31 | Windows 兼容修复：`file:///C:/…` 与 `file:C:%5C…` 统一解析为本地路径；Go 测试改用临时目录并兼容 CRLF/无 POSIX 权限位；Windows 上 CLI 绝对路径（含空格/中文）可正常匹配曲库 | `stream.go`、`stream_local_test.go`、`skill_test.go`、`corepath_test.go`、`agent_tools_test.go` |
 | 桌面-32 | 父进程看门狗：桌面 App 传 `--parent-pid`，Windows 关闭窗口后 core 在 2 秒内退出并删除 `core.json`，不再残留端口；App 侧仍保留快速清理路径 | `main.go`、`parent_watch.go`、`parent_windows.go`、`backend.dart`、`main.dart` |
-| 桌面-33 | Windows 桌面细节：命名互斥量保证单实例，重复启动只恢复已有窗口；新增 `docs/windows-verification.md` 记录构建、12 项冒烟清单与已验证结果 | `main.cpp`、`docs/windows-verification.md`、`README.md` |
+| 桌面-33 | Windows 桌面细节：命名互斥量保证单实例，重复启动只恢复已有窗口；新增 `docs/windows-verification.md` 记录构建、冒烟清单与已验证结果 | `main.cpp`、`docs/windows-verification.md`、`README.md` |
+| 桌面-34 | 窗口状态记忆：关闭时把大小/位置/最大化写入 `HKCU\Software\Soundisle\Window`，启动时恢复并裁剪到可见工作区；显示器变化导致越界时回退 1280×720 | `window_state.h`、`window_state.cpp`、`flutter_window.cpp`、`main.cpp` |
+| 桌面-35 | 检查更新识别桌面资产：Release 同时解析 APK、Windows zip 与 Linux tar.gz，按当前平台选择下载按钮与安装提示，不再在桌面上只显示「去下载」 | `update_checker.dart`、`settings_page.dart`、`update_checker_test.dart` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

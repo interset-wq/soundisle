@@ -46,6 +46,7 @@ App 会依次在可执行文件目录、`backend/bin` 查找 core，也可以设
 | WIN-10 | 关闭清理 | 关闭窗口后 `soundisle.exe` 与 `soundisle-core.exe` 都退出，`core.json` 删除 |
 | WIN-11 | 强制结束清理 | 任务管理器结束 App 后 2 秒内 core 自行退出，`core.json` 删除 |
 | WIN-12 | 单实例 | 已运行时再次双击 `soundisle.exe`，只恢复已有窗口，不产生第二个 core |
+| WIN-13 | 窗口状态记忆 | 调整窗口大小/位置或最大化后关闭，重新启动应恢复原样；模拟显示器变化（把保存的坐标改到屏幕外）时回退到 1280×720 |
 
 ## 4. 已验证记录
 
@@ -55,11 +56,15 @@ App 会依次在可执行文件目录、`backend/bin` 查找 core，也可以设
 - WIN-01/02/03 通过：zip 资产齐全，App 启动后 core 注册到 `%APPDATA%\soundisle\core.json`，
   `doctor` 输出 `9 ok, 1 warning, 0 failure`（warning 为未配置 Cookie）；
 - WIN-04/05/06 通过：识别 245 首本地歌，播放《花灯游》时进度从 `0:03` 推进到 `0:08`，停止与音量控制正常；
+- WIN-07 通过：`soundisle-cli search "花灯游"` 返回 QQ/咪咕等多源结果；`download` 任务从 `waiting`
+  变为 `done`，`Music\声屿` 下同时生成 `.mp3`、`.lrc` 与 `.cover.jpg`；
 - WIN-10/11 通过：正常关闭与任务管理器强制结束两种路径下，core 均在数秒内退出并删除发现文件；
 - WIN-12 通过：已运行时再次双击 `soundisle.exe`，第二个进程立即退出，只保留一个窗口与一个 core；
-- `flutter test` 88 项通过；Go 测试在 Windows 上全部通过（含新增的父进程看门狗测试）。
+- WIN-13 通过：`SetWindowPos` 调整为 300,200 / 1000×640 后关闭，重启恢复到同一矩形；最大化关闭后
+  重启 `showCmd` 仍为 `SW_SHOWMAXIMIZED`；把注册表坐标改成 (20000,20000) 后重启回退到 10,10 / 1280×720；
+- `flutter test` 90 项通过；Go 测试在 Windows 上全部通过（含新增的父进程看门狗测试）。
 
-WIN-07/08/09 仍需在真实桌面会话中手工确认。
+WIN-08/09 仍需在真实桌面会话中手工确认（文件管理器定位、主题与宽屏布局）。
 
 ## 5. 已知限制
 
@@ -95,4 +100,12 @@ CLI 默认读取 `%APPDATA%\soundisle\core.json`。App 未启动时 CLI 会尝�
 ```powershell
 Get-Process soundisle-core | Stop-Process -Force
 Remove-Item "$env:APPDATA\soundisle\core.json" -Force -ErrorAction SilentlyContinue
+```
+
+**窗口大小/位置异常**
+
+窗口状态保存在注册表。删除后下次启动回到默认的 1280×720：
+
+```powershell
+Remove-Item "HKCU:\Software\Soundisle\Window" -Recurse -Force
 ```

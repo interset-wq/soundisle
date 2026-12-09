@@ -1,0 +1,61 @@
+package main
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestEmbeddedSkill(t *testing.T) {
+	text := string(skillMarkdown)
+	if !strings.HasPrefix(text, "---\n") {
+		t.Fatal("skill must start with YAML frontmatter")
+	}
+	if !strings.Contains(text, "\nname: soundisle\n") {
+		t.Error("skill frontmatter must name the skill soundisle")
+	}
+	if !strings.Contains(text, "\ndescription: ") {
+		t.Error("skill frontmatter must have a description")
+	}
+	for _, want := range []string{
+		"queue_control", "player_status", "wait_downloads", "minBitrate",
+		"extra.preview", "quality=studio", "extra.uploader",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("skill should mention %q", want)
+		}
+	}
+}
+
+func TestSkillInstall(t *testing.T) {
+	dir := t.TempDir()
+	opts := globalOptions{}
+	ctx := context.Background()
+
+	if code := cmdSkill(ctx, opts, []string{"install", "--dir", dir}); code != 0 {
+		t.Fatalf("install returned %d", code)
+	}
+	path := filepath.Join(dir, "soundisle", "SKILL.md")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != string(skillMarkdown) {
+		t.Fatal("installed skill does not match the embedded skill")
+	}
+
+	if code := cmdSkill(ctx, opts, []string{"install", "--dir", dir}); code == 0 {
+		t.Fatal("second install without --force should fail")
+	}
+	if code := cmdSkill(ctx, opts, []string{"install", "--dir", dir, "--force"}); code != 0 {
+		t.Fatalf("forced install returned %d", code)
+	}
+}
+
+func TestSkillPathUnknownAgent(t *testing.T) {
+	if code := cmdSkill(context.Background(), globalOptions{}, []string{"path", "--agent", "nope"}); code == 0 {
+		t.Fatal("unknown agent should fail")
+	}
+}

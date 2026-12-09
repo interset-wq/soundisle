@@ -66,6 +66,10 @@ mkdir -p "$BUNDLE/data/fonts"
 cp "$APP/linux/assets/fonts/DroidSansFallbackFull.ttf" "$BUNDLE/data/fonts/"
 cp "$APP/linux/assets/fonts/LICENSE.txt" "$BUNDLE/data/fonts/"
 
+echo "==> Bundling agent skill"
+mkdir -p "$BUNDLE/data/skills/soundisle"
+cp "$ROOT/backend/cmd/soundisle-cli/skilldata/SKILL.md" "$BUNDLE/data/skills/soundisle/SKILL.md"
+
 mkdir -p "$ROOT/dist"
 ARCHIVE="$ROOT/dist/soundisle-$VERSION-linux-$FLUTTER_ARCH.tar.gz"
 echo "==> Packing $ARCHIVE"

@@ -1,0 +1,126 @@
+---
+name: soundisle
+description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时使用，适用于 soundisle MCP tools 或 soundisle-cli。包含工具选择、song 对象传递、严格下载校验、播放/队列前提、B 站元信息与失败处理。
+---
+
+# 声屿 Soundisle 操作指南
+
+## 先选入口
+
+- 已配置 MCP `soundisle`：优先用 MCP tools，参数结构化、错误信息清楚。
+- 只有 CLI：用 `soundisle-cli`（发布包内为 `bundle/soundisle-cli`，下文简称 `soundisle`）。
+- 只控制桌面播放且 App 正在运行：MPRIS/媒体键也可，但 agent 优先用 `player_control`。
+- 不要手读 `core.json`、猜端口或 token；CLI/MCP 会自动发现或启动 core。
+
+## 用户意图 → 工具
+
+| 用户想要 | MCP | CLI |
+| --- | --- | --- |
+| 搜歌、找版本 | `search` | `soundisle search "..."` |
+| 下载 | `download` | `soundisle download "..."` |
+| 看/等下载 | `downloads`、`wait_downloads` | `soundisle downloads` |
+| 取消/重试/补资源 | `download_manage` | `soundisle downloads cancel/retry/repair` |
+| 播放控制 | `player_status` → `player_control` | `soundisle player ...` |
+| 队列 | `queue_status`、`queue_control` | `soundisle queue ...` |
+| 本地曲库 | `library`、`library_edit`、`library_cleanup` | `soundisle library ...` |
+| 歌单/收藏 | `playlists` | `soundisle playlists ...` |
+| 首页发现/榜单 | `discover` | `soundisle discover ...` |
+| 设置 | `settings` | `soundisle settings ...` |
+| 事件/进度 | `events` | `soundisle events` |
+| 最近播放统计 | `history` | `soundisle history ...` |
+
+## 铁律
+
+1. **song 对象必须原样传递。** `search` 返回的对象至少含 `id`、`source`、`name`、`artist`，还可能含 `extra`（B 站需要 `bvid`/`cid`）。不要根据歌名/歌手重新拼一个对象，否则下载或播放会找不到音源。
+2. **默认 `quality=studio`。** 不要为了“多几个结果”改成 `any`；只有用户明确要 Live、伴奏、翻唱或 Remix 时才放宽。
+3. **`extra.preview="true"` 的结果永远不要下载**，那是试听片段。
+4. **下载后必须验证。** 用 `wait:true` 或 `wait_downloads`，确认 `status=done`、`preview=false`，并检查 `fallback`、`actualSource`、`actualBitrate`、`lossless`。失败就报告原因，不要静默换版本重试。
+5. **播放/队列控制前先看 `player_status`。** `desktop app is not connected` 表示桌面 App 没开，让用户打开 App；不要循环重试。
+6. **队列索引从 0 开始。** `remove`/`jump`/`insert` 的 `index` 都是位置，不是歌曲 id。`replace` 在播放器为空时也能用，可以从零开始播放。
+7. **破坏性操作先确认。** 删除歌单、`library_cleanup apply=true`、取消下载任务等，必须先得到用户明确同意；`library_cleanup` 默认只做 dry run。
+8. **不要轮询。** 用 `wait_downloads` 或 `events` 的 `since` 游标等待，不要反复调用 `downloads`。
+
+## 标准流程
+
+### 搜索并下载
+
+1. `search {query, quality:"studio", limit:5}`；B 站结果的 `artist` 已是解析后的真实歌手。
+2. 选结果时优先：歌手匹配、非试听、没有伴奏/翻唱/Live/KTV/钢琴版等降权标记。
+3. 把选中的完整 song 对象传回：
+   - MCP：`download {songs:[song], wait:true}`
+   - CLI：`soundisle download --song-json '<song>' --wait`
+4. 需要无损或码率下限时再加参数：
+   - `minBitrate` / `--min-bitrate` 是硬下限，不达标会失败并删除本次文件；
+   - `preferLossless` / `--prefer-lossless` 只影响排序，没有无损仍会用最佳有损版本。
+5. 校验任务结果；失败时把 `error`/`message` 原样告诉用户。
+
+### 从零播放
+
+- MCP：`queue_control {action:"replace", songs:[...], startIndex:0, loop:"playlist"}`
+- CLI：`soundisle queue replace --song-json '<song>'` 或 `soundisle play "周杰伦 七里香"`
+- 之后用 `queue_status` 确认队列、当前索引和循环/随机状态。
+
+### 播放控制
+
+1. `player_status` 确认 App 已连接、当前歌曲与音量。
+2. `player_control {action:"play"|"pause"|"toggle"|"next"|"previous"|"stop"|"seek"|"volume", position?, volumePercent?}`。
+3. 队列为空时 `play` 会失败（`nothing is loaded...`），先 `queue_control replace` 装歌。
+
+### 歌单与本地库
+
+- 歌单：先 `playlists {action:"list"}` 拿完整 id，再 `add`（可传 `query` 或 `songs`）；`favorites` 是内置收藏歌单。
+- 本地库：`library` 查看/`scan=true` 重扫；`library_edit {action:"meta"|"complete"}` 修标签或补封面歌词。
+- 去重：`library_cleanup {action:"duplicates"}` 预览，得到用户确认后才 `action:"dedupe", apply:true`。
+
+### 浏览发现
+
+`discover` 的 `recommend`/`toplists`/`category`/`hot`/`user` 返回的 song/playlist 对象可直接用于 `download`、`queue_control` 或 `playlists add`。需要登录的音源未登录时会明确报错，不要伪造结果。
+
+## B 站结果怎么读
+
+- `artist` 是清洗后的真实歌手；`extra.uploader` 是 UP 主；`extra.raw_title` 是原始视频标题。
+- 歌名末尾的 `(伴奏)`、`(翻唱)`、`(Live)`、`(KTV)`、`(钢琴版)` 等是版本标记，`quality=studio` 会降权或过滤。
+- 无法可靠解析歌手时 `artist` 会回退为 UP 主，这是预期行为；不要把它当成解析错误，也不要用 `extra.raw_title` 覆盖歌名。
+
+## 常见错误
+
+| 报错/状态 | 含义 | 正确做法 |
+| --- | --- | --- |
+| `desktop app is not connected` | 桌面 App 未运行 | 请用户打开 App，不要重试刷屏 |
+| `nothing is loaded in the desktop player` | 队列为空 | 先 `queue_control replace` |
+| `no trustworthy match` / `已停止下载` | 严格回退拒绝了不可信版本 | 报告原因；仅当用户明确同意时才用 `quality=any` |
+| `min bitrate` 失败 | 音源达不到硬下限 | 报告实际码率；不要擅自降低 `minBitrate` |
+| `not found` | id 写错或任务已清理 | 重新 `downloads` / `playlists list` 取 id |
+| `该平台不支持` | 音源无此能力 | 换音源或改动作，不要假设空结果 |
+| `preview=true` | 试听片段 | 换一个完整版结果 |
+
+## 示例
+
+MCP 下载：
+
+```json
+{"query":"周杰伦 七里香","quality":"studio","limit":5}
+{"songs":[{"id":"...","source":"qq","name":"七里香","artist":"周杰伦","extra":{}}],"wait":true}
+```
+
+CLI 下载并等待：
+
+```bash
+soundisle search "周杰伦 七里香" --quality studio --limit 5 --json
+soundisle download --song-json '<search 返回的 song>' --wait
+```
+
+CLI 从零播放：
+
+```bash
+soundisle queue replace "周杰伦 七里香" --loop playlist
+soundisle queue
+```
+
+安装本 skill（路径按 agent 调整）：
+
+```bash
+soundisle skill install --agent opencode   # ~/.config/opencode/skills/soundisle/SKILL.md
+soundisle skill install --agent claude     # ~/.claude/skills/soundisle/SKILL.md
+soundisle skill install --dir ~/some/skills
+```

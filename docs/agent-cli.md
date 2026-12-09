@@ -468,6 +468,24 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 5. 检查 `status`、`fallback` 与 `actualBitrate`；
 6. `library` 确认文件已经入库。
 
+### Skill（agent 操作指南）
+
+MCP 的 `initialize` 结果里带一段简短 `instructions`；完整指南则作为 skill 内置在 CLI 中，
+覆盖“用户意图 → 工具”选择、song 对象原样传递、下载校验、播放/队列前提、破坏性操作确认与
+常见错误处理。内容随二进制嵌入，不需要联网：
+
+```bash
+soundisle skill                           # 打印完整 markdown
+soundisle skill path                      # 查看默认安装位置
+soundisle skill install --agent opencode  # ~/.config/opencode/skills/soundisle/SKILL.md
+soundisle skill install --agent claude    # ~/.claude/skills/soundisle/SKILL.md
+soundisle skill install --dir ~/skills    # 任意 skills 根目录，文件落在 <dir>/soundisle/
+soundisle skill install ... --force       # 覆盖已有版本
+```
+
+安装后新开 agent 会话即可自动发现。Linux 发布包同时附带
+`bundle/data/skills/soundisle/SKILL.md`，可以直接复制到所用 agent 的 skills 目录。
+
 ## 环境变量
 
 | 变量 | 作用 |

@@ -174,6 +174,10 @@ soundisle library complete "/music/song.mp3"   # 补封面与歌词
 `player_status`、`player_control`、`queue_status`、`queue_control` 等 tool，可直接接入
 Claude Desktop、Codex 或其他 MCP 客户端。
 
+`soundisle skill` 内置一份 agent 操作指南，可用 `install --agent opencode|claude`
+安装到对应 skills 目录，帮助 agent 准确选择工具并避免常见误用；Linux 包同时附带
+`bundle/data/skills/soundisle/SKILL.md`。
+
 完整说明见 [`docs/agent-cli.md`](docs/agent-cli.md)。
 
 ## iOS

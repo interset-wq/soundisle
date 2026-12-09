@@ -88,6 +88,7 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-24 | 队列重复歌曲：`next`/`previous`/移除当前项改为按显式索引切换，不再因按 key 查找而卡在第一份；补单元测试 | `player_controller.dart`、`loading_state_test.dart` |
 | 桌面-25 | 本地文件错播：App 不再把 `file`/`http(s)` 当远程流交给 core；core 对 `file` 与 `local` 一致只读本地文件并禁止跨源回退；MPRIS `OpenUri` 本地文件读取标签，`AddTrack` 返回 object path；MPRIS 封面改用只读 CoverToken | `player_controller.dart`、`stream.go`、`mpris_service.dart`、`server.go` |
 | 桌面-26 | B 站元信息清洗：视频标题解析为歌曲/歌手/专辑，UP 主与原始标题保留在 `extra`；伴奏/翻唱/Live/KTV/钢琴等标记附加到歌名，继续被 `quality=studio` 降权；搜索、歌单、链接解析统一清洗 | `bilibili_meta.go`、`provider.go`、`service.go` |
+| 桌面-27 | agent skill：把“意图 → 工具”选择、song 对象传递、下载校验、播放/队列前提与破坏性操作确认写成内置 skill；`soundisle skill` 打印/安装到 OpenCode、Claude 或任意 skills 目录，MCP `initialize` 的 `instructions` 指向它，Linux 包附带 `data/skills/soundisle/SKILL.md` | `skill.go`、`skilldata/SKILL.md`、`mcp.go`、`build_linux.sh` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

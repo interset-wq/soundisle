@@ -110,6 +110,8 @@ func run(args []string) int {
 		return cmdStop(opts)
 	case "mcp":
 		return cmdMCP(ctx, opts)
+	case "skill":
+		return cmdSkill(ctx, opts, commandArgs)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", command)
 		printUsage(os.Stderr)
@@ -760,6 +762,7 @@ Commands:
                        remove, jump, next, prev, shuffle, clear)
   stop                 Stop a core started by the CLI
   mcp                  Run an MCP server on stdin/stdout
+  skill [action]       Print or install the agent skill (show, path, install)
   version              Print the CLI version
 
 Global flags:

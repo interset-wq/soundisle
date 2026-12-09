@@ -104,55 +104,75 @@ class _PlayerPageState extends State<PlayerPage> {
                       final wide =
                           constraints.maxWidth >= AppBreakpoints.desktop;
                       if (wide) {
-                        // Desktop: artwork on the left, metadata and transport
-                        // controls on the right, centered in the window.
+                        // Wide desktop: large artwork and transport on the left,
+                        // a permanent lyric pane on the right, so the page uses
+                        // the whole window like MusicPlayer2's now-playing view.
                         final artSize =
-                            (constraints.maxWidth * 0.34).clamp(280.0, 460.0);
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints:
-                                const BoxConstraints(maxWidth: kListMaxWidth),
-                            child: SingleChildScrollView(
-                              physics: const BouncingScrollPhysics(),
-                              padding:
-                                  const EdgeInsets.fromLTRB(40, 12, 40, 24),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  SizedBox(
-                                    width: artSize + 24,
-                                    child: _artwork(
-                                      context,
-                                      song,
-                                      cover,
-                                      dark,
-                                      artSize: artSize,
-                                      compact: false,
+                            (constraints.maxHeight * 0.38).clamp(200.0, 360.0);
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(48, 8, 48, 24),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: Center(
+                                  child: SingleChildScrollView(
+                                    physics: const BouncingScrollPhysics(),
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 520),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _artwork(
+                                            context,
+                                            song,
+                                            cover,
+                                            dark,
+                                            artSize: artSize,
+                                            compact: false,
+                                          ),
+                                          const SizedBox(height: 22),
+                                          _titleRow(
+                                            context,
+                                            song,
+                                            app,
+                                            player,
+                                          ),
+                                          const SizedBox(height: 14),
+                                          _progress(context, player, song),
+                                          const SizedBox(height: 6),
+                                          _controls(context, player),
+                                          const SizedBox(height: 12),
+                                          _bottomActions(
+                                            context,
+                                            player,
+                                            app,
+                                            song,
+                                            allowLyricsToggle: false,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(width: 48),
-                                  Expanded(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _titleRow(context, song, app, player),
-                                        const SizedBox(height: 18),
-                                        _progress(context, player, song),
-                                        const SizedBox(height: 10),
-                                        _controls(context, player),
-                                        const SizedBox(height: 18),
-                                        _bottomActions(
-                                          context,
-                                          player,
-                                          app,
-                                          song,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 56),
+                              Expanded(
+                                flex: 4,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    _lyricsHeader(context, player),
+                                    const SizedBox(height: 6),
+                                    Expanded(
+                                      child: _lyricsView(context, player),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         );
                       }
@@ -868,8 +888,9 @@ class _PlayerPageState extends State<PlayerPage> {
     BuildContext context,
     PlayerController player,
     AppState app,
-    Song song,
-  ) {
+    Song song, {
+    bool allowLyricsToggle = true,
+  }) {
     final isLocal = song.source == 'local';
     final downloaded = !isLocal && app.isDownloaded(song);
     final downloading = !isLocal && !downloaded && app.isDownloading(song);
@@ -877,14 +898,15 @@ class _PlayerPageState extends State<PlayerPage> {
     // system font size is large.
     return Row(
       children: [
-        Expanded(
-          child: _action(
-            context,
-            icon: _showLyrics ? Icons.image_rounded : Icons.lyrics_rounded,
-            label: _showLyrics ? '封面' : '歌词',
-            onTap: () => setState(() => _showLyrics = !_showLyrics),
+        if (allowLyricsToggle)
+          Expanded(
+            child: _action(
+              context,
+              icon: _showLyrics ? Icons.image_rounded : Icons.lyrics_rounded,
+              label: _showLyrics ? '封面' : '歌词',
+              onTap: () => setState(() => _showLyrics = !_showLyrics),
+            ),
           ),
-        ),
         Expanded(
           child: _action(
             context,
@@ -1164,6 +1186,74 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
+  /// Header above the desktop lyric pane: title plus a lyric offset stepper
+  /// that shifts timestamps without editing the file.
+  Widget _lyricsHeader(BuildContext context, PlayerController player) {
+    final offset = player.lyricOffset;
+    final label = offset == 0
+        ? '同步'
+        : '${offset > 0 ? '+' : ''}${offset.toStringAsFixed(1)}s';
+    return Row(
+      children: [
+        const Icon(Icons.lyrics_rounded, size: 18, color: AppColors.accent),
+        const SizedBox(width: 8),
+        const Text(
+          '歌词',
+          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+        ),
+        const Spacer(),
+        if (player.lyrics.isNotEmpty) ...[
+          IconButton(
+            tooltip: '歌词延后 0.5 秒',
+            visualDensity: VisualDensity.compact,
+            onPressed: offset <= -5
+                ? null
+                : () => player.setLyricOffset(offset - 0.5),
+            icon: Icon(
+              Icons.remove_circle_outline_rounded,
+              size: 18,
+              color: context.neutral(0.55),
+            ),
+          ),
+          Tooltip(
+            message: '恢复默认同步',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: offset == 0 ? null : () => player.setLyricOffset(0),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: offset == 0
+                        ? context.neutral(0.45)
+                        : AppColors.accent,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: '歌词提前 0.5 秒',
+            visualDensity: VisualDensity.compact,
+            onPressed: offset >= 5
+                ? null
+                : () => player.setLyricOffset(offset + 0.5),
+            icon: Icon(
+              Icons.add_circle_outline_rounded,
+              size: 18,
+              color: context.neutral(0.55),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _lyricsView(BuildContext context, PlayerController player) {
     if (player.lyricsLoading) {
       return const Center(child: CircularProgressIndicator(strokeWidth: 2));
@@ -1276,7 +1366,9 @@ class _PlayerPageState extends State<PlayerPage> {
                           child: karaoke
                               ? _karaokeLine(
                                   player.wordLyrics[i],
-                                  snapshot.data ?? Duration.zero,
+                                  player.applyLyricOffset(
+                                    snapshot.data ?? Duration.zero,
+                                  ),
                                   context,
                                 )
                               : _lyricLineText(

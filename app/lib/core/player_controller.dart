@@ -281,6 +281,13 @@ class PlayerController extends ChangeNotifier {
   bool lyricsLoading = false;
   bool shuffle = false;
 
+  static const _lyricOffsetKey = 'lyrics.offset_ms';
+
+  /// Extra delay applied to lyric timestamps, in seconds. Positive values
+  /// highlight lines earlier (lyrics appear "ahead" of the audio), negative
+  /// values hold them back. Persisted across launches.
+  double lyricOffset = 0;
+
   /// End-of-track behaviour. Not persisted; every session starts at
   /// [PlaybackRepeatMode.off] like the stock music app.
   PlaybackRepeatMode repeatMode = PlaybackRepeatMode.off;
@@ -320,6 +327,19 @@ class PlayerController extends ChangeNotifier {
     } catch (_) {}
     audioHandler?.refresh();
     notifyListeners();
+  }
+
+  /// Shifts lyric timestamps by [seconds] (positive = lyrics earlier) and
+  /// persists the choice for the next launch.
+  Future<void> setLyricOffset(double seconds) async {
+    final clamped = seconds.clamp(-5.0, 5.0);
+    if (clamped == lyricOffset) return;
+    lyricOffset = clamped;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_lyricOffsetKey, (clamped * 1000).round());
+    } catch (_) {}
   }
 
   /// Starts a sleep timer, or clears it when [duration] is null.
@@ -479,6 +499,8 @@ class PlayerController extends ChangeNotifier {
   Future<void> restoreSnapshot() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      lyricOffset =
+          (prefs.getInt(_lyricOffsetKey) ?? 0).clamp(-5000, 5000) / 1000.0;
       final snapshot = decodePlaybackSnapshot(prefs.getString(_snapshotKey));
       if (snapshot == null) return;
       queue = snapshot.songs;
@@ -1207,7 +1229,7 @@ class PlayerController extends ChangeNotifier {
 
   int get currentLyricIndex {
     if (lyrics.isEmpty) return -1;
-    final pos = position;
+    final pos = applyLyricOffset(position);
     var result = -1;
     for (var i = 0; i < lyrics.length; i++) {
       if (lyrics[i].time <= pos) {
@@ -1218,6 +1240,10 @@ class PlayerController extends ChangeNotifier {
     }
     return result;
   }
+
+  /// Applies [lyricOffset] to a playback position for lyric highlighting.
+  Duration applyLyricOffset(Duration position) =>
+      position + Duration(milliseconds: (lyricOffset * 1000).round());
 
   void _ensurePersistTimer() {
     _persistTimer ??= Timer.periodic(const Duration(seconds: 15), (_) {

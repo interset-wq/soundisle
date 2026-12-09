@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "win32_window.h"
+#include "window_state.h"
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
@@ -14,6 +15,10 @@ class FlutterWindow : public Win32Window {
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
+
+  // Applies persisted bounds and remembers whether to open maximized. Call
+  // after Create() and before the first frame is shown.
+  void ApplyWindowState(const WindowState& state);
 
  protected:
   // Win32Window:
@@ -28,6 +33,9 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Whether the window should be maximized once Flutter shows it.
+  bool start_maximized_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

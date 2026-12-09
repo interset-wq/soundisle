@@ -29,6 +29,9 @@ bool FlutterWindow::OnCreate() {
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
+    if (start_maximized_) {
+      ::ShowWindow(GetHandle(), SW_SHOWMAXIMIZED);
+    }
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -37,6 +40,17 @@ bool FlutterWindow::OnCreate() {
   flutter_controller_->ForceRedraw();
 
   return true;
+}
+
+void FlutterWindow::ApplyWindowState(const WindowState& state) {
+  HWND handle = GetHandle();
+  if (handle == nullptr) return;
+
+  const RECT& bounds = state.bounds;
+  ::SetWindowPos(handle, nullptr, bounds.left, bounds.top,
+                 bounds.right - bounds.left, bounds.bottom - bounds.top,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+  start_maximized_ = state.maximized;
 }
 
 void FlutterWindow::OnDestroy() {
@@ -51,6 +65,12 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Persist the placement before the window is torn down; WM_DESTROY has
+  // already cleared the handle by the time it reaches Win32Window.
+  if (message == WM_CLOSE) {
+    SaveWindowState(hwnd);
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

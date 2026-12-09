@@ -4,6 +4,7 @@
 
 #include "flutter_window.h"
 #include "utils.h"
+#include "window_state.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
@@ -46,6 +47,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (!window.Create(L"\u58F0\u5C7F", origin, size)) {
     ::CloseHandle(instance_mutex);
     return EXIT_FAILURE;
+  }
+  WindowState window_state;
+  if (LoadWindowState(&window_state)) {
+    window.ApplyWindowState(window_state);
   }
   window.SetQuitOnClose(true);
 

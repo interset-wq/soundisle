@@ -90,6 +90,8 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 | 桌面-26 | B 站元信息清洗：视频标题解析为歌曲/歌手/专辑，UP 主与原始标题保留在 `extra`；伴奏/翻唱/Live/KTV/钢琴等标记附加到歌名，继续被 `quality=studio` 降权；搜索、歌单、链接解析统一清洗 | `bilibili_meta.go`、`provider.go`、`service.go` |
 | 桌面-27 | agent skill：把“意图 → 工具”选择、song 对象传递、下载校验、播放/队列前提与破坏性操作确认写成内置 skill；`soundisle skill` 打印/安装到 OpenCode、Claude 或任意 skills 目录，MCP `initialize` 的 `instructions` 指向它，Linux 包附带 `data/skills/soundisle/SKILL.md` | `skill.go`、`skilldata/SKILL.md`、`mcp.go`、`build_linux.sh` |
 
+| 桌面-28 | agent 能力收口：MCP `resources/list`/`resources/read` 暴露 `soundisle://skill`；`library trash`（CLI/MCP）默认 dry run、改名为 `*.trash` 的可恢复隔离；`doctor`（CLI/MCP）逐项检查 core、目录写入、App 连接、音源与 cookie；新增 MCP 协议冒烟测试 | `mcp.go`、`doctor.go`、`library_cleanup.go`、`main.go`、`agent_tools_test.go` |
+
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 
 ## 3. 发布记录

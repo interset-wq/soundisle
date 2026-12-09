@@ -81,6 +81,8 @@ func run(args []string) int {
 		return cmdDownloads(ctx, opts, commandArgs)
 	case "status":
 		return cmdStatus(ctx, opts)
+	case "doctor":
+		return cmdDoctor(ctx, opts)
 	case "settings":
 		return cmdSettings(ctx, opts, commandArgs)
 	case "discover":
@@ -453,7 +455,7 @@ func cmdLibrary(ctx context.Context, opts globalOptions, args []string) int {
 	fs.IntVar(&offset, "offset", 0, "pagination offset")
 	fs.IntVar(&limit, "limit", 50, "maximum songs")
 	fs.BoolVar(&scan, "scan", false, "rescan the music folders first")
-	fs.BoolVar(&apply, "apply", false, "with dedupe: actually move duplicates to *.dup")
+	fs.BoolVar(&apply, "apply", false, "with dedupe/trash: actually rename instead of a dry run")
 	fs.StringVar(&name, "name", "", "with meta: override the song title")
 	fs.StringVar(&artist, "artist", "", "with meta: override the artist")
 	fs.StringVar(&album, "album", "", "with meta: override the album")
@@ -476,6 +478,11 @@ func cmdLibrary(ctx context.Context, opts globalOptions, args []string) int {
 		switch strings.ToLower(rest[0]) {
 		case "dedupe", "deduplicate", "duplicates":
 			return runLibraryDedupe(ctx, opts, api, apply)
+		case "trash", "quarantine":
+			if len(rest) < 2 {
+				return usageError("soundisle library trash <path|local:id>... [--apply]")
+			}
+			return runLibraryTrash(ctx, opts, api, rest[1:], apply)
 		case "meta", "edit":
 			if len(rest) != 2 {
 				return usageError("soundisle library meta <path|local:id> [--name ...] [--artist ...] [--album ...]")
@@ -487,7 +494,7 @@ func cmdLibrary(ctx context.Context, opts globalOptions, args []string) int {
 			}
 			return runLibraryComplete(ctx, opts, api, rest[1], query, source, songJSON, quality, limit)
 		default:
-			return usageError("soundisle library [dedupe|meta|complete] [--scan] [--query ...]")
+			return usageError("soundisle library [dedupe|trash|meta|complete] [--scan] [--query ...]")
 		}
 	}
 	var out LibraryResponse
@@ -540,6 +547,39 @@ func runLibraryDedupe(ctx context.Context, opts globalOptions, api *API, apply b
 	for _, skip := range result.Skipped {
 		fmt.Fprintf(os.Stderr, "skipped %s: %s\n", skip.Path, skip.Reason)
 	}
+	return 0
+}
+
+func runLibraryTrash(ctx context.Context, opts globalOptions, api *API, paths []string, apply bool) int {
+	result, err := api.LibraryTrash(ctx, paths, apply)
+	if err != nil {
+		return fail(err)
+	}
+	if opts.json {
+		return printJSON(result)
+	}
+	if len(result.Items) == 0 && len(result.Skipped) == 0 {
+		fmt.Println("nothing to quarantine")
+		return 0
+	}
+	for _, item := range result.Items {
+		label := item.Name
+		if item.Artist != "" && item.Name != "" {
+			label = item.Artist + " - " + item.Name
+		}
+		if label == "" {
+			label = item.Path
+		}
+		fmt.Printf("%s\n  -> %s\n", label, item.Target)
+	}
+	for _, skip := range result.Skipped {
+		fmt.Fprintf(os.Stderr, "skipped %s: %s\n", skip.Path, skip.Reason)
+	}
+	if !result.Applied {
+		fmt.Printf("%d files selected; dry run, use --apply to rename them to *.trash\n", len(result.Items))
+		return 0
+	}
+	fmt.Printf("moved %d files to *.trash\n", len(result.Moved))
 	return 0
 }
 
@@ -747,9 +787,10 @@ Commands:
   download <query...>  Search and enqueue downloads (--min-bitrate, --prefer-lossless)
   downloads [action]   List tasks, or cancel/retry/repair one (repair --all)
   status               Show core version and connection details
+  doctor               Check core, app, sources, cookies and write access
   settings             Show download/theme/search preferences, or update them
   discover [action]    Recommendations, charts, categories and hot songs
-  library [action]     List or rescan local music; dedupe, meta or complete
+  library [action]     List or rescan local music; dedupe, trash, meta or complete
   history [mode]       Recent plays (recent) or play-count stats (stats)
   events               Stream download/playback events (--type, --since)
   playlists [action]   List, show, create, rename, delete, add or remove

@@ -28,6 +28,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 | 设置 | `settings` | `soundisle settings ...` |
 | 事件/进度 | `events` | `soundisle events` |
 | 最近播放统计 | `history` | `soundisle history ...` |
+| 排障/自检 | `doctor` | `soundisle doctor --json` |
 
 ## 铁律
 
@@ -37,8 +38,9 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 4. **下载后必须验证。** 用 `wait:true` 或 `wait_downloads`，确认 `status=done`、`preview=false`，并检查 `fallback`、`actualSource`、`actualBitrate`、`lossless`。失败就报告原因，不要静默换版本重试。
 5. **播放/队列控制前先看 `player_status`。** `desktop app is not connected` 表示桌面 App 没开，让用户打开 App；不要循环重试。
 6. **队列索引从 0 开始。** `remove`/`jump`/`insert` 的 `index` 都是位置，不是歌曲 id。`replace` 在播放器为空时也能用，可以从零开始播放。
-7. **破坏性操作先确认。** 删除歌单、`library_cleanup apply=true`、取消下载任务等，必须先得到用户明确同意；`library_cleanup` 默认只做 dry run。
-8. **不要轮询。** 用 `wait_downloads` 或 `events` 的 `since` 游标等待，不要反复调用 `downloads`。
+7. **破坏性操作先确认。** 删除歌单、`library_cleanup apply=true`、取消下载任务等，必须先得到用户明确同意；`library_cleanup` 默认只做 dry run。移除本地歌曲优先用 `library_cleanup {action:"trash", paths:[...], apply:true}`：它把文件改名为 `*.trash`，不会硬删除，也不处理音乐目录外的路径。
+8. **先自检再猜。** 连接、播放、登录或下载目录异常时先调 `doctor`（CLI `soundisle doctor --json`）；它逐项报告 health、discovery、目录写入、App 连接、音源与 cookie，不要把 warning 当失败。
+9. **不要轮询。** 用 `wait_downloads` 或 `events` 的 `since` 游标等待，不要反复调用 `downloads`。
 
 ## 标准流程
 
@@ -71,6 +73,8 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 - 歌单：先 `playlists {action:"list"}` 拿完整 id，再 `add`（可传 `query` 或 `songs`）；`favorites` 是内置收藏歌单。
 - 本地库：`library` 查看/`scan=true` 重扫；`library_edit {action:"meta"|"complete"}` 修标签或补封面歌词。
 - 去重：`library_cleanup {action:"duplicates"}` 预览，得到用户确认后才 `action:"dedupe", apply:true`。
+- 隔离删除：先 `library` 拿到 `path`（或 `local:` id），再 `library_cleanup {action:"trash", paths:[...]}` 预览；用户确认后才加 `apply:true`。文件改名为 `*.trash`，可手动恢复。
+- 命令行等价：`soundisle library trash <path|local:id>... [--apply]`。
 
 ### 浏览发现
 
@@ -93,6 +97,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 | `not found` | id 写错或任务已清理 | 重新 `downloads` / `playlists list` 取 id |
 | `该平台不支持` | 音源无此能力 | 换音源或改动作，不要假设空结果 |
 | `preview=true` | 试听片段 | 换一个完整版结果 |
+| 目录不可写 / `cookies: 没有登录凭证` | 环境未就绪 | 先运行 `doctor`；按 hint 修目录或在 App 扫码登录 |
 
 ## 示例
 
@@ -116,6 +121,16 @@ CLI 从零播放：
 soundisle queue replace "周杰伦 七里香" --loop playlist
 soundisle queue
 ```
+
+排障：
+
+```bash
+soundisle doctor           # 人类可读
+soundisle doctor --json    # agent 读取 checks[].status 与 hint
+```
+
+如果只配置了 MCP、PATH 里没有 CLI，仍可通过 MCP `resources/list` 发现
+`soundisle://skill`，再用 `resources/read` 读取本指南。
 
 安装本 skill（路径按 agent 调整）：
 

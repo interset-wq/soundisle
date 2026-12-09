@@ -735,6 +735,55 @@
           }
         }
       },
+      "TrashItem": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string",
+            "description": "Quarantine name that was or will be used."
+          },
+          "name": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          }
+        }
+      },
+      "TrashResult": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "False for a dry run."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrashItem"
+            }
+          },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Quarantined *.trash paths."
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DedupeSkip"
+            }
+          }
+        }
+      },
       "Settings": {
         "type": "object",
         "description": "Preferences shared by the desktop app, CLI and MCP server.",
@@ -2160,6 +2209,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DedupeResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library/trash": {
+      "post": {
+        "summary": "Quarantine explicit local files",
+        "description": "Defaults to a dry run. With {\"apply\":true} every path is renamed in place to '<name>.<ext>.trash', which the scanner ignores and a human can restore. Audio files outside the managed music roots and non-audio files are skipped; nothing is hard-deleted.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["paths"],
+                "properties": {
+                  "paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "apply": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Selected files plus what was moved or skipped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashResult"
                 }
               }
             }

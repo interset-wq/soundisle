@@ -61,6 +61,8 @@ soundisle downloads --status done
 soundisle downloads --json
 soundisle downloads retry <id>
 soundisle status
+soundisle doctor
+soundisle doctor --json
 soundisle settings
 soundisle settings --theme dark --sources netease,qq
 soundisle discover toplists --source qq,kugou
@@ -364,6 +366,20 @@ curl -N -H "X-Music-Token: $TOKEN" \
   "http://127.0.0.1:35871/api/v1/events?type=download.done"
 ```
 
+### doctor
+
+连接、播放、下载或登录异常时，先运行一次自检，而不是让 agent 反复猜：
+
+```bash
+soundisle doctor
+soundisle doctor --json
+```
+
+检查项：discovery 文件与 core health、数据目录和下载目录写入权限、曲库数量、桌面 App
+是否已连接、可用音源与默认音源、已登录 cookie 的音源（只报告来源，不打印 cookie 值）。
+只有 `fail` 会让命令返回非零；`warn` 表示功能可用但需要用户处理，例如 App 未启动、
+曲库为空或尚未登录。MCP 侧对应 `doctor` tool。
+
 ### library dedupe
 
 同一首歌从不同音源下载多次后，曲库会出现重复文件。`library dedupe` 按**归一化歌手 +
@@ -384,6 +400,28 @@ soundisle library dedupe --json          # 机器可读结果
 ```text
 GET  /api/library/duplicates     列出重复组与建议保留项
 POST /api/library/dedupe         默认 dry run；{"apply":true} 执行隔离
+```
+
+### library trash
+
+需要移除本地歌曲时，不要把 `POST /api/library/delete` 的硬删除直接交给 agent。
+`library trash` 采用可恢复隔离：默认只预览，`--apply` 后才把文件原地改名为
+`*.trash`，扫描器会忽略它，用户也可以手动改回。
+
+```bash
+soundisle library trash "/music/周杰伦 - 七里香.mp3"            # dry run
+soundisle library trash "local:/music/周杰伦 - 七里香.mp3" --apply
+soundisle library trash path1 path2 --json                     # 批量，机器可读
+```
+
+安全边界：只接受音乐根目录内、扩展名受支持的文件；目录外的路径、`state.json` 等
+非音频文件、不存在的文件都会进入 `skipped`。目标名已存在时自动改用 `*.trash2`，
+不会覆盖旧隔离文件。
+
+对应 HTTP 接口：
+
+```text
+POST /api/library/trash    {paths, apply}  默认 dry run；apply=true 改名隔离
 ```
 
 ### library meta / complete
@@ -447,10 +485,11 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `settings` | 读取或合并更新下载目录、命名模板、歌词嵌入、默认音源、音质与主题 |
 | `discover` | 首页发现：`recommend`/`toplists`/`categories`/`category`/`hot`/`user` |
 | `library` | 本地曲库列表；`scan=true` 重新扫描 |
-| `library_cleanup` | 查找重复歌曲；`action=dedupe` 默认 dry run，`apply=true` 隔离为 `*.dup` |
+| `library_cleanup` | 查找重复或隔离指定文件：`action=dedupe` 隔离为 `*.dup`，`action=trash` 把 `paths` 隔离为 `*.trash`；两者默认 dry run，`apply=true` 才执行 |
 | `library_edit` | 编辑单个本地曲目：`meta` 覆盖标题/歌手/专辑，`complete` 从在线匹配补封面与歌词 |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
 | `status` | core 版本、base URL、数据目录、pid |
+| `doctor` | 自检 health、discovery、目录写入、App 连接、音源与登录 cookie；warning 不终止检查 |
 | `sources` | 可用音源与默认搜索集合 |
 | `resolve` | 把歌曲解析成临时可播放 URL，并报告是否发生回退 |
 | `player_status` | 当前歌曲、播放状态、进度、音量与队列位置 |
@@ -485,6 +524,10 @@ soundisle skill install ... --force       # 覆盖已有版本
 
 安装后新开 agent 会话即可自动发现。Linux 发布包同时附带
 `bundle/data/skills/soundisle/SKILL.md`，可以直接复制到所用 agent 的 skills 目录。
+
+只配置了 MCP 的客户端也能拿到同一份指南：`initialize` 声明 `resources` 能力，
+`resources/list` 返回 `soundisle://skill`，`resources/read` 返回完整 Markdown。
+这样即使 PATH 中没有 `soundisle-cli`，agent 仍能按指南选择工具。
 
 ## 环境变量
 

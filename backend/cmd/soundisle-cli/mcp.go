@@ -109,15 +109,38 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 			"protocolVersion": version,
 			"capabilities": map[string]any{
 				"tools": map[string]any{},
+				"resources": map[string]any{
+					"subscribe":   false,
+					"listChanged": false,
+				},
 			},
 			"serverInfo": map[string]any{
 				"name":    "soundisle",
 				"version": cliVersion,
 			},
-			"instructions": "Soundisle music tools. Follow the embedded `soundisle` skill (run `soundisle skill`, or install it with `soundisle skill install --agent opencode|claude`). Key rules: pass the full song objects returned by search to download/queue instead of rebuilding them; keep quality=studio unless the user explicitly wants live/remix/accompaniment; never download results with extra.preview=true; verify downloads with wait_downloads or events instead of polling; check player_status before player_control because the desktop app must be running; queue indices are zero-based and replace works even when nothing is loaded; destructive actions (playlist delete, dedupe apply, cancel) need explicit user confirmation. Bilibili results already carry the real artist in artist, with extra.uploader and extra.raw_title preserved.",
+			"instructions": "Soundisle music tools. Read the full guide with resources/read {uri:\"soundisle://skill\"} (the CLI can also print/install it via `soundisle skill`). Key rules: pass the full song objects returned by search to download/queue instead of rebuilding them; keep quality=studio unless the user explicitly wants live/remix/accompaniment; never download results with extra.preview=true; verify downloads with wait_downloads or events instead of polling; check player_status before player_control because the desktop app must be running; queue indices are zero-based and replace works even when nothing is loaded; destructive actions (playlist delete, dedupe apply, library trash apply, cancel) need explicit user confirmation, and library trash renames to *.trash instead of hard-deleting; when setup looks broken call doctor before guessing. Bilibili results already carry the real artist in artist, with extra.uploader and extra.raw_title preserved.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
+	case "resources/list":
+		return map[string]any{"resources": mcpResources()}, nil
+	case "resources/read":
+		var params struct {
+			URI string `json:"uri"`
+		}
+		if err := json.Unmarshal(req.Params, &params); err != nil {
+			return nil, &rpcError{Code: -32602, Message: "invalid params: " + err.Error()}
+		}
+		if params.URI != skillResourceURI {
+			return nil, &rpcError{Code: -32602, Message: "unknown resource: " + params.URI}
+		}
+		return map[string]any{
+			"contents": []map[string]any{{
+				"uri":      params.URI,
+				"mimeType": "text/markdown",
+				"text":     string(skillMarkdown),
+			}},
+		}, nil
 	case "tools/list":
 		return map[string]any{"tools": mcpTools()}, nil
 	case "tools/call":
@@ -226,6 +249,12 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 			return s.api.LibraryDuplicates(ctx)
 		case "dedupe", "deduplicate":
 			return s.api.LibraryDedupe(ctx, boolArg(args, "apply", false))
+		case "trash", "quarantine":
+			paths := stringListArg(args, "paths", "path")
+			if len(paths) == 0 {
+				return nil, errors.New("paths is required for action=trash")
+			}
+			return s.api.LibraryTrash(ctx, paths, boolArg(args, "apply", false))
 		default:
 			return nil, fmt.Errorf("unknown library_cleanup action %q", action)
 		}
@@ -238,6 +267,21 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 			return s.api.Stats(ctx)
 		}
 		return s.api.History(ctx, intArg(args, "limit", 50))
+	case "doctor":
+		report := doctorReport{
+			OK:        true,
+			CLI:       cliVersion,
+			BaseURL:   s.client.BaseURL,
+			DataDir:   s.client.DataDir,
+			Discovery: corepath.DiscoveryFile(),
+		}
+		if d, err := corepath.ReadDiscovery(); err == nil {
+			report.add("discovery", "ok", fmt.Sprintf("%s (pid %d, %s)", d.BaseURL, d.PID, d.ManagedBy), "")
+		} else {
+			report.add("discovery", "warn", "未发现运行中的 core", "CLI 会自行启动一个")
+		}
+		buildDoctor(ctx, &report, s.client, s.api)
+		return report, nil
 	case "status":
 		health, err := s.api.Health(ctx)
 		if err != nil {
@@ -755,6 +799,21 @@ func (s *mcpServer) libraryEditTool(ctx context.Context, args map[string]any) (a
 	}
 }
 
+const skillResourceURI = "soundisle://skill"
+
+// mcpResources exposes the embedded agent skill through MCP itself, so an
+// agent configured with only the MCP server (no CLI on PATH) can still read
+// the tool-selection guide. The CLI `skill` command prints the same bytes.
+func mcpResources() []map[string]any {
+	return []map[string]any{{
+		"uri":         skillResourceURI,
+		"name":        "soundisle-skill",
+		"title":       "Soundisle agent guide",
+		"description": "Tool selection, song-object passing, strict download verification, playback/queue prerequisites and failure handling.",
+		"mimeType":    "text/markdown",
+	}}
+}
+
 func mcpTools() []mcpTool {
 	return []mcpTool{
 		{
@@ -863,6 +922,11 @@ func mcpTools() []mcpTool {
 			InputSchema: objectSchema(map[string]any{}),
 		},
 		{
+			Name:        "doctor",
+			Description: "Diagnose why a request may fail: core health, discovery file, data/download directory write access, library, desktop-app connection, available sources and login cookies. Failures are reported as checks instead of aborting the whole report.",
+			InputSchema: objectSchema(map[string]any{}),
+		},
+		{
 			Name:        "sources",
 			Description: "List available music sources and the default search set.",
 			InputSchema: objectSchema(map[string]any{}),
@@ -893,10 +957,11 @@ func mcpTools() []mcpTool {
 		},
 		{
 			Name:        "library_cleanup",
-			Description: "Find local files that duplicate the same normalized artist and title, keeping the lossless/largest copy. action=dedupe defaults to a dry run; pass apply=true to rename extras to *.dup (recoverable, ignored by the scanner).",
+			Description: "Find duplicates or quarantine explicit local files. action=dedupe keeps the lossless/largest copy and renames extras to *.dup; action=trash renames the given paths to *.trash. Both default to a dry run; pass apply=true only after the user agrees. Trash never hard-deletes audio and rejects files outside the music roots.",
 			InputSchema: objectSchema(map[string]any{
-				"action": enumProp("duplicates (default) or dedupe", "duplicates", "dedupe"),
-				"apply":  boolProp("With action=dedupe, actually quarantine extras"),
+				"action": enumProp("duplicates (default), dedupe or trash", "duplicates", "dedupe", "trash"),
+				"apply":  boolProp("With action=dedupe/trash, actually rename instead of dry run"),
+				"paths":  arrayProp("Local paths or local: song ids for action=trash"),
 			}),
 		},
 		{

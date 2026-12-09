@@ -200,6 +200,121 @@ func (l *Library) Dedupe(apply bool) DedupeResult {
 	return result
 }
 
+// LibraryTrashItem is one file selected for quarantine. Target is the name it
+// will get (or got) on disk; the audio itself is never rewritten.
+type LibraryTrashItem struct {
+	Path   string `json:"path"`
+	Target string `json:"target"`
+	Name   string `json:"name,omitempty"`
+	Artist string `json:"artist,omitempty"`
+	Size   int64  `json:"size,omitempty"`
+}
+
+// TrashResult is returned by both the dry run and the applied action.
+type TrashResult struct {
+	Applied bool               `json:"applied"`
+	Items   []LibraryTrashItem `json:"items"`
+	Moved   []string           `json:"moved,omitempty"`
+	Skipped []DedupeSkip       `json:"skipped,omitempty"`
+}
+
+// Trash quarantines explicit local files by renaming them to "<name>.trash".
+// Unlike DeleteMany it never removes data: the file stays next to the original
+// so a user or agent can restore it. Paths outside the managed music roots are
+// skipped, and non-audio files are rejected so a bad argument cannot rename
+// state.json or other app data. apply=false only reports the plan.
+func (l *Library) Trash(paths []string, apply bool) TrashResult {
+	result := TrashResult{Applied: apply, Items: []LibraryTrashItem{}}
+	seen := map[string]bool{}
+	for _, raw := range paths {
+		path := strings.TrimSpace(raw)
+		if strings.HasPrefix(path, "local:") {
+			path = strings.TrimPrefix(path, "local:")
+		}
+		if path == "" {
+			continue
+		}
+		path = filepath.Clean(path)
+		if seen[path] {
+			continue
+		}
+		seen[path] = true
+		if !l.within(path) {
+			result.Skipped = append(result.Skipped, DedupeSkip{Path: raw, Reason: "只能处理音乐目录内的文件"})
+			continue
+		}
+		if !audioExtensions[strings.ToLower(filepath.Ext(path))] {
+			result.Skipped = append(result.Skipped, DedupeSkip{Path: path, Reason: "不是受支持的音乐文件"})
+			continue
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			result.Skipped = append(result.Skipped, DedupeSkip{Path: path, Reason: "文件不存在"})
+			continue
+		}
+		if info.IsDir() {
+			result.Skipped = append(result.Skipped, DedupeSkip{Path: path, Reason: "不是文件"})
+			continue
+		}
+		target := path + ".trash"
+		for i := 2; ; i++ {
+			if _, err := os.Stat(target); os.IsNotExist(err) {
+				break
+			}
+			target = fmt.Sprintf("%s.trash%d", path, i)
+		}
+		item := LibraryTrashItem{Path: path, Target: target, Size: info.Size()}
+		l.mu.RLock()
+		if entry := l.entries[path]; entry != nil {
+			item.Name = entry.song.Name
+			item.Artist = entry.song.Artist
+		}
+		l.mu.RUnlock()
+		if !apply {
+			result.Items = append(result.Items, item)
+			continue
+		}
+		if err := os.Rename(path, target); err != nil {
+			result.Skipped = append(result.Skipped, DedupeSkip{Path: path, Reason: err.Error()})
+			continue
+		}
+		result.Items = append(result.Items, item)
+		result.Moved = append(result.Moved, target)
+		l.mu.Lock()
+		delete(l.entries, path)
+		_, hadMeta := l.meta[path]
+		delete(l.meta, path)
+		l.mu.Unlock()
+		if hadMeta {
+			_ = l.saveMeta()
+		}
+	}
+	return result
+}
+
+// handleLibraryTrash quarantines selected local files. It defaults to a dry
+// run; only {"apply":true} renames anything.
+func (s *Service) handleLibraryTrash(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Paths []string `json:"paths"`
+		Apply bool     `json:"apply"`
+	}
+	if err := decodeJSON(r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if len(payload.Paths) == 0 {
+		writeError(w, http.StatusBadRequest, "paths is required")
+		return
+	}
+	if len(payload.Paths) > 500 {
+		writeError(w, http.StatusBadRequest, "一次最多处理 500 首")
+		return
+	}
+	_, _ = s.Library.Scan()
+	writeJSON(w, http.StatusOK, s.Library.Trash(payload.Paths, payload.Apply))
+}
+
 // handleLibraryDuplicates lists duplicate groups after a fresh scan so newly
 // downloaded files are included.
 func (s *Service) handleLibraryDuplicates(w http.ResponseWriter, r *http.Request) {

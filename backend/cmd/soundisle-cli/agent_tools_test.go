@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,6 +19,7 @@ func TestMCPExposesAgentTools(t *testing.T) {
 		"settings":        {"get", "update"},
 		"discover":        {"recommend", "toplists", "categories", "category", "hot", "user"},
 		"library_edit":    {"meta", "complete"},
+		"library_cleanup": {"duplicates", "dedupe", "trash"},
 	}
 	tools := map[string]mcpTool{}
 	for _, tool := range mcpTools() {
@@ -319,5 +321,185 @@ func TestQueueControlShuffleToggles(t *testing.T) {
 	}
 	if body["action"] != "queue_shuffle" || body["shuffle"] != true {
 		t.Fatalf("command = %+v", body)
+	}
+}
+
+func TestMCPResourcesExposeEmbeddedSkill(t *testing.T) {
+	client := &Client{BaseURL: "http://127.0.0.1:1", Token: "token"}
+	s := &mcpServer{api: newAPI(client), client: client}
+
+	initResult, rpcErr := s.handle(context.Background(), rpcRequest{
+		JSONRPC: "2.0", Method: "initialize", Params: json.RawMessage(`{}`),
+	})
+	if rpcErr != nil {
+		t.Fatalf("initialize: %+v", rpcErr)
+	}
+	capabilities := initResult.(map[string]any)["capabilities"].(map[string]any)
+	if _, ok := capabilities["resources"]; !ok {
+		t.Fatalf("initialize capabilities missing resources: %+v", capabilities)
+	}
+
+	listed, rpcErr := s.handle(context.Background(), rpcRequest{JSONRPC: "2.0", Method: "resources/list"})
+	if rpcErr != nil {
+		t.Fatalf("resources/list: %+v", rpcErr)
+	}
+	resources := listed.(map[string]any)["resources"].([]map[string]any)
+	if len(resources) != 1 || resources[0]["uri"] != skillResourceURI {
+		t.Fatalf("resources = %+v", resources)
+	}
+
+	params, _ := json.Marshal(map[string]any{"uri": skillResourceURI})
+	read, rpcErr := s.handle(context.Background(), rpcRequest{JSONRPC: "2.0", Method: "resources/read", Params: params})
+	if rpcErr != nil {
+		t.Fatalf("resources/read: %+v", rpcErr)
+	}
+	contents := read.(map[string]any)["contents"].([]map[string]any)
+	if len(contents) != 1 || contents[0]["text"] != string(skillMarkdown) {
+		t.Fatalf("resource text does not match embedded skill")
+	}
+	if contents[0]["mimeType"] != "text/markdown" {
+		t.Fatalf("mimeType = %v", contents[0]["mimeType"])
+	}
+
+	if _, rpcErr := s.handle(context.Background(), rpcRequest{
+		JSONRPC: "2.0", Method: "resources/read", Params: json.RawMessage(`{"uri":"soundisle://missing"}`),
+	}); rpcErr == nil {
+		t.Fatal("unknown resource must fail")
+	}
+}
+
+func TestLibraryCleanupTrashForwardsPaths(t *testing.T) {
+	var body map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/library/trash" {
+			t.Errorf("unexpected path %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode: %v", err)
+		}
+		_ = json.NewEncoder(w).Encode(coreapi.TrashResult{Applied: false})
+	}))
+	defer server.Close()
+
+	client := &Client{BaseURL: server.URL, Token: "token"}
+	s := &mcpServer{api: newAPI(client), client: client}
+	if _, err := s.callTool(context.Background(), "library_cleanup", map[string]any{
+		"action": "trash",
+		"paths":  []any{"/music/Artist - Song.mp3"},
+	}); err != nil {
+		t.Fatalf("trash: %v", err)
+	}
+	paths, _ := body["paths"].([]any)
+	if len(paths) != 1 || paths[0] != "/music/Artist - Song.mp3" {
+		t.Fatalf("paths = %#v", body["paths"])
+	}
+	if apply, _ := body["apply"].(bool); apply {
+		t.Fatalf("trash defaulted to apply: %#v", body)
+	}
+}
+
+func TestDoctorReportsChecksWithoutAborting(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/health":
+			_ = json.NewEncoder(w).Encode(HealthResponse{OK: true, Version: "1.0.13", APIVersion: "v1"})
+		case "/api/settings":
+			_ = json.NewEncoder(w).Encode(coreapi.Settings{DownloadDir: t.TempDir(), PreferredQuality: "best"})
+		case "/api/library":
+			_ = json.NewEncoder(w).Encode(LibraryResponse{Total: 2})
+		case "/api/player":
+			_ = json.NewEncoder(w).Encode(coreapi.PlayerSnapshot{Available: false})
+		case "/api/sources":
+			_ = json.NewEncoder(w).Encode(SourcesResponse{
+				Sources:  []coreapi.SourceInfo{{ID: "qq", Name: "QQ"}},
+				Defaults: []string{"qq"},
+			})
+		case "/api/cookies":
+			_ = json.NewEncoder(w).Encode(map[string]any{"cookies": map[string]string{}})
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := &Client{BaseURL: server.URL, Token: "token"}
+	s := &mcpServer{api: newAPI(client), client: client}
+	out, err := s.callTool(context.Background(), "doctor", nil)
+	if err != nil {
+		t.Fatalf("doctor: %v", err)
+	}
+	report := out.(doctorReport)
+	if !report.OK {
+		t.Fatalf("warnings should not fail the report: %+v", report)
+	}
+	names := map[string]string{}
+	for _, check := range report.Checks {
+		names[check.Name] = check.Status
+	}
+	if names["health"] != "ok" || names["library"] != "ok" || names["sources"] != "ok" {
+		t.Fatalf("checks = %+v", report.Checks)
+	}
+	if names["player"] != "warn" || names["cookies"] != "warn" {
+		t.Fatalf("expected warnings for player/cookies: %+v", report.Checks)
+	}
+}
+
+func TestAgentMCPFlowSmoke(t *testing.T) {
+	song := model.Song{ID: "qq:1", Source: "qq", Name: "七里香", Artist: "周杰伦"}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/search":
+			_ = json.NewEncoder(w).Encode(SearchResponse{Results: []model.Song{song}})
+		case "/api/download":
+			_ = json.NewEncoder(w).Encode(DownloadResponse{Tasks: []coreapi.DownloadTask{{ID: "dl_1", Name: song.Name, Status: "waiting"}}, Total: 1})
+		case "/api/downloads":
+			_ = json.NewEncoder(w).Encode(DownloadsResponse{Tasks: []coreapi.DownloadTask{{
+				ID: "dl_1", Name: song.Name, Source: song.Source, Status: "done", Path: "/music/周杰伦 - 七里香.mp3",
+			}}})
+		case "/api/player/commands":
+			_ = json.NewEncoder(w).Encode(coreapi.PlayerCommand{ID: 1, Action: "queue_replace"})
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := &Client{BaseURL: server.URL, Token: "token"}
+	s := &mcpServer{api: newAPI(client), client: client}
+	songJSON, _ := json.Marshal(song)
+	lines := []string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"resources/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"soundisle://skill"}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search","arguments":{"query":"周杰伦 七里香","quality":"studio"}}}`,
+		fmt.Sprintf(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"download","arguments":{"songs":[%s],"wait":true}}}`, songJSON),
+		fmt.Sprintf(`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"queue_control","arguments":{"action":"replace","songs":[%s],"startIndex":0,"loop":"playlist"}}}`, songJSON),
+	}
+	var out strings.Builder
+	if err := s.serve(context.Background(), strings.NewReader(strings.Join(lines, "\n")), &out); err != nil {
+		t.Fatalf("serve: %v", err)
+	}
+	responses := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(responses) != len(lines) {
+		t.Fatalf("got %d responses, want %d:\n%s", len(responses), len(lines), out.String())
+	}
+	for i, raw := range responses {
+		var resp struct {
+			Error  any             `json:"error"`
+			Result json.RawMessage `json:"result"`
+		}
+		if err := json.Unmarshal([]byte(raw), &resp); err != nil {
+			t.Fatalf("response %d: %v", i+1, err)
+		}
+		if resp.Error != nil {
+			t.Fatalf("response %d error: %v", i+1, resp.Error)
+		}
+		if len(resp.Result) == 0 {
+			t.Fatalf("response %d has no result", i+1)
+		}
 	}
 }

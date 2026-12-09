@@ -215,3 +215,94 @@ func TestLibraryDedupeHTTPDryRunAndApply(t *testing.T) {
 		t.Fatalf("kept file disappeared: %v", err)
 	}
 }
+
+func TestLibraryTrashDryRunThenApply(t *testing.T) {
+	lib, dir := newTestLibrary(t)
+	song := filepath.Join(dir, "Artist - Song.mp3")
+	keep := filepath.Join(dir, "Artist - Keep.mp3")
+	writeFakeAudio(t, song, 32)
+	writeFakeAudio(t, keep, 32)
+	if _, err := lib.Scan(); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+
+	dry := lib.Trash([]string{"local:" + song}, false)
+	if dry.Applied || len(dry.Items) != 1 || len(dry.Moved) != 0 {
+		t.Fatalf("dry run = %+v", dry)
+	}
+	if dry.Items[0].Target != song+".trash" {
+		t.Fatalf("target = %q, want %q", dry.Items[0].Target, song+".trash")
+	}
+	if dry.Items[0].Artist != "Artist" || dry.Items[0].Name != "Song" {
+		t.Fatalf("metadata not reported: %+v", dry.Items[0])
+	}
+	if _, err := os.Stat(song); err != nil {
+		t.Fatalf("dry run renamed the file: %v", err)
+	}
+
+	applied := lib.Trash([]string{song}, true)
+	if !applied.Applied || len(applied.Moved) != 1 || len(applied.Skipped) != 0 {
+		t.Fatalf("apply = %+v", applied)
+	}
+	if _, err := os.Stat(song); !os.IsNotExist(err) {
+		t.Fatalf("original path still exists")
+	}
+	if _, err := os.Stat(song + ".trash"); err != nil {
+		t.Fatalf("file was not quarantined: %v", err)
+	}
+	if _, err := os.Stat(keep); err != nil {
+		t.Fatalf("unselected file disappeared: %v", err)
+	}
+	if _, err := lib.Scan(); err != nil {
+		t.Fatalf("rescan: %v", err)
+	}
+	if got := lib.Count(); got != 1 {
+		t.Fatalf("library count after trash = %d, want 1", got)
+	}
+}
+
+func TestLibraryTrashRejectsOutsideAndNonAudio(t *testing.T) {
+	lib, dir := newTestLibrary(t)
+	inside := filepath.Join(dir, "Artist - Song.mp3")
+	writeFakeAudio(t, inside, 8)
+	if _, err := lib.Scan(); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.mp3")
+	writeFakeAudio(t, outside, 8)
+	state := filepath.Join(dir, "state.json")
+	writeFakeAudio(t, state, 8)
+
+	result := lib.Trash([]string{outside, state, filepath.Join(dir, "missing.mp3")}, true)
+	if len(result.Items) != 0 || len(result.Moved) != 0 {
+		t.Fatalf("unexpected quarantine: %+v", result)
+	}
+	if len(result.Skipped) != 3 {
+		t.Fatalf("skipped = %+v, want 3 entries", result.Skipped)
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Fatalf("outside file was touched: %v", err)
+	}
+	if _, err := os.Stat(state); err != nil {
+		t.Fatalf("non-audio file was touched: %v", err)
+	}
+}
+
+func TestLibraryTrashAvoidsOverwritingExistingQuarantine(t *testing.T) {
+	lib, dir := newTestLibrary(t)
+	song := filepath.Join(dir, "Artist - Song.mp3")
+	writeFakeAudio(t, song, 8)
+	if err := os.WriteFile(song+".trash", []byte("older"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.Scan(); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	result := lib.Trash([]string{song}, true)
+	if len(result.Moved) != 1 || result.Moved[0] != song+".trash2" {
+		t.Fatalf("moved = %v, want %s", result.Moved, song+".trash2")
+	}
+	if raw, err := os.ReadFile(song + ".trash"); err != nil || string(raw) != "older" {
+		t.Fatalf("existing quarantine was overwritten: %q, %v", raw, err)
+	}
+}

@@ -359,6 +359,24 @@ func (a *API) LibraryDedupe(ctx context.Context, apply bool) (coreapi.DedupeResu
 	return out, err
 }
 
+// LibraryTrash reports (and optionally applies) recoverable quarantine of
+// explicit local files to *.trash. It never hard-deletes audio.
+func (a *API) LibraryTrash(ctx context.Context, paths []string, apply bool) (coreapi.TrashResult, error) {
+	var out coreapi.TrashResult
+	err := a.client.postJSON(ctx, "/api/library/trash", map[string]any{"paths": paths, "apply": apply}, &out)
+	return out, err
+}
+
+// Cookies returns the per-source login cookies. The CLI only reports which
+// sources are signed in; it never prints the cookie values.
+func (a *API) Cookies(ctx context.Context) (map[string]string, error) {
+	var out struct {
+		Cookies map[string]string `json:"cookies"`
+	}
+	err := a.client.getJSON(ctx, "/api/cookies", nil, &out)
+	return out.Cookies, err
+}
+
 // Collections are the local playlists shown in the app. The favorites list is
 // virtual and appears even when it has no explicit collection entry.
 func (a *API) Collections(ctx context.Context) ([]coreapi.Collection, error) {

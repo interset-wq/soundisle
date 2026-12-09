@@ -498,10 +498,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
             ],
-            if (release.apkUrl != null) ...[
+            if (release.platformDownloadHint.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                '下载后打开 APK 即可覆盖安装，签名与当前版本一致。',
+                release.platformDownloadHint,
                 style: TextStyle(
                   fontSize: 11.5,
                   height: 1.5,
@@ -526,9 +526,13 @@ class _SettingsPageState extends State<SettingsPage> {
           FilledButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              _openUrl(release.apkUrl ?? release.pageUrl);
+              _openUrl(release.platformDownloadUrl ?? release.pageUrl);
             },
-            child: Text(release.apkUrl == null ? '去下载' : '下载 APK'),
+            child: Text(
+              release.platformDownloadUrl == null
+                  ? '去下载'
+                  : release.platformDownloadLabel,
+            ),
           ),
         ],
       ),

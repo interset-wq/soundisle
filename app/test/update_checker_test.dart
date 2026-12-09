@@ -62,5 +62,46 @@ void main() {
       expect(release.apkUrl, isNull);
       expect(release.pageUrl, 'https://example.com/release');
     });
+
+    test('picks the Windows and Linux bundles from a mixed release', () {
+      final release = AppRelease.fromJson({
+        'tag_name': 'v1.0.13',
+        'html_url': 'https://example.com/release',
+        'assets': [
+          {
+            'name': 'soundisle-1.0.13-android-arm64.apk',
+            'browser_download_url': 'https://example.com/app.apk',
+          },
+          {
+            'name': 'soundisle-1.0.13-windows-x64.zip',
+            'browser_download_url': 'https://example.com/app-windows.zip',
+          },
+          {
+            'name': 'soundisle-1.0.13-linux-x64.tar.gz',
+            'browser_download_url': 'https://example.com/app-linux.tar.gz',
+          },
+          {
+            'name': 'apk-certs.txt',
+            'browser_download_url': 'https://example.com/apk-certs.txt',
+          },
+        ],
+      });
+      expect(release.apkUrl, 'https://example.com/app.apk');
+      expect(release.windowsUrl, 'https://example.com/app-windows.zip');
+      expect(release.linuxUrl, 'https://example.com/app-linux.tar.gz');
+    });
+
+    test('ignores desktop assets with the wrong extension', () {
+      final release = AppRelease.fromJson({
+        'tag_name': 'v1.0.13',
+        'assets': [
+          {
+            'name': 'soundisle-windows-notes.md',
+            'browser_download_url': 'https://example.com/notes.md',
+          },
+        ],
+      });
+      expect(release.windowsUrl, isNull);
+    });
   });
 }

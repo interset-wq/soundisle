@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -11,6 +12,8 @@ class AppRelease {
     required this.notes,
     required this.pageUrl,
     this.apkUrl,
+    this.windowsUrl,
+    this.linuxUrl,
   });
 
   /// Release tag as published, for example `v1.0.12`.
@@ -28,17 +31,56 @@ class AppRelease {
   /// Direct download for the Android APK, when the release ships one.
   final String? apkUrl;
 
+  /// Direct download for the Windows zip bundle, when present.
+  final String? windowsUrl;
+
+  /// Direct download for the Linux tarball/zip, when present.
+  final String? linuxUrl;
+
+  /// Asset matching the platform running the app, or null when the release
+  /// does not ship that platform.
+  String? get platformDownloadUrl {
+    if (Platform.isAndroid) return apkUrl;
+    if (Platform.isWindows) return windowsUrl;
+    if (Platform.isLinux) return linuxUrl;
+    return null;
+  }
+
+  /// Button label for [platformDownloadUrl], e.g. `下载 APK`.
+  String get platformDownloadLabel {
+    if (Platform.isAndroid) return '下载 APK';
+    if (Platform.isWindows) return '下载 Windows 包';
+    if (Platform.isLinux) return '下载 Linux 包';
+    return '去下载';
+  }
+
+  /// One-line install hint shown under the release notes, empty when the
+  /// release ships no asset for this platform.
+  String get platformDownloadHint {
+    if (platformDownloadUrl == null) return '';
+    if (Platform.isAndroid) return '下载后打开 APK 即可覆盖安装，签名与当前版本一致。';
+    if (Platform.isWindows) return '下载后解压覆盖旧目录即可，数据目录不受影响。';
+    if (Platform.isLinux) return '下载后解压覆盖旧目录即可，数据目录不受影响。';
+    return '';
+  }
+
   factory AppRelease.fromJson(Map<String, dynamic> json) {
     final tag = (json['tag_name'] as String? ?? '').trim();
     final assets = json['assets'] as List<dynamic>? ?? const [];
     String? apkUrl;
+    String? windowsUrl;
+    String? linuxUrl;
     for (final asset in assets) {
       if (asset is! Map<String, dynamic>) continue;
       final name = (asset['name'] as String? ?? '').toLowerCase();
       final url = asset['browser_download_url'] as String?;
-      if (url != null && name.endsWith('.apk')) {
+      if (url == null) continue;
+      if (apkUrl == null && name.endsWith('.apk')) {
         apkUrl = url;
-        break;
+      } else if (windowsUrl == null && _isWindowsBundle(name)) {
+        windowsUrl = url;
+      } else if (linuxUrl == null && _isLinuxBundle(name)) {
+        linuxUrl = url;
       }
     }
     return AppRelease(
@@ -50,8 +92,25 @@ class AppRelease {
               'https://github.com/interset-wq/soundisle/releases')
           .trim(),
       apkUrl: apkUrl,
+      windowsUrl: windowsUrl,
+      linuxUrl: linuxUrl,
     );
   }
+}
+
+/// True for assets like `soundisle-1.0.13-windows-x64.zip`.
+bool _isWindowsBundle(String name) {
+  return name.contains('windows') &&
+      (name.endsWith('.zip') || name.endsWith('.msix'));
+}
+
+/// True for assets like `soundisle-1.0.13-linux-x64.tar.gz`.
+bool _isLinuxBundle(String name) {
+  return name.contains('linux') &&
+      (name.endsWith('.zip') ||
+          name.endsWith('.tar.gz') ||
+          name.endsWith('.tgz') ||
+          name.endsWith('.appimage'));
 }
 
 /// Removes a leading `v` and any build metadata from a version string.

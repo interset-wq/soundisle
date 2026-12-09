@@ -1,7 +1,7 @@
 import 'models.dart';
 
 /// How the local library list is organised.
-enum LocalGroupMode { none, artist, album }
+enum LocalGroupMode { none, artist, album, folder }
 
 /// How the local song list is ordered.
 enum LocalSortMode { added, title, artist, album }
@@ -95,6 +95,28 @@ List<Song> sortLocalSongs(List<Song> songs, LocalSortMode mode) {
   return [for (final entry in indexed) entry.song];
 }
 
+/// The directory a local song lives in, normalised to forward slashes.
+///
+/// Android content URIs do not carry a real folder hierarchy, so they fall
+/// back to the flat "其他" bucket. `file://` URLs (used by the backend for
+/// some local entries) are reduced to plain paths first.
+String localSongFolder(Song song) {
+  final fromExtra = (song.extra['path'] ?? '').trim();
+  var raw = fromExtra.isNotEmpty ? fromExtra : song.link.trim();
+  if (raw.isEmpty || raw.startsWith('content:')) return '';
+  if (raw.startsWith('file://')) {
+    raw = raw.substring(7);
+    // file:///C:/… keeps a leading slash before the drive letter.
+    if (raw.length > 2 && raw.startsWith('/') && raw[2] == ':') {
+      raw = raw.substring(1);
+    }
+  }
+  final normalized = raw.replaceAll('\\', '/');
+  final slash = normalized.lastIndexOf('/');
+  if (slash <= 0) return '';
+  return normalized.substring(0, slash);
+}
+
 /// Groups songs for the local library tabs. Order inside a group is preserved
 /// (the backend already sorts by artist and title); groups are sorted by name.
 List<SongGroup> groupLocalSongs(List<Song> songs, LocalGroupMode mode) {
@@ -110,6 +132,13 @@ List<SongGroup> groupLocalSongs(List<Song> songs, LocalGroupMode mode) {
       title = artist.isEmpty ? '未知歌手' : artist;
       key = title;
       subtitle = '';
+    } else if (mode == LocalGroupMode.folder) {
+      final folder = localSongFolder(song);
+      final slash = folder.lastIndexOf('/');
+      final base = folder.isEmpty ? '' : folder.substring(slash + 1);
+      title = base.isEmpty ? '其他' : base;
+      key = folder.isEmpty ? 'other' : folder;
+      subtitle = folder;
     } else {
       title = album.isEmpty ? '未知专辑' : album;
       key = '$title\u0000${artist.isEmpty ? '未知歌手' : artist}';

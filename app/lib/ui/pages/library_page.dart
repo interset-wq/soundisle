@@ -437,6 +437,12 @@ class _LocalTabState extends State<_LocalTab> {
             selected: _groupMode == LocalGroupMode.album,
             onTap: () => _setGroupMode(LocalGroupMode.album),
           ),
+          _ModeChip(
+            icon: Icons.folder_rounded,
+            label: '文件夹',
+            selected: _groupMode == LocalGroupMode.folder,
+            onTap: () => _setGroupMode(LocalGroupMode.folder),
+          ),
         ],
       ),
     );

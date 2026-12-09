@@ -57,6 +57,32 @@ void main() {
     expect(groups.every((group) => group.title == '未知专辑'), isTrue);
   });
 
+  test('folder mode groups by parent directory', () {
+    Song songAt(String id, String path) => Song(
+      id: id,
+      name: id,
+      artist: '',
+      source: 'local',
+      extra: {'path': path},
+    );
+    final groups = groupLocalSongs([
+      songAt('A', r'C:\Music\声屿\专辑一\a.mp3'),
+      songAt('B', 'C:/Music/声屿/专辑一/b.mp3'),
+      songAt('C', '/home/u/Music/专辑二/c.mp3'),
+      songAt('F', 'file:///C:/Users/u/Music/Singles/f.mp3'),
+      songAt('D', 'content://media/external/audio/media/4'),
+      Song(id: 'E', name: 'E', artist: '', source: 'local'),
+    ], LocalGroupMode.folder);
+
+    expect(
+      groups.map((e) => e.title).toList(),
+      ['Singles', '专辑一', '专辑二', '其他'],
+    );
+    expect(groups.first.subtitle, 'C:/Users/u/Music/Singles');
+    expect(groups[1].songs.map((e) => e.name).toList(), ['A', 'B']);
+    expect(groups.last.songs.map((e) => e.name).toList(), ['D', 'E']);
+  });
+
   test('flat mode returns no groups', () {
     expect(
       groupLocalSongs([localSong(id: '1', name: 'A')], LocalGroupMode.none),

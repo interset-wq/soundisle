@@ -118,6 +118,13 @@ Linux 目前已完成「能构建、能运行」与桌面布局适配：sidecar�
 4. 表驱动测试覆盖真实标题样例、重复清洗幂等与 `quality=studio` 降权；
 5. 预发布 tag `v1.0.13-preview.d4595d4`，Android 与 Linux 资产齐全；Linux 包 SHA-256：`6cc6787c334887e3c74ee1d20eb12d96f996fd98574e10154335090f022696b7`（已下载复核，包内含单字体 CJK 回退）。
 
+### 1.0.13 Agent skill（预发布）
+
+1. 预发布 tag `v1.0.13-preview.c71f274`，Android 与 Linux 资产齐全；
+2. `soundisle skill` 可打印内置 agent 操作指南，`install --agent opencode|claude` 或 `--dir` 安装到任意 skills 目录；MCP `initialize.instructions` 指向该 skill；
+3. Linux 包内含 `bundle/data/skills/soundisle/SKILL.md`；
+4. Linux 包 SHA-256：`6f252d77c76cf775209a32e12d29471a258b1edfb3e8225256a4bdddbd0e8e6c`（已下载复核，包内含 `data/skills/soundisle/SKILL.md`）。
+
 ### 1.0.2
 
 1. 4 个签名 secret 已通过 `gh secret set` 写入仓库；

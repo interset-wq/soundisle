@@ -1152,6 +1152,17 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  /// Empties the queue but keeps the current track playing on its own, so
+  /// "clear queue" never stops the music by surprise.
+  void clearQueue() {
+    if (queue.isEmpty) return;
+    final song = current;
+    queue = song == null ? <Song>[] : <Song>[song];
+    index = queue.isEmpty ? -1 : 0;
+    _schedulePersist();
+    notifyListeners();
+  }
+
   void removeFromQueue(int at) {
     if (at < 0 || at >= queue.length) return;
     final removingCurrent = at == index;

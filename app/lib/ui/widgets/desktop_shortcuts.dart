@@ -19,6 +19,7 @@ const List<DesktopShortcut> desktopShortcuts = [
   DesktopShortcut('空格', '播放 / 暂停'),
   DesktopShortcut('Ctrl + ← / →', '上一首 / 下一首'),
   DesktopShortcut('Ctrl + F 或 /', '搜索'),
+  DesktopShortcut('Ctrl + P', '展开 / 收起播放队列'),
   DesktopShortcut('Ctrl + 1…4', '切换 首页 / 搜索 / 音乐库 / 设置'),
   DesktopShortcut('Alt + ←', '返回上一页'),
   DesktopShortcut('Esc', '结束输入 / 关闭详情页'),
@@ -36,12 +37,14 @@ class DesktopShortcuts extends StatelessWidget {
     required this.onSearch,
     required this.onBack,
     required this.onSelectTab,
+    this.onToggleQueue,
   });
 
   final Widget child;
   final VoidCallback onSearch;
   final VoidCallback onBack;
   final void Function(int index) onSelectTab;
+  final VoidCallback? onToggleQueue;
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +97,13 @@ class DesktopShortcuts extends StatelessWidget {
     if (command && key == LogicalKeyboardKey.keyF && !editing) {
       onSearch();
       return KeyEventResult.handled;
+    }
+    if (command && key == LogicalKeyboardKey.keyP && !editing) {
+      final toggle = onToggleQueue;
+      if (toggle != null) {
+        toggle();
+        return KeyEventResult.handled;
+      }
     }
     if (command && _tabIndex(key) != null) {
       onSelectTab(_tabIndex(key)!);

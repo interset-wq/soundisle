@@ -11,8 +11,10 @@ import 'pages/search_page.dart';
 import 'pages/settings_page.dart';
 import 'theme.dart';
 import 'widgets/brand_mark.dart';
+import 'widgets/desktop_player_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
 import 'widgets/mini_player.dart';
+import 'widgets/play_queue_panel.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -98,26 +100,33 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// Tab content plus the mini player, shared by the phone shell and the
   /// desktop content navigator.
   Widget _content() {
+    return Column(
+      children: [
+        Expanded(child: _tabsView()),
+        const AnimatedSize(
+          duration: Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: MiniPlayer(),
+        ),
+      ],
+    );
+  }
+
+  /// The four tabs without the phone mini player. Wide layouts put the shared
+  /// transport bar below the content instead.
+  Widget _tabsView() {
     return ValueListenableBuilder<int>(
       valueListenable: _index,
       builder: (context, index, _) {
-        return Column(
-          children: [
-            Expanded(child: IndexedStack(index: index, children: _pages)),
-            const AnimatedSize(
-              duration: Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: MiniPlayer(),
-            ),
-          ],
-        );
+        return IndexedStack(index: index, children: _pages);
       },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
     return ValueListenableBuilder<int>(
       valueListenable: _index,
       builder: (context, index, _) {
@@ -125,53 +134,70 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
         final Widget shell;
         if (wide) {
+          final queueOpen = app.playQueueOpen;
           shell = Scaffold(
-            body: Row(
+            body: Column(
               children: [
-                SafeArea(
-                  right: false,
-                  child: NavigationRail(
-                    selectedIndex: index,
-                    onDestinationSelected: _select,
-                    labelType: NavigationRailLabelType.all,
-                    minWidth: 78,
-                    groupAlignment: -0.9,
-                    leading: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 14),
-                      child: BrandMark(size: 38, radius: 12),
-                    ),
-                    destinations: const [
-                      NavigationRailDestination(
-                        icon: Icon(Icons.home_rounded),
-                        selectedIcon: Icon(Icons.home_rounded),
-                        label: Text('首页'),
+                Expanded(
+                  child: Row(
+                    children: [
+                      SafeArea(
+                        right: false,
+                        child: NavigationRail(
+                          selectedIndex: index,
+                          onDestinationSelected: _select,
+                          labelType: NavigationRailLabelType.all,
+                          minWidth: 78,
+                          groupAlignment: -0.9,
+                          leading: const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 14),
+                            child: BrandMark(size: 38, radius: 12),
+                          ),
+                          destinations: const [
+                            NavigationRailDestination(
+                              icon: Icon(Icons.home_rounded),
+                              selectedIcon: Icon(Icons.home_rounded),
+                              label: Text('首页'),
+                            ),
+                            NavigationRailDestination(
+                              icon: Icon(Icons.search_rounded),
+                              selectedIcon: Icon(Icons.search_rounded),
+                              label: Text('搜索'),
+                            ),
+                            NavigationRailDestination(
+                              icon: Icon(Icons.library_music_rounded),
+                              selectedIcon: Icon(Icons.library_music_rounded),
+                              label: Text('音乐库'),
+                            ),
+                            NavigationRailDestination(
+                              icon: Icon(Icons.settings_rounded),
+                              selectedIcon: Icon(Icons.settings_rounded),
+                              label: Text('设置'),
+                            ),
+                          ],
+                        ),
                       ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.search_rounded),
-                        selectedIcon: Icon(Icons.search_rounded),
-                        label: Text('搜索'),
+                      const VerticalDivider(width: 1),
+                      Expanded(
+                        child: Navigator(
+                          key: _contentNavigatorKey,
+                          onGenerateRoute: (_) => MaterialPageRoute(
+                            builder: (_) => _tabsView(),
+                          ),
+                        ),
                       ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.library_music_rounded),
-                        selectedIcon: Icon(Icons.library_music_rounded),
-                        label: Text('音乐库'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.settings_rounded),
-                        selectedIcon: Icon(Icons.settings_rounded),
-                        label: Text('设置'),
-                      ),
+                      if (queueOpen) ...[
+                        const VerticalDivider(width: 1),
+                        PlayQueuePanel(
+                          onClose: () => app.setPlayQueueOpen(false),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                const VerticalDivider(width: 1),
-                Expanded(
-                  child: Navigator(
-                    key: _contentNavigatorKey,
-                    onGenerateRoute: (_) => MaterialPageRoute(
-                      builder: (_) => _content(),
-                    ),
-                  ),
+                DesktopPlayerBar(
+                  queueOpen: queueOpen,
+                  onToggleQueue: () => app.setPlayQueueOpen(!queueOpen),
                 ),
               ],
             ),
@@ -219,6 +245,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 onSearch: _openSearch,
                 onBack: _desktopBack,
                 onSelectTab: _select,
+                onToggleQueue: () =>
+                    app.setPlayQueueOpen(!app.playQueueOpen),
                 child: shell,
               )
             : shell;

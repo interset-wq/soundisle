@@ -1,0 +1,163 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:soundisle/core/api_client.dart';
+import 'package:soundisle/core/app_state.dart';
+import 'package:soundisle/core/models.dart';
+import 'package:soundisle/core/player_controller.dart';
+import 'package:soundisle/ui/theme.dart';
+import 'package:soundisle/ui/widgets/desktop_player_bar.dart';
+import 'package:soundisle/ui/widgets/play_queue_panel.dart';
+
+Song queueSong(String id, String name) => Song(
+  id: id,
+  name: name,
+  artist: '测试歌手',
+  album: '测试专辑',
+  duration: 125,
+  source: 'netease',
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Widget wrap({
+    required Widget child,
+    required AppState app,
+    required PlayerController player,
+  }) {
+    return MultiProvider(
+      providers: [
+        Provider<ApiClient>.value(value: app.api),
+        ChangeNotifierProvider.value(value: app),
+        ChangeNotifierProvider.value(value: player),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(body: child),
+      ),
+    );
+  }
+
+  testWidgets('queue panel lists the queue and highlights the current song', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    final songs = [queueSong('1', '第一首'), queueSong('2', '第二首')];
+    player.queue = List<Song>.of(songs);
+    player.index = 1;
+    player.current = songs[1];
+
+    await tester.pumpWidget(
+      wrap(
+        app: app,
+        player: player,
+        child: PlayQueuePanel(onClose: () {}),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('播放队列'), findsOneWidget);
+    expect(find.text('第一首'), findsOneWidget);
+    expect(find.text('第二首'), findsOneWidget);
+    expect(find.text('2 首 · 4 分钟'), findsOneWidget);
+    expect(find.byIcon(Icons.graphic_eq_rounded), findsOneWidget);
+  });
+
+  testWidgets('clearing the queue keeps the current track', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    final songs = [
+      queueSong('1', '第一首'),
+      queueSong('2', '第二首'),
+      queueSong('3', '第三首'),
+    ];
+    player.queue = List<Song>.of(songs);
+    player.index = 1;
+    player.current = songs[1];
+
+    await tester.pumpWidget(
+      wrap(
+        app: app,
+        player: player,
+        child: PlayQueuePanel(onClose: () {}),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('清空队列'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '清空'));
+    await tester.pumpAndSettle();
+
+    expect(player.queue.map((e) => e.name), ['第二首']);
+    expect(player.index, 0);
+    expect(player.current?.name, '第二首');
+  });
+
+  testWidgets('transport bar shows the idle state and toggles the queue', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    var toggled = 0;
+
+    await tester.pumpWidget(
+      wrap(
+        app: app,
+        player: player,
+        child: DesktopPlayerBar(
+          queueOpen: false,
+          onToggleQueue: () => toggled++,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('未在播放'), findsOneWidget);
+    await tester.tap(find.byTooltip('展开播放队列 (Ctrl+P)'));
+    expect(toggled, 1);
+  });
+
+  testWidgets('transport bar shows the current track and duration', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    player.queue = [queueSong('1', '正在播放的歌')];
+    player.index = 0;
+    player.current = player.queue.first;
+
+    await tester.pumpWidget(
+      wrap(
+        app: app,
+        player: player,
+        child: DesktopPlayerBar(queueOpen: true, onToggleQueue: () {}),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('正在播放的歌'), findsOneWidget);
+    expect(find.text('测试歌手'), findsOneWidget);
+    expect(find.text('2:05'), findsOneWidget);
+    expect(find.byTooltip('收起播放队列 (Ctrl+P)'), findsOneWidget);
+  });
+}

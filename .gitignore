@@ -1,5 +1,6 @@
 # Local reference checkouts
 /tmp/
+/temp/
 
 # Build artifacts
 /backend/bin/

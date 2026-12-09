@@ -21,6 +21,7 @@ void main() {
 
     var searched = 0;
     var back = 0;
+    var queue = 0;
     int? selected;
 
     await tester.pumpWidget(
@@ -35,6 +36,7 @@ void main() {
             onSearch: () => searched++,
             onBack: () => back++,
             onSelectTab: (index) => selected = index,
+            onToggleQueue: () => queue++,
             child: const Scaffold(body: Text('content')),
           ),
         ),
@@ -46,6 +48,11 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     expect(searched, 1);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(queue, 1);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit3);

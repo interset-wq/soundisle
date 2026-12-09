@@ -46,6 +46,11 @@ class AppState extends ChangeNotifier {
   bool tapSongOpensPlayer = true;
   static const _prefTapSongOpensPlayer = 'ui.tap_song_opens_player';
 
+  /// Whether the wide desktop shell docks the play queue panel on the right.
+  /// Kept as a UI preference so the layout opens the same way next launch.
+  bool playQueueOpen = true;
+  static const _prefPlayQueueOpen = 'ui.play_queue_open';
+
   /// Recently played songs, newest first. Persisted locally so the home page
   /// can offer "继续听" without an account.
   List<Song> recentSongs = const [];
@@ -56,6 +61,7 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       tapSongOpensPlayer = prefs.getBool(_prefTapSongOpensPlayer) ?? true;
+      playQueueOpen = prefs.getBool(_prefPlayQueueOpen) ?? true;
       notifyListeners();
     } catch (_) {}
   }
@@ -101,6 +107,15 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_prefTapSongOpensPlayer, value);
+    } catch (_) {}
+  }
+
+  Future<void> setPlayQueueOpen(bool value) async {
+    playQueueOpen = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefPlayQueueOpen, value);
     } catch (_) {}
   }
 

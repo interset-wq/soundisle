@@ -192,6 +192,7 @@ class _TopListRow extends StatelessWidget {
       color: context.neutral(0.04),
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(18),
         hoverColor: context.neutral(0.06),
         onTap: onTap,
@@ -367,6 +368,8 @@ class _TopListSongsPageState extends State<TopListSongsPage>
                             child: CachedNetworkImage(
                               imageUrl: cover,
                               fit: BoxFit.cover,
+                              memCacheWidth: 512,
+                              filterQuality: FilterQuality.low,
                               errorWidget: (_, _, _) => const SizedBox(),
                             ),
                           ),

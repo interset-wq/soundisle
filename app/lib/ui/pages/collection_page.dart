@@ -83,6 +83,8 @@ class CollectionPage extends StatelessWidget {
                             child: CachedNetworkImage(
                               imageUrl: cover,
                               fit: BoxFit.cover,
+                              memCacheWidth: 512,
+                              filterQuality: FilterQuality.low,
                               errorWidget: (_, _, _) => const SizedBox(),
                             ),
                           ),

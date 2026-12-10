@@ -77,7 +77,6 @@ class MiniPlayer extends StatelessWidget {
                           size: 46,
                           radius: 10,
                           seed: song.name,
-                          heroTag: 'player-cover',
                         ),
                         const SizedBox(width: 12),
                         Expanded(

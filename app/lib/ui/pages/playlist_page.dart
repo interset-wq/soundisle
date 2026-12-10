@@ -154,6 +154,8 @@ class _PlaylistPageState extends State<PlaylistPage>
                             child: CachedNetworkImage(
                               imageUrl: cover,
                               fit: BoxFit.cover,
+                              memCacheWidth: 512,
+                              filterQuality: FilterQuality.low,
                             ),
                           ),
                         ),

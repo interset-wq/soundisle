@@ -7,7 +7,6 @@ class CoverArt extends StatelessWidget {
     required this.url,
     this.size = 56,
     this.radius = 12,
-    this.heroTag,
     this.seed = '',
     this.icon = Icons.music_note_rounded,
   });
@@ -15,7 +14,6 @@ class CoverArt extends StatelessWidget {
   final String url;
   final double size;
   final double radius;
-  final String? heroTag;
   final String seed;
   final IconData icon;
 
@@ -37,8 +35,7 @@ class CoverArt extends StatelessWidget {
               ),
       ),
     );
-    if (heroTag == null) return child;
-    return Hero(tag: heroTag!, child: child);
+    return child;
   }
 
   Widget _fallback(BuildContext context, {bool loading = false}) {

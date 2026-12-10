@@ -72,7 +72,15 @@ class _PlayerPageState extends State<PlayerPage> {
               child: Opacity(
                 // A lighter wash keeps dark text readable over bright covers.
                 opacity: dark ? 0.55 : 0.32,
-                child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
+                child: CachedNetworkImage(
+                  imageUrl: cover,
+                  fit: BoxFit.cover,
+                  // A blurred backdrop throws detail away, so decoding the
+                  // full-resolution cover only wastes texture memory and can
+                  // crash the Windows engine when the route is popped.
+                  memCacheWidth: 512,
+                  filterQuality: FilterQuality.low,
+                ),
               ),
             ),
           DecoratedBox(
@@ -284,7 +292,6 @@ class _PlayerPageState extends State<PlayerPage> {
                       size: artSize,
                       radius: 26,
                       seed: song.name,
-                      heroTag: 'player-cover',
                     ),
                   ),
                   if (song.source == 'local' &&
@@ -1330,7 +1337,7 @@ class _PlayerPageState extends State<PlayerPage> {
             if (index != _lastLyricIndex && index >= 0 && !_draggingLyrics) {
               _lastLyricIndex = index;
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!_lyricController.hasClients) return;
+                if (!mounted || !_lyricController.hasClients) return;
                 final target = (index * lineExtent).clamp(
                   0.0,
                   _lyricController.position.maxScrollExtent,

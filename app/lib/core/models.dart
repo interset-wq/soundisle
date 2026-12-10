@@ -98,6 +98,32 @@ class Song {
 
   @override
   int get hashCode => Object.hash(source, id);
+
+  /// Returns a copy with edited display metadata. Playback identity
+  /// (`source`/`id`) stays the same, which keeps download and queue keys stable.
+  Song copyWith({
+    String? name,
+    String? artist,
+    String? album,
+    Map<String, String>? extra,
+  }) =>
+      Song(
+        id: id,
+        name: name ?? this.name,
+        artist: artist ?? this.artist,
+        album: album ?? this.album,
+        albumId: albumId,
+        duration: duration,
+        size: size,
+        bitrate: bitrate,
+        source: source,
+        url: url,
+        ext: ext,
+        cover: cover,
+        link: link,
+        extra: extra ?? this.extra,
+        isVip: isVip,
+      );
 }
 
 /// Splits a provider's combined artist field into individual names.
@@ -428,10 +454,18 @@ class Collection {
 /// are already queued or already on disk are skipped, so the UI can tell the
 /// user why a repeated tap did not create another task.
 class DownloadEnqueueResult {
-  const DownloadEnqueueResult({required this.queued, required this.skipped});
+  const DownloadEnqueueResult({
+    required this.queued,
+    required this.skipped,
+    this.needsMetadata = 0,
+  });
 
   final int queued;
   final int skipped;
+
+  /// Bilibili entries held back because their video title is not reliable song
+  /// metadata.
+  final int needsMetadata;
 }
 
 class DownloadTask {

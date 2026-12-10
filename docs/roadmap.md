@@ -94,11 +94,11 @@ core 通过 `--parent-pid` 看门狗自行退出，不再残留端口与发现�
 | 桌面-23 | 切页/滚动卡顿：Linux 打包单字体 CJK 回退（Droid Sans Fallback，4MB），`FontLoader` 注册并用于所有文本样式，避免 fontconfig 反复打开 7 个约 19MB 的 Noto CJK `.ttc`；系统字体缺失时中文仍正常 | `main.dart`、`theme.dart`、`build_linux.sh`、`app/linux/assets/fonts/` |
 | 桌面-24 | 队列重复歌曲：`next`/`previous`/移除当前项改为按显式索引切换，不再因按 key 查找而卡在第一份；补单元测试 | `player_controller.dart`、`loading_state_test.dart` |
 | 桌面-25 | 本地文件错播：App 不再把 `file`/`http(s)` 当远程流交给 core；core 对 `file` 与 `local` 一致只读本地文件并禁止跨源回退；MPRIS `OpenUri` 本地文件读取标签，`AddTrack` 返回 object path；MPRIS 封面改用只读 CoverToken | `player_controller.dart`、`stream.go`、`mpris_service.dart`、`server.go` |
-| 桌面-26 | B 站元信息清洗：视频标题解析为歌曲/歌手/专辑，UP 主与原始标题保留在 `extra`；伴奏/翻唱/Live/KTV/钢琴等标记附加到歌名，继续被 `quality=studio` 降权；搜索、歌单、链接解析统一清洗 | `bilibili_meta.go`、`provider.go`、`service.go` |
+| 桌面-26 | B 站元信息清洗（已被桌面-41 取代）：早期版本把视频标题解析为歌曲/歌手/专辑；现在不再从标题猜歌手 | `bilibili_meta.go`、`provider.go`、`service.go` |
 | 桌面-27 | agent skill：把“意图 → 工具”选择、song 对象传递、下载校验、播放/队列前提与破坏性操作确认写成内置 skill；`soundisle skill` 打印/安装到 OpenCode、Claude 或任意 skills 目录，MCP `initialize` 的 `instructions` 指向它，Linux 包附带 `data/skills/soundisle/SKILL.md` | `skill.go`、`skilldata/SKILL.md`、`mcp.go`、`build_linux.sh` |
 
 | 桌面-28 | agent 能力收口：MCP `resources/list`/`resources/read` 暴露 `soundisle://skill`；`library trash`（CLI/MCP）默认 dry run、改名为 `*.trash` 的可恢复隔离；`doctor`（CLI/MCP）逐项检查 core、目录写入、App 连接、音源与 cookie；新增 MCP 协议冒烟测试 | `mcp.go`、`doctor.go`、`library_cleanup.go`、`main.go`、`agent_tools_test.go` |
-| 桌面-29 | B 站元信息二次打磨：保留 `カタオモイ（单相思）` 的完整括号与译名；`Aimer - カタオモイ THE FIRST TAKE` 不再反转歌手/歌名并标为 Live；`试听` 作为营销噪声剥离，B 站 `preview` 恒为 false（试听仅 Apple/Spotify）；新增 `(乐谱)`/扒谱/TAB 谱识别，`quality=studio` 过滤；播放页显示 UP 主与原始标题入口 | `bilibili_meta.go`、`ranking.go`、`player_page.dart`、`SKILL.md`、`agent-cli.md` |
+| 桌面-29 | B 站元信息二次打磨（已被桌面-41 取代）：不再依据标题解析歌手/版本，避免不同 UP 主标题风格造成错误元数据 | `bilibili_meta.go`、`ranking.go`、`player_page.dart`、`SKILL.md`、`agent-cli.md` |
 | 桌面-30 | Windows 桌面端：`build_windows.ps1` 编译 core/CLI、Flutter release 并打包 `dist/soundisle-<version>-windows-x64.zip`；CI 在 `windows-latest` 构建、跑 Go/Flutter 测试并上传资产 | `scripts/build_windows.ps1`、`.github/workflows/windows.yml`、`app/windows/**` |
 | 桌面-31 | Windows 兼容修复：`file:///C:/…` 与 `file:C:%5C…` 统一解析为本地路径；Go 测试改用临时目录并兼容 CRLF/无 POSIX 权限位；Windows 上 CLI 绝对路径（含空格/中文）可正常匹配曲库 | `stream.go`、`stream_local_test.go`、`skill_test.go`、`corepath_test.go`、`agent_tools_test.go` |
 | 桌面-32 | 父进程看门狗：桌面 App 传 `--parent-pid`，Windows 关闭窗口后 core 在 2 秒内退出并删除 `core.json`，不再残留端口；App 侧仍保留快速清理路径 | `main.go`、`parent_watch.go`、`parent_windows.go`、`backend.dart`、`main.dart` |
@@ -110,6 +110,7 @@ core 通过 `--parent-pid` 看门狗自行退出，不再残留端口与发现�
 | 桌面-38 | 本地音乐按文件夹分组：与「歌曲 / 歌手 / 专辑」并列新增「文件夹」，按歌曲所在目录归组（兼容 `C:\…`、`file://` 与 `content://`），目录名重复时以完整路径区分，无法识别路径的归入「其他」 | `local_grouping.dart`、`library_page.dart`、`local_grouping_test.dart` |
 | 桌面-39 | 修复本地音乐中文乱码：部分 ID3v2.3 标签以 GBK 写入却声明为 ISO-8859-1，标题/歌手会变成 `Vae DíÁÓ` 一类拉丁字符；扫描时按 GB18030/Big5 还原，`.lrc` 歌词与内嵌歌词同样按老编码解码；持久化的播放队列在启动/刷新后用新元数据覆盖旧名字 | `text_encoding.go`、`library.go`、`player_controller.dart`、`app_state.dart`、`main.dart` |
 | 桌面-40 | 默认音量改为 60%：启动不再满音量，插耳机时不会爆音；音量取值收敛到控制器并夹在 0–1，取消静音回到上一次可听音量 | `player_controller.dart`、`desktop_player_bar.dart`、`loading_state_test.dart` |
+| 桌面-41 | B 站不再解析标题猜歌手：各 UP 主标题风格差异大，解析结果不是可靠歌曲信息；搜索/链接结果保留视频标题为 `name`、UP 主为 `artist` 并标 `needs_metadata`。下载前必须由用户在 App 弹窗或 `--song-json` 中填写真实歌名/歌手并设置 `extra.meta_confirmed=true`，否则核心拒绝下载，避免错误元数据与超长文件名 | `bilibili_meta.go`、`server.go`、`song_tile.dart`、`bilibili_meta_dialog.dart`、`SKILL.md`、`agent-cli.md` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

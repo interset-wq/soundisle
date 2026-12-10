@@ -234,7 +234,7 @@ func normalizeSongSources(songs []model.Song, source string) {
 			songs[i].Source = source
 		}
 		if source == "bilibili" {
-			cleanBilibiliSong(&songs[i], "")
+			cleanBilibiliSong(&songs[i])
 		}
 	}
 }
@@ -573,7 +573,7 @@ func (s *Service) ParseLink(link string) (DetailResponse, error) {
 				song.Source = source
 			}
 			if source == "bilibili" {
-				cleanBilibiliSong(song, "")
+				cleanBilibiliSong(song)
 			}
 			return DetailResponse{Type: "song", Song: song, Songs: []model.Song{*song}}, nil
 		}

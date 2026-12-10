@@ -113,8 +113,12 @@ soundisle search "七里香" --source qq
 顺序不会随音源返回顺序漂移。每条结果还会写回 `extra.preview`：Apple Music 与
 Spotify 的试听源为 `"true"`，完整版本为 `"false"`；CLI 会显示「试听」，下载严格模式
 会直接拒绝这类片段。B 站是视频站，上传的视频本身就是完整音频，因此 B 站结果的
-`extra.preview` 恒为 `"false"`；标题里的「试听」「录音棚试听」只是营销词，会被清洗，
-不会被当作试听片段。
+`extra.preview` 恒为 `"false"`。
+
+B 站结果的 `name` 是视频标题、`artist` 是 UP 主，并带 `extra.needs_metadata="true"`。
+标题风格因 UP 主而异，核心不再解析标题猜歌曲名/歌手；下载前必须由用户填写真实
+歌曲名和歌手，并在 song 对象里设置 `extra.meta_confirmed="true"`，否则 `/api/download`
+会返回「B站视频标题不是可靠的歌曲信息」并拒绝。App 内下载会弹出完善信息窗口。
 
 ### download
 

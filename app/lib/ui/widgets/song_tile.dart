@@ -13,6 +13,7 @@ import '../pages/playlist_page.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
+import 'bilibili_meta_dialog.dart';
 import 'local_assets_sheet.dart';
 import 'player_route.dart';
 
@@ -150,6 +151,18 @@ class SongTile extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (song.source == 'bilibili' &&
+                            song.extra['needs_metadata'] == 'true' &&
+                            song.extra['meta_confirmed'] != 'true') ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            '下载前需填写歌曲信息',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.accent.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ],
                         if (!dense && song.duration > 0) ...[
                           const SizedBox(width: 8),
                           Text(
@@ -466,8 +479,19 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                           showAppSnack(context, '正在下载，可在音乐库 → 下载中查看进度');
                           return;
                         }
+                        var target = song;
+                        if (song.source == 'bilibili' &&
+                            song.extra['meta_confirmed'] != 'true') {
+                          if (!context.mounted) return;
+                          final edited = await showBilibiliMetaEditor(
+                            context,
+                            song,
+                          );
+                          if (edited == null) return;
+                          target = edited;
+                        }
                         try {
-                          final result = await app.downloadSongs([song]);
+                          final result = await app.downloadSongs([target]);
                           if (context.mounted) {
                             showAppSnack(
                               context,

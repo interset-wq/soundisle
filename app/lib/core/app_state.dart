@@ -425,6 +425,12 @@ class AppState extends ChangeNotifier {
   /// tap on an already downloaded track does not look like a silent failure.
   String describeDownloadEnqueue(DownloadEnqueueResult result) {
     final suffix = StorageBridge.supported ? '，完成后会自动保存到系统音乐' : '';
+    if (result.needsMetadata > 0) {
+      final base = result.queued > 0
+          ? '已加入下载队列 ${result.queued} 首'
+          : '没有可下载的歌曲';
+      return '$base，${result.needsMetadata} 首 B站视频需先填写歌曲信息$suffix';
+    }
     if (result.queued == 0) {
       return result.skipped > 0 ? '这些歌曲已经在本地或下载队列中' : '没有可下载的歌曲';
     }

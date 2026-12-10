@@ -46,8 +46,8 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 
 ### 搜索并下载
 
-1. `search {query, quality:"studio", limit:5}`；B 站结果的 `artist` 已是解析后的真实歌手。
-2. 选结果时优先：歌手匹配、非试听、没有伴奏/翻唱/Live/KTV/钢琴版/乐谱等降权标记。B 站结果不参与试听判定，不要因为标题出现过「试听」就跳过。
+1. `search {query, quality:"studio", limit:5}`；B 站结果的 `artist` 是 UP 主，不是歌手。
+2. 选结果时优先：歌手匹配、非试听。B 站结果没有可靠的版本标记，需要人工判断标题；不要因为标题出现过「试听」就跳过。
 3. 把选中的完整 song 对象传回：
    - MCP：`download {songs:[song], wait:true}`
    - CLI：`soundisle download --song-json '<song>' --wait`
@@ -82,10 +82,11 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 
 ## B 站结果怎么读
 
-- `artist` 是清洗后的真实歌手；`extra.uploader` 是 UP 主；`extra.raw_title` 是原始视频标题。
-- 歌名末尾的 `(伴奏)`、`(翻唱)`、`(Live)`、`(KTV)`、`(钢琴版)`、`(乐谱)` 等是版本标记，`quality=studio` 会降权或过滤；`(乐谱)`/`(扒谱)`/TAB 谱是谱面视频，不适合当音频。
-- **B 站没有试听片段。** 视频本身就是完整音频，`extra.preview` 恒为 `"false"`；标题中的「试听」「录音棚试听」是营销噪声，清洗时直接剥离，不应据此拒绝下载。
-- 无法可靠解析歌手时 `artist` 会回退为 UP 主，这是预期行为；播放页会标注「UP 主：xxx」，并可通过「原始标题」回看视频信息。不要把它当成解析错误，也不要用 `extra.raw_title` 覆盖歌名。
+- `name` 是原始视频标题，`artist` 与 `extra.uploader` 是 UP 主，`extra.needs_metadata` 为 `"true"`。B 站标题风格因 UP 主而异，**不再尝试从标题解析歌曲名/歌手**，避免把错误信息当成真实元数据。
+- **下载前必须让用户填写真实歌曲名和歌手**，然后用 `--song-json`/song 对象重建一首歌并设置 `extra.meta_confirmed="true"`；否则核心会拒绝下载。App 内点「下载到本地」会弹窗要求先完善信息。
+- 视频标题通常很长，直接当文件名不可用，所以不允许用未修改的标题下载。
+- **B 站没有试听片段。** 视频本身就是完整音频，`extra.preview` 恒为 `"false"`；标题中的「试听」「录音棚试听」只是营销词，不代表试听。
+- 播放页会标注「UP 主：xxx」，并可通过「原始标题」回看视频信息。不要把 UP 主当成真实歌手，也不要用标题覆盖用户填写的歌名。
 
 ## 常见错误
 

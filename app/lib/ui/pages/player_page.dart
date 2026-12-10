@@ -595,9 +595,9 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
-  /// Shows the Bilibili uploader and a way back to the source video. Bilibili
-  /// titles are video titles, so the cleaned song name can hide context; the
-  /// original title is always one tap away.
+  /// Shows the Bilibili uploader and a way back to the source video. The name
+  /// is the raw video title now; the link still helps when the user has edited
+  /// the displayed metadata or when an older entry kept a cleaned title.
   Widget _bilibiliSource(BuildContext context, Song song) {
     final uploader = (song.extra['uploader'] ?? '').trim();
     final rawTitle = (song.extra['raw_title'] ?? '').trim();
@@ -614,7 +614,7 @@ class _PlayerPageState extends State<PlayerPage> {
       runSpacing: 2,
       children: [
         if (uploader.isNotEmpty) Text('UP 主：$uploader', style: style),
-        if (rawTitle.isNotEmpty)
+        if (rawTitle.isNotEmpty && rawTitle != song.name)
           InkWell(
             onTap: () => _showBilibiliSource(context, rawTitle, videoUrl),
             borderRadius: BorderRadius.circular(4),
@@ -622,6 +622,25 @@ class _PlayerPageState extends State<PlayerPage> {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text(
                 '原始标题',
+                style: style.copyWith(
+                  decoration: TextDecoration.underline,
+                  decorationColor: context.neutral(0.24),
+                ),
+              ),
+            ),
+          ),
+        if (videoUrl.isNotEmpty)
+          InkWell(
+            onTap: () => _showBilibiliSource(
+              context,
+              rawTitle.isEmpty ? song.name : rawTitle,
+              videoUrl,
+            ),
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(
+                '查看视频',
                 style: style.copyWith(
                   decoration: TextDecoration.underline,
                   decorationColor: context.neutral(0.24),

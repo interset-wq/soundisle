@@ -666,11 +666,26 @@ func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
 		MinBitrate:     payload.MinBitrate,
 		PreferLossless: payload.PreferLossless,
 	}
-	tasks := s.Downloads.EnqueueWithOptions(payload.Songs, opts)
+	accepted := make([]model.Song, 0, len(payload.Songs))
+	needsMetadata := 0
+	for _, song := range payload.Songs {
+		if bilibiliDownloadReady(song) {
+			accepted = append(accepted, song)
+		} else {
+			needsMetadata++
+		}
+	}
+	if len(accepted) == 0 && needsMetadata > 0 {
+		writeError(w, http.StatusBadRequest,
+			"B站视频标题不是可靠的歌曲信息，请先填写歌曲名和歌手再下载")
+		return
+	}
+	tasks := s.Downloads.EnqueueWithOptions(accepted, opts)
 	writeJSON(w, http.StatusAccepted, map[string]any{
 		"tasks":          tasks,
 		"total":          len(tasks),
 		"skipped":        len(payload.Songs) - len(tasks),
+		"needsMetadata":  needsMetadata,
 		"minBitrate":     opts.MinBitrate,
 		"preferLossless": opts.PreferLossless,
 	})

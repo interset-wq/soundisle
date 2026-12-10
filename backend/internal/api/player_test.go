@@ -317,7 +317,7 @@ func TestPlayerBrokerQueueCommands(t *testing.T) {
 	if err != nil {
 		t.Fatalf("replace: %v", err)
 	}
-	if command.Action != "queue_replace" || command.Index != 1 || len(command.Songs) != 2 || command.Loop != "playlist" {
+	if command.Action != "queue_replace" || command.index() != 1 || len(command.Songs) != 2 || command.Loop != "playlist" {
 		t.Fatalf("unexpected command: %+v", command)
 	}
 
@@ -328,8 +328,8 @@ func TestPlayerBrokerQueueCommands(t *testing.T) {
 	if err != nil {
 		t.Fatalf("insert after current: %v", err)
 	}
-	if inserted.Index != -1 {
-		t.Fatalf("insert without an index must keep -1, got %d", inserted.Index)
+	if inserted.index() != -1 {
+		t.Fatalf("insert without an index must keep -1, got %d", inserted.index())
 	}
 
 	// An empty replace clears the queue; no start index applies.
@@ -337,7 +337,7 @@ func TestPlayerBrokerQueueCommands(t *testing.T) {
 	if err != nil {
 		t.Fatalf("clear: %v", err)
 	}
-	if len(cleared.Songs) != 0 || cleared.Index != -1 {
+	if len(cleared.Songs) != 0 || cleared.index() != -1 {
 		t.Fatalf("unexpected clear command: %+v", cleared)
 	}
 
@@ -477,7 +477,7 @@ func TestQueueHTTP(t *testing.T) {
 	if err := json.Unmarshal(got.body, &command); err != nil {
 		t.Fatal(err)
 	}
-	if command.Action != "queue_replace" || command.Index != 1 || command.Loop != "playlist" {
+	if command.Action != "queue_replace" || command.index() != 1 || command.Loop != "playlist" {
 		t.Fatalf("unexpected command: %+v", command)
 	}
 
@@ -494,5 +494,39 @@ func TestQueueHTTP(t *testing.T) {
 	}
 	if got := doJSON("/api/queue/next", http.MethodPost, nil); got.code != http.StatusOK {
 		t.Fatalf("next = %d", got.code)
+	}
+}
+
+// index returns the queue position carried by the command, or -1 when the
+// action does not use one.
+func (c PlayerCommand) index() int {
+	if c.Index == nil {
+		return -1
+	}
+	return *c.Index
+}
+
+// Queue position 0 is valid. The field used to be an int with `omitempty`, so
+// removing the playing track erased the index from the JSON and the app
+// silently ignored the command.
+func TestQueueRemoveAtIndexZeroSurvivesJSON(t *testing.T) {
+	broker := NewPlayerBroker()
+	broker.UpdateState(PlayerSnapshot{
+		ClientID: "app-1",
+		Queue: []model.Song{
+			{ID: "a", Source: "local", Name: "晴天"},
+			{ID: "b", Source: "local", Name: "稻香"},
+		},
+	})
+	command, err := broker.EnqueueQueue("queue_remove", nil, 0, "")
+	if err != nil {
+		t.Fatalf("remove 0: %v", err)
+	}
+	raw, err := json.Marshal(command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"index":0`) {
+		t.Fatalf("command dropped index 0: %s", raw)
 	}
 }

@@ -327,4 +327,40 @@ void main() {
     expect(controller.index, 1);
     expect(controller.current?.key, other.key);
   });
+
+  // Feedback: `queue remove 0` looked successful but the playing track stayed.
+  // The core dropped index 0 from the JSON command; once the app receives the
+  // command, removing the current entry must advance playback instead of
+  // leaving the old track running.
+  test('removing the playing track advances to the next one', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
+    addTearDown(controller.dispose);
+    final first = Song(
+      id: 'local:a',
+      name: '晴天',
+      artist: '周杰伦',
+      album: '',
+      duration: 200,
+      source: 'local',
+    );
+    final second = Song(
+      id: 'local:b',
+      name: '稻香',
+      artist: '周杰伦',
+      album: '',
+      duration: 200,
+      source: 'local',
+    );
+    controller.queue = [first, second];
+    controller.index = 0;
+    controller.current = first;
+
+    controller.removeFromQueue(0);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.queue.map((song) => song.id), ['local:b']);
+    expect(controller.index, 0);
+    expect(controller.current?.id, 'local:b');
+  });
 }

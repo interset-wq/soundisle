@@ -52,7 +52,7 @@ type PlayerCommand struct {
 	Position  float64      `json:"position,omitempty"`
 	Volume    float64      `json:"volume,omitempty"`
 	Songs     []model.Song `json:"songs,omitempty"`
-	Index     int          `json:"index,omitempty"`
+	Index     *int         `json:"index,omitempty"`
 	Loop      string       `json:"loop,omitempty"`
 	Shuffle   *bool        `json:"shuffle,omitempty"`
 	CreatedAt string       `json:"createdAt"`
@@ -260,9 +260,14 @@ func (b *PlayerBroker) EnqueueQueue(action string, songs []model.Song, index int
 		ID:        b.nextID,
 		Action:    action,
 		Songs:     songs,
-		Index:     index,
 		Loop:      loop,
 		CreatedAt: time.Now().UTC().Format(time.RFC3339),
+	}
+	// Index 0 is a valid queue position, so it must survive JSON encoding;
+	// `omitempty` on an int used to drop it and the app ignored the command.
+	if action != "next" && action != "previous" {
+		position := index
+		command.Index = &position
 	}
 	b.commands = append(b.commands, command)
 	b.notifyLocked()

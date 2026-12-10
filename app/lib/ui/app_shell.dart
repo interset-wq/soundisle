@@ -257,16 +257,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           );
         }
 
-        final Widget body = wide
-            ? DesktopShortcuts(
-                onSearch: _openSearch,
-                onBack: _desktopBack,
-                onSelectTab: _select,
-                onToggleQueue: () =>
-                    app.setPlayQueueOpen(!app.playQueueOpen),
-                child: shell,
-              )
-            : shell;
+        // Installed for every window size: the handler lives on
+        // HardwareKeyboard, and a narrow desktop window still wants F11 and
+        // the transport keys.
+        final Widget body = DesktopShortcuts(
+          onSearch: _openSearch,
+          onBack: _desktopBack,
+          onSelectTab: _select,
+          onToggleQueue: () => app.setPlayQueueOpen(!app.playQueueOpen),
+          child: shell,
+        );
 
         return PopScope(
           canPop: index == 0,

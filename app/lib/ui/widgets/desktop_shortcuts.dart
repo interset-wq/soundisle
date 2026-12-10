@@ -29,11 +29,14 @@ const List<DesktopShortcut> desktopShortcuts = [
   DesktopShortcut('媒体键', '播放暂停 / 上一首 / 下一首 / 停止'),
 ];
 
-/// Desktop-only keyboard shortcuts.
+/// Desktop keyboard shortcuts.
 ///
-/// Purely additive: when the focus is inside a text field, typing keys are
-/// ignored so spaces and arrows still edit the field normally.
-class DesktopShortcuts extends StatelessWidget {
+/// The handler is installed on [HardwareKeyboard] rather than on a [Focus]
+/// node: the now-playing page is pushed on the root navigator, above this
+/// widget, so focus-based handling never saw those key presses. A global
+/// handler covers every route while text fields keep priority through
+/// [_isEditing].
+class DesktopShortcuts extends StatefulWidget {
   const DesktopShortcuts({
     super.key,
     required this.child,
@@ -50,21 +53,31 @@ class DesktopShortcuts extends StatelessWidget {
   final VoidCallback? onToggleQueue;
 
   @override
-  Widget build(BuildContext context) {
-    final player = context.read<PlayerController>();
-    return Focus(
-      autofocus: true,
-      onKeyEvent: (node, event) => _handleKey(context, player, event),
-      child: child,
-    );
+  State<DesktopShortcuts> createState() => _DesktopShortcutsState();
+}
+
+class _DesktopShortcutsState extends State<DesktopShortcuts> {
+  late final PlayerController _player = context.read<PlayerController>();
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleKey);
   }
 
-  KeyEventResult _handleKey(
-    BuildContext context,
-    PlayerController player,
-    KeyEvent event,
-  ) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKey);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+
+  /// Returns true when the shortcut was consumed, which stops delivery to the
+  /// focused widget.
+  bool _handleKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
     final key = event.logicalKey;
     final keyboard = HardwareKeyboard.instance;
     final command = keyboard.isControlPressed || keyboard.isMetaPressed;
@@ -77,14 +90,14 @@ class DesktopShortcuts extends StatelessWidget {
         // Leave fullscreen first; a second Esc then navigates back.
         unawaited(setFullscreen(false));
       } else {
-        onBack();
+        widget.onBack();
       }
-      return KeyEventResult.handled;
+      return true;
     }
 
     if (key == LogicalKeyboardKey.f11) {
       unawaited(toggleFullscreen());
-      return KeyEventResult.handled;
+      return true;
     }
 
     // Typing "?" (Shift+/) or F1 opens the shortcut list anywhere outside a
@@ -93,68 +106,68 @@ class DesktopShortcuts extends StatelessWidget {
         (key == LogicalKeyboardKey.f1 ||
             (key == LogicalKeyboardKey.slash && keyboard.isShiftPressed))) {
       unawaited(showDesktopShortcutHelp(context));
-      return KeyEventResult.handled;
+      return true;
     }
 
     if (key == LogicalKeyboardKey.mediaPlayPause ||
         key == LogicalKeyboardKey.mediaPlay) {
-      unawaited(player.toggle());
-      return KeyEventResult.handled;
+      unawaited(_player.toggle());
+      return true;
     }
     if (key == LogicalKeyboardKey.mediaTrackNext) {
-      unawaited(player.next());
-      return KeyEventResult.handled;
+      unawaited(_player.next());
+      return true;
     }
     if (key == LogicalKeyboardKey.mediaTrackPrevious) {
-      unawaited(player.previous());
-      return KeyEventResult.handled;
+      unawaited(_player.previous());
+      return true;
     }
     if (key == LogicalKeyboardKey.mediaStop) {
-      unawaited(player.stop());
-      return KeyEventResult.handled;
+      unawaited(_player.stop());
+      return true;
     }
 
     if (command && key == LogicalKeyboardKey.keyF && !editing) {
-      onSearch();
-      return KeyEventResult.handled;
+      widget.onSearch();
+      return true;
     }
     if (command && key == LogicalKeyboardKey.keyP && !editing) {
-      final toggle = onToggleQueue;
+      final toggle = widget.onToggleQueue;
       if (toggle != null) {
         toggle();
-        return KeyEventResult.handled;
+        return true;
       }
     }
     if (command && _tabIndex(key) != null) {
-      onSelectTab(_tabIndex(key)!);
-      return KeyEventResult.handled;
+      widget.onSelectTab(_tabIndex(key)!);
+      return true;
     }
     if (keyboard.isAltPressed && key == LogicalKeyboardKey.arrowLeft) {
-      onBack();
-      return KeyEventResult.handled;
+      widget.onBack();
+      return true;
     }
 
     // Everything below is a plain key and must not steal typing or shortcuts
     // owned by the focused widget (for example Space on a focused button).
-    if (editing) return KeyEventResult.ignored;
+    if (editing) return false;
 
     if (key == LogicalKeyboardKey.space) {
-      unawaited(player.toggle());
-      return KeyEventResult.handled;
+      unawaited(_player.toggle());
+      return true;
     }
     if (key == LogicalKeyboardKey.slash && !command) {
-      onSearch();
-      return KeyEventResult.handled;
+      widget.onSearch();
+      return true;
     }
     if (command && key == LogicalKeyboardKey.arrowRight) {
-      unawaited(player.next());
-      return KeyEventResult.handled;
+      unawaited(_player.next());
+      return true;
     }
     if (command && key == LogicalKeyboardKey.arrowLeft) {
-      unawaited(player.previous());
-      return KeyEventResult.handled;
+      unawaited(_player.previous());
+      return true;
     }
-    return KeyEventResult.ignored;
+    return false;
   }
 
   int? _tabIndex(LogicalKeyboardKey key) {
@@ -177,6 +190,7 @@ class DesktopShortcuts extends StatelessWidget {
 Future<void> showDesktopShortcutHelp(BuildContext context) {
   return showDialog<void>(
     context: context,
+    useRootNavigator: true,
     builder: (dialogContext) => AlertDialog(
       title: const Text('键盘快捷键'),
       content: SingleChildScrollView(

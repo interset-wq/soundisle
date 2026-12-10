@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
+#include <shobjidl.h>
 
 #include <optional>
 
@@ -9,6 +10,35 @@
 namespace {
 
 constexpr char kWindowChannel[] = "soundisle/window";
+
+/// Owns the single COM initialization this window needs.
+///
+/// The taskbar API is the only COM consumer in the runner, and it has to be
+/// called on an initialized thread. A function-local static guarantees exactly
+/// one balanced initialize/uninitialize pair.
+class TaskbarCom {
+ public:
+  TaskbarCom() { ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); }
+  ~TaskbarCom() { ::CoUninitialize(); }
+};
+
+/// Marks the window as full screen to the shell.
+///
+/// Without this, the taskbar keeps its always-on-top slot and draws over the
+/// bottom edge of a borderless window that covers the whole monitor.
+void MarkTaskbarFullscreen(HWND handle, bool fullscreen) {
+  static TaskbarCom com;
+  (void)com;
+  ITaskbarList2* taskbar = nullptr;
+  if (FAILED(::CoCreateInstance(CLSID_TaskbarList, nullptr,
+                                CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&taskbar)))) {
+    return;
+  }
+  if (SUCCEEDED(taskbar->HrInit())) {
+    taskbar->MarkFullscreenWindow(handle, fullscreen ? TRUE : FALSE);
+  }
+  taskbar->Release();
+}
 
 }  // namespace
 
@@ -112,7 +142,9 @@ void FlutterWindow::SetFullscreen(bool fullscreen) {
                    monitor.right - monitor.left,
                    monitor.bottom - monitor.top,
                    SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+    MarkTaskbarFullscreen(handle, true);
   } else {
+    MarkTaskbarFullscreen(handle, false);
     ::SetWindowLongW(handle, GWL_STYLE, saved_style_);
     ::SetWindowPos(handle, nullptr, saved_rect_.left, saved_rect_.top,
                    saved_rect_.right - saved_rect_.left,

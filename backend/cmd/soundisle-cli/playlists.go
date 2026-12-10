@@ -187,7 +187,14 @@ func playlistSongs(ctx context.Context, api *API, query, songJSON, sources, qual
 	if len(resp.Results) == 0 {
 		return nil, fmt.Errorf("no match for %q", query)
 	}
-	chosen := resp.Results[0]
+	chosen, ok := trustworthySong(resp.Results, query)
+	if !ok {
+		return nil, fmt.Errorf(
+			"no trustworthy match for %q: the search results do not contain all query words. "+
+				"Pass the exact song object with --song-json instead of guessing",
+			query,
+		)
+	}
 	if !opts.json {
 		fmt.Fprintf(os.Stderr, "selected: %s - %s [%s]\n", chosen.Artist, chosen.Name, chosen.Source)
 	}

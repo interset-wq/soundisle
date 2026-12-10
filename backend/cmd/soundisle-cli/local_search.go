@@ -180,6 +180,33 @@ func rankLocalSongs(songs []model.Song, query string) []model.Song {
 	return out
 }
 
+// trustworthySong keeps the first result whose name, artist or album covers
+// every query token. Playlist inserts used to take results[0] blindly, so a
+// misspelled query could add an unrelated track; downloads are verified again
+// by the core, but a playlist entry never gets that check.
+func trustworthySong(songs []model.Song, query string) (model.Song, bool) {
+	tokens := searchTokens(query)
+	if len(tokens) == 0 {
+		return model.Song{}, false
+	}
+	for _, song := range songs {
+		haystack := normalizeSearchText(
+			song.Name + " " + song.Artist + " " + song.Album,
+		)
+		matched := true
+		for _, token := range tokens {
+			if !strings.Contains(haystack, token) {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return song, true
+		}
+	}
+	return model.Song{}, false
+}
+
 // searchTokens lowercases the query and splits it on punctuation and spaces so
 // "周杰伦 - 稻香" and "周杰伦 稻香" behave the same.
 func searchTokens(query string) []string {

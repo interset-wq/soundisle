@@ -174,3 +174,25 @@ func TestResolveQueueSongOnlineSkipsLibrary(t *testing.T) {
 		t.Fatal("--source online must not query the local library")
 	}
 }
+
+func TestTrustworthySongRejectsUnrelatedResults(t *testing.T) {
+	results := []model.Song{
+		{ID: "1", Source: "qq", Name: "XYZ123", Artist: "Camilo Díaz"},
+	}
+	// The old behaviour inserted results[0] and reported success.
+	if song, ok := trustworthySong(results, "不存在的歌曲xyz123"); ok {
+		t.Fatalf("unrelated result must be rejected, got %#v", song)
+	}
+
+	results = []model.Song{
+		{ID: "2", Source: "qq", Name: "稻香 (Live)", Artist: "周杰伦"},
+	}
+	song, ok := trustworthySong(results, "周杰伦 - 稻香")
+	if !ok || song.ID != "2" {
+		t.Fatalf("matching result should pass, got %#v ok=%v", song, ok)
+	}
+
+	if _, ok := trustworthySong(results, "稻香 不存在的词"); ok {
+		t.Fatal("a result missing one query word is not trustworthy")
+	}
+}

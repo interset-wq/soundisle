@@ -606,7 +606,14 @@ func (s *mcpServer) resolveSong(ctx context.Context, args map[string]any) (model
 	if len(resp.Results) == 0 {
 		return model.Song{}, fmt.Errorf("no match for %q", query)
 	}
-	return resp.Results[0], nil
+	song, ok := trustworthySong(resp.Results, query)
+	if !ok {
+		return model.Song{}, fmt.Errorf(
+			"no trustworthy match for %q: results do not contain all query words; pass the full song object returned by search instead",
+			query,
+		)
+	}
+	return song, nil
 }
 
 func decodeSongs(raw any) ([]model.Song, error) {

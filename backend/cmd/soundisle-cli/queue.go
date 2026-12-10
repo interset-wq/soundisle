@@ -184,14 +184,10 @@ func queueSongs(ctx context.Context, api *API, queries []string, songJSON, sourc
 		if query == "" {
 			continue
 		}
-		resp, err := api.Search(ctx, query, splitList(sources), "song", limit, quality)
+		chosen, err := resolveQueueSong(ctx, api, query, splitList(sources), quality, limit)
 		if err != nil {
-			return nil, fmt.Errorf("search %q: %w", query, err)
+			return nil, err
 		}
-		if len(resp.Results) == 0 {
-			return nil, fmt.Errorf("no match for %q", query)
-		}
-		chosen := resp.Results[0]
 		if !opts.json {
 			fmt.Fprintf(os.Stderr, "selected: %s - %s [%s]\n", chosen.Artist, chosen.Name, chosen.Source)
 		}

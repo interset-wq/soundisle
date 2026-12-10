@@ -118,7 +118,7 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 				"name":    "soundisle",
 				"version": cliVersion,
 			},
-			"instructions": "Soundisle music tools. Read the full guide with resources/read {uri:\"soundisle://skill\"} (the CLI can also print/install it via `soundisle skill`). Key rules: pass the full song objects returned by search to download/queue instead of rebuilding them; keep quality=studio unless the user explicitly wants live/remix/accompaniment; never download results with extra.preview=true; verify downloads with wait_downloads or events instead of polling; check player_status before player_control because the desktop app must be running; queue indices are zero-based and replace works even when nothing is loaded; destructive actions (playlist delete, dedupe apply, library trash apply, cancel) need explicit user confirmation, and library trash renames to *.trash instead of hard-deleting; when setup looks broken call doctor before guessing. Bilibili results already carry the real artist in artist, with extra.uploader and extra.raw_title preserved.",
+			"instructions": "Soundisle music tools. Read the full guide with resources/read {uri:\"soundisle://skill\"} (the CLI can also print/install it via `soundisle skill`). Key rules: pass the full song objects returned by search to download/queue instead of rebuilding them; keep quality=studio unless the user explicitly wants live/remix/accompaniment; never download results with extra.preview=true; verify downloads with wait_downloads or events instead of polling; check player_status before player_control because the desktop app must be running; queue indices are zero-based and replace works even when nothing is loaded; destructive actions (playlist delete, dedupe apply, library trash apply, cancel) need explicit user confirmation, and library trash renames to *.trash instead of hard-deleting; when setup looks broken call doctor before guessing. Bilibili results keep the video title as name and the UP主 as artist, with extra.needs_metadata=true; they cannot be downloaded until the user supplies a real song name and artist (rebuild the song object and set extra.meta_confirmed=true). Do not guess song metadata from video titles.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -346,7 +346,11 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 			since := int64(value)
 			sincePtr = &since
 		}
-		return s.api.Events(ctx, sincePtr, stringListArg(args, "types", "type"),
+		types := stringListArg(args, "types", "type")
+		if err := validateEventTypes(types); err != nil {
+			return nil, err
+		}
+		return s.api.Events(ctx, sincePtr, types,
 			intArg(args, "waitSeconds", 0), intArg(args, "limit", 200))
 	case "wait_downloads":
 		final, err := s.api.Wait(ctx, stringListArg(args, "ids", "id"),
@@ -369,20 +373,20 @@ func (s *mcpServer) queueTool(ctx context.Context, args map[string]any) (any, er
 	action := strings.ToLower(strings.TrimSpace(stringArg(args, "action")))
 	switch action {
 	case "replace":
-		songs, err := s.resolveSongs(ctx, args)
+		songs, err := s.resolveQueueSongs(ctx, args)
 		if err != nil {
 			return nil, err
 		}
 		index := intArg(args, "startIndex", 0)
 		return s.api.QueueCommand(ctx, "queue_replace", songs, &index, stringArg(args, "loop"))
 	case "append", "add":
-		songs, err := s.resolveSongs(ctx, args)
+		songs, err := s.resolveQueueSongs(ctx, args)
 		if err != nil {
 			return nil, err
 		}
 		return s.api.QueueCommand(ctx, "queue_append", songs, nil, "")
 	case "insert":
-		songs, err := s.resolveSongs(ctx, args)
+		songs, err := s.resolveQueueSongs(ctx, args)
 		if err != nil {
 			return nil, err
 		}
@@ -531,6 +535,47 @@ func (s *mcpServer) resolveSongs(ctx context.Context, args map[string]any) ([]mo
 		}
 	}
 	song, err := s.resolveSong(ctx, args)
+	if err != nil {
+		return nil, err
+	}
+	return []model.Song{song}, nil
+}
+
+// resolveQueueSongs is resolveSongs with the local library taking priority. The
+// download/playlist tools intentionally keep searching online first, but queue
+// commands are playback and should use files the user already owns.
+func (s *mcpServer) resolveQueueSongs(ctx context.Context, args map[string]any) ([]model.Song, error) {
+	if raw, ok := args["songs"]; ok && raw != nil {
+		songs, err := decodeSongs(raw)
+		if err != nil {
+			return nil, err
+		}
+		if len(songs) > 0 {
+			return songs, nil
+		}
+	}
+	if raw, ok := args["song"]; ok && raw != nil {
+		songs, err := decodeSongs([]any{raw})
+		if err != nil {
+			return nil, err
+		}
+		if len(songs) == 0 {
+			return nil, errors.New("song is empty")
+		}
+		return songs[:1], nil
+	}
+	query := stringArg(args, "query")
+	if query == "" {
+		return nil, errors.New("query or songs is required")
+	}
+	song, err := resolveQueueSong(
+		ctx,
+		s.api,
+		query,
+		stringListArg(args, "sources", "source"),
+		firstNonEmpty(stringArg(args, "quality"), "studio"),
+		intArg(args, "limit", 10),
+	)
 	if err != nil {
 		return nil, err
 	}

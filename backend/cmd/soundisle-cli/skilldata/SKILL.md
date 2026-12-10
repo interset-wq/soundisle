@@ -70,7 +70,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 
 ### 歌单与本地库
 
-- 歌单：先 `playlists {action:"list"}` 拿完整 id，再 `add`（可传 `query` 或 `songs`）；`favorites` 是内置收藏歌单。
+- 歌单：先 `playlists {action:"list"}` 拿完整 id，再 `add`（可传 `query` 或 `songs`）；`favorites` 是内置收藏歌单。`query` 的每个词都必须出现在结果的歌名/歌手/专辑里，对不上会报错，此时用 `search` 返回的完整 song 对象走 `songs`，不要换关键词硬猜。
 - 本地库：`library` 查看/`scan=true` 重扫；`library_edit {action:"meta"|"complete"}` 修标签或补封面歌词。
 - 去重：`library_cleanup {action:"duplicates"}` 预览，得到用户确认后才 `action:"dedupe", apply:true`。
 - 隔离删除：先 `library` 拿到 `path`（或 `local:` id），再 `library_cleanup {action:"trash", paths:[...]}` 预览；用户确认后才加 `apply:true`。文件改名为 `*.trash`，可手动恢复。

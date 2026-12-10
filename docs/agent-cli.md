@@ -233,6 +233,8 @@ soundisle playlists remove <id> <song-id> [--source qq]
 ```
 
 `add` 支持 `--source`、`--limit` 与 `--quality`，行为与 `download` 的选曲一致。
+搜索结果的歌名/歌手/专辑必须覆盖查询里的每个词才会被加入；对不上时明确报错并提示
+改用 `--song-json`，不会把无关歌曲塞进歌单。
 `remove` 不传 `--source` 时会先在该歌单内查找；同一 id 出现在多个音源时会明确报错，
 要求补 `--source`，不会猜一个删除。`--json` 输出与 HTTP 的 collection 结构一致。
 

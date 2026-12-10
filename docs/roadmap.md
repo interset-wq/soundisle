@@ -111,6 +111,10 @@ core 通过 `--parent-pid` 看门狗自行退出，不再残留端口与发现�
 | 桌面-39 | 修复本地音乐中文乱码：部分 ID3v2.3 标签以 GBK 写入却声明为 ISO-8859-1，标题/歌手会变成 `Vae DíÁÓ` 一类拉丁字符；扫描时按 GB18030/Big5 还原，`.lrc` 歌词与内嵌歌词同样按老编码解码；持久化的播放队列在启动/刷新后用新元数据覆盖旧名字 | `text_encoding.go`、`library.go`、`player_controller.dart`、`app_state.dart`、`main.dart` |
 | 桌面-40 | 默认音量改为 60%：启动不再满音量，插耳机时不会爆音；音量取值收敛到控制器并夹在 0–1，取消静音回到上一次可听音量 | `player_controller.dart`、`desktop_player_bar.dart`、`loading_state_test.dart` |
 | 桌面-41 | B 站不再解析标题猜歌手：各 UP 主标题风格差异大，解析结果不是可靠歌曲信息；搜索/链接结果保留视频标题为 `name`、UP 主为 `artist` 并标 `needs_metadata`。下载前必须由用户在 App 弹窗或 `--song-json` 中填写真实歌名/歌手并设置 `extra.meta_confirmed=true`，否则核心拒绝下载，避免错误元数据与超长文件名 | `bilibili_meta.go`、`server.go`、`song_tile.dart`、`bilibili_meta_dialog.dart`、`SKILL.md`、`agent-cli.md` |
+| 桌面-42 | 播放页返回崩溃缓解：全屏模糊封面按 512px 解码（`memCacheWidth`），播放页与 MiniPlayer 不再共用 Hero tag，歌词自动滚动回调检查 `mounted`；针对 `flutter_windows.dll c0000005` 的纹理/路由销毁竞态 | `player_page.dart`、`cover_art.dart`、`mini_player.dart`、`playlist_page.dart`、`toplists_page.dart`、`collection_page.dart` |
+| 桌面-43 | 真正全屏与快捷键可发现性：F11 切换无边框全屏（Windows 去掉 `WS_CAPTION/WS_THICKFRAME` 并铺满显示器、用 `ITaskbarList2::MarkFullscreenWindow` 让任务栏让位；GTK `gtk_window_fullscreen`），Esc 先退出全屏；快捷键改为 `HardwareKeyboard` 全局监听，播放页这种根 Navigator 路由也能响应；任意页面 `?`/F1 打开快捷键表，播放控制 tooltip 带按键，播放页新增全屏按钮 | `flutter_window.cpp`、`my_application.cc`、`window_actions.dart`、`desktop_shortcuts.dart`、`desktop_player_bar.dart`、`player_page.dart` |
+| 桌面-44 | 指针交互统一：可点击的列表行、歌单/排行榜卡片、侧栏 tab 与队列行统一 `SystemMouseCursors.click`，拖拽手柄保留 grab；不改变原有 hover 高亮与缩放动画 | `common.dart`、`app_shell.dart`、`song_tile.dart`、`playlists_page.dart`、`toplists_page.dart`、`desktop_player_bar.dart`、`play_queue_panel.dart` |
+| 桌面-45 | `playlists add` 严格匹配：搜索结果必须覆盖查询中的每个词才加入歌单，否则报错并提示 `--song-json`；MCP 走同一规则，避免 agent 归档时混入无关歌曲 | `playlists.go`、`mcp.go`、`local_search.go` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

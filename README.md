@@ -122,7 +122,9 @@ Windows 构建需要 Flutter、Go 与 Visual Studio 2022 的 C++ 桌面工具链
 | `Ctrl + P` | 展开 / 收起播放队列 |
 | `Ctrl + 1…4` | 切换 首页 / 搜索 / 音乐库 / 设置 |
 | `Alt + ←` | 返回上一页 |
-| `Esc` | 结束输入 / 关闭详情页 |
+| `F11` | 进入 / 退出全屏（隐藏标题栏与任务栏） |
+| `?` 或 `F1` | 打开快捷键列表 |
+| `Esc` | 结束输入 / 关闭详情页 / 退出全屏 |
 | 媒体键 | 播放暂停 / 上一首 / 下一首 / 停止 |
 
 Linux 端还会注册 MPRIS（`org.mpris.MediaPlayer2.soundisle`），GNOME/KDE 的媒体控件、

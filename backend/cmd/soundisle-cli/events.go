@@ -36,6 +36,9 @@ func cmdEvents(ctx context.Context, opts globalOptions, args []string) int {
 	api := newAPI(client)
 
 	types := splitList(typeList)
+	if err := validateEventTypes(types); err != nil {
+		return fail(err)
+	}
 	var sincePtr *int64
 	if since >= 0 {
 		value := since
@@ -167,4 +170,50 @@ func compactJSON(raw json.RawMessage) string {
 		return string(raw)
 	}
 	return string(encoded)
+}
+
+// knownEventTypes mirrors the types the core publishes.
+var knownEventTypes = []string{
+	"download.queued",
+	"download.started",
+	"download.progress",
+	"download.done",
+	"download.failed",
+	"download.canceled",
+	"playback.changed",
+}
+
+// validateEventTypes rejects typos instead of silently streaming nothing. The
+// core accepts exact types, bare group prefixes ("download") and wildcards
+// ("download.*"); all three forms stay valid here.
+func validateEventTypes(types []string) error {
+	for _, typ := range types {
+		if eventTypeKnown(typ) {
+			continue
+		}
+		return fmt.Errorf(
+			"unknown event type %q (available: %s)",
+			typ,
+			strings.Join(knownEventTypes, ", "),
+		)
+	}
+	return nil
+}
+
+func eventTypeKnown(pattern string) bool {
+	p := strings.TrimSpace(pattern)
+	if p == "" {
+		return true
+	}
+	p = strings.TrimSuffix(p, "*")
+	p = strings.TrimSuffix(p, ".")
+	for _, known := range knownEventTypes {
+		if p == known {
+			return true
+		}
+		if !strings.Contains(p, ".") && strings.HasPrefix(known, p+".") {
+			return true
+		}
+	}
+	return false
 }

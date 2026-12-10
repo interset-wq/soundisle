@@ -31,6 +31,11 @@ class AppState extends ChangeNotifier {
   List<Song> localSongs = const [];
   List<DownloadTask> downloads = const [];
 
+  /// Called after [localSongs] is refreshed so the player can rewrite stale
+  /// metadata in the persisted queue. Wired up by `main.dart`; tests and
+  /// headless callers can leave it null.
+  void Function()? onLocalSongsChanged;
+
   /// `source\0id` for every finished download whose file is still on disk.
   /// Maintained by the backend so clearing the task list does not forget it.
   Set<String> downloadedKeys = const {};
@@ -178,6 +183,7 @@ class AppState extends ChangeNotifier {
     settings = results[1] as AppSettings;
     collections = results[2] as List<Collection>;
     localSongs = results[3] as List<Song>;
+    onLocalSongsChanged?.call();
     if (settings.defaultSearch.isNotEmpty) defaultSources = settings.defaultSearch;
     ready = true;
     notifyListeners();
@@ -191,6 +197,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> refreshLibrary() async {
     localSongs = await api.library();
+    onLocalSongsChanged?.call();
     notifyListeners();
   }
 
@@ -201,6 +208,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       localSongs = await api.rescanLibrary();
+      onLocalSongsChanged?.call();
     } finally {
       scanning = false;
       notifyListeners();

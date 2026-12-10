@@ -251,6 +251,18 @@ class PlayerController extends ChangeNotifier {
       },
     );
     unawaited(_configureAudioSession());
+    // Never open at full blast; a cold start on headphones should not hurt.
+    unawaited(_applyStartupVolume());
+  }
+
+  /// Pushes [defaultVolume] into the engine once. Wrapped in a catch because
+  /// test doubles and headless hosts have no audio backend.
+  Future<void> _applyStartupVolume() async {
+    try {
+      await player.setVolume(_volume);
+    } catch (_) {
+      // No engine available; the value still drives the UI slider.
+    }
   }
 
   final ApiClient api;
@@ -484,7 +496,14 @@ class PlayerController extends ChangeNotifier {
   bool get playing => player.playing;
   bool get preview => playInfo?.preview ?? false;
   Duration get position => player.position;
-  double get volume => player.volume;
+
+  /// Startup volume. Opening at full blast is painful on headphones, so a
+  /// fresh session starts at a comfortable level; only the user raises it.
+  static const double defaultVolume = 0.6;
+
+  double _volume = defaultVolume;
+
+  double get volume => _volume;
   Duration? get duration => player.duration;
 
   Duration get effectiveDuration {
@@ -944,7 +963,13 @@ class PlayerController extends ChangeNotifier {
     _schedulePersist();
   }
 
-  Future<void> setVolume(double volume) => player.setVolume(volume);
+  Future<void> setVolume(double volume) async {
+    final next = volume.clamp(0.0, 1.0);
+    if ((next - _volume).abs() < 0.001) return;
+    _volume = next;
+    notifyListeners();
+    await player.setVolume(next);
+  }
 
   /// Called when a track reaches its natural end (not when the user taps
   /// "next"). Applies the sleep timer and repeat mode before auto-advancing.
@@ -1181,6 +1206,49 @@ class PlayerController extends ChangeNotifier {
     final song = current;
     queue = song == null ? <Song>[] : <Song>[song];
     index = queue.isEmpty ? -1 : 0;
+    _schedulePersist();
+    notifyListeners();
+  }
+
+  /// Rewrites queued local entries with fresh metadata from the library.
+  ///
+  /// The queue is persisted in preferences, so after a tag fix (or a manual
+  /// title edit) the restored queue and the mini player would keep showing the
+  /// old name until the user cleared the queue by hand.
+  void refreshQueueMetadata(List<Song> library) {
+    if (queue.isEmpty || library.isEmpty) return;
+    final fresh = <String, Song>{
+      for (final song in library)
+        if (song.source == 'local') song.key: song,
+    };
+    if (fresh.isEmpty) return;
+
+    var changed = false;
+    Song? updated(Song song) {
+      final update = fresh[song.key];
+      if (update == null) return null;
+      if (update.name == song.name &&
+          update.artist == song.artist &&
+          update.album == song.album &&
+          update.cover == song.cover) {
+        return null;
+      }
+      changed = true;
+      return update;
+    }
+
+    List<Song> merge(Iterable<Song> songs) =>
+        [for (final song in songs) updated(song) ?? song];
+
+    final nextQueue = merge(queue);
+    final nextCurrent = current == null ? null : updated(current!);
+    final nextStopped = _stoppedQueue.isEmpty ? null : merge(_stoppedQueue);
+    final nextOriginal = _originalQueue == null ? null : merge(_originalQueue!);
+    if (!changed) return;
+    queue = nextQueue;
+    if (nextCurrent != null) current = nextCurrent;
+    if (nextStopped != null) _stoppedQueue = nextStopped;
+    if (nextOriginal != null) _originalQueue = nextOriginal;
     _schedulePersist();
     notifyListeners();
   }

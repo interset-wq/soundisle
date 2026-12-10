@@ -147,6 +147,12 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       MediaSession.onStopped = player.handleExternalStop;
       // Bring back the last queue and track, paused where the user left off.
       await player.restoreSnapshot();
+      // The queue is persisted, so local entries may still carry metadata from
+      // before a tag fix. Refresh them from the freshly scanned library.
+      appState.onLocalSongsChanged = () {
+        player.refreshQueueMetadata(appState.localSongs);
+      };
+      player.refreshQueueMetadata(appState.localSongs);
       final bridge = PlayerBridge(api, player);
       unawaited(bridge.start());
       // Linux desktop shells look for the player over MPRIS. It is a no-op on

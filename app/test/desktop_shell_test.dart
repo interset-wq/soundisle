@@ -40,6 +40,35 @@ void main() {
     );
   }
 
+  test('refreshQueueMetadata rewrites stale local entries only', () {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+
+    Song local(String id, String name, String artist) =>
+        Song(id: id, name: name, artist: artist, source: 'local');
+    final broken = local('5', 'Â¡íÇÅ²ÐÑ©', 'Vae DíÁÓ');
+    final remote = queueSong('9', '晴天');
+    player.queue = [broken, remote, queueSong('10', '七里香')];
+    player.index = 0;
+    player.current = broken;
+
+    player.refreshQueueMetadata([
+      local('5', '断桥残雪', '许嵩'),
+      local('6', '其他歌', '别人'),
+    ]);
+
+    expect(player.queue[0].name, '断桥残雪');
+    expect(player.queue[0].artist, '许嵩');
+    expect(player.current?.name, '断桥残雪');
+    // Non-local entries and local entries missing from the library stay as-is.
+    expect(player.queue[1].name, '晴天');
+    expect(player.queue[2].name, '七里香');
+  });
+
   testWidgets('queue panel lists the queue and highlights the current song', (
     tester,
   ) async {

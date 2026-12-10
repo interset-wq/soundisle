@@ -147,6 +147,49 @@ void main() {
     expect(selected, 2);
   });
 
+  testWidgets('space activates a focused button instead of playback', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    var pressed = 0;
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: app.api),
+          ChangeNotifierProvider.value(value: app),
+          ChangeNotifierProvider.value(value: player),
+        ],
+        child: MaterialApp(
+          home: DesktopShortcuts(
+            onSearch: () {},
+            onBack: () {},
+            onSelectTab: (_) {},
+            child: Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  autofocus: true,
+                  onPressed: () => pressed++,
+                  child: const Text('confirm'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(pressed, 1);
+  });
+
   testWidgets('space is not stolen from a focused text field', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final app = AppState(

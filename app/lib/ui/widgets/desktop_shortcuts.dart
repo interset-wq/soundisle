@@ -150,12 +150,18 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
     // Everything below is a plain key and must not steal typing or shortcuts
     // owned by the focused widget (for example Space on a focused button).
     if (editing) return false;
+    // Nothing focused means the root scope has focus, which is the normal
+    // state after clicking around. A real control (dialog button, list) keeps
+    // its own Space handling.
+    final focused = FocusManager.instance.primaryFocus;
+    final rootFocused =
+        focused == null || focused == FocusManager.instance.rootScope;
 
-    if (key == LogicalKeyboardKey.space) {
+    if (rootFocused && key == LogicalKeyboardKey.space) {
       unawaited(_player.toggle());
       return true;
     }
-    if (key == LogicalKeyboardKey.slash && !command) {
+    if (rootFocused && key == LogicalKeyboardKey.slash && !command) {
       widget.onSearch();
       return true;
     }

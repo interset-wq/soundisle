@@ -32,6 +32,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _creating = true;
   bool _checking = false;
   bool _succeeded = false;
+  int _failures = 0;
   Timer? _pollTimer;
 
   @override
@@ -54,6 +55,8 @@ class _LoginPageState extends State<LoginPage> {
       _error = null;
       _status = null;
       _session = null;
+      _failures = 0;
+      _succeeded = false;
     });
     try {
       final session = await api.loginCreate(widget.source, type: widget.type);
@@ -83,6 +86,14 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _check() async {
     final session = _session;
     if (_checking || session == null || _succeeded) return;
+    final expiresAt = session.expiresAt;
+    if (expiresAt != null && DateTime.now().isAfter(expiresAt)) {
+      _pollTimer?.cancel();
+      if (mounted) {
+        setState(() => _error = '二维码已过期，请点击「刷新二维码」重新生成');
+      }
+      return;
+    }
     _checking = true;
     try {
       final status = await context.read<ApiClient>().loginCheck(
@@ -91,7 +102,11 @@ class _LoginPageState extends State<LoginPage> {
         type: widget.type,
       );
       if (!mounted) return;
-      setState(() => _status = status);
+      _failures = 0;
+      setState(() {
+        _status = status;
+        _error = null;
+      });
       if (status.success) {
         _pollTimer?.cancel();
         setState(() => _succeeded = true);
@@ -99,12 +114,35 @@ class _LoginPageState extends State<LoginPage> {
         if (mounted) Navigator.of(context).pop(true);
       } else if (status.terminal) {
         _pollTimer?.cancel();
+        if (status.message.isNotEmpty && !status.success) {
+          setState(() => _error = status.message);
+        }
       }
-    } catch (_) {
-      // Transient network errors are ignored; the next poll retries.
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      // A 4xx can never succeed by retrying (the old GET/POST mismatch
+      // returned 405 here), so stop polling and tell the user instead of
+      // spinning forever behind a silent catch.
+      if (error.status >= 400 && error.status < 500) {
+        _pollTimer?.cancel();
+        setState(() => _error = '登录轮询失败：${error.message}');
+      } else {
+        _noteFailure(error.message);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _noteFailure('$error');
     } finally {
       _checking = false;
     }
+  }
+
+  /// Keeps transient network failures quiet at first, then surfaces them so a
+  /// user staring at "等待扫码" can tell something is wrong.
+  void _noteFailure(String message) {
+    _failures += 1;
+    if (_failures < 3) return;
+    setState(() => _error = '网络不稳定，暂时无法确认登录状态：$message');
   }
 
   @override

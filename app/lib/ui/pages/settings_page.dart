@@ -825,7 +825,9 @@ class _SettingsPageState extends State<SettingsPage> {
               ListTile(
                 leading: const Icon(Icons.qr_code_scanner_rounded),
                 title: const Text('扫码登录'),
-                subtitle: const Text('使用手机 App 扫描二维码'),
+                subtitle: Text(
+                  source.id == 'qq' ? '使用 QQ 音乐 App 扫码' : '使用 ${source.name} App 扫码',
+                ),
                 onTap: () async {
                   Navigator.pop(sheet);
                   await _qrLogin(context, source);
@@ -835,6 +837,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ListTile(
                 leading: const Icon(Icons.wechat_rounded),
                 title: const Text('微信扫码登录'),
+                subtitle: const Text('使用微信扫码，适合只登录过微信的账号'),
                 onTap: () async {
                   Navigator.pop(sheet);
                   await _qrLogin(context, source, type: 'wx');

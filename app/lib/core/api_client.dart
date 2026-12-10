@@ -38,11 +38,20 @@ class PlayInfo {
 }
 
 class QrSession {
-  const QrSession({required this.key, this.imageUrl = '', this.url = ''});
+  const QrSession({
+    required this.key,
+    this.imageUrl = '',
+    this.url = '',
+    this.expiresAt,
+  });
 
   final String key;
   final String imageUrl;
   final String url;
+
+  /// When the QR code stops working, in local time. Null when the platform
+  /// does not report an expiry.
+  final DateTime? expiresAt;
 }
 
 class QrStatus {
@@ -409,6 +418,7 @@ class ApiClient {
     return DownloadEnqueueResult(
       queued: (json['total'] as num?)?.toInt() ?? 0,
       skipped: (json['skipped'] as num?)?.toInt() ?? 0,
+      needsMetadata: (json['needsMetadata'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -436,14 +446,27 @@ class ApiClient {
   }
 
   Future<QrSession> loginCreate(String source, {String type = ''}) async {
-    final json = await _request('POST', '/api/login/$source/create', query: {
-      if (type.isNotEmpty) 'type': type,
-    }, timeout: const Duration(seconds: 30)) as Map<String, dynamic>;
-    return QrSession(key: '${json['key'] ?? ''}', imageUrl: '${json['imageUrl'] ?? ''}', url: '${json['url'] ?? ''}');
+    final json =
+        await _request('POST', '/api/login/$source/create', query: {
+          if (type.isNotEmpty) 'type': type,
+        }, timeout: const Duration(seconds: 30))
+        as Map<String, dynamic>;
+    final expires = json['expiresAt'];
+    return QrSession(
+      key: '${json['key'] ?? ''}',
+      imageUrl: '${json['imageUrl'] ?? ''}',
+      url: '${json['url'] ?? ''}',
+      // The core forwards the platform's Unix seconds.
+      expiresAt: expires is num && expires > 0
+          ? DateTime.fromMillisecondsSinceEpoch(expires.toInt() * 1000)
+          : null,
+    );
   }
 
+  /// Polls a pending QR login. The backend registers this route as POST, so a
+  /// GET is answered with 405 and scanning would never complete.
   Future<QrStatus> loginCheck(String source, String key, {String type = ''}) async {
-    final json = await _request('GET', '/api/login/$source/check', query: {
+    final json = await _request('POST', '/api/login/$source/check', query: {
       'key': key,
       if (type.isNotEmpty) 'type': type,
     }) as Map<String, dynamic>;

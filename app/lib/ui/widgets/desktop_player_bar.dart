@@ -445,7 +445,7 @@ class _VolumeControlState extends State<_VolumeControl> {
 
   /// Volume restored when the speaker button unmutes.
   late double _lastAudible = widget.player.volume <= 0.001
-      ? 1.0
+      ? PlayerController.defaultVolume
       : widget.player.volume;
 
   @override

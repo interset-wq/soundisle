@@ -53,8 +53,35 @@ class _StuckPlayPlayer extends AudioPlayer {
   Future<void> dispose() async {}
 }
 
+/// Records volume commands so the startup policy can be asserted without an
+/// audio backend.
+class _VolumeRecordingPlayer extends _StuckPlayPlayer {
+  final volumes = <double>[];
+
+  @override
+  Future<void> setVolume(double volume) async => volumes.add(volume);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('startup volume stays below full blast', () async {
+    SharedPreferences.setMockInitialValues({});
+    final engine = _VolumeRecordingPlayer();
+    final controller = PlayerController(_FakeApi(), engine: engine);
+    addTearDown(controller.dispose);
+
+    expect(PlayerController.defaultVolume, lessThan(1.0));
+    expect(controller.volume, PlayerController.defaultVolume);
+    // The engine is told the same value as soon as the controller is built.
+    expect(engine.volumes, [PlayerController.defaultVolume]);
+
+    await controller.setVolume(1.7);
+    expect(controller.volume, 1.0);
+    await controller.setVolume(0.25);
+    expect(controller.volume, 0.25);
+    expect(engine.volumes.last, 0.25);
+  });
 
   test('playSong clears loading even when play() never completes', () async {
     SharedPreferences.setMockInitialValues({});

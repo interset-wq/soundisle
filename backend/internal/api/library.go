@@ -98,8 +98,9 @@ func readTextSidecar(path string) string {
 		return ""
 	}
 	// Many Chinese LRC files are UTF-8 with a BOM; strip it so the Flutter
-	// parser does not choke on the first timestamp.
-	return strings.TrimPrefix(string(raw), "\ufeff")
+	// parser does not choke on the first timestamp. Old rips may instead be
+	// GBK, so decode those to UTF-8 before they reach the lyric parser.
+	return decodeTextBytes(raw)
 }
 
 type Library struct {
@@ -232,22 +233,22 @@ func (l *Library) entryFor(path string, info os.FileInfo) *localEntry {
 	}
 	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	if parts := strings.SplitN(base, " - ", 2); len(parts) == 2 {
-		song.Artist = strings.TrimSpace(parts[0])
-		song.Name = strings.TrimSpace(parts[1])
+		song.Artist = fixMojibakeText(parts[0])
+		song.Name = fixMojibakeText(parts[1])
 	} else {
-		song.Name = base
+		song.Name = fixMojibakeText(base)
 		song.Artist = "未知歌手"
 	}
 	if f, err := os.Open(path); err == nil {
 		defer f.Close()
 		if meta, err := tag.ReadFrom(f); err == nil {
-			if v := strings.TrimSpace(meta.Title()); v != "" {
+			if v := fixMojibakeText(meta.Title()); v != "" {
 				song.Name = v
 			}
-			if v := strings.TrimSpace(meta.Artist()); v != "" {
+			if v := fixMojibakeText(meta.Artist()); v != "" {
 				song.Artist = v
 			}
-			if v := strings.TrimSpace(meta.Album()); v != "" {
+			if v := fixMojibakeText(meta.Album()); v != "" {
 				song.Album = v
 			}
 			if pic := meta.Picture(); pic != nil {
@@ -522,7 +523,7 @@ func (l *Library) Lyrics(path string) (string, error) {
 	if f, err := os.Open(path); err == nil {
 		defer f.Close()
 		if meta, err := tag.ReadFrom(f); err == nil {
-			if lrc := strings.TrimSpace(meta.Lyrics()); lrc != "" {
+			if lrc := fixMojibakeText(meta.Lyrics()); lrc != "" {
 				return lrc, nil
 			}
 		}

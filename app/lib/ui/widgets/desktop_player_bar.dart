@@ -199,6 +199,7 @@ class _TrackInfo extends StatelessWidget {
         ? ''
         : app.api.coverUrl(current.cover, source: current.source);
     return InkWell(
+      mouseCursor: SystemMouseCursors.click,
       borderRadius: BorderRadius.circular(10),
       onTap: current == null ? null : () => openPlayerPage(context),
       child: Padding(
@@ -266,14 +267,14 @@ class _Transport extends StatelessWidget {
         children: [
           _playModeButton(context),
           IconButton(
-            tooltip: '上一首',
+            tooltip: '上一首（Ctrl + ←）',
             onPressed: hasSong ? () => unawaited(player.previous()) : null,
             iconSize: 26,
             icon: const Icon(Icons.skip_previous_rounded),
           ),
           _playButton(context, hasSong),
           IconButton(
-            tooltip: '下一首',
+            tooltip: '下一首（Ctrl + →）',
             onPressed: hasSong ? () => unawaited(player.next()) : null,
             iconSize: 26,
             icon: const Icon(Icons.skip_next_rounded),
@@ -324,32 +325,36 @@ class _Transport extends StatelessWidget {
   Widget _playButton(BuildContext context, bool hasSong) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Material(
-        color: hasSong ? context.invertedFill : context.neutral(0.12),
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: hasSong ? () => unawaited(player.toggle()) : null,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Center(
-              child: player.loading
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
+      child: Tooltip(
+        message: '播放 / 暂停（空格）',
+        child: Material(
+          color: hasSong ? context.invertedFill : context.neutral(0.12),
+          shape: const CircleBorder(),
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            customBorder: const CircleBorder(),
+            onTap: hasSong ? () => unawaited(player.toggle()) : null,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: player.loading
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: context.invertedInk,
+                        ),
+                      )
+                    : Icon(
+                        player.playing
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 28,
                         color: context.invertedInk,
                       ),
-                    )
-                  : Icon(
-                      player.playing
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      size: 28,
-                      color: context.invertedInk,
-                    ),
+              ),
             ),
           ),
         ),

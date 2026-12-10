@@ -179,6 +179,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               child: InkWell(
+                mouseCursor: SystemMouseCursors.click,
                 borderRadius: BorderRadius.circular(18),
                 onTap: () => openPlaylist(
                   context,
@@ -598,6 +599,7 @@ class _HomePageState extends State<HomePage> {
                       color: context.neutral(0.09),
                       borderRadius: BorderRadius.circular(16),
                       child: InkWell(
+                        mouseCursor: SystemMouseCursors.click,
                         onTap: widget.onOpenSearch,
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
@@ -676,6 +678,7 @@ class _RecentSongCard extends StatelessWidget {
     return SizedBox(
       width: 112,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Column(

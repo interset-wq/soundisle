@@ -59,6 +59,7 @@ class SongTile extends StatelessWidget {
           : Colors.transparent,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(14),
         hoverColor: context.neutral(0.06),
         onTap:
@@ -697,6 +698,7 @@ class PlaylistCard extends StatelessWidget {
     return SizedBox(
       width: width,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(16),
         hoverColor: context.neutral(0.055),
         onTap: onTap,
@@ -793,6 +795,7 @@ class CollectionCard extends StatelessWidget {
     return SizedBox(
       width: width,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(16),
         hoverColor: context.neutral(0.055),
         onTap: onTap,
@@ -867,6 +870,7 @@ class TopListCard extends StatelessWidget {
     return SizedBox(
       width: width,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(

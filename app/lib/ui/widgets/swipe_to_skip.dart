@@ -22,7 +22,11 @@ class SwipeInkWell extends StatelessWidget {
     return SwipeToSkip(
       onNext: onNext,
       onPrevious: onPrevious,
-      child: InkWell(onTap: onTap, child: child),
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: onTap,
+        child: child,
+      ),
     );
   }
 }

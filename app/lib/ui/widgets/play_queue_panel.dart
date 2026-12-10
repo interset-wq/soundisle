@@ -415,6 +415,7 @@ class _QueueRowState extends State<_QueueRow> {
               : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
             borderRadius: BorderRadius.circular(10),
             onTap: widget.onPlay,
             child: SizedBox(

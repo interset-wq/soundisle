@@ -287,6 +287,22 @@ class CoverBackButton extends StatelessWidget {
   }
 }
 
+/// Hand cursor over a clickable surface.
+///
+/// Flutter's [InkWell] does not change the cursor by default, so mouse users
+/// get no cue that a row or card can be clicked. Wrapping the tappable area in
+/// this widget keeps the behaviour consistent without changing visuals.
+class ClickCursor extends StatelessWidget {
+  const ClickCursor({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(cursor: SystemMouseCursors.click, child: child);
+  }
+}
+
 /// Gently lifts tappable cards when a mouse hovers over them.
 ///
 /// Pointer-only: touch devices never fire hover events, so phone layouts keep

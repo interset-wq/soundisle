@@ -305,7 +305,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: ListTile(
                   leading: const Icon(Icons.keyboard_alt_outlined),
                   title: const Text('键盘快捷键'),
-                  subtitle: const Text('空格播放/暂停，Ctrl+F 搜索，Esc 返回'),
+                  subtitle: const Text('任意页面按 ? 或 F1 查看，F11 全屏'),
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                   onTap: () => showDesktopShortcutHelp(context),
                 ),

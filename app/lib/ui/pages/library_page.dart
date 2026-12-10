@@ -830,6 +830,7 @@ class _ModeChip extends StatelessWidget {
           : context.neutral(0.055),
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(
@@ -887,6 +888,7 @@ class _GroupHeader extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
@@ -986,6 +988,7 @@ class _BatchAction extends StatelessWidget {
         ? (color ?? context.invertedFill)
         : context.neutral(0.24);
     return InkWell(
+      mouseCursor: SystemMouseCursors.click,
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
@@ -1194,6 +1197,7 @@ class _NewCollectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
+      mouseCursor: SystemMouseCursors.click,
       borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Column(

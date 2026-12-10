@@ -1,8 +1,16 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+constexpr char kWindowChannel[] = "soundisle/window";
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -26,6 +34,7 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  BindWindowChannel();
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
@@ -42,6 +51,82 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::BindWindowChannel() {
+  window_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), kWindowChannel,
+          &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() == "setFullscreen") {
+          bool wanted = fullscreen_;
+          if (const auto* value = std::get_if<bool>(call.arguments())) {
+            wanted = *value;
+          }
+          SetFullscreen(wanted);
+          result->Success(flutter::EncodableValue(fullscreen_));
+          return;
+        }
+        if (call.method_name() == "toggleFullscreen") {
+          SetFullscreen(!fullscreen_);
+          result->Success(flutter::EncodableValue(fullscreen_));
+          return;
+        }
+        if (call.method_name() == "isFullscreen") {
+          result->Success(flutter::EncodableValue(fullscreen_));
+          return;
+        }
+        result->NotImplemented();
+      });
+}
+
+void FlutterWindow::SetFullscreen(bool fullscreen) {
+  HWND handle = GetHandle();
+  if (handle == nullptr || fullscreen_ == fullscreen) {
+    return;
+  }
+
+  if (fullscreen) {
+    saved_style_ = ::GetWindowLongW(handle, GWL_STYLE);
+    saved_maximized_ = ::IsZoomed(handle) != FALSE;
+    if (saved_maximized_) {
+      // Capture the restored rect, not the maximized one.
+      ::ShowWindow(handle, SW_RESTORE);
+    }
+    ::GetWindowRect(handle, &saved_rect_);
+
+    MONITORINFO monitor_info{};
+    monitor_info.cbSize = sizeof(monitor_info);
+    if (!::GetMonitorInfoW(
+            ::MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST),
+            &monitor_info)) {
+      return;
+    }
+    const RECT monitor = monitor_info.rcMonitor;
+    ::SetWindowLongW(handle, GWL_STYLE,
+                     saved_style_ & ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU |
+                                      WS_MINIMIZEBOX | WS_MAXIMIZEBOX));
+    ::SetWindowPos(handle, HWND_TOP, monitor.left, monitor.top,
+                   monitor.right - monitor.left,
+                   monitor.bottom - monitor.top,
+                   SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+  } else {
+    ::SetWindowLongW(handle, GWL_STYLE, saved_style_);
+    ::SetWindowPos(handle, nullptr, saved_rect_.left, saved_rect_.top,
+                   saved_rect_.right - saved_rect_.left,
+                   saved_rect_.bottom - saved_rect_.top,
+                   SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+    if (saved_maximized_) {
+      ::ShowWindow(handle, SW_SHOWMAXIMIZED);
+    }
+  }
+
+  fullscreen_ = fullscreen;
+  ::SetForegroundWindow(handle);
+}
+
 void FlutterWindow::ApplyWindowState(const WindowState& state) {
   HWND handle = GetHandle();
   if (handle == nullptr) return;
@@ -54,6 +139,7 @@ void FlutterWindow::ApplyWindowState(const WindowState& state) {
 }
 
 void FlutterWindow::OnDestroy() {
+  window_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -66,8 +152,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
   // Persist the placement before the window is torn down; WM_DESTROY has
-  // already cleared the handle by the time it reaches Win32Window.
+  // already cleared the handle by the time it reaches Win32Window. Leaving
+  // fullscreen first keeps the monitor rect out of the saved state.
   if (message == WM_CLOSE) {
+    if (fullscreen_) {
+      SetFullscreen(false);
+    }
     SaveWindowState(hwnd);
   }
 

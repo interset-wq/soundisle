@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../../core/window_actions.dart';
 import '../../core/word_lyric.dart';
 import '../responsive.dart';
 import '../theme.dart';
@@ -33,6 +34,11 @@ class _PlayerPageState extends State<PlayerPage> {
   final ScrollController _lyricController = ScrollController();
   int _lastLyricIndex = -1;
   bool _draggingLyrics = false;
+
+  /// Shortcut hints only make sense in the desktop layout; a phone showing
+  /// "Ctrl + ←" on long-press would be noise.
+  String? _desktopHint(BuildContext context, String text) =>
+      MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop ? text : null;
 
   @override
   void dispose() {
@@ -321,6 +327,7 @@ class _PlayerPageState extends State<PlayerPage> {
       child: Row(
         children: [
           IconButton(
+            tooltip: _desktopHint(context, '返回（Esc）'),
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
           ),
@@ -350,6 +357,12 @@ class _PlayerPageState extends State<PlayerPage> {
               ],
             ),
           ),
+          if (supportsFullscreen)
+            IconButton(
+              tooltip: '全屏（F11）',
+              onPressed: () => toggleFullscreen(),
+              icon: const Icon(Icons.fullscreen_rounded, size: 24),
+            ),
           IconButton(
             tooltip: '更多操作',
             onPressed: () {
@@ -582,6 +595,7 @@ class _PlayerPageState extends State<PlayerPage> {
     return Tooltip(
       message: tooltip,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
         borderRadius: BorderRadius.circular(4),
         child: Padding(
@@ -623,6 +637,7 @@ class _PlayerPageState extends State<PlayerPage> {
         if (uploader.isNotEmpty) Text('UP 主：$uploader', style: style),
         if (rawTitle.isNotEmpty && rawTitle != song.name)
           InkWell(
+            mouseCursor: SystemMouseCursors.click,
             onTap: () => _showBilibiliSource(context, rawTitle, videoUrl),
             borderRadius: BorderRadius.circular(4),
             child: Padding(
@@ -638,6 +653,7 @@ class _PlayerPageState extends State<PlayerPage> {
           ),
         if (videoUrl.isNotEmpty)
           InkWell(
+            mouseCursor: SystemMouseCursors.click,
             onTap: () => _showBilibiliSource(
               context,
               rawTitle.isEmpty ? song.name : rawTitle,
@@ -800,6 +816,7 @@ class _PlayerPageState extends State<PlayerPage> {
       children: [
         _playModeButton(context, player),
         IconButton(
+          tooltip: _desktopHint(context, '上一首（Ctrl + ←）'),
           onPressed: () {
             HapticFeedback.lightImpact();
             player.previous();
@@ -825,6 +842,7 @@ class _PlayerPageState extends State<PlayerPage> {
             color: context.invertedFill,
             shape: const CircleBorder(),
             child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
               customBorder: const CircleBorder(),
               onTap: () => player.toggle(),
               child: SizedBox(
@@ -858,6 +876,7 @@ class _PlayerPageState extends State<PlayerPage> {
           ),
         ),
         IconButton(
+          tooltip: _desktopHint(context, '下一首（Ctrl + →）'),
           onPressed: () {
             HapticFeedback.lightImpact();
             player.next();
@@ -1160,6 +1179,7 @@ class _PlayerPageState extends State<PlayerPage> {
   }) {
     final color = active ? AppColors.accent : context.neutral(0.55);
     return InkWell(
+      mouseCursor: SystemMouseCursors.click,
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: Padding(
@@ -1192,6 +1212,7 @@ class _PlayerPageState extends State<PlayerPage> {
       borderRadius: BorderRadius.circular(20),
       elevation: 1,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(20),
         onTap: () => showLocalAssetsSheet(context, song),
         child: const Padding(
@@ -1244,6 +1265,7 @@ class _PlayerPageState extends State<PlayerPage> {
           Tooltip(
             message: '恢复默认同步',
             child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
               borderRadius: BorderRadius.circular(8),
               onTap: offset == 0 ? null : () => player.setLyricOffset(0),
               child: Padding(

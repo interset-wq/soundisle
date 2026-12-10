@@ -484,6 +484,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
                   gradient: const LinearGradient(colors: [AppColors.accent, Color(0xFF9C8FFF)]),
                 ),
                 child: InkWell(
+                  mouseCursor: SystemMouseCursors.click,
                   onTap: () => _submit(_controller.text),
                   borderRadius: BorderRadius.circular(15),
                   child: const Icon(Icons.arrow_forward_rounded, size: 20, color: Colors.white),
@@ -638,6 +639,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   Widget _hotRow(int index, Song song) {
     final top = index < 3;
     return InkWell(
+      mouseCursor: SystemMouseCursors.click,
       onTap: () => playSongList(context, _hot, index),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),

@@ -63,6 +63,42 @@ void main() {
     expect(back, 1);
   });
 
+  testWidgets('question mark opens the shortcut list', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: app.api),
+          ChangeNotifierProvider.value(value: app),
+          ChangeNotifierProvider.value(value: player),
+        ],
+        child: MaterialApp(
+          home: DesktopShortcuts(
+            onSearch: () {},
+            onBack: () {},
+            onSelectTab: (_) {},
+            child: const Scaffold(body: Text('content')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+
+    expect(find.text('键盘快捷键'), findsOneWidget);
+    expect(find.text('F11'), findsOneWidget);
+  });
+
   testWidgets('space is not stolen from a focused text field', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final app = AppState(

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/player_controller.dart';
+import '../../core/window_actions.dart';
 import '../theme.dart';
 
 /// One row in the shortcut help dialog.
@@ -22,7 +23,9 @@ const List<DesktopShortcut> desktopShortcuts = [
   DesktopShortcut('Ctrl + P', '展开 / 收起播放队列'),
   DesktopShortcut('Ctrl + 1…4', '切换 首页 / 搜索 / 音乐库 / 设置'),
   DesktopShortcut('Alt + ←', '返回上一页'),
-  DesktopShortcut('Esc', '结束输入 / 关闭详情页'),
+  DesktopShortcut('F11', '进入 / 退出全屏'),
+  DesktopShortcut('? 或 F1', '打开这份快捷键列表'),
+  DesktopShortcut('Esc', '结束输入 / 关闭详情页 / 退出全屏'),
   DesktopShortcut('媒体键', '播放暂停 / 上一首 / 下一首 / 停止'),
 ];
 
@@ -70,9 +73,26 @@ class DesktopShortcuts extends StatelessWidget {
     if (key == LogicalKeyboardKey.escape) {
       if (editing) {
         FocusManager.instance.primaryFocus?.unfocus();
+      } else if (fullscreenState.value) {
+        // Leave fullscreen first; a second Esc then navigates back.
+        unawaited(setFullscreen(false));
       } else {
         onBack();
       }
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.f11) {
+      unawaited(toggleFullscreen());
+      return KeyEventResult.handled;
+    }
+
+    // Typing "?" (Shift+/) or F1 opens the shortcut list anywhere outside a
+    // text field, so the list is discoverable without visiting settings.
+    if (!editing &&
+        (key == LogicalKeyboardKey.f1 ||
+            (key == LogicalKeyboardKey.slash && keyboard.isShiftPressed))) {
+      unawaited(showDesktopShortcutHelp(context));
       return KeyEventResult.handled;
     }
 

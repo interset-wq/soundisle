@@ -11,6 +11,7 @@ import 'pages/search_page.dart';
 import 'pages/settings_page.dart';
 import 'theme.dart';
 import 'widgets/brand_mark.dart';
+import 'widgets/common.dart';
 import 'widgets/desktop_player_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
 import 'widgets/mini_player.dart';
@@ -153,26 +154,42 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             padding: EdgeInsets.symmetric(vertical: 14),
                             child: BrandMark(size: 38, radius: 12),
                           ),
-                          destinations: const [
+                          destinations: [
                             NavigationRailDestination(
-                              icon: Icon(Icons.home_rounded),
-                              selectedIcon: Icon(Icons.home_rounded),
-                              label: Text('首页'),
+                              icon: ClickCursor(
+                                child: Icon(Icons.home_rounded),
+                              ),
+                              selectedIcon: ClickCursor(
+                                child: Icon(Icons.home_rounded),
+                              ),
+                              label: ClickCursor(child: Text('首页')),
                             ),
                             NavigationRailDestination(
-                              icon: Icon(Icons.search_rounded),
-                              selectedIcon: Icon(Icons.search_rounded),
-                              label: Text('搜索'),
+                              icon: ClickCursor(
+                                child: Icon(Icons.search_rounded),
+                              ),
+                              selectedIcon: ClickCursor(
+                                child: Icon(Icons.search_rounded),
+                              ),
+                              label: ClickCursor(child: Text('搜索')),
                             ),
                             NavigationRailDestination(
-                              icon: Icon(Icons.library_music_rounded),
-                              selectedIcon: Icon(Icons.library_music_rounded),
-                              label: Text('音乐库'),
+                              icon: ClickCursor(
+                                child: Icon(Icons.library_music_rounded),
+                              ),
+                              selectedIcon: ClickCursor(
+                                child: Icon(Icons.library_music_rounded),
+                              ),
+                              label: ClickCursor(child: Text('音乐库')),
                             ),
                             NavigationRailDestination(
-                              icon: Icon(Icons.settings_rounded),
-                              selectedIcon: Icon(Icons.settings_rounded),
-                              label: Text('设置'),
+                              icon: ClickCursor(
+                                child: Icon(Icons.settings_rounded),
+                              ),
+                              selectedIcon: ClickCursor(
+                                child: Icon(Icons.settings_rounded),
+                              ),
+                              label: ClickCursor(child: Text('设置')),
                             ),
                           ],
                         ),

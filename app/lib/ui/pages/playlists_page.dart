@@ -374,6 +374,7 @@ class _PlaylistRow extends StatelessWidget {
       color: context.neutral(0.04),
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(18),
         hoverColor: context.neutral(0.06),
         onTap: onTap,

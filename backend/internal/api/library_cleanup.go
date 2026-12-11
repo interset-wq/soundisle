@@ -208,6 +208,9 @@ type LibraryTrashItem struct {
 	Name   string `json:"name,omitempty"`
 	Artist string `json:"artist,omitempty"`
 	Size   int64  `json:"size,omitempty"`
+	// Sidecars lists the lyric/cover files quarantined together with the audio,
+	// so `library trash` never leaves orphaned sidecars behind.
+	Sidecars []string `json:"sidecars,omitempty"`
 }
 
 // TrashResult is returned by both the dry run and the applied action.
@@ -264,6 +267,10 @@ func (l *Library) Trash(paths []string, apply bool) TrashResult {
 			target = fmt.Sprintf("%s.trash%d", path, i)
 		}
 		item := LibraryTrashItem{Path: path, Target: target, Size: info.Size()}
+		sidecars := sidecarTrashPlan(path)
+		for _, pair := range sidecars {
+			item.Sidecars = append(item.Sidecars, pair[1])
+		}
 		l.mu.RLock()
 		if entry := l.entries[path]; entry != nil {
 			item.Name = entry.song.Name
@@ -278,6 +285,18 @@ func (l *Library) Trash(paths []string, apply bool) TrashResult {
 			result.Skipped = append(result.Skipped, DedupeSkip{Path: path, Reason: err.Error()})
 			continue
 		}
+		// Quarantine the matching .lrc/.cover.* too, otherwise the scanner (or a
+		// user) keeps seeing assets for a track that is no longer playable.
+		for _, pair := range sidecars {
+			if err := os.Rename(pair[0], pair[1]); err != nil {
+				result.Skipped = append(result.Skipped, DedupeSkip{Path: pair[0], Reason: err.Error()})
+				continue
+			}
+			result.Moved = append(result.Moved, pair[1])
+		}
+		// The app-private asset cache follows the audio; drop it so a later
+		// download of the same path does not inherit stale lyrics or art.
+		removeCachedAssets(l.assetRoot(), path)
 		result.Items = append(result.Items, item)
 		result.Moved = append(result.Moved, target)
 		l.mu.Lock()
@@ -290,6 +309,36 @@ func (l *Library) Trash(paths []string, apply bool) TrashResult {
 		}
 	}
 	return result
+}
+
+// sidecarTrashPlan pairs every existing lyric/cover sidecar of [audio] with a
+// free ".trash" target, so quarantining a track takes its assets along.
+func sidecarTrashPlan(audio string) [][2]string {
+	base := strings.TrimSuffix(audio, filepath.Ext(audio))
+	candidates := []string{lyricSidecarPath(audio)}
+	for _, ext := range sidecarCoverExts {
+		candidates = append(candidates, base+".cover"+ext)
+	}
+	plan := make([][2]string, 0, len(candidates))
+	for _, src := range candidates {
+		if !fileExists(src) {
+			continue
+		}
+		plan = append(plan, [2]string{src, uniqueTrashTarget(src)})
+	}
+	return plan
+}
+
+// uniqueTrashTarget returns "<path>.trash" or a numbered variant when that name
+// is already taken.
+func uniqueTrashTarget(path string) string {
+	target := path + ".trash"
+	for i := 2; ; i++ {
+		if _, err := os.Stat(target); os.IsNotExist(err) {
+			return target
+		}
+		target = fmt.Sprintf("%s.trash%d", path, i)
+	}
 }
 
 // handleLibraryTrash quarantines selected local files. It defaults to a dry

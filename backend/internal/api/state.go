@@ -23,6 +23,19 @@ type Settings struct {
 	DefaultSearch    []string `json:"defaultSearchSources"`
 	PreferredQuality string   `json:"preferredQuality"`
 	ThemeMode        string   `json:"themeMode"`
+
+	// Assets (lyrics, cover art) are stored outside the music folder by
+	// default: the directory stays audio-only, and cached assets follow the
+	// track by path-derived keys. Setting these to true/empty restores the old
+	// behaviour for users who want sidecars for other players.
+	ExportAssetsToSongFolder bool   `json:"exportAssetsToSongFolder"`
+	AssetCacheDir            string `json:"assetCacheDir"`
+
+	// Loudness normalisation applied at playback time. Modes are off, track and
+	// album; targetLufs defaults to -14 (the streaming-industry reference) and
+	// is clamped to the -18..-12 range the UI exposes.
+	LoudnessMode   string  `json:"loudnessMode"`
+	LoudnessTarget float64 `json:"loudnessTargetLufs"`
 }
 
 // Collection is a user-created playlist or the built-in favorites list.
@@ -64,6 +77,9 @@ func OpenStore(dataDir string) (*Store, error) {
 			DefaultSearch:    append([]string(nil), defaultSearchSources...),
 			PreferredQuality: "best",
 			ThemeMode:        "system",
+			AssetCacheDir:    filepath.Join(dataDir, "assets"),
+			LoudnessMode:     "track",
+			LoudnessTarget:   -14,
 		},
 	}
 	if raw, err := os.ReadFile(s.path); err == nil && len(raw) > 0 {
@@ -100,6 +116,18 @@ func OpenStore(dataDir string) (*Store, error) {
 	if len(s.state.Settings.DefaultSearch) == 0 {
 		s.state.Settings.DefaultSearch = append([]string(nil), defaultSearchSources...)
 	}
+	if strings.TrimSpace(s.state.Settings.AssetCacheDir) == "" {
+		s.state.Settings.AssetCacheDir = filepath.Join(dataDir, "assets")
+		changed = true
+	}
+	if s.state.Settings.LoudnessMode == "" {
+		s.state.Settings.LoudnessMode = "track"
+		changed = true
+	}
+	if s.state.Settings.LoudnessTarget == 0 {
+		s.state.Settings.LoudnessTarget = -14
+		changed = true
+	}
 	if changed {
 		if err := s.saveLocked(); err != nil {
 			return nil, err
@@ -108,7 +136,15 @@ func OpenStore(dataDir string) (*Store, error) {
 	if err := os.MkdirAll(s.state.Settings.DownloadDir, 0o755); err != nil {
 		return nil, err
 	}
+	if err := os.MkdirAll(s.state.Settings.AssetCacheDir, 0o755); err != nil {
+		return nil, err
+	}
 	return s, nil
+}
+
+// DataDir is the app-private directory holding state.json and the asset cache.
+func (s *Store) DataDir() string {
+	return filepath.Dir(s.path)
 }
 
 func (s *Store) saveLocked() error {
@@ -186,7 +222,28 @@ func (s *Store) UpdateSettings(next Settings) (Settings, error) {
 	if len(next.DefaultSearch) == 0 {
 		next.DefaultSearch = append([]string(nil), defaultSearchSources...)
 	}
+	next.AssetCacheDir = strings.TrimSpace(next.AssetCacheDir)
+	if next.AssetCacheDir == "" {
+		next.AssetCacheDir = filepath.Join(s.DataDir(), "assets")
+	}
+	switch next.LoudnessMode {
+	case "off", "track", "album":
+	default:
+		next.LoudnessMode = s.state.Settings.LoudnessMode
+	}
+	if next.LoudnessTarget == 0 {
+		next.LoudnessTarget = s.state.Settings.LoudnessTarget
+	}
+	if next.LoudnessTarget > -12 {
+		next.LoudnessTarget = -12
+	}
+	if next.LoudnessTarget < -18 {
+		next.LoudnessTarget = -18
+	}
 	if err := os.MkdirAll(next.DownloadDir, 0o755); err != nil {
+		return Settings{}, err
+	}
+	if err := os.MkdirAll(next.AssetCacheDir, 0o755); err != nil {
 		return Settings{}, err
 	}
 	s.state.Settings = next

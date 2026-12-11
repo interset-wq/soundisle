@@ -797,7 +797,31 @@
             "description": "File name pattern; {artist} and {name} are substituted."
           },
           "embedLyrics": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Download and cache lyrics/cover art for new downloads."
+          },
+          "exportAssetsToSongFolder": {
+            "type": "boolean",
+            "description": "Also write .lrc/.cover sidecars next to downloaded audio for other players."
+          },
+          "assetCacheDir": {
+            "type": "string",
+            "description": "Folder for cached lyrics/cover art; empty means the app data directory."
+          },
+          "loudnessMode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "track",
+              "album"
+            ],
+            "description": "Playback loudness normalisation mode."
+          },
+          "loudnessTargetLufs": {
+            "type": "number",
+            "minimum": -18,
+            "maximum": -12,
+            "description": "Target integrated loudness for normalisation."
           },
           "defaultSearchSources": {
             "type": "array",
@@ -1511,6 +1535,63 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/loudness": {
+      "get": {
+        "summary": "Playback gain for loudness normalisation",
+        "description": "Measures one local file (EBU R128, cached by path/size/mtime) and returns the gain that brings it, or its folder in album mode, to the shared target. `measured` is false when the codec cannot be decoded.",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "track",
+                "album"
+              ],
+              "default": "track"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gain in dB (always <= 0); measured=false means playback keeps the user's volume",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "gainDb": {
+                      "type": "number"
+                    },
+                    "integratedLufs": {
+                      "type": "number"
+                    },
+                    "peakDb": {
+                      "type": "number"
+                    },
+                    "measured": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Path outside the local library"
           }
         }
       }

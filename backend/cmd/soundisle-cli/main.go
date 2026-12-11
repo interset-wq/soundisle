@@ -239,7 +239,17 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 				fmt.Fprintf(os.Stderr, "no match for %q\n", query)
 				continue
 			}
-			chosen := resp.Results[0]
+			// Never write a result that does not contain every query word: a
+			// cover by another artist is a different recording, and the download
+			// path cannot recover the requested artist afterwards.
+			chosen, ok := trustworthySong(resp.Results, query)
+			if !ok {
+				return fail(fmt.Errorf(
+					"no trustworthy match for %q: results do not contain all query words. "+
+						"Pass an explicit song object with --song-json instead of guessing",
+					query,
+				))
+			}
 			if !opts.json {
 				fmt.Fprintf(os.Stderr, "selected: %s - %s [%s]\n", chosen.Artist, chosen.Name, chosen.Source)
 			}

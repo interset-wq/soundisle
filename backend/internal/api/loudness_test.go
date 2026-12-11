@@ -1,0 +1,224 @@
+package api
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// writeTestWAV emits a stereo 16-bit sine so the analyser can be exercised
+// without shipping audio fixtures.
+func writeTestWAV(t *testing.T, path string, rate, seconds int, amplitude float64) {
+	t.Helper()
+	frames := rate * seconds
+	dataSize := frames * 4
+	var buf bytes.Buffer
+	buf.WriteString("RIFF")
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(36+dataSize))
+	buf.WriteString("WAVEfmt ")
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(16))
+	_ = binary.Write(&buf, binary.LittleEndian, uint16(1)) // PCM
+	_ = binary.Write(&buf, binary.LittleEndian, uint16(2)) // stereo
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(rate))
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(rate*4))
+	_ = binary.Write(&buf, binary.LittleEndian, uint16(4))
+	_ = binary.Write(&buf, binary.LittleEndian, uint16(16))
+	buf.WriteString("data")
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(dataSize))
+	for i := 0; i < frames; i++ {
+		sample := int16(math.Sin(2*math.Pi*997*float64(i)/float64(rate)) * amplitude * 32767)
+		_ = binary.Write(&buf, binary.LittleEndian, sample)
+		_ = binary.Write(&buf, binary.LittleEndian, sample)
+	}
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		t.Fatalf("write wav: %v", err)
+	}
+}
+
+func TestLoudnessMeasuredInLufs(t *testing.T) {
+	dir := t.TempDir()
+	loud := filepath.Join(dir, "loud.wav")
+	quiet := filepath.Join(dir, "quiet.wav")
+	// 44.1 kHz exercises the resampling path into the 48 kHz K-weighting.
+	writeTestWAV(t, loud, 44100, 5, 0.5)
+	writeTestWAV(t, quiet, 48000, 5, 0.05)
+
+	analyzer := NewLoudnessAnalyzer(dir)
+	heavy, ok := analyzer.Report(loud, "track", -14)
+	if !ok {
+		t.Fatal("loud file could not be measured")
+	}
+	light, ok := analyzer.Report(quiet, "track", -14)
+	if !ok {
+		t.Fatal("quiet file could not be measured")
+	}
+	// A 997 Hz sine at 0.5 peak is roughly -6.7 LUFS; the exact value depends on
+	// the K-weighting response at that frequency.
+	if math.Abs(heavy.Integrated+6.7) > 1.2 {
+		t.Fatalf("integrated = %.2f LUFS, want about -6.7", heavy.Integrated)
+	}
+	if math.Abs(heavy.Peak+6.02) > 0.3 {
+		t.Fatalf("peak = %.2f dBFS, want about -6.0", heavy.Peak)
+	}
+	if diff := heavy.Integrated - light.Integrated; math.Abs(diff-20) > 1.5 {
+		t.Fatalf("20 dB amplitude step measured as %.2f LU", diff)
+	}
+	if heavy.Gain >= 0 {
+		t.Fatalf("loud track must be attenuated, got %.2f dB", heavy.Gain)
+	}
+	if light.Gain != 0 {
+		t.Fatalf("quiet track must not be amplified, got %.2f dB", light.Gain)
+	}
+}
+
+func TestLoudnessCachesAndInvalidates(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "song.wav")
+	writeTestWAV(t, path, 48000, 2, 0.5)
+	analyzer := NewLoudnessAnalyzer(dir)
+	first, ok := analyzer.Report(path, "track", -14)
+	if !ok {
+		t.Fatal("first measurement failed")
+	}
+
+	raw, err := os.ReadFile(filepath.Join(dir, "loudness.json"))
+	if err != nil {
+		t.Fatalf("cache file missing: %v", err)
+	}
+	var cache loudnessCache
+	if err := json.Unmarshal(raw, &cache); err != nil {
+		t.Fatalf("cache is not valid JSON: %v", err)
+	}
+	if _, ok := cache.Tracks[path]; !ok {
+		t.Fatalf("cache does not contain %q", path)
+	}
+
+	// Replaying uses the cache; a fresh analyzer must produce the same numbers.
+	again := NewLoudnessAnalyzer(dir)
+	second, ok := again.Report(path, "track", -14)
+	if !ok || second != first {
+		t.Fatalf("cached report = %+v, want %+v", second, first)
+	}
+
+	// Replacing the file (different size) must invalidate the entry.
+	writeTestWAV(t, path, 48000, 4, 0.25)
+	updated, ok := again.Report(path, "track", -14)
+	if !ok {
+		t.Fatal("re-measurement failed")
+	}
+	if math.Abs(updated.Integrated-first.Integrated) < 3 {
+		t.Fatalf("stale cache kept: %.2f vs %.2f", updated.Integrated, first.Integrated)
+	}
+}
+
+func TestLoudnessAlbumUsesFolderAverage(t *testing.T) {
+	dir := t.TempDir()
+	loud := filepath.Join(dir, "01 loud.wav")
+	quiet := filepath.Join(dir, "02 quiet.wav")
+	writeTestWAV(t, loud, 48000, 3, 0.5)
+	writeTestWAV(t, quiet, 48000, 3, 0.05)
+
+	analyzer := NewLoudnessAnalyzer(dir)
+	trackLoud, _ := analyzer.Report(loud, "track", -14)
+	album, ok := analyzer.Report(loud, "album", -14)
+	if !ok {
+		t.Fatal("album measurement failed")
+	}
+	if album.Integrated >= trackLoud.Integrated {
+		t.Fatalf("album loudness %.2f should sit below the loud track %.2f",
+			album.Integrated, trackLoud.Integrated)
+	}
+	if album.Integrated <= -26.7 {
+		t.Fatalf("album loudness %.2f should sit above the quiet track", album.Integrated)
+	}
+}
+
+func TestLoudnessRejectsUnsupportedAudio(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "song.m4a")
+	if err := os.WriteFile(path, []byte("not really audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := NewLoudnessAnalyzer(dir).Report(path, "track", -14); ok {
+		t.Fatal("unsupported format should not report a measurement")
+	}
+}
+
+func TestLoudnessEndpoint(t *testing.T) {
+	music := t.TempDir()
+	t.Setenv("SOUNDISLE_MUSIC_DIR", music)
+	service, err := NewService(t.TempDir(), "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(music, "Artist - Song.wav")
+	writeTestWAV(t, path, 48000, 3, 0.5)
+
+	get := func(query string, token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/loudness?"+query, nil)
+		req.Header.Set("X-Music-Token", token)
+		w := httptest.NewRecorder()
+		service.Handler().ServeHTTP(w, req)
+		return w
+	}
+
+	w := get("path="+url.QueryEscape(path)+"&mode=track", "test-token")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /api/loudness = %d: %s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Gain       float64 `json:"gainDb"`
+		Integrated float64 `json:"integratedLufs"`
+		Measured   bool    `json:"measured"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if !body.Measured || body.Integrated >= 0 || body.Gain >= 0 {
+		t.Fatalf("unexpected body: %s", w.Body.String())
+	}
+
+	if w := get("path="+url.QueryEscape(filepath.Join(music, "missing.wav")), "test-token"); w.Code != http.StatusOK {
+		t.Fatalf("missing file should report measured=false, got %d", w.Code)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.wav")
+	writeTestWAV(t, outside, 48000, 1, 0.5)
+	if w := get("path="+url.QueryEscape(outside), "test-token"); w.Code != http.StatusForbidden {
+		t.Fatalf("outside path = %d, want 403", w.Code)
+	}
+}
+
+// The target is shared with the CLI, so hostile values have to be clamped in
+// one place instead of trusting every caller.
+func TestLoudnessSettingsClamp(t *testing.T) {
+	service, err := NewService(t.TempDir(), "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := service.Store.Settings()
+	current.LoudnessMode = "album"
+	current.LoudnessTarget = -5
+	updated, err := service.Store.UpdateSettings(current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.LoudnessTarget != -12 {
+		t.Fatalf("target = %.1f, want -12", updated.LoudnessTarget)
+	}
+	updated.LoudnessMode = "sideways"
+	current = updated
+	updated, err = service.Store.UpdateSettings(current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.LoudnessMode != "album" {
+		t.Fatalf("mode = %q, want the previous album", updated.LoudnessMode)
+	}
+}

@@ -15,11 +15,17 @@ import (
 // starts by reading the current object and merging only the supplied flags.
 func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 	fs := flag.NewFlagSet("settings", flag.ContinueOnError)
-	var downloadDir, filenameTemplate, sources, quality, theme string
-	var embedLyrics bool
+	var downloadDir, filenameTemplate, sources, quality, theme, assetCacheDir string
+	var loudnessMode string
+	var loudnessTarget float64
+	var embedLyrics, exportAssets bool
 	fs.StringVar(&downloadDir, "download-dir", "", "folder new downloads are written to")
 	fs.StringVar(&filenameTemplate, "filename-template", "", "file name pattern, e.g. '{artist} - {name}'")
-	fs.BoolVar(&embedLyrics, "embed-lyrics", true, "embed lyrics into downloaded files (--embed-lyrics=false to disable)")
+	fs.BoolVar(&embedLyrics, "embed-lyrics", true, "download lyrics/cover art into the asset cache (--embed-lyrics=false to disable)")
+	fs.BoolVar(&exportAssets, "export-assets", false, "also write .lrc/.cover files next to downloaded audio")
+	fs.StringVar(&assetCacheDir, "asset-cache-dir", "", "folder for cached lyrics/cover art")
+	fs.StringVar(&loudnessMode, "loudness-mode", "", "off, track or album")
+	fs.Float64Var(&loudnessTarget, "loudness-target", 0, "target loudness in LUFS (-18..-12)")
 	fs.StringVar(&sources, "sources", "", "comma-separated default search sources")
 	fs.StringVar(&quality, "preferred-quality", "", "preferred download quality, e.g. best or studio")
 	fs.StringVar(&theme, "theme", "", "system, light or dark")
@@ -34,6 +40,13 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 	fs.Visit(func(f *flag.Flag) { changed[f.Name] = true })
 	if value := strings.ToLower(strings.TrimSpace(theme)); changed["theme"] && value != "system" && value != "light" && value != "dark" {
 		return fail(fmt.Errorf("--theme must be system, light or dark"))
+	}
+	if value := strings.ToLower(strings.TrimSpace(loudnessMode)); changed["loudness-mode"] &&
+		value != "off" && value != "track" && value != "album" {
+		return fail(fmt.Errorf("--loudness-mode must be off, track or album"))
+	}
+	if changed["loudness-target"] && (loudnessTarget > -12 || loudnessTarget < -18) {
+		return fail(fmt.Errorf("--loudness-target must be between -18 and -12 LUFS"))
 	}
 
 	client, err := opts.connect()
@@ -64,6 +77,12 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 	if changed["embed-lyrics"] {
 		current.EmbedLyrics = embedLyrics
 	}
+	if changed["export-assets"] {
+		current.ExportAssetsToSongFolder = exportAssets
+	}
+	if changed["asset-cache-dir"] {
+		current.AssetCacheDir = strings.TrimSpace(assetCacheDir)
+	}
 	if changed["sources"] {
 		list := splitList(sources)
 		if len(list) == 0 {
@@ -76,6 +95,12 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 	}
 	if changed["theme"] {
 		current.ThemeMode = strings.ToLower(strings.TrimSpace(theme))
+	}
+	if changed["loudness-mode"] {
+		current.LoudnessMode = strings.ToLower(strings.TrimSpace(loudnessMode))
+	}
+	if changed["loudness-target"] {
+		current.LoudnessTarget = loudnessTarget
 	}
 
 	updated, err := api.UpdateSettings(ctx, current)
@@ -92,7 +117,11 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 func printSettings(settings coreapi.Settings) {
 	fmt.Printf("downloadDir:        %s\n", settings.DownloadDir)
 	fmt.Printf("filenameTemplate:   %s\n", settings.FilenameTemplate)
-	fmt.Printf("embedLyrics:        %t\n", settings.EmbedLyrics)
+	fmt.Printf("saveAssets:         %t\n", settings.EmbedLyrics)
+	fmt.Printf("exportAssetsToSongFolder: %t\n", settings.ExportAssetsToSongFolder)
+	fmt.Printf("assetCacheDir:      %s\n", settings.AssetCacheDir)
+	fmt.Printf("loudnessMode:       %s\n", settings.LoudnessMode)
+	fmt.Printf("loudnessTarget:     %.0f LUFS\n", settings.LoudnessTarget)
 	fmt.Printf("defaultSources:     %s\n", strings.Join(settings.DefaultSearch, ", "))
 	fmt.Printf("preferredQuality:   %s\n", settings.PreferredQuality)
 	fmt.Printf("themeMode:          %s\n", settings.ThemeMode)

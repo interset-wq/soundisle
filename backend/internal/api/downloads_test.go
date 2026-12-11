@@ -146,7 +146,7 @@ func TestRemoveDeletesPartialFile(t *testing.T) {
 	}
 }
 
-func TestSaveCoverWritesSidecar(t *testing.T) {
+func TestSaveCoverWritesAssetCacheByDefault(t *testing.T) {
 	dir := t.TempDir()
 	store, err := OpenStore(dir)
 	if err != nil {
@@ -164,13 +164,47 @@ func TestSaveCoverWritesSidecar(t *testing.T) {
 	path := m.saveCover(context.Background(), target, model.Song{
 		ID: "1", Source: "netease", Name: "Song", Cover: server.URL + "/cover.png",
 	})
-	want := filepath.Join(dir, "Artist - Song.cover.png")
+	settings := store.Settings()
+	want := cachedCoverPath(settings.AssetCacheDir, target, ".png")
 	if path != want {
 		t.Fatalf("cover path = %q, want %q", path, want)
 	}
 	got, err := os.ReadFile(path)
 	if err != nil || string(got) != string(cover) {
 		t.Fatalf("cover content = %q, %v", got, err)
+	}
+	// The music folder must stay audio-only unless the user opts in.
+	if _, err := os.Stat(strings.TrimSuffix(target, ".mp3") + ".cover.png"); !os.IsNotExist(err) {
+		t.Fatalf("cover leaked into the music folder: %v", err)
+	}
+}
+
+func TestSaveCoverExportsSidecarWhenRequested(t *testing.T) {
+	dir := t.TempDir()
+	store, err := OpenStore(dir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	current := store.Settings()
+	current.ExportAssetsToSongFolder = true
+	if _, err := store.UpdateSettings(current); err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write([]byte("\x89PNG\r\n\x1a\ncover-bytes"))
+	}))
+	defer server.Close()
+
+	m := newTestDownloadManager(t, dir, store)
+	target := filepath.Join(dir, "Artist - Song.mp3")
+	if path := m.saveCover(context.Background(), target, model.Song{
+		ID: "1", Source: "netease", Name: "Song", Cover: server.URL + "/cover.png",
+	}); path == "" {
+		t.Fatal("cover not cached")
+	}
+	if _, err := os.Stat(strings.TrimSuffix(target, ".mp3") + ".cover.png"); err != nil {
+		t.Fatalf("sidecar not exported: %v", err)
 	}
 }
 

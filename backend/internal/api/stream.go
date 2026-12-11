@@ -49,6 +49,7 @@ type streamEntry struct {
 	FallbackSource string
 	FallbackName   string
 	FallbackArtist string
+	FallbackCover  string
 }
 
 // QualityOptions is a download-time preference. MinBitrate is a hard floor
@@ -548,6 +549,7 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 		entry.FallbackSource = item.song.Source
 		entry.FallbackName = item.song.Name
 		entry.FallbackArtist = item.song.Artist
+		entry.FallbackCover = item.song.Cover
 		chosen := item.song
 		return entry, t, &chosen, nil
 	}

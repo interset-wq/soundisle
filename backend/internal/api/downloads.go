@@ -56,6 +56,12 @@ type DownloadTask struct {
 	Lossless      bool   `json:"lossless,omitempty"`
 	Preview       bool   `json:"preview,omitempty"`
 
+	// Dir is where this task will write its file. It is copied from the shared
+	// settings at enqueue time so an agent can tell the user where the audio
+	// went even before the download finishes (the user may have changed the
+	// download folder in the app UI).
+	Dir string `json:"dir,omitempty"`
+
 	// Quality options are kept with the task so a retry uses the same floor and
 	// preference instead of silently falling back to any version.
 	MinBitrate     int  `json:"minBitrate,omitempty"`
@@ -69,7 +75,6 @@ type DownloadManager struct {
 	queue     chan string
 	store     *Store
 	streams   *StreamManager
-	withLyric bool
 
 	// Downloads used to live only in memory, so killing the app wiped the
 	// history. Records are now mirrored to downloads.json and reloaded on
@@ -109,7 +114,6 @@ func NewDownloadManager(store *Store, streams *StreamManager) *DownloadManager {
 		queue:     make(chan string, 1024),
 		store:     store,
 		streams:   streams,
-		withLyric: true,
 		index:     map[string]string{},
 	}
 	if store != nil && store.path != "" {
@@ -164,16 +168,21 @@ func (m *DownloadManager) load() {
 				task.Partial = ""
 			}
 		}
-		// Backfill sidecars for tasks created by older versions: the files are
-		// already on disk even though the record has no paths yet.
+		// Backfill asset paths for tasks created by older versions or written by
+		// the current cache: the files are already on disk even though the
+		// record has no paths yet.
 		if task.Status == "done" && task.Path != "" {
 			if task.LyricPath == "" {
-				if lrc := lyricSidecarPath(task.Path); fileExists(lrc) {
+				if lrc := cachedLyricPath(m.assetRoot(), task.Path); fileExists(lrc) {
+					task.LyricPath = lrc
+				} else if lrc := lyricSidecarPath(task.Path); fileExists(lrc) {
 					task.LyricPath = lrc
 				}
 			}
 			if task.CoverPath == "" {
-				if side := findSidecarCover(task.Path); side.path != "" {
+				if side := findCachedCover(m.assetRoot(), task.Path); side.path != "" {
+					task.CoverPath = side.path
+				} else if side := findSidecarCover(task.Path); side.path != "" {
 					task.CoverPath = side.path
 				}
 			}
@@ -327,6 +336,9 @@ func (m *DownloadManager) Enqueue(songs []model.Song) []DownloadTask {
 
 func (m *DownloadManager) EnqueueWithOptions(songs []model.Song, opts QualityOptions) []DownloadTask {
 	now := time.Now()
+	// Snapshot the shared settings so the waiting task already reports where the
+	// file will land, even when the app UI changed the folder minutes ago.
+	outDir := m.store.Settings().DownloadDir
 	out := make([]DownloadTask, 0, len(songs))
 	m.mu.Lock()
 	// Treat queued/in-flight tasks, the on-disk index and finished tasks whose
@@ -377,6 +389,7 @@ func (m *DownloadManager) EnqueueWithOptions(songs []model.Song, opts QualityOpt
 			Cover: song.Cover, Source: song.Source, Status: "waiting",
 			CreatedAt: now, UpdatedAt: now, Song: song,
 			MinBitrate: opts.MinBitrate, PreferLossless: opts.PreferLossless,
+			Dir: outDir,
 		}
 		m.tasks[id] = task
 		m.order = append(m.order, id)
@@ -566,11 +579,15 @@ func (m *DownloadManager) RepairAssets(id string) (DownloadTask, error) {
 		defer cancel()
 
 		lyricPath := ""
-		if existing := lyricSidecarPath(target); fileExists(existing) {
+		if existing := cachedLyricPath(m.assetRoot(), target); fileExists(existing) {
+			lyricPath = existing
+		} else if existing := lyricSidecarPath(target); fileExists(existing) {
 			lyricPath = existing
 		}
 		coverPath := ""
-		if side := findSidecarCover(target); side.path != "" {
+		if side := findCachedCover(m.assetRoot(), target); side.path != "" {
+			coverPath = side.path
+		} else if side := findSidecarCover(target); side.path != "" {
 			coverPath = side.path
 		}
 
@@ -608,6 +625,14 @@ func (m *DownloadManager) RepairAssets(id string) (DownloadTask, error) {
 func (m *DownloadManager) repairSlot() chan struct{} {
 	m.repairOnce.Do(func() { m.repairSem = make(chan struct{}, 2) })
 	return m.repairSem
+}
+
+// assetRoot resolves the lyric/cover cache for this installation.
+func (m *DownloadManager) assetRoot() string {
+	if m.store == nil {
+		return ""
+	}
+	return assetCacheRoot(m.store.Settings(), m.store.DataDir())
 }
 
 // RepairMissingAssets queues asset repair for every finished download that is
@@ -693,6 +718,7 @@ func (m *DownloadManager) process(id string) {
 	}
 	filename := buildFilename(settings.FilenameTemplate, task.Song, ext)
 	outDir := settings.DownloadDir
+	m.Update(id, func(t *DownloadTask) { t.Dir = outDir })
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		m.fail(id, err)
 		return
@@ -767,6 +793,38 @@ func (m *DownloadManager) process(id string) {
 		return
 	}
 
+	// The provider's declared extension is often wrong: QQ "studio" streams
+	// arrive as Ogg, and lossless FLAC may be wrapped in MP4 while the API says
+	// mp3. Sniff the container so the file name, MIME type and lossless flag
+	// describe what is actually on disk.
+	realExt, flacInMp4 := "", false
+	probe := target
+	if !reused {
+		probe = staging
+	}
+	if detected, flac := sniffAudioExt(probe); detected != "" {
+		realExt, flacInMp4 = detected, flac
+	}
+	if realExt != "" && realExt != ext {
+		honest := strings.TrimSuffix(target, filepath.Ext(target)) + "." + realExt
+		if reused {
+			if stat, statErr := os.Stat(honest); statErr == nil && stat.Size() > 0 {
+				target = honest
+			} else if err := os.Rename(target, honest); err == nil {
+				target = honest
+			}
+		} else if stat, statErr := os.Stat(honest); statErr == nil && stat.Size() > 0 {
+			// A correctly named copy already exists; reuse it instead of
+			// leaving a duplicate with a misleading extension.
+			_ = os.Remove(staging)
+			target = honest
+			reused = true
+			written = stat.Size()
+		} else {
+			target = honest
+		}
+		ext = realExt
+	}
 	if !reused {
 		if err := os.Rename(staging, target); err != nil {
 			m.fail(id, err)
@@ -783,12 +841,13 @@ func (m *DownloadManager) process(id string) {
 	if durationSeconds <= 0 {
 		durationSeconds = entry.Song.Duration
 	}
-	lossless := isLosslessExt(ext)
+	lossless := isLosslessExt(ext) || flacInMp4
 	actualBitrate := 0
 	if durationSeconds > 0 && written > 0 {
 		actualBitrate = int(written * 8 / int64(durationSeconds) / 1000)
 	}
 	m.Update(id, func(t *DownloadTask) {
+		t.ActualExt = ext
 		t.ActualBitrate = actualBitrate
 		t.Lossless = lossless
 	})
@@ -863,22 +922,29 @@ func (m *DownloadManager) FetchAssets(target string, song model.Song) (string, s
 	return lyricPath, coverPath
 }
 
-// saveLyric writes a `.lrc` sidecar next to the downloaded track. It tries the
-// song's own platform first, then searches other platforms for the same title
-// and artist, because many providers only expose lyrics on some catalogues.
+// saveLyric writes the lyrics into the app-private asset cache. The music
+// folder stays audio-only unless the user explicitly enabled sidecar export.
 func (m *DownloadManager) saveLyric(target string, song model.Song) string {
-	if !m.withLyric {
+	settings := m.store.Settings()
+	if !settings.EmbedLyrics {
 		return ""
 	}
 	lrc := m.findLyric(song)
 	if strings.TrimSpace(lrc) == "" {
 		return ""
 	}
-	path := lyricSidecarPath(target)
-	if err := writeFileAtomic(path, []byte(lrc)); err != nil {
+	root := assetCacheRoot(settings, m.store.DataDir())
+	cachePath := cachedLyricPath(root, target)
+	if err := os.MkdirAll(filepath.Dir(cachePath), 0o755); err != nil {
 		return ""
 	}
-	return path
+	if err := writeFileAtomic(cachePath, []byte(lrc)); err != nil {
+		return ""
+	}
+	if settings.ExportAssetsToSongFolder {
+		_ = writeFileAtomic(lyricSidecarPath(target), []byte(lrc))
+	}
+	return cachePath
 }
 
 func (m *DownloadManager) findLyric(song model.Song) string {
@@ -968,15 +1034,26 @@ func (m *DownloadManager) saveCover(ctx context.Context, target string, song mod
 	case "image/jpeg", "image/jpg":
 		ext = ".jpg"
 	}
-	base := strings.TrimSuffix(target, filepath.Ext(target))
-	for _, old := range sidecarCoverExts {
-		_ = os.Remove(base + ".cover" + old)
-	}
-	path := base + ".cover" + ext
-	if err := writeFileAtomic(path, data); err != nil {
+	settings := m.store.Settings()
+	root := assetCacheRoot(settings, m.store.DataDir())
+	cachePath := cachedCoverPath(root, target, ext)
+	if err := os.MkdirAll(filepath.Dir(cachePath), 0o755); err != nil {
 		return ""
 	}
-	return path
+	for _, old := range sidecarCoverExts {
+		_ = os.Remove(cachedCoverPath(root, target, old))
+	}
+	if err := writeFileAtomic(cachePath, data); err != nil {
+		return ""
+	}
+	if settings.ExportAssetsToSongFolder {
+		base := strings.TrimSuffix(target, filepath.Ext(target))
+		for _, old := range sidecarCoverExts {
+			_ = os.Remove(base + ".cover" + old)
+		}
+		_ = writeFileAtomic(base+".cover"+ext, data)
+	}
+	return cachePath
 }
 
 func writeFileAtomic(path string, data []byte) error {
@@ -1102,6 +1179,50 @@ func fetchToFile(ctx context.Context, rawURL string, headers http.Header, path s
 		return written, fmt.Errorf("下载不完整：%d/%d 字节", written, total)
 	}
 	return written, nil
+}
+
+// sniffAudioExt identifies common audio containers from their magic bytes.
+// Providers frequently declare mp3 for Ogg or MP4 streams, so trusting the
+// declared extension produced files that no other player could open. The bool
+// reports lossless audio in a non-lossless container (FLAC inside MP4).
+func sniffAudioExt(path string) (string, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+	head := make([]byte, 16)
+	n, err := io.ReadFull(f, head)
+	if err != nil && n < 8 {
+		return "", false
+	}
+	head = head[:n]
+	switch {
+	case len(head) >= 4 && string(head[:4]) == "OggS":
+		return "ogg", false
+	case len(head) >= 4 && string(head[:4]) == "fLaC":
+		return "flac", false
+	case len(head) >= 12 && string(head[:4]) == "RIFF" && string(head[8:12]) == "WAVE":
+		return "wav", false
+	case len(head) >= 4 && string(head[:4]) == "MAC ":
+		return "ape", false
+	case len(head) >= 4 && string(head[:4]) == "wvpk":
+		return "wv", false
+	case len(head) >= 12 && string(head[4:8]) == "ftyp":
+		brand := string(head[8:12])
+		if brand == "fLaC" || brand == "FLAC" {
+			return "m4a", true
+		}
+		if _, err := f.Seek(0, io.SeekStart); err == nil {
+			buf := make([]byte, 2<<20)
+			read, _ := io.ReadFull(f, buf)
+			if strings.Contains(string(buf[:read]), "fLaC") {
+				return "m4a", true
+			}
+		}
+		return "m4a", false
+	}
+	return "", false
 }
 
 func buildFilename(template string, song model.Song, ext string) string {

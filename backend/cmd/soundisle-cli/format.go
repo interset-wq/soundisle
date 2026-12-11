@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/guohuiyuan/music-lib/model"
+	coreapi "github.com/interset/music-app/backend/internal/api"
 )
 
 func formatDuration(seconds int) string {
@@ -78,10 +79,25 @@ func printDownloadQueued(resp DownloadResponse) {
 	for _, task := range resp.Tasks {
 		fmt.Printf("queued %s  %s - %s  [%s]\n", shortID(task.ID), task.Artist, task.Name, task.Status)
 	}
+	if dir := downloadTargetDir(resp.Tasks); dir != "" {
+		fmt.Printf("saving to: %s\n", dir)
+	}
 	if resp.Skipped > 0 {
 		fmt.Printf("%d already downloaded, skipped\n", resp.Skipped)
 	}
 	fmt.Println("check with: soundisle downloads")
+}
+
+// downloadTargetDir reports the folder the queued tasks will be written to. The
+// user can change it in the app UI, so spelling it out keeps an agent from
+// looking in the old default folder and reporting a false failure.
+func downloadTargetDir(tasks []coreapi.DownloadTask) string {
+	for _, task := range tasks {
+		if task.Dir != "" {
+			return task.Dir
+		}
+	}
+	return ""
 }
 
 type progressTracker struct {

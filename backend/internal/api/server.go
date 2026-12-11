@@ -34,6 +34,7 @@ type Service struct {
 	Player     *PlayerBroker
 	History    *HistoryStore
 	Events     *EventHub
+	Loudness   *LoudnessAnalyzer
 	startedAt  time.Time
 
 	downloadEvents *downloadEventPublisher
@@ -50,6 +51,7 @@ func NewService(dataDir, authToken string) (*Service, error) {
 		DataDir: dataDir, Token: authToken, CoverToken: token(), Store: store, Streams: streams, Library: library,
 		Downloads: NewDownloadManager(store, streams), Player: NewPlayerBroker(),
 		History: NewHistoryStore(dataDir), Events: NewEventHub(eventBufferLimit),
+		Loudness: NewLoudnessAnalyzer(dataDir),
 		startedAt: time.Now(),
 	}
 	s.downloadEvents = newDownloadEventPublisher(s.Events)
@@ -103,6 +105,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /api/library/scan", s.handleScan)
 	mux.HandleFunc("GET /api/library/stream", s.handleLibraryStream)
 	mux.HandleFunc("GET /api/library/cover", s.handleLibraryCover)
+	mux.HandleFunc("GET /api/loudness", s.handleLoudness)
 	mux.HandleFunc("DELETE /api/library", s.handleLibraryDelete)
 	mux.HandleFunc("POST /api/library/delete", s.handleLibraryDeleteMany)
 	mux.HandleFunc("PATCH /api/library/meta", s.handleLibraryMeta)
@@ -263,6 +266,9 @@ func (s *Service) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	// Agents and other clients watch this stream to learn about UI-side
+	// changes (for example a new download folder) without re-reading settings.
+	s.Events.Publish("settings.changed", updated)
 	writeJSON(w, http.StatusOK, updated)
 }
 
@@ -460,6 +466,7 @@ func (s *Service) handlePlay(w http.ResponseWriter, r *http.Request) {
 		"resolvedSource": entry.FallbackSource,
 		"resolvedName":   entry.FallbackName,
 		"resolvedArtist": entry.FallbackArtist,
+		"resolvedCover":  entry.FallbackCover,
 	})
 }
 
@@ -556,6 +563,47 @@ func (s *Service) handleLibraryStream(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handleLibraryCover(w http.ResponseWriter, r *http.Request) {
 	s.Library.ServeCover(w, r)
+}
+
+// handleLoudness reports the playback gain that brings one file (or the album
+// it belongs to) to the configured target loudness. It always answers with a
+// JSON body: `measured: false` means the core cannot decode the format, and the
+// client then plays at the user's volume.
+func (s *Service) handleLoudness(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimSpace(r.URL.Query().Get("path"))
+	if path == "" {
+		writeError(w, http.StatusBadRequest, "path is required")
+		return
+	}
+	if !s.Library.Within(path) {
+		writeError(w, http.StatusForbidden, "path is outside the library")
+		return
+	}
+	mode := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("mode")))
+	if mode != "album" {
+		mode = "track"
+	}
+	target := s.Store.Settings().LoudnessTarget
+	if target == 0 {
+		target = -14
+	}
+	if target > -12 {
+		target = -12
+	}
+	if target < -18 {
+		target = -18
+	}
+	report, ok := s.Loudness.Report(path, mode, target)
+	if !ok {
+		writeJSON(w, http.StatusOK, map[string]any{"gainDb": 0, "measured": false})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"gainDb":         report.Gain,
+		"integratedLufs": report.Integrated,
+		"peakDb":         report.Peak,
+		"measured":       true,
+	})
 }
 
 func (s *Service) handleLibraryDelete(w http.ResponseWriter, r *http.Request) {
@@ -748,6 +796,7 @@ func (s *Service) handleCollections(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		s.notifyCollectionChanged(c.ID)
 		writeJSON(w, http.StatusOK, c)
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -777,12 +826,14 @@ func (s *Service) handleCollection(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		s.notifyCollectionChanged(c.ID)
 		writeJSON(w, http.StatusOK, c)
 	case http.MethodDelete:
 		if err := s.Store.DeleteCollection(id); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		s.notifyCollectionChanged(id)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}
 }
@@ -797,6 +848,7 @@ func (s *Service) handleCollectionSongs(w http.ResponseWriter, r *http.Request) 
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		s.notifyCollectionChanged(c.ID)
 		writeJSON(w, http.StatusOK, c)
 		return
 	}
@@ -816,7 +868,14 @@ func (s *Service) handleCollectionSongs(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.notifyCollectionChanged(c.ID)
 	writeJSON(w, http.StatusOK, c)
+}
+
+// notifyCollectionChanged tells other clients (the app, agents) that a
+// playlist was created, renamed, deleted or edited through the API.
+func (s *Service) notifyCollectionChanged(id string) {
+	s.Events.Publish("collection.changed", map[string]any{"id": id})
 }
 
 type qrSessionResponse struct {

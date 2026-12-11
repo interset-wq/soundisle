@@ -134,6 +134,15 @@ func NewLibrary(dataDir string, store *Store) *Library {
 	return lib
 }
 
+// assetRoot resolves the lyric/cover cache, tolerating a library built without
+// a store (tests) or an older state file that predates AssetCacheDir.
+func (l *Library) assetRoot() string {
+	if l.store == nil {
+		return filepath.Join(l.dataDir, "assets")
+	}
+	return assetCacheRoot(l.store.Settings(), l.dataDir)
+}
+
 func (l *Library) loadMeta() {
 	if l.metaPath == "" {
 		return
@@ -207,7 +216,12 @@ func (l *Library) entryFor(path string, info os.FileInfo) *localEntry {
 	l.mu.RLock()
 	existing := l.entries[path]
 	l.mu.RUnlock()
-	side := findSidecarCover(path)
+	side := findCachedCover(l.assetRoot(), path)
+	if side.path == "" {
+		// Compatibility: covers downloaded before the asset cache existed (or
+		// exported for other players) still live next to the audio.
+		side = findSidecarCover(path)
+	}
 	if existing != nil &&
 		existing.modTime.Equal(info.ModTime()) &&
 		existing.size == info.Size() &&
@@ -498,6 +512,7 @@ func (l *Library) Delete(path string) error {
 		return err
 	}
 	removeSidecars(path)
+	removeCachedAssets(l.assetRoot(), path)
 	l.mu.Lock()
 	delete(l.entries, path)
 	_, hadMeta := l.meta[path]
@@ -509,16 +524,11 @@ func (l *Library) Delete(path string) error {
 	return nil
 }
 
-// Lyrics returns the sidecar `.lrc` for a local track, falling back to lyrics
-// embedded in the audio tags. Local files used to have no lyric endpoint at
-// all, so playing a downloaded song always showed "暂无歌词" even when the
-// downloader had saved the lyrics next to it.
+// Lyrics returns lyrics for a local track. Embedded tags win (they travel with
+// the file), then the app-private asset cache, then a legacy sidecar `.lrc`.
 func (l *Library) Lyrics(path string) (string, error) {
 	if strings.TrimSpace(path) == "" || !l.within(path) {
 		return "", errors.New("本地歌词路径无效")
-	}
-	if lrc := readTextSidecar(lyricSidecarPath(path)); strings.TrimSpace(lrc) != "" {
-		return lrc, nil
 	}
 	if f, err := os.Open(path); err == nil {
 		defer f.Close()
@@ -527,6 +537,13 @@ func (l *Library) Lyrics(path string) (string, error) {
 				return lrc, nil
 			}
 		}
+	}
+	root := l.assetRoot()
+	if lrc := readTextSidecar(cachedLyricPath(root, path)); strings.TrimSpace(lrc) != "" {
+		return lrc, nil
+	}
+	if lrc := readTextSidecar(lyricSidecarPath(path)); strings.TrimSpace(lrc) != "" {
+		return lrc, nil
 	}
 	return "", errors.New("本地歌曲暂无歌词")
 }

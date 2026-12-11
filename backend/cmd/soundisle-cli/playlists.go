@@ -180,7 +180,30 @@ func playlistSongs(ctx context.Context, api *API, query, songJSON, sources, qual
 	if query == "" {
 		return nil, fmt.Errorf("provide a query or --song-json")
 	}
-	resp, err := api.Search(ctx, query, splitList(sources), "song", limit, quality)
+	// Match the queue commands: the local library is the desktop app's core
+	// asset, so a local copy wins unless the caller asked for online sources.
+	plan := parseQueueSources(splitList(sources))
+	if plan.allowLocal {
+		song, ok, err := findLocalSong(ctx, api, query)
+		if err != nil {
+			if plan.localOnly {
+				return nil, fmt.Errorf("search local library: %w", err)
+			}
+			// A broken library index should not block online searches.
+		} else if ok {
+			if !opts.json {
+				fmt.Fprintf(os.Stderr, "selected: %s - %s [local]\n", song.Artist, song.Name)
+			}
+			return []model.Song{song}, nil
+		}
+		if plan.localOnly {
+			return nil, fmt.Errorf(
+				"no local match for %q (use --source online to search online)",
+				query,
+			)
+		}
+	}
+	resp, err := api.Search(ctx, query, plan.online, "song", limit, quality)
 	if err != nil {
 		return nil, fmt.Errorf("search %q: %w", query, err)
 	}

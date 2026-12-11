@@ -486,7 +486,9 @@ func (s *mcpServer) playlistsTool(ctx context.Context, args map[string]any) (any
 		if err := requireID(); err != nil {
 			return nil, err
 		}
-		songs, err := s.resolveSongs(ctx, args)
+		// Playlists describe the user's own library, so prefer local files the
+		// same way queue replacements do (and honour source=local/online).
+		songs, err := s.resolveQueueSongs(ctx, args)
 		if err != nil {
 			return nil, err
 		}
@@ -542,8 +544,8 @@ func (s *mcpServer) resolveSongs(ctx context.Context, args map[string]any) ([]mo
 }
 
 // resolveQueueSongs is resolveSongs with the local library taking priority. The
-// download/playlist tools intentionally keep searching online first, but queue
-// commands are playback and should use files the user already owns.
+// download tool intentionally keeps searching online first, but queue and
+// playlist commands should use files the user already owns.
 func (s *mcpServer) resolveQueueSongs(ctx context.Context, args map[string]any) ([]model.Song, error) {
 	if raw, ok := args["songs"]; ok && raw != nil {
 		songs, err := decodeSongs(raw)
@@ -693,6 +695,14 @@ func (s *mcpServer) settingsTool(ctx context.Context, args map[string]any) (any,
 	if _, ok := args["embedLyrics"]; ok {
 		current.EmbedLyrics = boolArg(args, "embedLyrics", current.EmbedLyrics)
 	}
+	if _, ok := args["exportAssetsToSongFolder"]; ok {
+		current.ExportAssetsToSongFolder = boolArg(
+			args, "exportAssetsToSongFolder", current.ExportAssetsToSongFolder,
+		)
+	}
+	if value, ok := args["assetCacheDir"].(string); ok && strings.TrimSpace(value) != "" {
+		current.AssetCacheDir = strings.TrimSpace(value)
+	}
 	if sources := stringListArg(args, "sources", "source"); len(sources) > 0 {
 		current.DefaultSearch = sources
 	}
@@ -707,6 +717,21 @@ func (s *mcpServer) settingsTool(ctx context.Context, args map[string]any) (any,
 		default:
 			return nil, errors.New("themeMode must be system, light or dark")
 		}
+	}
+	if value, ok := args["loudnessMode"].(string); ok && strings.TrimSpace(value) != "" {
+		mode := strings.ToLower(strings.TrimSpace(value))
+		switch mode {
+		case "off", "track", "album":
+			current.LoudnessMode = mode
+		default:
+			return nil, errors.New("loudnessMode must be off, track or album")
+		}
+	}
+	if value, ok := numberArg(args, "loudnessTargetLufs"); ok {
+		if value > -12 || value < -18 {
+			return nil, errors.New("loudnessTargetLufs must be between -18 and -12")
+		}
+		current.LoudnessTarget = value
 	}
 	return s.api.UpdateSettings(ctx, current)
 }
@@ -911,13 +936,22 @@ func mcpTools() []mcpTool {
 		},
 		{
 			Name:        "settings",
-			Description: "Read or update installation preferences shared with the desktop app: download folder, filename template, embedded lyrics, default search sources, preferred quality and theme. Updates merge onto the current values.",
+			Description: "Read or update installation preferences shared with the desktop app: download folder, filename template, asset caching, default search sources, preferred quality and theme. Updates merge onto the current values. Lyrics and covers live in the app's asset cache by default; exportAssetsToSongFolder writes .lrc/.cover files next to audio for other players.",
 			InputSchema: objectSchema(map[string]any{
 				"action":           enumProp("get (default) or update", "get", "update"),
 				"downloadDir":      stringProp("Folder new downloads are written to"),
 				"filenameTemplate": stringProp("File name pattern such as {artist} - {name}"),
-				"embedLyrics":      boolProp("Embed lyrics into downloaded files"),
-				"sources":          arrayProp("Default search sources, e.g. qq, kugou, netease"),
+				"embedLyrics":      boolProp("Download and cache lyrics/cover art"),
+				"exportAssetsToSongFolder": boolProp(
+					"Also write .lrc/.cover files next to downloaded audio",
+				),
+				"assetCacheDir": stringProp("Folder for cached lyrics/cover art"),
+				"loudnessMode": enumProp(
+					"Loudness normalisation: off, track or album",
+					"off", "track", "album",
+				),
+				"loudnessTargetLufs": numberProp("Target loudness in LUFS (-18..-12)"),
+				"sources":            arrayProp("Default search sources, e.g. qq, kugou, netease"),
 				"preferredQuality": stringProp("Preferred download quality, e.g. best or studio"),
 				"themeMode":        enumProp("system, light or dark", "system", "light", "dark"),
 			}),

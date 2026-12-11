@@ -157,6 +157,27 @@ class BackendService {
     );
   }
 
+  /// Absolute path of the bundled CLI when it can be found, otherwise the bare
+  /// command name so the snippet still works for users with it on PATH. The
+  /// sidebar agent panel uses this to build a copy-ready MCP config.
+  String get cliBinaryPath {
+    final env = Platform.environment['SOUNDISLE_CLI'];
+    if (env != null && env.trim().isNotEmpty) return env;
+    final exeDir = File(Platform.resolvedExecutable).parent.path;
+    final name = Platform.isWindows ? 'soundisle-cli.exe' : 'soundisle-cli';
+    final candidates = <String>[
+      p.join(exeDir, name),
+      p.join(exeDir, 'data', 'flutter_assets', name),
+      p.join(Directory.current.path, '..', 'backend', 'bin', name),
+      p.join(Directory.current.path, 'backend', 'bin', name),
+      p.join(Directory.current.path, '..', '..', 'backend', 'bin', name),
+    ];
+    for (final candidate in candidates) {
+      if (File(candidate).existsSync()) return candidate;
+    }
+    return name;
+  }
+
   String _randomToken() {
     final random = Random.secure();
     final bytes = List<int>.generate(24, (_) => random.nextInt(256));

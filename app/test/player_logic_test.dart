@@ -244,4 +244,20 @@ void main() {
       expect(pick, isNull);
     });
   });
+
+  group('loudness gain', () {
+    test('leaves the volume alone without a measurement', () {
+      expect(effectiveVolume(0.6, 0), closeTo(0.6, 1e-9));
+    });
+
+    test('halves the engine volume for -6 dB', () {
+      expect(effectiveVolume(0.8, -6.02), closeTo(0.4, 0.005));
+    });
+
+    test('never exceeds the slider range', () {
+      expect(effectiveVolume(1, -24), closeTo(0.063, 0.002));
+      expect(effectiveVolume(1, 0), 1);
+      expect(effectiveVolume(0, -12), 0);
+    });
+  });
 }

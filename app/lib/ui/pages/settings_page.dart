@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -246,9 +248,88 @@ class _SettingsPageState extends State<SettingsPage> {
                       if (context.mounted) showAppSnack(context, '已保存');
                     },
                   ),
+                  SwitchListTile.adaptive(
+                    secondary: const Icon(Icons.lyrics_rounded),
+                    title: const Text('保存歌词与封面'),
+                    subtitle: const Text('存放在应用缓存中，音乐目录保持只有音频'),
+                    value: app.settings.embedLyrics,
+                    onChanged: (value) async {
+                      await app.setSaveLyrics(value);
+                      if (context.mounted) showAppSnack(context, '已保存');
+                    },
+                  ),
+                  SwitchListTile.adaptive(
+                    secondary: const Icon(Icons.ios_share_rounded),
+                    title: const Text('同时导出到音乐目录'),
+                    subtitle: const Text('为其他播放器保留 .lrc 与 .cover 文件'),
+                    value: app.settings.exportAssetsToSongFolder,
+                    onChanged: app.settings.embedLyrics
+                        ? (value) async {
+                            await app.setExportAssetsToSongFolder(value);
+                            if (context.mounted) showAppSnack(context, '已保存');
+                          }
+                        : null,
+                  ),
                 ],
               ),
             ),
+            if (Platform.isWindows || Platform.isLinux) ...[
+              _sectionTitle('播放', '响度归一化让切歌前后的音量保持一致'),
+              SectionCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          expandedInsets: EdgeInsets.zero,
+                          segments: const [
+                            ButtonSegment(value: 'off', label: Text('关闭')),
+                            ButtonSegment(value: 'track', label: Text('按曲目')),
+                            ButtonSegment(value: 'album', label: Text('按专辑')),
+                          ],
+                          selected: {app.settings.loudnessMode},
+                          showSelectedIcon: false,
+                          onSelectionChanged: (values) async {
+                            await app.setLoudnessMode(values.first);
+                            if (context.mounted) {
+                              showAppSnack(context, '响度模式已更新');
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.graphic_eq_rounded),
+                      title: const Text('目标响度'),
+                      subtitle: Text(
+                        '${app.settings.loudnessTarget.toStringAsFixed(0)} LUFS'
+                        ' · 关闭模式不处理',
+                      ),
+                      trailing: SizedBox(
+                        width: 170,
+                        child: Slider(
+                          min: -18,
+                          max: -12,
+                          divisions: 6,
+                          value: app.settings.loudnessTarget.clamp(-18, -12),
+                          onChanged: app.settings.loudnessMode == 'off'
+                              ? null
+                              : (value) => app.setLoudnessTarget(value),
+                        ),
+                      ),
+                    ),
+                    const ListTile(
+                      leading: Icon(Icons.hearing_rounded),
+                      title: Text('只影响播放，不改文件'),
+                      subtitle: Text('本地文件实时补偿音量；在线歌曲与暂不支持的编码保持原样'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             _sectionTitle('外观', '选择跟随系统、浅色或深色界面'),
             SectionCard(
               padding: EdgeInsets.zero,
@@ -927,7 +1008,11 @@ class _SettingsPageState extends State<SettingsPage> {
       final patch = {
         'downloadDir': downloadDir ?? app.settings.downloadDir,
         'filenameTemplate': app.settings.filenameTemplate,
-        'embedLyrics': true,
+        'embedLyrics': app.settings.embedLyrics,
+        'exportAssetsToSongFolder': app.settings.exportAssetsToSongFolder,
+        'assetCacheDir': app.settings.assetCacheDir,
+        'loudnessMode': app.settings.loudnessMode,
+        'loudnessTargetLufs': app.settings.loudnessTarget,
         'defaultSearchSources': app.defaultSources,
         'preferredQuality': 'best',
         'themeMode': app.settings.themeMode,

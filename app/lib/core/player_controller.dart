@@ -71,6 +71,12 @@ Uri? directPlaybackUri(Song song) {
   };
 }
 
+/// Audio-engine volume after loudness normalisation. The slider keeps showing
+/// the user's percentage; [gainDb] (always <= 0) is folded in here so the
+/// engine plays at the corrected level.
+double effectiveVolume(double volume, double gainDb) =>
+    (volume * pow(10, gainDb / 20)).clamp(0.0, 1.0);
+
 /// Pure decision helper for end-of-track behaviour, kept separate from the
 /// audio player so it can be unit tested.
 PlaybackEndAction playbackEndAction({
@@ -258,11 +264,7 @@ class PlayerController extends ChangeNotifier {
   /// Pushes [defaultVolume] into the engine once. Wrapped in a catch because
   /// test doubles and headless hosts have no audio backend.
   Future<void> _applyStartupVolume() async {
-    try {
-      await player.setVolume(_volume);
-    } catch (_) {
-      // No engine available; the value still drives the UI slider.
-    }
+    await _applyPlayerVolume();
   }
 
   final ApiClient api;
@@ -493,6 +495,50 @@ class PlayerController extends ChangeNotifier {
   }
 
   bool get hasSong => current != null;
+
+  /// What the user is actually hearing. When the requested platform could not
+  /// serve the track and another one was used, its name/artist/cover/source
+  /// replace the requested metadata so the UI never shows a different version
+  /// than the audio. [current] stays untouched, so queue keys, favorites and
+  /// download identity keep working on the requested song.
+  Song? get audibleSong {
+    final song = current;
+    final info = playInfo;
+    if (song == null || info == null || !info.fallback) return song;
+    final name = info.fallbackName.trim();
+    final artist = info.fallbackArtist.trim();
+    final cover = info.fallbackCover.trim();
+    final source = info.fallbackSource.trim();
+    return Song(
+      id: song.id,
+      name: name.isEmpty ? song.name : name,
+      artist: artist.isEmpty ? song.artist : artist,
+      album: song.album,
+      albumId: song.albumId,
+      duration: song.duration,
+      size: song.size,
+      bitrate: song.bitrate,
+      source: source.isEmpty ? song.source : source,
+      url: song.url,
+      ext: song.ext,
+      cover: cover.isEmpty ? song.cover : cover,
+      link: song.link,
+      extra: song.extra,
+      isVip: song.isVip,
+    );
+  }
+
+  /// True when the fallback version differs from the requested one, so the UI
+  /// can warn instead of pretending nothing changed.
+  bool get fallbackVersionDiffers {
+    final song = current;
+    final info = playInfo;
+    if (song == null || info == null || !info.fallback) return false;
+    final name = info.fallbackName.trim();
+    final artist = info.fallbackArtist.trim();
+    return (name.isNotEmpty && name != song.name) ||
+        (artist.isNotEmpty && artist != song.artist);
+  }
   bool get playing => player.playing;
   bool get preview => playInfo?.preview ?? false;
   Duration get position => player.position;
@@ -502,6 +548,18 @@ class PlayerController extends ChangeNotifier {
   static const double defaultVolume = 0.6;
 
   double _volume = defaultVolume;
+
+  /// Loudness normalisation, mirrored from the shared backend settings. The
+  /// core measures each local file (EBU R128) and hands back a gain that is
+  /// folded into the player volume, so it works on every platform and never
+  /// touches the file itself.
+  String _loudnessMode = 'track';
+  double _loudnessTarget = -14;
+  double _loudnessGainDb = 0;
+
+  /// Guards against a slow measurement from an old track landing after the
+  /// user already skipped to the next one.
+  int _loudnessToken = 0;
 
   double get volume => _volume;
   Duration? get duration => player.duration;
@@ -577,6 +635,9 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _loadSource(Song song, PlayInfo info) async {
     await player.setAudioSource(AudioSource.uri(Uri.parse(info.url)));
+    // Each track carries its own loudness measurement; re-evaluate after the
+    // source is ready so the gain matches what is actually playing.
+    unawaited(_refreshLoudnessGain(song));
   }
 
   /// Resolves a song for playback. Direct file/http tracks bypass the core,
@@ -629,6 +690,7 @@ class PlayerController extends ChangeNotifier {
     final generation = ++_loadGeneration;
     try {
       await player.setAudioSource(AudioSource.uri(uri));
+      unawaited(_refreshLoudnessGain(song));
       if (generation != _loadGeneration || current?.key != song.key) return;
       _sessionStarted = true;
       unawaited(player.play().catchError((Object error) {
@@ -968,7 +1030,61 @@ class PlayerController extends ChangeNotifier {
     if ((next - _volume).abs() < 0.001) return;
     _volume = next;
     notifyListeners();
-    await player.setVolume(next);
+    await _applyPlayerVolume();
+  }
+
+  /// Applies the shared loudness-normalisation preference. Only local files can
+  /// be measured, so streams keep the user's volume untouched.
+  Future<void> applyLoudness(String mode, double targetLufs) async {
+    final changed = mode != _loudnessMode || targetLufs != _loudnessTarget;
+    _loudnessMode = mode;
+    _loudnessTarget = targetLufs;
+    if (!changed) return;
+    await _refreshLoudnessGain(current);
+  }
+
+  /// Fetches the measured gain for [song] and folds it into the volume. The
+  /// core caches measurements, so repeat plays are instant.
+  Future<void> _refreshLoudnessGain(Song? song) async {
+    final token = ++_loudnessToken;
+    var gain = 0.0;
+    final path = song == null ? null : _localAudioPath(song);
+    if (path != null && _loudnessMode != 'off') {
+      try {
+        gain = await api.loudnessGain(path, _loudnessMode);
+      } catch (_) {
+        gain = 0;
+      }
+    }
+    if (_disposed || token != _loudnessToken) return;
+    if (gain == _loudnessGainDb) return;
+    _loudnessGainDb = gain;
+    await _applyPlayerVolume();
+    notifyListeners();
+  }
+
+  /// Local file behind [song], or null for provider streams.
+  static String? _localAudioPath(Song song) {
+    final link = song.link.trim();
+    if (link.isNotEmpty && !link.contains('://')) return link;
+    final uri = Uri.tryParse(song.url.trim());
+    if (uri == null || uri.scheme.toLowerCase() != 'file') return null;
+    try {
+      return uri.toFilePath();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Maps the slider value to the engine value, applying the normalisation
+  /// gain. The slider keeps showing what the user picked.
+  Future<void> _applyPlayerVolume() async {
+    final effective = effectiveVolume(_volume, _loudnessGainDb);
+    try {
+      await player.setVolume(effective);
+    } catch (_) {
+      // No engine available; the value still drives the UI slider.
+    }
   }
 
   /// Called when a track reaches its natural end (not when the user taps

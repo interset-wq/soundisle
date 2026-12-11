@@ -22,6 +22,7 @@ class PlayInfo {
     this.fallbackSource = '',
     this.fallbackName = '',
     this.fallbackArtist = '',
+    this.fallbackCover = '',
   });
 
   final String url;
@@ -33,8 +34,18 @@ class PlayInfo {
   final String fallbackSource;
   final String fallbackName;
   final String fallbackArtist;
+  final String fallbackCover;
 
   bool get fallback => fallbackSource.isNotEmpty;
+}
+
+/// One event from the core stream. Only the type and its data are needed by the
+/// app-side sync loop.
+class CoreEvent {
+  const CoreEvent({required this.type, this.data = const {}});
+
+  final String type;
+  final Map<String, dynamic> data;
 }
 
 class QrSession {
@@ -278,6 +289,7 @@ class ApiClient {
       fallbackSource: '${json['resolvedSource'] ?? ''}',
       fallbackName: '${json['resolvedName'] ?? ''}',
       fallbackArtist: '${json['resolvedArtist'] ?? ''}',
+      fallbackCover: '${json['resolvedCover'] ?? ''}',
     );
   }
 
@@ -347,6 +359,19 @@ class ApiClient {
     }
   }
 
+  /// Recommended playback gain, in dB (always <= 0), for a local file. The core
+  /// measures EBU R128 loudness once and caches it; streams throw, so callers
+  /// fall back to an unmodified volume.
+  Future<double> loudnessGain(String path, String mode) async {
+    final json = await _request(
+      'GET',
+      '/api/loudness',
+      query: {'path': path, 'mode': mode},
+      timeout: const Duration(seconds: 120),
+    ) as Map<String, dynamic>;
+    return (json['gainDb'] as num?)?.toDouble() ?? 0;
+  }
+
   Future<void> deleteLocalSong(Song song) async {
     final path = song.extra['path'] ?? '';
     if (path.isEmpty) return;
@@ -396,6 +421,35 @@ class ApiClient {
       timeout: const Duration(minutes: 3),
     ) as Map<String, dynamic>;
     return Song.fromJson((json['song'] as Map).cast<String, dynamic>());
+  }
+
+  /// Long-polls core for shared-state changes so edits made by the CLI/MCP (for
+  /// example a new playlist or a changed download folder) show up in the app
+  /// without a restart. Omitting [since] starts from the current cursor.
+  Future<({List<CoreEvent> events, int cursor})> recentEvents({
+    String types = '',
+    int? since,
+    int waitSeconds = 20,
+  }) async {
+    final json = await _request(
+      'GET',
+      '/api/events/recent',
+      query: {
+        if (types.isNotEmpty) 'type': types,
+        if (since != null) 'since': '$since',
+        'wait': '$waitSeconds',
+      },
+      timeout: Duration(seconds: waitSeconds + 15),
+    ) as Map<String, dynamic>;
+    final events = (json['events'] as List? ?? const []).map((raw) {
+      final map = (raw as Map).cast<String, dynamic>();
+      return CoreEvent(
+        type: '${map['type'] ?? ''}',
+        data: (map['data'] as Map?)?.cast<String, dynamic>() ?? const {},
+      );
+    }).toList();
+    final cursor = (json['cursor'] as num?)?.toInt() ?? since ?? 0;
+    return (events: events, cursor: cursor);
   }
 
   Future<({List<DownloadTask> tasks, Set<String> downloaded})> downloads() async {

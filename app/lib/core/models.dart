@@ -548,12 +548,27 @@ class DownloadTask {
       );
 }
 
+/// Loudness normalisation mode used by the player. Unknown values from an older
+/// core fall back to `off` so the settings page always has a valid segment.
+String parseLoudnessMode(Object? raw) {
+  if (raw is! String) return 'track';
+  return switch (raw) {
+    'off' || 'track' || 'album' => raw,
+    _ => 'off',
+  };
+}
+
 class AppSettings {
   const AppSettings({
     this.downloadDir = '',
     this.filenameTemplate = '{artist} - {name}',
     this.defaultSearch = const [],
     this.themeMode = 'system',
+    this.embedLyrics = true,
+    this.exportAssetsToSongFolder = false,
+    this.assetCacheDir = '',
+    this.loudnessMode = 'off',
+    this.loudnessTarget = -14,
   });
 
   final String downloadDir;
@@ -561,10 +576,32 @@ class AppSettings {
   final List<String> defaultSearch;
   final String themeMode;
 
+  /// Whether downloaded lyrics/cover art are fetched and cached at all.
+  final bool embedLyrics;
+
+  /// Whether cached assets are also written next to the audio for other
+  /// players. Off by default so the music folder stays audio-only.
+  final bool exportAssetsToSongFolder;
+
+  /// Where the app keeps lyrics/covers. Empty means the backend default under
+  /// its own data directory.
+  final String assetCacheDir;
+
+  /// Loudness normalisation: `off`, `track` or `album`.
+  final String loudnessMode;
+
+  /// Target integrated loudness for normalisation, in LUFS (-18..-12).
+  final double loudnessTarget;
+
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
         downloadDir: '${json['downloadDir'] ?? ''}',
         filenameTemplate: '${json['filenameTemplate'] ?? '{artist} - {name}'}',
         defaultSearch: (json['defaultSearchSources'] as List? ?? const []).map((e) => '$e').toList(),
         themeMode: '${json['themeMode'] ?? 'system'}',
+        embedLyrics: json['embedLyrics'] != false,
+        exportAssetsToSongFolder: json['exportAssetsToSongFolder'] == true,
+        assetCacheDir: '${json['assetCacheDir'] ?? ''}',
+        loudnessMode: parseLoudnessMode(json['loudnessMode']),
+        loudnessTarget: ((json['loudnessTargetLufs'] as num?)?.toDouble() ?? -14).clamp(-18.0, -12.0).toDouble(),
       );
 }

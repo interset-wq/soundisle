@@ -143,6 +143,13 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       await appState.initialize();
       final player = PlayerController(api, audioHandler: widget.audioHandler);
       player.onSongStarted = appState.recordPlayed;
+      // Loudness normalisation lives in the shared backend settings so the CLI
+      // and app agree; forward changes to the player without a restart.
+      appState.onLoudnessChanged = player.applyLoudness;
+      unawaited(player.applyLoudness(
+        appState.settings.loudnessMode,
+        appState.settings.loudnessTarget,
+      ));
       MediaSession.install();
       MediaSession.onStopped = player.handleExternalStop;
       // Bring back the last queue and track, paused where the user left off.

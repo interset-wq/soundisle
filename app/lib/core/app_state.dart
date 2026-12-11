@@ -36,6 +36,10 @@ class AppState extends ChangeNotifier {
   /// headless callers can leave it null.
   void Function()? onLocalSongsChanged;
 
+  /// Set by `main.dart` once the player exists. Loudness settings live in the
+  /// backend (shared with the CLI), so AppState forwards changes to the player.
+  void Function(String mode, double targetLufs)? onLoudnessChanged;
+
   /// `source\0id` for every finished download whose file is still on disk.
   /// Maintained by the backend so clearing the task list does not forget it.
   Set<String> downloadedKeys = const {};
@@ -44,6 +48,11 @@ class AppState extends ChangeNotifier {
   String? lastError;
   Timer? _downloadTimer;
   bool _pollingDownloads = false;
+
+  /// Cursor of the core event stream used by [_eventSyncLoop].
+  int _eventCursor = 0;
+  bool _eventSyncStarted = false;
+  bool _disposed = false;
 
   /// Whether tapping a song opens the full now-playing page right away.
   /// Purely a UI preference, so it lives in shared_preferences instead of the
@@ -188,6 +197,54 @@ class AppState extends ChangeNotifier {
     ready = true;
     notifyListeners();
     unawaited(refreshDownloads());
+    _startEventSync();
+  }
+
+  /// Keeps app-side state in step with changes made outside the app (CLI, MCP,
+  /// another HTTP client). Playlists and settings used to be loaded once at
+  /// startup, so an agent-created playlist stayed invisible until a restart.
+  void _startEventSync() {
+    if (_eventSyncStarted) return;
+    _eventSyncStarted = true;
+    unawaited(_eventSyncLoop());
+  }
+
+  Future<void> _eventSyncLoop() async {
+    while (!_disposed) {
+      try {
+        final result = await api.recentEvents(
+          types: 'collection,settings',
+          since: _eventCursor == 0 ? null : _eventCursor,
+          waitSeconds: 20,
+        );
+        if (_disposed) return;
+        _eventCursor = result.cursor;
+        final changed = result.events.map((event) => event.type).toSet();
+        if (changed.any((type) => type.startsWith('collection.'))) {
+          await refreshCollections();
+        }
+        if (changed.contains('settings.changed')) {
+          await _reloadSettings();
+        }
+      } catch (_) {
+        // A dropped long poll (core restarting, network hiccup) must not kill
+        // the sync loop; retry quietly after a short pause.
+        await Future<void>.delayed(const Duration(seconds: 5));
+      }
+    }
+  }
+
+  Future<void> _reloadSettings() async {
+    try {
+      final next = await api.fetchSettings();
+      if (_disposed) return;
+      settings = next;
+      if (next.defaultSearch.isNotEmpty) defaultSources = next.defaultSearch;
+      onLoudnessChanged?.call(next.loudnessMode, next.loudnessTarget);
+      notifyListeners();
+    } catch (_) {
+      // Keep the previous settings when the refresh fails.
+    }
   }
 
   Future<void> refreshCollections() async {
@@ -406,10 +463,45 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setSaveLyrics(bool enabled) async {
+    final patch = _settingsPatch();
+    patch['embedLyrics'] = enabled;
+    settings = await api.updateSettings(patch);
+    notifyListeners();
+  }
+
+  Future<void> setExportAssetsToSongFolder(bool enabled) async {
+    final patch = _settingsPatch();
+    patch['exportAssetsToSongFolder'] = enabled;
+    settings = await api.updateSettings(patch);
+    notifyListeners();
+  }
+
+  /// `off`, `track` or `album`. Applied live by the player, no restart needed.
+  Future<void> setLoudnessMode(String mode) async {
+    final patch = _settingsPatch();
+    patch['loudnessMode'] = mode;
+    settings = await api.updateSettings(patch);
+    onLoudnessChanged?.call(settings.loudnessMode, settings.loudnessTarget);
+    notifyListeners();
+  }
+
+  Future<void> setLoudnessTarget(double targetLufs) async {
+    final patch = _settingsPatch();
+    patch['loudnessTargetLufs'] = targetLufs;
+    settings = await api.updateSettings(patch);
+    onLoudnessChanged?.call(settings.loudnessMode, settings.loudnessTarget);
+    notifyListeners();
+  }
+
   Map<String, dynamic> _settingsPatch() => {
         'downloadDir': settings.downloadDir,
         'filenameTemplate': settings.filenameTemplate,
-        'embedLyrics': true,
+        'embedLyrics': settings.embedLyrics,
+        'exportAssetsToSongFolder': settings.exportAssetsToSongFolder,
+        'assetCacheDir': settings.assetCacheDir,
+        'loudnessMode': settings.loudnessMode,
+        'loudnessTargetLufs': settings.loudnessTarget,
         'defaultSearchSources': settings.defaultSearch,
         'preferredQuality': 'best',
         'themeMode': settings.themeMode,
@@ -480,6 +572,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _downloadTimer?.cancel();
     super.dispose();
   }

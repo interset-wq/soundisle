@@ -13,6 +13,27 @@ Future<Song?> showBilibiliMetaEditor(BuildContext context, Song song) {
   );
 }
 
+/// Returns the songs ready to download, asking for real song/artist on every
+/// unconfirmed Bilibili video first. Returns null when the user cancels any of
+/// the dialogs, so the caller aborts instead of downloading wrong metadata.
+Future<List<Song>?> confirmBilibiliMetadata(
+  BuildContext context,
+  Iterable<Song> songs,
+) async {
+  final confirmed = <Song>[];
+  for (final song in songs) {
+    if (song.source != 'bilibili' ||
+        song.extra['meta_confirmed'] == 'true') {
+      confirmed.add(song);
+      continue;
+    }
+    final edited = await showBilibiliMetaEditor(context, song);
+    if (edited == null) return null;
+    confirmed.add(edited);
+  }
+  return confirmed;
+}
+
 class _BilibiliMetaDialog extends StatefulWidget {
   const _BilibiliMetaDialog({required this.song});
 

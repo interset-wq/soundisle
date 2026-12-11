@@ -97,6 +97,67 @@ void main() {
 
     expect(find.text('键盘快捷键'), findsOneWidget);
     expect(find.text('F11'), findsOneWidget);
+    // Close it so the module-level guard is released for later tests.
+    await tester.tap(find.text('知道了'));
+    await tester.pumpAndSettle();
+    expect(find.text('键盘快捷键'), findsNothing);
+  });
+
+  testWidgets('shortcut help cannot stack and Esc is one step', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    var back = 0;
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: app.api),
+          ChangeNotifierProvider.value(value: app),
+          ChangeNotifierProvider.value(value: player),
+        ],
+        child: MaterialApp(
+          home: DesktopShortcuts(
+            onSearch: () {},
+            onBack: () => back++,
+            onSelectTab: (_) {},
+            child: const Scaffold(body: Text('content')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    Future<void> pressQuestionMark() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+    }
+
+    await pressQuestionMark();
+    expect(find.text('键盘快捷键'), findsOneWidget);
+    // A second press must reuse the open dialog instead of stacking another.
+    await pressQuestionMark();
+    expect(find.text('键盘快捷键'), findsOneWidget);
+
+    // With a popup open, Esc asks the shell to back out (which pops it) rather
+    // than toggling fullscreen or navigating underneath the dialog.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(back, 1);
+    expect(find.text('键盘快捷键'), findsNothing);
+
+    // The module-level guard is released, so the shortcut works again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(back, 2);
+    await pressQuestionMark();
+    expect(find.text('键盘快捷键'), findsOneWidget);
+    await tester.tap(find.text('知道了'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('shortcuts still work when a route covers the shell', (

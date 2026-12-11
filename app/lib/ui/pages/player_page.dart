@@ -13,6 +13,7 @@ import '../../core/window_actions.dart';
 import '../../core/word_lyric.dart';
 import '../responsive.dart';
 import '../theme.dart';
+import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/local_assets_sheet.dart';
@@ -61,7 +62,8 @@ class _PlayerPageState extends State<PlayerPage> {
       });
       return const Scaffold(body: SizedBox.shrink());
     }
-    final cover = app.api.coverUrl(song.cover, source: song.source);
+    final displayed = player.audibleSong ?? song;
+    final cover = app.api.coverUrl(displayed.cover, source: displayed.source);
     final screen = MediaQuery.sizeOf(context);
     final artSize = (screen.shortestSide * 0.68).clamp(220.0, 380.0);
 
@@ -109,7 +111,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: kListMaxWidth),
-                    child: _topBar(context, song, app, player),
+                    child: _topBar(context, song, displayed, app, player),
                   ),
                 ),
                 Expanded(
@@ -141,7 +143,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                         children: [
                                           _artwork(
                                             context,
-                                            song,
+                                            displayed,
                                             cover,
                                             dark,
                                             artSize: artSize,
@@ -150,7 +152,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                           const SizedBox(height: 22),
                                           _titleRow(
                                             context,
-                                            song,
+                                            displayed,
                                             app,
                                             player,
                                           ),
@@ -211,14 +213,14 @@ class _PlayerPageState extends State<PlayerPage> {
                             children: [
                               _artwork(
                                 context,
-                                song,
+                                displayed,
                                 cover,
                                 dark,
                                 artSize: artSize,
                                 compact: compact,
                               ),
                               SizedBox(height: compact ? 12 : 16),
-                              _titleRow(context, song, app, player),
+                              _titleRow(context, displayed, app, player),
                               SizedBox(height: compact ? 8 : 12),
                               _progress(context, player, song),
                               SizedBox(height: compact ? 4 : 8),
@@ -319,6 +321,7 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _topBar(
     BuildContext context,
     Song song,
+    Song displayed,
     AppState app,
     PlayerController player,
   ) {
@@ -343,11 +346,17 @@ class _PlayerPageState extends State<PlayerPage> {
                   ),
                 ),
                 const SizedBox(height: 3),
-                SourceBadge(name: app.sourceName(song.source)),
+                SourceBadge(name: app.sourceName(displayed.source)),
                 if (player.playInfo?.fallback == true) ...[
                   const SizedBox(height: 3),
                   Text(
-                    '已自动切换到 ${app.sourceName(player.playInfo!.fallbackSource)}',
+                    player.fallbackVersionDiffers
+                        ? '已自动切换到 ${app.sourceName(displayed.source)}：'
+                              '${displayed.artist} - ${displayed.name}'
+                        : '已自动切换到 ${app.sourceName(displayed.source)}',
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 9,
                       color: const Color(0xFF54D68C).withValues(alpha: 0.9),
@@ -997,7 +1006,9 @@ class _PlayerPageState extends State<PlayerPage> {
                 return;
               }
               try {
-                final result = await app.downloadSongs([song]);
+                final targets = await confirmBilibiliMetadata(context, [song]);
+                if (targets == null) return;
+                final result = await app.downloadSongs(targets);
                 if (context.mounted) {
                   showAppSnack(context, app.describeDownloadEnqueue(result));
                 }

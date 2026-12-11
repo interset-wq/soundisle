@@ -6,6 +6,7 @@ import '../../core/player_controller.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import 'cover_art.dart';
+import 'common.dart';
 import 'player_route.dart';
 import 'swipe_to_skip.dart';
 
@@ -17,7 +18,8 @@ class MiniPlayer extends StatelessWidget {
     final player = context.watch<PlayerController>();
     if (!player.hasSong) return const SizedBox.shrink();
     final app = context.watch<AppState>();
-    final song = player.current!;
+    final requested = player.current!;
+    final song = player.audibleSong ?? requested;
     final cover = app.api.coverUrl(song.cover, source: song.source);
     final dark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
@@ -135,26 +137,26 @@ class MiniPlayer extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: app.isFavorite(song) ? '取消喜欢' : '喜欢',
+                          tooltip: app.isFavorite(requested) ? '取消喜欢' : '喜欢',
                           onPressed: () async {
-                            await app.toggleFavorite(song);
+                            await app.toggleFavorite(requested);
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                app.isFavorite(song) ? '已添加到我喜欢的音乐' : '已取消喜欢',
-                                  ),
-                                  duration: const Duration(seconds: 1),
-                                ),
+                              showAppSnack(
+                                context,
+                                app.isFavorite(requested)
+                                    ? '已添加到我喜欢的音乐'
+                                    : '已取消喜欢',
+                                aboveBar: 74,
+                                duration: const Duration(seconds: 1),
                               );
                             }
                           },
                           icon: Icon(
-                            app.isFavorite(song)
+                            app.isFavorite(requested)
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
                             size: 20,
-                            color: app.isFavorite(song)
+                            color: app.isFavorite(requested)
                                 ? const Color(0xFFFF6B9A)
                                 : context.neutral(0.5),
                           ),

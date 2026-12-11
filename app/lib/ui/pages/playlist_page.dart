@@ -10,6 +10,7 @@ import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../responsive.dart';
 import '../theme.dart';
+import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/mini_player.dart';
@@ -291,7 +292,12 @@ class _PlaylistPageState extends State<PlaylistPage>
                             ? null
                             : () async {
                                 try {
-                                final result = await app.downloadSongs(_songs);
+                                  final targets = await confirmBilibiliMetadata(
+                                    context,
+                                    _songs,
+                                  );
+                                  if (targets == null) return;
+                                  final result = await app.downloadSongs(targets);
                                   if (context.mounted) {
                                     showAppSnack(
                                       context,
@@ -420,7 +426,9 @@ class _PlaylistPageState extends State<PlaylistPage>
                 title: const Text('下载全部'),
                 onTap: () async {
                   Navigator.pop(sheet);
-                  final result = await app.downloadSongs(_songs);
+                  final targets = await confirmBilibiliMetadata(context, _songs);
+                  if (targets == null) return;
+                  final result = await app.downloadSongs(targets);
                   if (context.mounted) {
                     showAppSnack(context, app.describeDownloadEnqueue(result));
                   }

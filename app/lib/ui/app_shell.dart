@@ -11,6 +11,7 @@ import 'pages/search_page.dart';
 import 'pages/settings_page.dart';
 import 'theme.dart';
 import 'widgets/brand_mark.dart';
+import 'widgets/agent_access_dialog.dart';
 import 'widgets/common.dart';
 import 'widgets/desktop_player_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
@@ -55,9 +56,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!mounted || state != AppLifecycleState.resumed) return;
-    if (!canOpenDirectories) return;
     final app = context.read<AppState>();
     if (!app.ready) return;
+    // Playlists are tiny; refresh them every time the window comes back so
+    // changes made through the CLI/MCP are visible even if an event was missed.
+    unawaited(app.refreshCollections());
+    if (!canOpenDirectories) return;
     unawaited(app.rescanLibraryIfStale());
   }
 
@@ -144,54 +148,78 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     children: [
                       SafeArea(
                         right: false,
-                        child: NavigationRail(
-                          selectedIndex: index,
-                          onDestinationSelected: _select,
-                          labelType: NavigationRailLabelType.all,
-                          minWidth: 78,
-                          groupAlignment: -0.9,
-                          leading: const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 14),
-                            child: BrandMark(size: 38, radius: 12),
+                        child: SizedBox(
+                          width: 78,
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: NavigationRail(
+                                  selectedIndex: index,
+                                  onDestinationSelected: _select,
+                                  labelType: NavigationRailLabelType.all,
+                                  minWidth: 78,
+                                  groupAlignment: -0.9,
+                                  leading: const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 14),
+                                    child: BrandMark(size: 38, radius: 12),
+                                  ),
+                                  destinations: [
+                                    NavigationRailDestination(
+                                      icon: ClickCursor(
+                                        child: Icon(Icons.home_rounded),
+                                      ),
+                                      selectedIcon: ClickCursor(
+                                        child: Icon(Icons.home_rounded),
+                                      ),
+                                      label: ClickCursor(child: Text('首页')),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: ClickCursor(
+                                        child: Icon(Icons.search_rounded),
+                                      ),
+                                      selectedIcon: ClickCursor(
+                                        child: Icon(Icons.search_rounded),
+                                      ),
+                                      label: ClickCursor(child: Text('搜索')),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: ClickCursor(
+                                        child: Icon(Icons.library_music_rounded),
+                                      ),
+                                      selectedIcon: ClickCursor(
+                                        child: Icon(Icons.library_music_rounded),
+                                      ),
+                                      label: ClickCursor(child: Text('音乐库')),
+                                    ),
+                                    NavigationRailDestination(
+                                      icon: ClickCursor(
+                                        child: Icon(Icons.settings_rounded),
+                                      ),
+                                      selectedIcon: ClickCursor(
+                                        child: Icon(Icons.settings_rounded),
+                                      ),
+                                      label: ClickCursor(child: Text('设置')),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Divider(height: 1),
+                              const SizedBox(height: 6),
+                              _SidebarAction(
+                                icon: Icons.smart_toy_rounded,
+                                tooltip: 'AI agent 接入',
+                                label: 'Agent',
+                                onTap: () => showAgentAccessDialog(context),
+                              ),
+                              _SidebarAction(
+                                icon: Icons.keyboard_rounded,
+                                tooltip: '键盘快捷键 (?)',
+                                label: '快捷键',
+                                onTap: () => showDesktopShortcutHelp(context),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
                           ),
-                          destinations: [
-                            NavigationRailDestination(
-                              icon: ClickCursor(
-                                child: Icon(Icons.home_rounded),
-                              ),
-                              selectedIcon: ClickCursor(
-                                child: Icon(Icons.home_rounded),
-                              ),
-                              label: ClickCursor(child: Text('首页')),
-                            ),
-                            NavigationRailDestination(
-                              icon: ClickCursor(
-                                child: Icon(Icons.search_rounded),
-                              ),
-                              selectedIcon: ClickCursor(
-                                child: Icon(Icons.search_rounded),
-                              ),
-                              label: ClickCursor(child: Text('搜索')),
-                            ),
-                            NavigationRailDestination(
-                              icon: ClickCursor(
-                                child: Icon(Icons.library_music_rounded),
-                              ),
-                              selectedIcon: ClickCursor(
-                                child: Icon(Icons.library_music_rounded),
-                              ),
-                              label: ClickCursor(child: Text('音乐库')),
-                            ),
-                            NavigationRailDestination(
-                              icon: ClickCursor(
-                                child: Icon(Icons.settings_rounded),
-                              ),
-                              selectedIcon: ClickCursor(
-                                child: Icon(Icons.settings_rounded),
-                              ),
-                              label: ClickCursor(child: Text('设置')),
-                            ),
-                          ],
                         ),
                       ),
                       const VerticalDivider(width: 1),
@@ -274,6 +302,54 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           child: body,
         );
       },
+    );
+  }
+}
+
+/// Compact icon-and-caption button for the bottom of the desktop sidebar. The
+/// rail had a large empty area there, which is the most discoverable place for
+/// the agent and shortcut entry points.
+class _SidebarAction extends StatelessWidget {
+  const _SidebarAction({
+    required this.icon,
+    required this.tooltip,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: ClickCursor(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 21, color: context.neutral(0.66)),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: context.neutral(0.62),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

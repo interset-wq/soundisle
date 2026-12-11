@@ -29,7 +29,7 @@ class DesktopPlayerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
-    final song = player.current;
+    final song = player.audibleSong;
     final dark = Theme.of(context).brightness == Brightness.dark;
 
     return DecoratedBox(
@@ -312,6 +312,8 @@ class _Transport extends StatelessWidget {
             PlaybackMode.repeatOne => '单曲循环',
             PlaybackMode.shuffle => '随机播放',
           },
+          aboveBar: 88,
+          duration: const Duration(milliseconds: 1500),
         );
       },
       icon: Icon(
@@ -380,7 +382,12 @@ class _Transport extends StatelessWidget {
       onPressed: () async {
         await app.toggleFavorite(song);
         if (!context.mounted) return;
-        showAppSnack(context, app.isFavorite(song) ? '已添加到我喜欢的音乐' : '已取消喜欢');
+        showAppSnack(
+          context,
+          app.isFavorite(song) ? '已添加到我喜欢的音乐' : '已取消喜欢',
+          aboveBar: 88,
+          duration: const Duration(milliseconds: 1500),
+        );
       },
       icon: Icon(
         favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,

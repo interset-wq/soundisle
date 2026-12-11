@@ -86,6 +86,10 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
     if (key == LogicalKeyboardKey.escape) {
       if (editing) {
         FocusManager.instance.primaryFocus?.unfocus();
+      } else if (_popupRouteFocused()) {
+        // A dialog/sheet is on top: close it before touching fullscreen, so
+        // one Esc is always one visible step.
+        widget.onBack();
       } else if (fullscreenState.value) {
         // Leave fullscreen first; a second Esc then navigates back.
         unawaited(setFullscreen(false));
@@ -105,7 +109,10 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
     if (!editing &&
         (key == LogicalKeyboardKey.f1 ||
             (key == LogicalKeyboardKey.slash && keyboard.isShiftPressed))) {
-      unawaited(showDesktopShortcutHelp(context));
+      // Never stack a second help dialog on top of an open dialog or sheet.
+      if (!_popupRouteFocused()) {
+        unawaited(showDesktopShortcutHelp(context));
+      }
       return true;
     }
 
@@ -184,6 +191,15 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
     return null;
   }
 
+  /// True when a dialog or sheet sits above the content. Global keys must not
+  /// stack another dialog or navigate underneath it.
+  bool _popupRouteFocused() {
+    if (_shortcutHelpOpen) return true;
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return false;
+    return ModalRoute.of(context) is PopupRoute;
+  }
+
   /// True while a text field owns the focus, so typing is never swallowed.
   bool _isEditing() {
     final context = FocusManager.instance.primaryFocus?.context;
@@ -193,61 +209,71 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
   }
 }
 
-Future<void> showDesktopShortcutHelp(BuildContext context) {
-  return showDialog<void>(
-    context: context,
-    useRootNavigator: true,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('键盘快捷键'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final shortcut in desktopShortcuts)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        shortcut.action,
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: dialogContext.neutral(0.06),
-                        borderRadius: BorderRadius.circular(7),
-                        border: Border.all(
-                          color: dialogContext.subtleBorder,
+/// Guard so the help can never stack on itself, whatever opened it (global
+/// `?`/`F1`, the settings entry, or the sidebar entry).
+bool _shortcutHelpOpen = false;
+
+Future<void> showDesktopShortcutHelp(BuildContext context) async {
+  if (_shortcutHelpOpen) return;
+  _shortcutHelpOpen = true;
+  try {
+    await showDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('键盘快捷键'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final shortcut in desktopShortcuts)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          shortcut.action,
+                          style: const TextStyle(fontSize: 13.5),
                         ),
                       ),
-                      child: Text(
-                        shortcut.keys,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: dialogContext.neutral(0.72),
+                      const SizedBox(width: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: dialogContext.neutral(0.06),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: dialogContext.subtleBorder,
+                          ),
+                        ),
+                        child: Text(
+                          shortcut.keys,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: dialogContext.neutral(0.72),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('知道了'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('知道了'),
-        ),
-      ],
-    ),
-  );
+    );
+  } finally {
+    _shortcutHelpOpen = false;
+  }
 }

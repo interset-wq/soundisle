@@ -233,11 +233,32 @@ class _LoadingListState extends State<LoadingList> with SingleTickerProviderStat
   }
 }
 
-void showAppSnack(BuildContext context, String message) {
+/// Shows a short status message.
+///
+/// [aboveBar] is the height of a fixed bottom player bar: when set, the snack
+/// floats just above that bar instead of covering the controls that triggered
+/// it. [duration] lets high-frequency toggles disappear faster.
+void showAppSnack(
+  BuildContext context,
+  String message, {
+  double aboveBar = 0,
+  Duration duration = const Duration(seconds: 3),
+}) {
   if (!context.mounted) return;
   final messenger = ScaffoldMessenger.maybeOf(context);
   messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 3)));
+  messenger?.showSnackBar(
+    SnackBar(
+      content: Text(message),
+      duration: duration,
+      behavior: aboveBar > 0
+          ? SnackBarBehavior.floating
+          : SnackBarBehavior.fixed,
+      margin: aboveBar > 0
+          ? EdgeInsets.fromLTRB(16, 0, 16, aboveBar + 8)
+          : null,
+    ),
+  );
 }
 
 /// Reveals [path] in the system file manager and reports the result.

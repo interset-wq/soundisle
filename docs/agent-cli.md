@@ -192,11 +192,15 @@ soundisle settings --download-dir ~/Music/声屿
 soundisle settings --filename-template '{artist} - {name}'
 soundisle settings --sources netease,qq --theme dark
 soundisle settings --embed-lyrics=false
+soundisle settings --export-assets
 soundisle settings --preferred-quality best
+soundisle settings --loudness-mode track --loudness-target -14
 ```
 
 `--theme` 只接受 `system` / `light` / `dark`。`--download-dir` 会在核心侧创建目录并
 校验它位于允许的音乐根目录下。`--sources` 至少需要一个音源。
+`--loudness-mode` 只接受 `off` / `track` / `album`，`--loudness-target` 以 LUFS 为单位、
+限定 -18 ~ -12；两者与 App 设置页共用，播放端按「只衰减」补偿音量。
 
 ### discover
 

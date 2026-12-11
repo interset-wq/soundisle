@@ -115,6 +115,15 @@ core 通过 `--parent-pid` 看门狗自行退出，不再残留端口与发现�
 | 桌面-43 | 真正全屏与快捷键可发现性：F11 切换无边框全屏（Windows 去掉 `WS_CAPTION/WS_THICKFRAME` 并铺满显示器、用 `ITaskbarList2::MarkFullscreenWindow` 让任务栏让位；GTK `gtk_window_fullscreen`），Esc 先退出全屏；快捷键改为 `HardwareKeyboard` 全局监听，播放页这种根 Navigator 路由也能响应；任意页面 `?`/F1 打开快捷键表，播放控制 tooltip 带按键，播放页新增全屏按钮 | `flutter_window.cpp`、`my_application.cc`、`window_actions.dart`、`desktop_shortcuts.dart`、`desktop_player_bar.dart`、`player_page.dart` |
 | 桌面-44 | 指针交互统一：可点击的列表行、歌单/排行榜卡片、侧栏 tab 与队列行统一 `SystemMouseCursors.click`，拖拽手柄保留 grab；不改变原有 hover 高亮与缩放动画 | `common.dart`、`app_shell.dart`、`song_tile.dart`、`playlists_page.dart`、`toplists_page.dart`、`desktop_player_bar.dart`、`play_queue_panel.dart` |
 | 桌面-45 | `playlists add` 严格匹配：搜索结果必须覆盖查询中的每个词才加入歌单，否则报错并提示 `--song-json`；MCP 走同一规则，避免 agent 归档时混入无关歌曲 | `playlists.go`、`mcp.go`、`local_search.go` |
+| 桌面-46 | 歌单加入本地优先：`playlists add` 与 MCP `playlists` 先查本地曲库，`--source local|online|qq` 可覆盖；单源下载同样要求查询词全部命中，翻唱不再入库 | `playlists.go`、`mcp.go`、`local_search.go`、`main.go` |
+| 桌面-47 | 下载格式嗅探与落盘可见：按文件头识别 Ogg/FLAC/WAV/APE/WV/MP4，修正扩展名与 `lossless`（含 FLAC-in-MP4）；任务快照带目标目录，CLI 排队即打印 `saving to` | `downloads.go`、`format.go`、`downloads_test.go`、`assets_test.go` |
+| 桌面-48 | 歌词/封面默认写入应用私有缓存，音乐目录保持只有音频；扫描、修复、删除、回收站均跟随缓存，设置页可开启「同时导出到音乐目录」；`embedLyrics` 不再是死设置 | `assets.go`、`state.go`、`downloads.go`、`library.go`、`library_cleanup.go`、`settings_page.dart` |
+| 桌面-49 | 响度归一化：`off`/`track`/`album` 三档与 -18~-12 LUFS 目标写入共享设置；core 用纯 Go 解码（mp3/flac/ogg/wav）按 ITU-R BS.1770 测积分响度并缓存，按「只衰减、峰值留 1.5 dB」给出增益，App 叠加到播放音量，音量条语义不变。`album` 取同目录曲目平均响度，保留专辑内起伏。m4a/AAC 与在线流保持原音量 | `loudness.go`、`state.go`、`server.go`、`player_controller.dart`、`settings_page.dart`、`loudness_test.go` |
+| 桌面-50 | 设置与歌单跨进程同步：core 发布 `collection.changed`/`settings.changed` 事件，App 长轮询并在恢复前台时刷新，CLI/MCP 修改无需重启 | `server.go`、`api_client.dart`、`app_state.dart`、`app_shell.dart` |
+| 桌面-51 | 侧栏底部新增 Agent 与快捷键入口：Agent 弹窗提供可复制的 MCP 配置（自动填写本机 CLI 路径）、CLI 与 skill 安装命令；快捷键入口复用同一帮助并带重入防护 | `app_shell.dart`、`agent_access_dialog.dart`、`desktop_shortcuts.dart` |
+| 桌面-52 | 换源播放显示实际曲目：后端返回 `fallbackCover` 与 `resolvedCover`，播放页/迷你条/桌面条显示真实歌名、歌手、封面与来源；队列与收藏仍保留用户请求项 | `stream.go`、`server.go`、`api_client.dart`、`player_controller.dart`、`player_page.dart` |
+| 桌面-53 | B 站下载预检接入全部入口（播放页、歌单、排行榜、收藏、歌曲菜单），未填写真实歌名/歌手时不开始下载 | `bilibili_meta_dialog.dart`、`player_page.dart`、`playlist_page.dart`、`toplists_page.dart`、`collection_page.dart` |
+| 桌面-54 | 交互修正：快捷键帮助不可叠加且 Esc 先关弹窗；SnackBar 可抬升到桌面播放条/迷你播放器之上，不再遮挡 | `desktop_shortcuts.dart`、`common.dart`、`desktop_player_bar.dart`、`mini_player.dart` |
 
 验证方式见 `docs/android-verification.md` 与 `docs/testing-guide.md` 第 5.1 节。
 

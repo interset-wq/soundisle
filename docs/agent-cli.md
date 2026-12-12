@@ -27,7 +27,7 @@ Windows: %APPDATA%\soundisle\core.json
   "pid": 12345,
   "baseUrl": "http://127.0.0.1:35871",
   "dataDir": "/home/user/.local/share/soundisle/cli",
-  "version": "0.1.0",
+  "version": "1.0.13",
   "managedBy": "cli",
   "startedAt": "2026-12-03T10:00:00Z"
 }
@@ -43,15 +43,15 @@ Windows: %APPDATA%\soundisle\core.json
 
 ## 安装位置
 
-`./scripts/build_linux.sh` 会把两个可执行文件一起放进 Flutter bundle：
+桌面发布包会把两个可执行文件与 App 放在一起：
 
 ```text
-bundle/soundisle          # 桌面 App
-bundle/soundisle-core     # 音乐核心
-bundle/soundisle-cli      # 命令行
+Linux:   bundle/soundisle、bundle/soundisle-core、bundle/soundisle-cli
+Windows: soundisle.exe、soundisle-core.exe、soundisle-cli.exe
 ```
 
-开发时先执行 `./scripts/build_backend.sh`，产物在 `backend/bin/`。
+开发时先执行 `./scripts/build_backend.sh`（或 Windows 的
+`.\scripts\build_windows.ps1`），产物在 `backend/bin/`。
 
 ## 基本用法
 
@@ -199,6 +199,8 @@ soundisle settings --loudness-mode track --loudness-target -14
 
 `--theme` 只接受 `system` / `light` / `dark`。`--download-dir` 会在核心侧创建目录并
 校验它位于允许的音乐根目录下。`--sources` 至少需要一个音源。
+`--embed-lyrics=false` 关闭歌词/封面下载（只存音频）；`--export-assets` 让资源
+同时以 `.lrc`/`.cover.*` 写到音频旁，默认只进应用缓存；`--asset-cache-dir` 可改缓存目录。
 `--loudness-mode` 只接受 `off` / `track` / `album`，`--loudness-target` 以 LUFS 为单位、
 限定 -18 ~ -12；两者与 App 设置页共用，播放端按「只衰减」补偿音量。
 
@@ -470,7 +472,8 @@ soundisle mcp
 ```
 
 MCP 使用 stdio 传输：每行一个 JSON-RPC 消息，日志全部走 stderr，不会污染协议输出。
-客户端配置示例（路径按实际解压位置调整）：
+客户端配置示例（路径按实际解压位置调整；Windows 用
+`C:\\path\\to\\soundisle-cli.exe`，参数仍为 `["mcp"]`）：
 
 ```json
 {
@@ -496,7 +499,7 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `download_manage` | 管理任务：`cancel`/`retry`/`repair`/`repair_all`，不删除已完成音频 |
 | `wait_downloads` | 等待指定任务（或全部进行中任务）结束，返回最终状态与 `timedOut` |
 | `events` | 读取或长轮询事件流；`since` 续传，`types` 过滤，`waitSeconds` 最多 25 秒 |
-| `settings` | 读取或合并更新下载目录、命名模板、歌词嵌入、默认音源、音质与主题 |
+| `settings` | 读取或合并更新下载目录、命名模板、资源缓存与导出、默认音源、音质、主题与响度 |
 | `discover` | 首页发现：`recommend`/`toplists`/`categories`/`category`/`hot`/`user` |
 | `library` | 本地曲库列表；`scan=true` 重新扫描 |
 | `library_cleanup` | 查找重复或隔离指定文件：`action=dedupe` 隔离为 `*.dup`，`action=trash` 把 `paths` 隔离为 `*.trash`；两者默认 dry run，`apply=true` 才执行 |
@@ -536,8 +539,8 @@ soundisle skill install --dir ~/skills    # 任意 skills 根目录，文件落�
 soundisle skill install ... --force       # 覆盖已有版本
 ```
 
-安装后新开 agent 会话即可自动发现。Linux 发布包同时附带
-`bundle/data/skills/soundisle/SKILL.md`，可以直接复制到所用 agent 的 skills 目录。
+安装后新开 agent 会话即可自动发现。桌面发布包（Linux 与 Windows）同时附带
+`data/skills/soundisle/SKILL.md`，可以直接复制到所用 agent 的 skills 目录。
 
 只配置了 MCP 的客户端也能拿到同一份指南：`initialize` 声明 `resources` 能力，
 `resources/list` 返回 `soundisle://skill`，`resources/read` 返回完整 Markdown。

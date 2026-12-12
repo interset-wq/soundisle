@@ -28,7 +28,7 @@ app/build/windows/x64/runner/Release/    # 可直接运行
 ```
 
 开发调试也可以先运行脚本生成 core，再 `cd app; flutter run -d windows`。
-App 会依次在可执行文件目录、`backend/bin` 查找 core，也可以设置 `SOUNDSILE_BACKEND`。
+App 会依次在可执行文件目录、`backend/bin` 查找 core，也可以设置 `SOUNDISLE_BACKEND`。
 
 ## 3. 冒烟清单
 
@@ -40,7 +40,7 @@ App 会依次在可执行文件目录、`backend/bin` 查找 core，也可以设
 | WIN-04 | 本地曲库扫描 | 把音频放进 `%USERPROFILE%\Music`，音乐库「本地 → 重新扫描」应能入库 |
 | WIN-05 | 本地播放 | 播放本地歌曲，`soundisle-cli player` 显示 `playing` 且 `position` 持续前进 |
 | WIN-06 | 播放控制 | `player pause/toggle/next/previous/seek/volume` 生效，音量重启后保持 |
-| WIN-07 | 在线搜索与下载 | 搜索任意歌曲并下载，文件落在 `Music\声屿`；歌词/封面侧车文件随音频保存 |
+| WIN-07 | 在线搜索与下载 | 搜索任意歌曲并下载，文件落在 `Music\声屿`；歌词/封面默认进应用缓存，开启「同时导出到音乐目录」后出现在音频旁 |
 | WIN-08 | 文件夹与文件定位 | 音乐库/下载中心/设置里的目录按钮能打开资源管理器；本地歌曲右键可定位文件 |
 | WIN-09 | 主题与布局 | 宽窗口使用左侧 NavigationRail；浅色/深色/跟随系统切换正常 |
 | WIN-10 | 关闭清理 | 关闭窗口后 `soundisle.exe` 与 `soundisle-core.exe` 都退出，`core.json` 删除 |
@@ -57,7 +57,8 @@ App 会依次在可执行文件目录、`backend/bin` 查找 core，也可以设
   `doctor` 输出 `9 ok, 1 warning, 0 failure`（warning 为未配置 Cookie）；
 - WIN-04/05/06 通过：识别 245 首本地歌，播放《花灯游》时进度从 `0:03` 推进到 `0:08`，停止与音量控制正常；
 - WIN-07 通过：`soundisle-cli search "花灯游"` 返回 QQ/咪咕等多源结果；`download` 任务从 `waiting`
-  变为 `done`，`Music\声屿` 下同时生成 `.mp3`、`.lrc` 与 `.cover.jpg`；
+  变为 `done`，`Music\声屿` 下生成 `.mp3`（该次记录早于资源缓存改造：1.0.13 起歌词/封面
+  默认进应用缓存，只有开启「同时导出到音乐目录」才写回音频旁）；
 - WIN-10/11 通过：正常关闭与任务管理器强制结束两种路径下，core 均在数秒内退出并删除发现文件；
 - WIN-12 通过：已运行时再次双击 `soundisle.exe`，第二个进程立即退出，只保留一个窗口与一个 core；
 - WIN-13 通过：`SetWindowPos` 调整为 300,200 / 1000×640 后关闭，重启恢复到同一矩形；最大化关闭后

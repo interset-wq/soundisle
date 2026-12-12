@@ -554,7 +554,12 @@ type flacSource struct {
 	channels int
 	scale    float64
 	rate     int
-	pending  []int32
+	// pending holds interleaved samples from a frame larger than the caller's
+	// buffer. FLAC blocks are commonly 4608 samples while the meter reads 4096,
+	// so without this the tail of every frame would be dropped.
+	pending []float64
+	samples uint64
+	done    bool
 }
 
 func newFLACSource(f *os.File) (pcmSource, error) {
@@ -586,24 +591,78 @@ func (s *flacSource) Read(dst []float64) (int, error) {
 		return 0, nil
 	}
 	written := 0
-	for written < frames {
-		frame, err := s.stream.Next()
-		if err == io.EOF {
-			if written == 0 {
-				return 0, io.EOF
-			}
+
+	// Drain samples left over from the previous frame first.
+	if len(s.pending) > 0 {
+		n := copy(dst, s.pending)
+		n -= n % s.channels
+		s.pending = s.pending[n:]
+		written = n / s.channels
+		if written == frames {
 			return written, nil
+		}
+	}
+
+	for written < frames {
+		if s.done {
+			break
+		}
+		// The declared sample count is authoritative. Some FLAC files carry
+		// trailing garbage after the last frame; parsing it would fail with an
+		// invalid sync code even though all audio has been decoded.
+		if total := s.stream.Info.NSamples; total > 0 && s.samples >= total {
+			s.done = true
+			break
+		}
+		// ParseNext reads the subframes too; Next only parses the frame header
+		// and leaves frame.Subframes nil.
+		frame, err := s.stream.ParseNext()
+		if err == io.EOF {
+			s.done = true
+			break
 		}
 		if err != nil {
 			return written, err
 		}
-		count := len(frame.Subframes[0].Samples)
-		for i := 0; i < count && written < frames; i++ {
-			for ch := 0; ch < s.channels; ch++ {
-				dst[written*s.channels+ch] = float64(frame.Subframes[ch].Samples[i]) * s.scale
-			}
-			written++
+		if len(frame.Subframes) == 0 {
+			continue
 		}
+		if len(frame.Subframes) < s.channels {
+			return written, fmt.Errorf("flac frame has %d subframes, want %d channels",
+				len(frame.Subframes), s.channels)
+		}
+		count := len(frame.Subframes[0].Samples)
+		for _, sub := range frame.Subframes[:s.channels] {
+			if n := len(sub.Samples); n < count {
+				count = n
+			}
+		}
+		if count == 0 {
+			continue
+		}
+		s.samples += uint64(count)
+
+		take := count
+		if remaining := frames - written; take > remaining {
+			take = remaining
+		}
+		for i := 0; i < take; i++ {
+			for ch := 0; ch < s.channels; ch++ {
+				dst[(written+i)*s.channels+ch] = float64(frame.Subframes[ch].Samples[i]) * s.scale
+			}
+		}
+		if take < count {
+			for i := take; i < count; i++ {
+				for ch := 0; ch < s.channels; ch++ {
+					s.pending = append(s.pending,
+						float64(frame.Subframes[ch].Samples[i])*s.scale)
+				}
+			}
+		}
+		written += take
+	}
+	if written == 0 {
+		return 0, io.EOF
 	}
 	return written, nil
 }

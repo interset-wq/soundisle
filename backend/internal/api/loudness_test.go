@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,10 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mewkiz/flac"
+	"github.com/mewkiz/flac/frame"
+	"github.com/mewkiz/flac/meta"
 )
 
 // writeTestWAV emits a stereo 16-bit sine so the analyser can be exercised
@@ -39,6 +44,92 @@ func writeTestWAV(t *testing.T, path string, rate, seconds int, amplitude float6
 	}
 	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
 		t.Fatalf("write wav: %v", err)
+	}
+}
+
+// writeTestFLAC emits the same stereo sine as writeTestWAV in a real FLAC
+// stream. Encoding it here keeps the regression test self-contained and makes
+// sure the decoder path is exercised instead of only WAV.
+func writeTestFLAC(t *testing.T, path string, rate, seconds int, amplitude float64) {
+	t.Helper()
+	const blockSize = 4608
+	total := rate * seconds
+
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("create flac: %v", err)
+	}
+	info := &meta.StreamInfo{
+		BlockSizeMin:  blockSize,
+		BlockSizeMax:  blockSize,
+		SampleRate:    uint32(rate),
+		NChannels:     2,
+		BitsPerSample: 16,
+		NSamples:      uint64(total),
+	}
+	enc, err := flac.NewEncoder(f, info)
+	if err != nil {
+		t.Fatalf("new flac encoder: %v", err)
+	}
+	enc.EnablePredictionAnalysis(false)
+
+	for start := 0; start < total; start += blockSize {
+		n := blockSize
+		if start+n > total {
+			n = total - start
+		}
+		left := make([]int32, n)
+		right := make([]int32, n)
+		for i := 0; i < n; i++ {
+			v := int32(math.Sin(2*math.Pi*997*float64(start+i)/float64(rate)) * amplitude * 32767)
+			left[i], right[i] = v, v
+		}
+		fr := &frame.Frame{
+			Header: frame.Header{
+				HasFixedBlockSize: true,
+				BlockSize:         uint16(n),
+				SampleRate:        uint32(rate),
+				Channels:          frame.ChannelsLR,
+				BitsPerSample:     16,
+			},
+			Subframes: []*frame.Subframe{
+				{SubHeader: frame.SubHeader{Pred: frame.PredVerbatim}, NSamples: n, Samples: left},
+				{SubHeader: frame.SubHeader{Pred: frame.PredVerbatim}, NSamples: n, Samples: right},
+			},
+		}
+		if err := enc.WriteFrame(fr); err != nil {
+			t.Fatalf("write flac frame: %v", err)
+		}
+	}
+	if err := enc.Close(); err != nil {
+		t.Fatalf("close flac encoder: %v", err)
+	}
+}
+
+func TestLoudnessMeasuresFLAC(t *testing.T) {
+	dir := t.TempDir()
+	flacPath := filepath.Join(dir, "song.flac")
+	wavPath := filepath.Join(dir, "song.wav")
+	writeTestFLAC(t, flacPath, 44100, 5, 0.5)
+	writeTestWAV(t, wavPath, 44100, 5, 0.5)
+
+	analyzer := NewLoudnessAnalyzer(dir)
+	got, ok := analyzer.Report(flacPath, "track", -14)
+	if !ok {
+		t.Fatal("FLAC file could not be measured")
+	}
+	want, ok := analyzer.Report(wavPath, "track", -14)
+	if !ok {
+		t.Fatal("reference WAV could not be measured")
+	}
+	if math.Abs(got.Integrated-want.Integrated) > 0.5 {
+		t.Fatalf("FLAC integrated = %.2f LUFS, WAV = %.2f", got.Integrated, want.Integrated)
+	}
+	if math.Abs(got.Peak-want.Peak) > 0.2 {
+		t.Fatalf("FLAC peak = %.2f dBFS, WAV = %.2f", got.Peak, want.Peak)
+	}
+	if got.Gain >= 0 {
+		t.Fatalf("loud FLAC must be attenuated, got %.2f dB", got.Gain)
 	}
 }
 
@@ -192,6 +283,117 @@ func TestLoudnessEndpoint(t *testing.T) {
 	writeTestWAV(t, outside, 48000, 1, 0.5)
 	if w := get("path="+url.QueryEscape(outside), "test-token"); w.Code != http.StatusForbidden {
 		t.Fatalf("outside path = %d, want 403", w.Code)
+	}
+}
+
+func TestFLACSourceReadsEverySample(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "song.flac")
+	writeTestFLAC(t, path, 44100, 3, 0.5)
+
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := newFLACSource(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+
+	// 4096 frames is the meter's chunk size while the encoder writes 4608-sample
+	// blocks, so this exercises the pending buffer.
+	buf := make([]float64, 4096*src.Channels())
+	var got uint64
+	for {
+		n, err := src.Read(buf)
+		got += uint64(n)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatalf("read: %v", err)
+		}
+	}
+	if want := uint64(44100 * 3); got != want {
+		t.Fatalf("read %d frames, want %d", got, want)
+	}
+}
+
+func TestLoudnessToleratesTrailingGarbage(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "song.flac")
+	writeTestFLAC(t, path, 44100, 3, 0.5)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Encoders and taggers sometimes append bytes after the last frame.
+	if err := os.WriteFile(path, append(raw, []byte("trailing junk")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := NewLoudnessAnalyzer(dir).Report(path, "track", -14); !ok {
+		t.Fatal("trailing garbage made the file unmeasurable")
+	}
+}
+
+func TestLoudnessEndpointFLAC(t *testing.T) {
+	music := t.TempDir()
+	t.Setenv("SOUNDISLE_MUSIC_DIR", music)
+	service, err := NewService(t.TempDir(), "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(music, "Artist - Song.flac")
+	writeTestFLAC(t, path, 44100, 5, 0.5)
+
+	get := func(p string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/loudness?"+
+			"path="+url.QueryEscape(p)+"&mode=track", nil)
+		req.Header.Set("X-Music-Token", "test-token")
+		w := httptest.NewRecorder()
+		service.Handler().ServeHTTP(w, req)
+		return w
+	}
+
+	w := get(path)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /api/loudness (flac) = %d: %s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Integrated float64 `json:"integratedLufs"`
+		Gain       float64 `json:"gainDb"`
+		Measured   bool    `json:"measured"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if !body.Measured || body.Integrated >= 0 || body.Gain >= 0 {
+		t.Fatalf("unexpected body: %s", w.Body.String())
+	}
+
+	// A truncated FLAC must report measured=false instead of killing the
+	// connection with an empty reply.
+	broken := filepath.Join(music, "Broken - Song.flac")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(broken, raw[:len(raw)/2], 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w = get(broken)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /api/loudness (truncated flac) = %d: %s", w.Code, w.Body.String())
+	}
+	var brokenBody struct {
+		Measured bool `json:"measured"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &brokenBody); err != nil {
+		t.Fatal(err)
+	}
+	if brokenBody.Measured {
+		t.Fatalf("truncated FLAC should not be measured: %s", w.Body.String())
 	}
 }
 

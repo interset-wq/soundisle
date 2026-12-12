@@ -13,8 +13,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/interset/music-app/backend/internal/api"
-	"github.com/interset/music-app/backend/internal/corepath"
+	"github.com/interset-wq/soundisle/backend/internal/api"
+	"github.com/interset-wq/soundisle/backend/internal/corepath"
 )
 
 func main() {

@@ -7,7 +7,7 @@ import (
 	"os"
 	"strconv"
 
-	coreapi "github.com/interset/music-app/backend/internal/api"
+	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
 )
 
 // HistoryResponse mirrors GET /api/history.

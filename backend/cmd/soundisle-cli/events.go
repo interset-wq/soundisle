@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	coreapi "github.com/interset/music-app/backend/internal/api"
+	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
 )
 
 // cmdEvents streams core notifications (download progress/completion and

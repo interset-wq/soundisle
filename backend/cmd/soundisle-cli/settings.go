@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	coreapi "github.com/interset/music-app/backend/internal/api"
+	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
 )
 
 // cmdSettings reads or updates the preferences shared with the desktop app.

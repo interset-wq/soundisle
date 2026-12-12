@@ -8,7 +8,7 @@ import (
 	"net"
 	"sync"
 
-	"github.com/interset/music-app/backend/internal/api"
+	"github.com/interset-wq/soundisle/backend/internal/api"
 )
 
 var (

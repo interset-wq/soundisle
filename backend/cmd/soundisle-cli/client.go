@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/interset/music-app/backend/internal/corepath"
+	"github.com/interset-wq/soundisle/backend/internal/corepath"
 )
 
 // Client talks to a soundisle core over its loopback HTTP API. It either

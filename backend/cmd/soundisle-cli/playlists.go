@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/guohuiyuan/music-lib/model"
-	coreapi "github.com/interset/music-app/backend/internal/api"
+	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
 )
 
 func cmdPlaylists(ctx context.Context, opts globalOptions, args []string) int {

@@ -1,4 +1,4 @@
-module github.com/interset/music-app/backend
+module github.com/interset-wq/soundisle/backend
 
 go 1.26.0
 

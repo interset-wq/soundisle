@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	coreapi "github.com/interset/music-app/backend/internal/api"
+	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
 )
 
 // cmdPlayer reads and controls the desktop player through the core. The app

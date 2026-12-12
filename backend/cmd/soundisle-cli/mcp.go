@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/guohuiyuan/music-lib/model"
-	"github.com/interset/music-app/backend/internal/corepath"
+	"github.com/interset-wq/soundisle/backend/internal/corepath"
 )
 
 // mcpServer implements the Model Context Protocol over stdio. Each JSON-RPC

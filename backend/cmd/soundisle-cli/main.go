@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/guohuiyuan/music-lib/model"
-	"github.com/interset/music-app/backend/internal/corepath"
+	"github.com/interset-wq/soundisle/backend/internal/corepath"
 )
 
 const cliVersion = "0.1.0"

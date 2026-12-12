@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/interset/music-app/backend/internal/corepath"
+	"github.com/interset-wq/soundisle/backend/internal/corepath"
 )
 
 // doctorCheck is one line of the readiness report. Status is ok, warn or

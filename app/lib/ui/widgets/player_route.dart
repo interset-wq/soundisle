@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/app_state.dart';
 import '../pages/player_page.dart';
+import '../responsive.dart';
 
-/// Slides the now-playing page in from the bottom.
+/// Opens the now-playing view.
 ///
-/// Shared by the mini player and by "tap a song" so both open the player in
-/// exactly the same way.
+/// Wide desktop windows keep the shell around it (navigation rail, docked
+/// queue and the transport bar), so the page becomes a content view there,
+/// like MusicPlayer2's main window. Narrow layouts slide a full-screen page
+/// in from the bottom, which is what the phone UI expects.
 Future<void> openPlayerPage(BuildContext context) {
   if (!context.mounted) return Future.value();
-  // Always cover the whole shell, including the desktop rail, queue dock and
-  // transport bar. The page is laid out as a phone-style full-screen view.
+  final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
+  if (wide) {
+    context.read<AppState>().setNowPlayingOpen(true);
+    return Future.value();
+  }
   return Navigator.of(context, rootNavigator: true).push<void>(
     PageRouteBuilder(
       opaque: false,

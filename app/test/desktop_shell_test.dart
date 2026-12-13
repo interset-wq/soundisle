@@ -6,8 +6,10 @@ import 'package:soundisle/core/api_client.dart';
 import 'package:soundisle/core/app_state.dart';
 import 'package:soundisle/core/models.dart';
 import 'package:soundisle/core/player_controller.dart';
+import 'package:soundisle/ui/pages/player_page.dart';
 import 'package:soundisle/ui/theme.dart';
 import 'package:soundisle/ui/widgets/desktop_player_bar.dart';
+import 'package:soundisle/ui/widgets/player_route.dart';
 import 'package:soundisle/ui/widgets/play_queue_panel.dart';
 
 Song queueSong(String id, String name) => Song(
@@ -191,5 +193,119 @@ void main() {
     expect(find.text('测试歌手'), findsOneWidget);
     expect(find.text('2:05'), findsOneWidget);
     expect(find.byTooltip('收起播放队列 (Ctrl+P)'), findsOneWidget);
+  });
+
+  testWidgets('player page toggles the shell playlist dock', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    final songs = [queueSong('1', '第一首'), queueSong('2', '第二首')];
+    player.queue = List<Song>.of(songs);
+    player.index = 0;
+    player.current = songs[0];
+
+    await tester.pumpWidget(
+      wrap(app: app, player: player, child: const PlayerPage(inShell: true)),
+    );
+    await tester.pump();
+
+    // The playlist is the shell's dock, not a second panel inside the page.
+    expect(find.byType(PlayQueuePanel), findsNothing);
+    expect(app.playQueueOpen, isTrue);
+
+    await tester.tap(find.text('播放列表'));
+    await tester.pump();
+    expect(app.playQueueOpen, isFalse);
+
+    await tester.tap(find.text('播放列表'));
+    await tester.pump();
+    expect(app.playQueueOpen, isTrue);
+  });
+
+  testWidgets('openPlayerPage uses the shell on wide windows', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    player.queue = [queueSong('1', '第一首')];
+    player.index = 0;
+    player.current = player.queue.first;
+
+    await tester.pumpWidget(
+      wrap(
+        app: app,
+        player: player,
+        child: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => openPlayerPage(context),
+            child: const Text('打开播放页'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开播放页'));
+    await tester.pump();
+
+    // Wide windows keep the shell, so no full-screen route is pushed.
+    expect(app.nowPlayingOpen, isTrue);
+    expect(find.byType(PlayerPage), findsNothing);
+  });
+
+  testWidgets('openPlayerPage pushes a route on narrow windows', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    player.queue = [queueSong('1', '第一首')];
+    player.index = 0;
+    player.current = player.queue.first;
+
+    await tester.pumpWidget(
+      wrap(
+        app: app,
+        player: player,
+        child: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => openPlayerPage(context),
+            child: const Text('打开播放页'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开播放页'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(app.nowPlayingOpen, isFalse);
+    expect(find.byType(PlayerPage), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(PlayerPage), findsNothing);
   });
 }

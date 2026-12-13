@@ -133,6 +133,17 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Whether the wide desktop shell shows the now-playing view inside its
+  /// content area instead of pushing a full-screen route. Transient: the
+  /// detail page is not restored after a restart.
+  bool nowPlayingOpen = false;
+
+  void setNowPlayingOpen(bool value) {
+    if (nowPlayingOpen == value) return;
+    nowPlayingOpen = value;
+    notifyListeners();
+  }
+
   /// Refreshes the recently played entry after a local song's metadata or
   /// artwork changed, so the home page does not keep showing the old title.
   Future<void> replaceRecentSong(Song song) async {

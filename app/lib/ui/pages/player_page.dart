@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -23,7 +24,12 @@ import 'downloads_page.dart';
 import 'search_page.dart';
 
 class PlayerPage extends StatefulWidget {
-  const PlayerPage({super.key});
+  const PlayerPage({super.key, this.inShell = false});
+
+  /// True when the wide desktop shell renders this page inside its content
+  /// area, keeping the navigation rail, docked queue and transport bar. The
+  /// page then delegates closing and the playlist to the shell.
+  final bool inShell;
 
   @override
   State<PlayerPage> createState() => _PlayerPageState();
@@ -35,6 +41,16 @@ class _PlayerPageState extends State<PlayerPage> {
   final ScrollController _lyricController = ScrollController();
   int _lastLyricIndex = -1;
   bool _draggingLyrics = false;
+
+  /// Closes the page the same way it was opened: back to the tab content in
+  /// the desktop shell, or pop the full-screen route on narrow layouts.
+  void _close() {
+    if (widget.inShell) {
+      context.read<AppState>().setNowPlayingOpen(false);
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
 
   /// Shortcut hints only make sense in the desktop layout; a phone showing
   /// "Ctrl + ←" on long-press would be noise.
@@ -57,8 +73,12 @@ class _PlayerPageState extends State<PlayerPage> {
       // which clears the controller while the page is still on screen.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        // Also closes the queue sheet, which may sit above this page.
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        if (widget.inShell) {
+          context.read<AppState>().setNowPlayingOpen(false);
+        } else {
+          // Also closes the queue sheet, which may sit above this page.
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
       });
       return const Scaffold(body: SizedBox.shrink());
     }
@@ -117,16 +137,26 @@ class _PlayerPageState extends State<PlayerPage> {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
+                      // The shell already provides the transport bar and the
+                      // docked queue, so an embedded page can split into
+                      // artwork and lyrics earlier than a full-screen one.
                       final wide =
-                          constraints.maxWidth >= AppBreakpoints.desktop;
+                          constraints.maxWidth >=
+                          (widget.inShell ? 620 : AppBreakpoints.desktop);
                       if (wide) {
-                        // Wide desktop: large artwork and transport on the left,
-                        // a permanent lyric pane on the right, so the page uses
-                        // the whole window like MusicPlayer2's now-playing view.
-                        final artSize =
-                            (constraints.maxHeight * 0.38).clamp(200.0, 360.0);
+                        // Wide desktop: large artwork on the left and a
+                        // permanent lyric pane on the right, like
+                        // MusicPlayer2's now-playing view. The play queue is
+                        // the shell's dock, toggled from the top bar or the
+                        // transport bar.
+                        final inset = widget.inShell ? 20.0 : 48.0;
+                        final gap = widget.inShell ? 24.0 : 40.0;
+                        final artSize = math.min(
+                          (constraints.maxHeight * 0.42).clamp(200.0, 400.0),
+                          constraints.maxWidth * 0.33,
+                        );
                         return Padding(
-                          padding: const EdgeInsets.fromLTRB(48, 8, 48, 24),
+                          padding: EdgeInsets.fromLTRB(inset, 8, inset, 20),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -156,10 +186,15 @@ class _PlayerPageState extends State<PlayerPage> {
                                             app,
                                             player,
                                           ),
-                                          const SizedBox(height: 14),
-                                          _progress(context, player, song),
-                                          const SizedBox(height: 6),
-                                          _controls(context, player),
+                                          // The shell's transport bar already
+                                          // has the seek bar and the transport
+                                          // buttons.
+                                          if (!widget.inShell) ...[
+                                            const SizedBox(height: 14),
+                                            _progress(context, player, song),
+                                            const SizedBox(height: 6),
+                                            _controls(context, player),
+                                          ],
                                           const SizedBox(height: 12),
                                           _bottomActions(
                                             context,
@@ -174,7 +209,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 56),
+                              SizedBox(width: gap),
                               Expanded(
                                 flex: 4,
                                 child: Column(
@@ -331,7 +366,7 @@ class _PlayerPageState extends State<PlayerPage> {
         children: [
           IconButton(
             tooltip: _desktopHint(context, '返回（Esc）'),
-            onPressed: () => Navigator.pop(context),
+            onPressed: _close,
             icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
           ),
           Expanded(
@@ -366,6 +401,7 @@ class _PlayerPageState extends State<PlayerPage> {
               ],
             ),
           ),
+          if (widget.inShell) _queueButton(context, app, player),
           if (supportsFullscreen)
             IconButton(
               tooltip: '全屏（F11）',
@@ -390,6 +426,45 @@ class _PlayerPageState extends State<PlayerPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Toolbar entry for the shell's docked playlist. The queue itself lives in
+  /// the shell, so this only toggles the dock that Ctrl+P and the transport
+  /// bar use. Hidden when the page runs full-screen on narrow layouts.
+  Widget _queueButton(
+    BuildContext context,
+    AppState app,
+    PlayerController player,
+  ) {
+    if (MediaQuery.sizeOf(context).width < AppBreakpoints.desktop) {
+      return const SizedBox.shrink();
+    }
+    final open = app.playQueueOpen;
+    final count = player.queue.length;
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Tooltip(
+        message: open ? '收起播放列表' : '展开播放列表',
+        child: TextButton.icon(
+          onPressed: () => app.setPlayQueueOpen(!open),
+          icon: Badge.count(
+            count: count,
+            isLabelVisible: count > 0,
+            backgroundColor: AppColors.accent,
+            child: Icon(
+              open ? Icons.queue_music_rounded : Icons.queue_music_outlined,
+              size: 22,
+            ),
+          ),
+          label: const Text('播放列表'),
+          style: TextButton.styleFrom(
+            foregroundColor: open ? AppColors.accent : context.neutral(0.68),
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          ),
+        ),
       ),
     );
   }
@@ -892,15 +967,21 @@ class _PlayerPageState extends State<PlayerPage> {
           },
           icon: const Icon(Icons.skip_next_rounded, size: 38),
         ),
-        IconButton(
-          tooltip: '播放队列',
-          onPressed: () => _showQueue(context),
-          icon: Icon(
-            Icons.queue_music_rounded,
-            size: 24,
-            color: context.neutral(0.55),
+        if (MediaQuery.sizeOf(context).width < AppBreakpoints.desktop)
+          IconButton(
+            tooltip: '播放列表',
+            onPressed: () => _showQueue(context),
+            icon: Badge.count(
+              count: player.queue.length,
+              isLabelVisible: player.queue.isNotEmpty,
+              backgroundColor: AppColors.accent,
+              child: Icon(
+                Icons.queue_music_rounded,
+                size: 24,
+                color: context.neutral(0.55),
+              ),
+            ),
           ),
-        ),
       ],
     );
   }

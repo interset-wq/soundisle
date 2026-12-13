@@ -7,6 +7,7 @@ import '../core/app_state.dart';
 import '../core/platform_actions.dart';
 import 'pages/home_page.dart';
 import 'pages/library_page.dart';
+import 'pages/player_page.dart';
 import 'pages/search_page.dart';
 import 'pages/settings_page.dart';
 import 'theme.dart';
@@ -68,6 +69,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// Detail pages live in the content navigator on desktop, so the rail stays
   /// visible. Selecting a destination closes any detail page first.
   void _select(int index) {
+    final app = context.read<AppState>();
+    if (app.nowPlayingOpen) app.setNowPlayingOpen(false);
     _contentNavigatorKey.currentState?.popUntil((route) => route.isFirst);
     _index.value = index;
   }
@@ -82,6 +85,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// Esc / Alt+Left on desktop: close dialogs first, then the top detail
   /// route, otherwise fall back to the home tab like the Android back button.
   void _desktopBack() {
+    final app = context.read<AppState>();
+    if (app.nowPlayingOpen) {
+      app.setNowPlayingOpen(false);
+      return;
+    }
     final root = Navigator.of(context, rootNavigator: true);
     if (root.canPop()) {
       root.maybePop();
@@ -224,11 +232,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       ),
                       const VerticalDivider(width: 1),
                       Expanded(
-                        child: Navigator(
-                          key: _contentNavigatorKey,
-                          onGenerateRoute: (_) => MaterialPageRoute(
-                            builder: (_) => _tabsView(),
-                          ),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Navigator(
+                              key: _contentNavigatorKey,
+                              onGenerateRoute: (_) => MaterialPageRoute(
+                                builder: (_) => _tabsView(),
+                              ),
+                            ),
+                            // The now-playing view lives above the tab content
+                            // so the rail, docked queue and transport bar stay
+                            // usable, like MusicPlayer2's main window.
+                            if (app.nowPlayingOpen)
+                              const PlayerPage(inShell: true),
+                          ],
                         ),
                       ),
                       if (queueOpen) ...[
@@ -249,7 +267,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           );
         } else {
           shell = Scaffold(
-            body: _content(),
+            // Narrow desktop windows cannot fit the rail and the dock, so the
+            // now-playing view fills the body above the phone navigation bar.
+            body: app.nowPlayingOpen
+                ? const PlayerPage(inShell: true)
+                : _content(),
             bottomNavigationBar: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

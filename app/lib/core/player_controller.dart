@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
@@ -257,6 +258,7 @@ class PlayerController extends ChangeNotifier {
       },
     );
     unawaited(_configureAudioSession());
+    unawaited(_updateMpvLoudnorm());
     // Never open at full blast; a cold start on headphones should not hurt.
     unawaited(_applyStartupVolume());
   }
@@ -1040,7 +1042,32 @@ class PlayerController extends ChangeNotifier {
     _loudnessMode = mode;
     _loudnessTarget = targetLufs;
     if (!changed) return;
+    await _updateMpvLoudnorm();
     await _refreshLoudnessGain(current);
+  }
+
+  /// True unified loudness on desktop (mpv backend): the engine-side
+  /// loudnorm filter boosts quiet tracks and tames peaks so every track lands
+  /// on the target, replacing the attenuate-only volume folding. Mobile
+  /// engines have no mpv and keep the attenuate-only path.
+  bool _loudnormActive = false;
+
+  Future<void> _updateMpvLoudnorm() async {
+    String? af;
+    if (_loudnessMode != 'off') {
+      af = 'loudnorm=I=${_loudnessTarget.toStringAsFixed(0)}:TP=-1.5:LRA=11';
+    }
+    _loudnormActive = false;
+    try {
+      await JustAudioMediaKit.setMpvProperty('af', af);
+      _loudnormActive = af != null;
+    } catch (_) {
+      // Engine without the mpv backend (mobile); attenuate-only path stays.
+    }
+    if (_loudnessGainDb != 0) {
+      _loudnessGainDb = 0;
+      await _applyPlayerVolume();
+    }
   }
 
   /// Fetches the measured gain for [song] and folds it into the volume. The
@@ -1049,7 +1076,7 @@ class PlayerController extends ChangeNotifier {
     final token = ++_loudnessToken;
     var gain = 0.0;
     final path = song == null ? null : _localAudioPath(song);
-    if (path != null && _loudnessMode != 'off') {
+    if (path != null && _loudnessMode != 'off' && !_loudnormActive) {
       try {
         gain = await api.loudnessGain(path, _loudnessMode);
       } catch (_) {

@@ -37,7 +37,8 @@ dependencies:
   http: ^1.6.0
   just_audio: ^0.10.6
   audio_service: ^0.18.18
-  just_audio_media_kit: ^2.1.0
+  just_audio_media_kit:
+    path: ../packages/just_audio_media_kit
   media_kit_libs_audio: ^1.0.7
   audio_session: ^0.2.4
   path_provider: ^2.1.6

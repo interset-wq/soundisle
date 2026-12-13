@@ -26,6 +26,9 @@
 .DS_Store
 *.swp
 
+# Local agent tooling
+.workbuddy/
+
 # Kotlin compiler session dirs
 app/android/.kotlin/
 

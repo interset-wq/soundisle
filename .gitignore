@@ -28,6 +28,7 @@
 
 # Local agent tooling
 .workbuddy/
+.atomcode/
 
 # Kotlin compiler session dirs
 app/android/.kotlin/

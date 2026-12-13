@@ -201,12 +201,12 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 		return 2
 	}
 	if minBitrate < 0 || minBitrate > 10000 {
-		return fail(fmt.Errorf("--min-bitrate must be between 0 and 10000"))
+		return failJSON(fmt.Errorf("--min-bitrate must be between 0 and 10000"), opts.json)
 	}
 
 	client, err := opts.connect()
 	if err != nil {
-		return fail(err)
+		return failJSON(err, opts.json)
 	}
 	// Leave a core we started running when there is a background download to
 	// finish; otherwise shut it down so no stray process remains.
@@ -218,7 +218,7 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 	if strings.TrimSpace(songJSON) != "" {
 		var song model.Song
 		if err := json.Unmarshal([]byte(songJSON), &song); err != nil {
-			return fail(fmt.Errorf("invalid --song-json: %w", err))
+			return failJSON(fmt.Errorf("invalid --song-json: %w", err), opts.json)
 		}
 		songs = append(songs, song)
 	} else {
@@ -233,7 +233,7 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 			}
 			resp, searchErr := api.Search(ctx, query, splitList(sources), "song", limit, quality)
 			if searchErr != nil {
-				return fail(fmt.Errorf("search %q: %w", query, searchErr))
+				return failJSON(fmt.Errorf("search %q: %w", query, searchErr), opts.json)
 			}
 			if len(resp.Results) == 0 {
 				fmt.Fprintf(os.Stderr, "no match for %q\n", query)
@@ -244,11 +244,11 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 			// path cannot recover the requested artist afterwards.
 			chosen, ok := trustworthySong(resp.Results, query)
 			if !ok {
-				return fail(fmt.Errorf(
+				return failJSON(fmt.Errorf(
 					"no trustworthy match for %q: results do not contain all query words. "+
 						"Pass an explicit song object with --song-json instead of guessing",
 					query,
-				))
+				), opts.json)
 			}
 			if !opts.json {
 				fmt.Fprintf(os.Stderr, "selected: %s - %s [%s]\n", chosen.Artist, chosen.Name, chosen.Source)
@@ -257,7 +257,7 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 		}
 	}
 	if len(songs) == 0 {
-		return fail(fmt.Errorf("nothing to download"))
+		return failJSON(fmt.Errorf("nothing to download"), opts.json)
 	}
 
 	queued, err := api.Download(ctx, songs, DownloadOptions{
@@ -265,12 +265,14 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 		PreferLossless: preferLossless,
 	})
 	if err != nil {
-		return fail(err)
+		return failJSON(err, opts.json)
 	}
 	if opts.json && !wait {
 		return printJSON(queued)
 	}
-	printDownloadQueued(queued)
+	if !opts.json {
+		printDownloadQueued(queued)
+	}
 
 	if !wait {
 		keepRunning = len(queued.Tasks) > 0
@@ -281,7 +283,11 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 		ids = append(ids, task.ID)
 	}
 	if len(ids) == 0 {
-		// Everything was already downloaded.
+		// Everything was already downloaded. JSON callers still need the
+		// skipped count, so emit the same object as the enqueue path.
+		if opts.json {
+			return printJSON(queued)
+		}
 		return 0
 	}
 	tracker := &progressTracker{}
@@ -291,7 +297,7 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 		}
 	})
 	if err != nil && err != errTimeout {
-		return fail(err)
+		return failJSON(err, opts.json)
 	}
 	if opts.json {
 		if code := printJSON(final); code != 0 {
@@ -775,6 +781,15 @@ func splitList(value string) []string {
 func fail(err error) int {
 	fmt.Fprintln(os.Stderr, "error:", err)
 	return 1
+}
+
+// failJSON keeps stdout machine-readable when --json is set. The error object
+// goes to stdout, the human-readable copy still goes to stderr.
+func failJSON(err error, jsonMode bool) int {
+	if jsonMode {
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"error": err.Error()})
+	}
+	return fail(err)
 }
 
 func printJSON(value any) int {

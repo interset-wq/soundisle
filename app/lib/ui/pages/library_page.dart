@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,57 +46,136 @@ class _LibraryPageState extends State<LibraryPage>
     final favoriteCount = app.favorites?.songs.length ?? 0;
     final desktop =
         MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
+    final wide = usesDesktopShell(context);
+    final tabs = _tabs(app, favoriteCount, desktop: desktop, segmented: wide);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('音乐库', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [
-          // The wide shell owns a top bar with the search action; keeping this
-          // one too would show two magnifiers in the same effort.
-          if (!usesDesktopShell(context))
-            IconButton(
-              tooltip: '搜索',
-              onPressed: widget.onOpenSearch,
-              icon: const Icon(Icons.search_rounded),
+      // The wide shell already prints the destination in its top bar, so the
+      // library draws its own heading instead of a second AppBar.
+      appBar: wide
+          ? null
+          : AppBar(
+              title: const Text(
+                '音乐库',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+              actions: [
+                IconButton(
+                  tooltip: '搜索',
+                  onPressed: widget.onOpenSearch,
+                  icon: const Icon(Icons.search_rounded),
+                ),
+                const SizedBox(width: 6),
+              ],
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(46),
+                child: tabs,
+              ),
             ),
-          const SizedBox(width: 6),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          // Desktop tabs share the width instead of scrolling sideways.
-          isScrollable: !desktop,
-          tabAlignment: desktop ? TabAlignment.fill : TabAlignment.start,
-          indicatorSize: TabBarIndicatorSize.label,
-          dividerColor: Colors.transparent,
-          labelColor: Theme.of(context).colorScheme.onSurface,
-          unselectedLabelColor: context.neutral(0.42),
-          labelStyle: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-          tabs: [
-            Tab(text: '本地 ${app.localSongs.length}'),
-            Tab(text: '喜欢 $favoriteCount'),
-            Tab(text: '歌单 ${app.collections.length}'),
-            const Tab(text: '下载'),
-          ],
-        ),
-      ),
       body: ContentFrame(
         maxWidth: kHomeMaxWidth,
-        child: TabBarView(
-          controller: _tabController,
+        child: Column(
           children: [
-            _LocalTab(onOpenSearch: widget.onOpenSearch),
-            const _FavoritesTab(),
-            _CollectionsTab(onOpenSearch: widget.onOpenSearch),
-            const _DownloadsTab(),
+            if (wide) _wideHeader(app, tabs),
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _LocalTab(onOpenSearch: widget.onOpenSearch),
+                  const _FavoritesTab(),
+                  _CollectionsTab(onOpenSearch: widget.onOpenSearch),
+                  const _DownloadsTab(),
+                ],
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _wideHeader(AppState app, Widget tabs) {
+    final stats = [
+      '${app.localSongs.length} 首本地歌曲',
+      '${app.favorites?.songs.length ?? 0} 首喜欢',
+      '${app.collections.length} 个歌单',
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '音乐库',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            stats,
+            style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
+          ),
+          const SizedBox(height: 14),
+          Align(alignment: Alignment.centerLeft, child: tabs),
+        ],
+      ),
+    );
+  }
+
+  /// Tabs are a segmented control in the wide shell and an underlined tab row
+  /// on narrow windows.
+  Widget _tabs(
+    AppState app,
+    int favoriteCount, {
+    required bool desktop,
+    required bool segmented,
+  }) {
+    return TabBar(
+      controller: _tabController,
+      // Segments hug their labels; the narrow tab row scrolls on phones.
+      isScrollable: segmented ? true : !desktop,
+      tabAlignment: segmented
+          ? TabAlignment.start
+          : (desktop ? TabAlignment.fill : TabAlignment.start),
+      indicatorSize: segmented
+          ? TabBarIndicatorSize.tab
+          : TabBarIndicatorSize.label,
+      indicator: segmented
+          ? BoxDecoration(
+              color: context.neutral(0.08),
+              borderRadius: BorderRadius.circular(8),
+            )
+          : null,
+      indicatorPadding: EdgeInsets.zero,
+      splashFactory: segmented ? NoSplash.splashFactory : null,
+      overlayColor: segmented
+          ? const WidgetStatePropertyAll(Colors.transparent)
+          : null,
+      dividerColor: Colors.transparent,
+      labelColor: Theme.of(context).colorScheme.onSurface,
+      unselectedLabelColor: context.neutral(segmented ? 0.45 : 0.42),
+      labelStyle: TextStyle(
+        fontSize: segmented ? 12.5 : 13,
+        fontWeight: segmented ? FontWeight.w600 : FontWeight.w700,
+      ),
+      unselectedLabelStyle: TextStyle(
+        fontSize: segmented ? 12.5 : 13,
+        fontWeight: FontWeight.w500,
+      ),
+      labelPadding: segmented
+          ? const EdgeInsets.symmetric(horizontal: 14)
+          : null,
+      tabs: [
+        Tab(
+          height: segmented ? 30 : null,
+          text: '本地 ${app.localSongs.length}',
+        ),
+        Tab(height: segmented ? 30 : null, text: '喜欢 $favoriteCount'),
+        Tab(height: segmented ? 30 : null, text: '歌单 ${app.collections.length}'),
+        Tab(height: segmented ? 30 : null, text: '下载'),
+      ],
     );
   }
 }
@@ -293,16 +374,19 @@ class _LocalTabState extends State<_LocalTab> {
     final songs = sortLocalSongs(filterLocalSongs(allSongs, _query), _sortMode);
     final picked = _selectedSongs(songs);
     final allSelected = songs.isNotEmpty && picked.length == songs.length;
+    final wide = usesDesktopShell(context);
     return RefreshIndicator(
       onRefresh: app.refreshLibrary,
       child: Column(
         children: [
           if (_selecting)
             _selectionToolbar(songs, picked, allSelected)
+          else if (wide)
+            _wideBar(app, allSongs, songs)
           else
             _listToolbar(app, allSongs, songs),
-          if (_searching) _searchField(),
-          if (allSongs.isNotEmpty && !_selecting) _modeChips(),
+          if (_searching && !wide) _searchField(),
+          if (allSongs.isNotEmpty && !_selecting && !wide) _modeChips(),
           Expanded(
             child: allSongs.isEmpty
                 ? EmptyState(
@@ -357,13 +441,254 @@ class _LocalTabState extends State<_LocalTab> {
                     ),
                   )
                 : _groupMode == LocalGroupMode.none
-                ? _songList(songs, player)
+                ? (wide ? _songTable(songs, player) : _songList(songs, player))
                 : _groupedList(songs, player),
           ),
           if (_selecting) _batchBar(app, player, picked),
         ],
       ),
     );
+  }
+
+  Widget _wideBar(AppState app, List<Song> allSongs, List<Song> visible) {
+    final sorting = _sortMode;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+      child: Row(
+        children: [
+          _SegmentedView(
+            children: [
+              for (final entry in const [
+                (LocalGroupMode.none, '歌曲'),
+                (LocalGroupMode.artist, '歌手'),
+                (LocalGroupMode.album, '专辑'),
+                (LocalGroupMode.folder, '文件夹'),
+              ])
+                _SegmentedItem(
+                  label: entry.$2,
+                  selected: _groupMode == entry.$1,
+                  onTap: () => _setGroupMode(entry.$1),
+                ),
+            ],
+          ),
+          const Spacer(),
+          SizedBox(
+            width: 220,
+            height: 30,
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) => setState(() => _query = value),
+              style: const TextStyle(fontSize: 12.5),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: '在音乐库中搜索',
+                hintStyle: TextStyle(
+                  fontSize: 12.5,
+                  color: context.neutral(0.34),
+                ),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: 15,
+                  color: context.neutral(0.38),
+                ),
+                prefixIconConstraints: const BoxConstraints(minWidth: 32),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : InkWell(
+                        onTap: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 14,
+                          color: context.neutral(0.4),
+                        ),
+                      ),
+                suffixIconConstraints: const BoxConstraints(minWidth: 26),
+                filled: true,
+                fillColor: context.neutral(0.05),
+                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: context.neutral(0.07)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: context.neutral(0.07)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(
+                    color: AppColors.accent.withValues(alpha: 0.5),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          PopupMenuButton<LocalSortMode>(
+            tooltip: '排序方式',
+            initialValue: sorting,
+            onSelected: _setSortMode,
+            position: PopupMenuPosition.under,
+            itemBuilder: (context) => [
+              for (final mode in LocalSortMode.values)
+                PopupMenuItem<LocalSortMode>(
+                  value: mode,
+                  height: 36,
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 22,
+                        child: mode == sorting
+                            ? const Icon(Icons.check_rounded, size: 15)
+                            : null,
+                      ),
+                      Text(
+                        localSortLabel(mode),
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            child: _Pill(
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.sort_rounded,
+                    size: 14,
+                    color: context.neutral(0.45),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    localSortLabel(sorting),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: context.neutral(0.7),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.expand_more_rounded,
+                    size: 15,
+                    color: context.neutral(0.35),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          PopupMenuButton<String>(
+            tooltip: '更多',
+            position: PopupMenuPosition.under,
+            onSelected: (value) {
+              switch (value) {
+                case 'play':
+                  playSongList(context, visible, 0);
+                case 'folder':
+                  openInFileManager(context, app.settings.downloadDir);
+                case 'import':
+                  _importFromMusic(app);
+                case 'scan':
+                  unawaited(_rescan(app));
+                case 'select':
+                  _enterSelection();
+              }
+            },
+            itemBuilder: (context) => [
+              if (visible.isNotEmpty)
+                const PopupMenuItem(
+                  value: 'play',
+                  height: 38,
+                  child: _MenuRow(icon: Icons.play_arrow_rounded, label: '播放全部'),
+                ),
+              if (canOpenDirectories)
+                const PopupMenuItem(
+                  value: 'folder',
+                  height: 38,
+                  child: _MenuRow(
+                    icon: Icons.folder_open_rounded,
+                    label: '打开本地音乐目录',
+                  ),
+                ),
+              if (StorageBridge.supported)
+                PopupMenuItem(
+                  value: 'import',
+                  height: 38,
+                  enabled: !app.importingExported,
+                  child: const _MenuRow(
+                    icon: Icons.library_music_rounded,
+                    label: '从 Music/声屿 导入',
+                  ),
+                ),
+              PopupMenuItem(
+                value: 'scan',
+                height: 38,
+                enabled: !app.scanning,
+                child: const _MenuRow(
+                  icon: Icons.refresh_rounded,
+                  label: '重新扫描',
+                ),
+              ),
+              if (allSongs.isNotEmpty)
+                const PopupMenuItem(
+                  value: 'select',
+                  height: 38,
+                  child: _MenuRow(
+                    icon: Icons.checklist_rounded,
+                    label: '批量管理',
+                  ),
+                ),
+            ],
+            child: _Pill(
+              padded: false,
+              child: SizedBox(
+                width: 30,
+                height: 30,
+                child: Icon(
+                  Icons.more_horiz_rounded,
+                  size: 17,
+                  color: context.neutral(0.55),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (visible.isNotEmpty)
+            FilledButton.icon(
+              onPressed: () => playSongList(context, visible, 0),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.onAccent,
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                textStyle: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              icon: const Icon(Icons.play_arrow_rounded, size: 17),
+              label: const Text('播放全部'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _rescan(AppState app) async {
+    try {
+      await app.rescanLibrary();
+      if (mounted) {
+        showAppSnack(context, '扫描完成，共 ${app.localSongs.length} 首');
+      }
+    } catch (error) {
+      if (mounted) showAppSnack(context, '$error');
+    }
   }
 
   Widget _searchField() {
@@ -448,6 +773,45 @@ class _LocalTabState extends State<_LocalTab> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _songTable(List<Song> songs, PlayerController player) {
+    final app = context.read<AppState>();
+    final playingKey = player.current?.key;
+    return Column(
+      children: [
+        _TableHeader(selecting: _selecting),
+        Expanded(
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: const EdgeInsets.only(bottom: 130),
+            itemCount: songs.length,
+            itemExtent: 48,
+            itemBuilder: (context, index) {
+              final song = songs[index];
+              final selected = _selecting
+                  ? _selected.contains(song.key)
+                  : playingKey == song.key;
+              return _SongRow(
+                song: song,
+                index: index,
+                coverUrl: app.api.coverUrl(song.cover, source: song.source),
+                selected: selected,
+                selecting: _selecting,
+                playing: !_selecting && player.playing && playingKey == song.key,
+                onTap: _selecting
+                    ? () => _toggle(song)
+                    : () => playSongList(context, songs, index),
+                onLongPress: _selecting ? null : () => _enterSelection(song),
+                onMore: () => showSongActions(context, song),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -804,6 +1168,410 @@ class _LocalTabState extends State<_LocalTab> {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Column column of the desktop song table. `#` 38 / title flex 5 / artist
+/// flex 3 / album flex 3 / 4:12 58 / FLAC 74 / source 70 / more 34.
+class _TableHeader extends StatelessWidget {
+  const _TableHeader({required this.selecting});
+
+  final bool selecting;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(fontSize: 10.5, color: context.neutral(0.32));
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.neutral(0.05))),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 38,
+            child: Text(selecting ? '选' : '#', style: style, textAlign: TextAlign.center),
+          ),
+          Expanded(flex: 5, child: Text('标题', style: style)),
+          Expanded(flex: 3, child: Text('艺术家', style: style)),
+          Expanded(flex: 3, child: Text('专辑', style: style)),
+          SizedBox(
+            width: 58,
+            child: Text('时长', style: style, textAlign: TextAlign.right),
+          ),
+          SizedBox(
+            width: 74,
+            child: Text('格式', style: style, textAlign: TextAlign.center),
+          ),
+          SizedBox(
+            width: 70,
+            child: Text('来源', style: style, textAlign: TextAlign.center),
+          ),
+          const SizedBox(width: 34),
+        ],
+      ),
+    );
+  }
+}
+
+class _SongRow extends StatefulWidget {
+  const _SongRow({
+    required this.song,
+    required this.index,
+    required this.coverUrl,
+    required this.selected,
+    required this.selecting,
+    required this.playing,
+    required this.onTap,
+    required this.onLongPress,
+    required this.onMore,
+  });
+
+  final Song song;
+  final int index;
+  final String coverUrl;
+  final bool selected;
+  final bool selecting;
+  final bool playing;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final VoidCallback onMore;
+
+  @override
+  State<_SongRow> createState() => _SongRowState();
+}
+
+class _SongRowState extends State<_SongRow> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final accent = AppColors.accent;
+    final format = [
+      widget.song.ext.isEmpty ? '' : widget.song.ext.toUpperCase(),
+      if (widget.song.bitrate > 0)
+        widget.song.bitrate >= 1000
+            ? '${(widget.song.bitrate / 1000).toStringAsFixed(0)}k'
+            : '${widget.song.bitrate}',
+    ].where((part) => part.isNotEmpty).join(' ');
+    final local = widget.song.source == 'local';
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: Container(
+          decoration: BoxDecoration(
+            color: selected
+                ? accent.withValues(alpha: 0.06)
+                : (_hover ? context.neutral(0.03) : Colors.transparent),
+            border: Border(
+              bottom: BorderSide(color: context.neutral(0.03)),
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 38,
+                child: Center(
+                  child: widget.selecting
+                      ? Icon(
+                          selected
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 18,
+                          color: selected ? accent : context.neutral(0.25),
+                        )
+                      : widget.playing
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: const [
+                            _EqBar(delay: 0),
+                            _EqBar(delay: 1),
+                            _EqBar(delay: 2),
+                          ],
+                        )
+                      : Text(
+                          '${widget.index + 1}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
+                            color: selected
+                                ? accent
+                                : context.neutral(0.24),
+                          ),
+                        ),
+                ),
+              ),
+              Expanded(
+                flex: 5,
+                child: Row(
+                  children: [
+                    CoverArt(
+                      url: widget.coverUrl,
+                      size: 34,
+                      radius: 6,
+                      seed: widget.song.name,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        widget.song.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: selected && widget.playing ? accent : null,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ),
+              ),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  widget.song.artist.isEmpty ? '未知艺术家' : widget.song.artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: context.neutral(0.55)),
+                ),
+              ),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  widget.song.album.isEmpty ? '—' : widget.song.album,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: context.neutral(0.42)),
+                ),
+              ),
+              SizedBox(
+                width: 58,
+                child: Text(
+                  widget.song.durationText,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: context.neutral(0.4),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 74,
+                child: Text(
+                  format.isEmpty ? '—' : format,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: context.neutral(0.4)),
+                ),
+              ),
+              SizedBox(
+                width: 70,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: local
+                          ? accent.withValues(alpha: 0.1)
+                          : context.neutral(0.06),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      local ? '本地' : (widget.song.source.isEmpty
+                          ? '在线'
+                          : widget.song.source),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: local ? accent : context.neutral(0.5),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 34,
+                child: _hover || selected
+                    ? InkResponse(
+                        radius: 16,
+                        onTap: widget.onMore,
+                        child: Icon(
+                          Icons.more_horiz_rounded,
+                          size: 17,
+                          color: context.neutral(0.55),
+                        ),
+                      )
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Three little bars for the row that is playing.
+class _EqBar extends StatefulWidget {
+  const _EqBar({required this.delay});
+
+  final int delay;
+
+  @override
+  State<_EqBar> createState() => _EqBarState();
+}
+
+class _EqBarState extends State<_EqBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: 620 + widget.delay * 130),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final height = 4 + 8 * _controller.value;
+        return Container(
+          width: 2,
+          height: height,
+          margin: const EdgeInsets.symmetric(horizontal: 1),
+          decoration: BoxDecoration(
+            color: AppColors.accent,
+            borderRadius: BorderRadius.circular(1),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Compact 30px pills used by the wide library toolbar.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.child, this.padded = true});
+
+  final Widget child;
+  final bool padded;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 30,
+      padding: padded
+          ? const EdgeInsets.symmetric(horizontal: 10)
+          : EdgeInsets.zero,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: context.neutral(0.1)),
+      ),
+      child: Center(widthFactor: 1, child: child),
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: context.neutral(0.5)),
+        const SizedBox(width: 10),
+        Text(label, style: const TextStyle(fontSize: 12.5)),
+      ],
+    );
+  }
+}
+
+/// Segmented switch: a 30px track with one raised selected segment.
+class _SegmentedView extends StatelessWidget {
+  const _SegmentedView({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: context.neutral(0.04),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: context.neutral(0.06)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    );
+  }
+}
+
+class _SegmentedItem extends StatelessWidget {
+  const _SegmentedItem({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? context.neutral(0.09) : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? null : context.neutral(0.5),
             ),
           ),
         ),

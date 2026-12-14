@@ -259,7 +259,12 @@ class _PlayerPageState extends State<PlayerPage> {
                               SizedBox(height: compact ? 12 : 16),
                               _titleRow(context, displayed, app, player),
                               SizedBox(height: compact ? 8 : 12),
-                              _progress(context, player, song),
+                              _progress(
+                                context,
+                                player,
+                                song,
+                                remaining: MediaQuery.sizeOf(context).width < 560,
+                              ),
                               SizedBox(height: compact ? 4 : 8),
                               _controls(context, player),
                               SizedBox(height: compact ? 8 : 12),
@@ -813,7 +818,15 @@ class _PlayerPageState extends State<PlayerPage> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  Widget _progress(BuildContext context, PlayerController player, Song song) {
+  /// [remaining] swaps the right-hand label from the total duration to
+  /// "-2:25". On a phone that is the useful number: nobody plans a listen from
+  /// "this track is 3:05", they check how much is left.
+  Widget _progress(
+    BuildContext context,
+    PlayerController player,
+    Song song, {
+    bool remaining = false,
+  }) {
     return StreamBuilder<Duration>(
       stream: player.player.positionStream,
       builder: (context, snapshot) {
@@ -890,7 +903,9 @@ class _PlayerPageState extends State<PlayerPage> {
                         const SizedBox(width: 8),
                       ],
                       Text(
-                        _fmt(duration),
+                        remaining
+                            ? '-${_fmt(Duration(milliseconds: (total - played).round().clamp(0, total.toInt())))}'
+                            : _fmt(duration),
                         style: TextStyle(
                           fontSize: 11.5,
                           color: context.neutral(0.38),

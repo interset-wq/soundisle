@@ -14,7 +14,6 @@ import 'pages/settings/settings_nav.dart';
 import 'pages/settings/settings_shell.dart';
 import 'responsive.dart';
 import 'shell_navigation.dart';
-import 'theme.dart';
 import 'widgets/app_sidebar.dart';
 import 'widgets/desktop_player_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
@@ -242,13 +241,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               ],
             ),
           );
+        } else if (app.nowPlayingOpen) {
+          // On a phone the now-playing view is a full-screen sheet. Leaving the
+          // tab bar under it would cover the 歌词/下载/队列/定时 row and imply a
+          // tab you can leave the player through; the page has its own chevron.
+          shell = const Scaffold(body: PlayerPage(inShell: true));
         } else {
           shell = Scaffold(
             // Narrow desktop windows cannot fit the rail and the dock, so the
-            // now-playing view fills the body above the phone navigation bar.
-            body: app.nowPlayingOpen
-                ? const PlayerPage(inShell: true)
-                : _content(),
+            // phone navigation bar plus the mini player carry navigation.
+            body: _content(),
             bottomNavigationBar: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

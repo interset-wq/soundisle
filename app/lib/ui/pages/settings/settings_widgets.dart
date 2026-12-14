@@ -9,6 +9,11 @@ import '../../widgets/common.dart';
 /// sub-navigation.
 const double kSettingsNavWidth = 196;
 
+/// Below this page width the category column collapses into a chip strip.
+/// The nav column is useful only when roughly 560px of content still fits next
+/// to it, and the shell may have a docked queue taking another 340px.
+const double kSettingsNavBreakpoint = 760;
+
 /// Settings content never gets wider than this; on a maximized window the
 /// extra space goes to the page background instead of stretching the rows.
 const double kSettingsMaxContent = 720;

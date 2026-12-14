@@ -651,8 +651,8 @@ class _ContinueHero extends StatelessWidget {
                     ),
                   ),
                   SizedBox(width: narrow ? 10 : 18),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       if (!narrow)
                         OutlinedButton.icon(
@@ -669,7 +669,7 @@ class _ContinueHero extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (!narrow) const SizedBox(height: 8),
+                      if (!narrow) const SizedBox(width: 8),
                       FilledButton.icon(
                         onPressed: () {
                           if (isCurrent) {

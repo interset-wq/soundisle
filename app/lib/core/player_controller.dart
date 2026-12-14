@@ -908,6 +908,32 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  /// Plays [replacement] in place of the current track.
+  ///
+  /// Used by 「切换音源」: the queue keeps its order (the shuffled order is
+  /// preserved rather than re-shuffled), the position is carried over so the
+  /// listener does not restart the song, and a paused player stays paused.
+  Future<void> switchSource(Song replacement) async {
+    final previous = current;
+    if (previous != null && previous.key == replacement.key) return;
+    final position = player.position;
+    final wasPlaying = player.playing;
+    final nextQueue = List<Song>.of(queue);
+    final at = nextQueue.indexWhere((e) => e.key == current?.key);
+    if (at >= 0) {
+      nextQueue[at] = replacement;
+    }
+    _pendingResumeKey = replacement.key;
+    _pendingResumeAt = position > Duration.zero ? position : null;
+    await playSong(
+      replacement,
+      queue: nextQueue.isEmpty ? null : nextQueue,
+      startIndex: at,
+      shuffleRest: false,
+    );
+    if (!wasPlaying && playing) await pause();
+  }
+
   Future<void> loadLyrics(Song song) async {
     lyricsLoading = true;
     rawLyric = '';

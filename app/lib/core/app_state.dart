@@ -507,6 +507,27 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// `best`, `high` or `lossless`. Applied to new download requests only;
+  /// streams are resolved by the source, so playback is unaffected.
+  Future<void> setPreferredQuality(String quality) async {
+    final patch = _settingsPatch();
+    patch['preferredQuality'] = quality;
+    settings = await api.updateSettings(patch);
+    notifyListeners();
+  }
+
+  /// Bitrate floor and lossless preference implied by [AppSettings].
+  (int, bool) get downloadQualityOptions {
+    switch (settings.preferredQuality) {
+      case 'high':
+        return (320, false);
+      case 'lossless':
+        return (0, true);
+      default:
+        return (0, false);
+    }
+  }
+
   Future<void> setSaveLyrics(bool enabled) async {
     final patch = _settingsPatch();
     patch['embedLyrics'] = enabled;
@@ -547,12 +568,17 @@ class AppState extends ChangeNotifier {
         'loudnessMode': settings.loudnessMode,
         'loudnessTargetLufs': settings.loudnessTarget,
         'defaultSearchSources': settings.defaultSearch,
-        'preferredQuality': 'best',
+        'preferredQuality': settings.preferredQuality,
         'themeMode': settings.themeMode,
       };
 
   Future<DownloadEnqueueResult> downloadSongs(List<Song> songs) async {
-    final result = await api.download(songs);
+    final (minBitrate, preferLossless) = downloadQualityOptions;
+    final result = await api.download(
+      songs,
+      minBitrate: minBitrate,
+      preferLossless: preferLossless,
+    );
     await refreshDownloads();
     return result;
   }

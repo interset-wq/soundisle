@@ -20,6 +20,7 @@ import '../widgets/cover_art.dart';
 import '../widgets/local_assets_sheet.dart';
 import '../widgets/player_route.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/source_quality_sheet.dart';
 import '../widgets/swipe_to_skip.dart';
 import 'downloads_page.dart';
 import 'search_page.dart';
@@ -377,7 +378,28 @@ class _PlayerPageState extends State<PlayerPage> {
             icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
           ),
           const SizedBox(width: 2),
-          SourceBadge(name: app.sourceName(displayed.source)),
+          Tooltip(
+            message: '切换音源与音质',
+            child: InkWell(
+              onTap: () => showSourceQualitySheet(context, displayed),
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SourceBadge(name: app.sourceName(displayed.source)),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.unfold_more_rounded,
+                      size: 13,
+                      color: context.neutral(0.38),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),

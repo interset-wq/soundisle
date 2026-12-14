@@ -569,6 +569,7 @@ class AppSettings {
     this.assetCacheDir = '',
     this.loudnessMode = 'off',
     this.loudnessTarget = -14,
+    this.preferredQuality = 'best',
   });
 
   final String downloadDir;
@@ -593,6 +594,12 @@ class AppSettings {
   /// Target integrated loudness for normalisation, in LUFS (-18..-12).
   final double loudnessTarget;
 
+  /// How picky the library is about audio quality. `best` takes whatever the
+  /// source serves, `high` floors downloads at 320 kbps, `lossless` prefers
+  /// FLAC/WAV and falls back when the source has none. Playback streams are
+  /// resolved by the source itself, so this only steers downloads.
+  final String preferredQuality;
+
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
         downloadDir: '${json['downloadDir'] ?? ''}',
         filenameTemplate: '${json['filenameTemplate'] ?? '{artist} - {name}'}',
@@ -601,7 +608,18 @@ class AppSettings {
         embedLyrics: json['embedLyrics'] != false,
         exportAssetsToSongFolder: json['exportAssetsToSongFolder'] == true,
         assetCacheDir: '${json['assetCacheDir'] ?? ''}',
+        preferredQuality: parsePreferredQuality(json['preferredQuality']),
         loudnessMode: parseLoudnessMode(json['loudnessMode']),
         loudnessTarget: ((json['loudnessTargetLufs'] as num?)?.toDouble() ?? -14).clamp(-18.0, -12.0).toDouble(),
       );
+}
+
+/// `best` | `high` | `lossless`; anything unrecognised falls back to `best`.
+String parsePreferredQuality(Object? raw) {
+  final value = '$raw'.trim().toLowerCase();
+  if (value == 'high' || value == '320' || value == '320k') return 'high';
+  if (value == 'lossless' || value == 'flac' || value == 'sq') {
+    return 'lossless';
+  }
+  return 'best';
 }

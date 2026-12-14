@@ -463,11 +463,21 @@ class ApiClient {
     return (tasks: tasks, downloaded: downloaded);
   }
 
-  Future<DownloadEnqueueResult> download(List<Song> songs) async {
+  /// [minBitrate] is a hard floor in kbps (0 = no floor) and
+  /// [preferLossless] asks the core to prefer FLAC/WAV when the source has it.
+  Future<DownloadEnqueueResult> download(
+    List<Song> songs, {
+    int minBitrate = 0,
+    bool preferLossless = false,
+  }) async {
     final json = await _request(
       'POST',
       '/api/download',
-      body: {'songs': songs.map((e) => e.toJson()).toList()},
+      body: {
+        'songs': songs.map((e) => e.toJson()).toList(),
+        if (minBitrate > 0) 'minBitrate': minBitrate,
+        if (preferLossless) 'preferLossless': true,
+      },
     ) as Map<String, dynamic>;
     return DownloadEnqueueResult(
       queued: (json['total'] as num?)?.toInt() ?? 0,

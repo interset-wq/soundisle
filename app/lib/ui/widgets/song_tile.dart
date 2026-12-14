@@ -14,8 +14,10 @@ import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
 import 'bilibili_meta_dialog.dart';
+import 'song_table.dart' show formatBytes;
 import 'local_assets_sheet.dart';
 import 'player_route.dart';
+import 'source_quality_sheet.dart';
 
 class SongTile extends StatelessWidget {
   const SongTile({
@@ -444,6 +446,26 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                         if (context.mounted) showAppSnack(context, '链接已复制');
                       },
                     ),
+                  ListTile(
+                    leading: const Icon(Icons.swap_horiz_rounded),
+                    title: const Text('切换音源 / 音质'),
+                    subtitle: const Text(
+                      '在其它音源里找同一首，保留播放进度',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      showSourceQualitySheet(pageContext, song);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.info_outline_rounded),
+                    title: const Text('歌曲信息'),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      showSongInfo(pageContext, song);
+                    },
+                  ),
                   if (song.source != 'local')
                     ListTile(
                       leading: Icon(
@@ -972,6 +994,83 @@ void openPlaylist(
         initialSongs: initialSongs,
         type: type,
       ),
+    ),
+  );
+}
+
+/// A copy-friendly detail sheet: source, format, bitrate, size and the raw
+/// ids/links. Handy when a track sounds wrong and you want to know what the
+/// core actually resolved, and for pasting facts into a bug report.
+Future<void> showSongInfo(BuildContext context, Song song) async {
+  final app = context.read<AppState>();
+  final rows = <MapEntry<String, String>>[
+    MapEntry('歌名', song.name),
+    MapEntry('歌手', song.artist),
+    if (song.album.isNotEmpty) MapEntry('专辑', song.album),
+    MapEntry('来源', '${app.sourceName(song.source)}（${song.source}）'),
+    if (song.ext.isNotEmpty) MapEntry('格式', song.ext.toUpperCase()),
+    if (song.bitrate > 0) MapEntry('码率', '${song.bitrate} kbps'),
+    if (song.size > 0) MapEntry('大小', formatBytes(song.size)),
+    if (song.duration > 0) MapEntry('时长', song.durationText),
+    if (song.isVip) MapEntry('会员', '需要会员才有完整音质'),
+    MapEntry('ID', song.id),
+    if (song.link.isNotEmpty) MapEntry('链接', song.link),
+  ];
+  final plain = rows.map((e) => '${e.key}: ${e.value}').join('\n');
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('歌曲信息'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final row in rows)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 52,
+                        child: Text(
+                          row.key,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: dialogContext.neutral(0.42),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: SelectableText(
+                          row.value,
+                          style: const TextStyle(fontSize: 12.5, height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: plain));
+            if (dialogContext.mounted) Navigator.pop(dialogContext);
+            if (context.mounted) showAppSnack(context, '歌曲信息已复制');
+          },
+          child: const Text('复制全部'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('关闭'),
+        ),
+      ],
     ),
   );
 }

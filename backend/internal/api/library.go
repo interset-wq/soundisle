@@ -304,6 +304,9 @@ func (l *Library) entryFor(path string, info os.FileInfo) *localEntry {
 		coverURL += "&v=" + strconv.FormatInt(version.UnixNano(), 10)
 	}
 	song.Cover = coverURL
+	// Agents and the song list use duration/bitrate to spot wrong versions;
+	// both are read from the container header during the scan.
+	song.Duration, song.Bitrate = probeAudioInfo(path, info.Size())
 	entry.song = song
 	return entry
 }

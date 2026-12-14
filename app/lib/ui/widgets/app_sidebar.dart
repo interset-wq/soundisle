@@ -346,9 +346,9 @@ class _NavItemState extends State<_NavItem> {
   }
 }
 
-/// One half of the deck. With a label it fills its half of the 236px sidebar
-/// (31px tall, hairline, 11.5px label, accent ready dot); without one it is a
-/// 30px square, which is all 78px of rail can hold.
+/// The deck's single Agent entry. With a label it spans the sidebar (31px
+/// tall, hairline, 12px label, accent ready dot on the right edge); without
+/// one it is a 30px square, which is all 78px of rail can hold.
 class _DeckButton extends StatefulWidget {
   const _DeckButton({
     required this.icon,
@@ -413,28 +413,30 @@ class _DeckButtonState extends State<_DeckButton> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: labelled
-                  ? Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(widget.icon, size: 14, color: iconInk),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            widget.label!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                              color: labelInk,
+                  // Now that the deck is a single full-width row, the icon and
+                  // label share the nav rows' 11px indent and the ready dot
+                  // rides the far edge as a status light.
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 11, right: 10),
+                      child: Row(
+                        children: [
+                          Icon(widget.icon, size: 15, color: iconInk),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              widget.label!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: labelInk,
+                              ),
                             ),
                           ),
-                        ),
-                        if (widget.statusDot) ...[
-                          const SizedBox(width: 5),
-                          dot,
+                          if (widget.statusDot) dot,
                         ],
-                      ],
+                      ),
                     )
                   : Stack(
                       children: [

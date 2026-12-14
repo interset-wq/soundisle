@@ -154,7 +154,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           // the collapsed rail regardless of the saved preference.
           final canExpandSidebar =
               MediaQuery.sizeOf(context).width >= kSidebarAutoCollapseWidth;
-          final sidebarCollapsed = app.sidebarCollapsed || !canExpandSidebar;
+          final sidebarCollapsed =
+              app.sidebarCollapsed ?? !canExpandSidebar;
           shell = Scaffold(
             body: Column(
               children: [
@@ -173,11 +174,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           },
                           onOpenShortcuts: () =>
                               showDesktopShortcutHelp(context),
-                          onToggleCollapsed: canExpandSidebar
-                              ? () => app.setSidebarCollapsed(
-                                  !app.sidebarCollapsed,
-                                )
-                              : null,
+                          onToggleCollapsed: () =>
+                              app.setSidebarCollapsed(!sidebarCollapsed),
                         ),
                       ),
                       const VerticalDivider(width: 1),

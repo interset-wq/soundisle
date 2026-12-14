@@ -66,9 +66,10 @@ class AppState extends ChangeNotifier {
   static const _prefPlayQueueOpen = 'ui.play_queue_open';
 
   /// Whether the wide desktop shell shows the labelled 236px sidebar or the
-  /// 78px icon rail. Windows narrower than the auto-collapse breakpoint ignore
-  /// this and always use the rail.
-  bool sidebarCollapsed = false;
+  /// 78px icon rail. Null means "auto": follow the window width. An explicit
+  /// choice (the user pressed the toggle) wins over the width rule, otherwise a
+  /// collapsed sidebar on a narrow window would have no way back.
+  bool? sidebarCollapsed;
   static const _prefSidebarCollapsed = 'ui.sidebar_collapsed';
 
   /// Recently played songs, newest first. Persisted locally so the home page
@@ -82,7 +83,7 @@ class AppState extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       tapSongOpensPlayer = prefs.getBool(_prefTapSongOpensPlayer) ?? true;
       playQueueOpen = prefs.getBool(_prefPlayQueueOpen) ?? true;
-      sidebarCollapsed = prefs.getBool(_prefSidebarCollapsed) ?? false;
+      sidebarCollapsed = prefs.getBool(_prefSidebarCollapsed);
       notifyListeners();
     } catch (_) {}
   }

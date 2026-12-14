@@ -99,9 +99,17 @@ class AppSidebar extends StatelessWidget {
 
   Widget _header(BuildContext context) {
     if (collapsed) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 14),
-        child: Center(child: BrandMark(size: 34, radius: 11)),
+      return Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: Column(
+          children: [
+            const BrandMark(size: 34, radius: 11),
+            if (onToggleCollapsed != null) ...[
+              const SizedBox(height: 4),
+              _ExpandButton(onTap: onToggleCollapsed!),
+            ],
+          ],
+        ),
       );
     }
     return Padding(
@@ -127,31 +135,12 @@ class AppSidebar extends StatelessWidget {
   }
 
   Widget _deck(BuildContext context) {
-    final agent = _DeckButton(
+    return _DeckButton(
       icon: Icons.smart_toy_rounded,
       label: collapsed ? null : 'Agent',
       tooltip: 'Agent 接入（设置 · Agent 接入）',
       statusDot: true,
       onTap: onOpenAgent,
-    );
-    final keys = _DeckButton(
-      icon: Icons.keyboard_rounded,
-      label: collapsed ? null : '快捷键',
-      tooltip: '键盘快捷键 (F1)',
-      onTap: onOpenShortcuts,
-    );
-    if (collapsed) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [agent, const SizedBox(width: 6), keys],
-      );
-    }
-    return Row(
-      children: [
-        Expanded(child: agent),
-        const SizedBox(width: 6),
-        Expanded(child: keys),
-      ],
     );
   }
 }
@@ -170,22 +159,75 @@ class _CollapseButtonState extends State<_CollapseButton> {
 
   @override
   Widget build(BuildContext context) {
+    return _ToggleButton(
+      icon: Icons.keyboard_double_arrow_left_rounded,
+      tooltip: '收起侧栏',
+      onTap: widget.onTap,
+      hovered: _hover,
+      onHover: (value) => setState(() => _hover = value),
+    );
+  }
+}
+
+/// The only way back out of the collapsed rail, so it is always drawn while
+/// the window is wide enough to expand.
+class _ExpandButton extends StatefulWidget {
+  const _ExpandButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  State<_ExpandButton> createState() => _ExpandButtonState();
+}
+
+class _ExpandButtonState extends State<_ExpandButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ToggleButton(
+      icon: Icons.keyboard_double_arrow_right_rounded,
+      tooltip: '展开侧栏',
+      onTap: widget.onTap,
+      hovered: _hover,
+      onHover: (value) => setState(() => _hover = value),
+    );
+  }
+}
+
+class _ToggleButton extends StatelessWidget {
+  const _ToggleButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    required this.hovered,
+    required this.onHover,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool hovered;
+  final ValueChanged<bool> onHover;
+
+  @override
+  Widget build(BuildContext context) {
     return Tooltip(
-      message: '收起侧栏',
+      message: tooltip,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: InkWell(
+        onEnter: (_) => onHover(true),
+        onExit: (_) => onHover(false),
+        child: Material(
+          color: hovered ? context.neutral(0.05) : Colors.transparent,
           borderRadius: BorderRadius.circular(7),
-          onTap: widget.onTap,
-          child: SizedBox(
-            width: 26,
-            height: 26,
-            child: Icon(
-              Icons.keyboard_double_arrow_left_rounded,
-              size: 16,
-              color: context.neutral(_hover ? 0.8 : 0.4),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(7),
+            onTap: onTap,
+            child: SizedBox(
+              width: 26,
+              height: 26,
+              child: Icon(icon, size: 16, color: context.neutral(hovered ? 0.8 : 0.4)),
             ),
           ),
         ),

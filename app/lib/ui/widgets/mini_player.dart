@@ -10,6 +10,18 @@ import 'common.dart';
 import 'player_route.dart';
 import 'swipe_to_skip.dart';
 
+/// Preview badge colour: the one warm tone kept in the transport chrome, so a
+/// 30-second clip never looks like a full track.
+const _kWarn = Color(0xFFFFC857);
+
+/// Favourite heart, used across the shell.
+const _kHeart = Color(0xFFFF6B9A);
+
+/// Bottom mini player for phones and narrow windows.
+/// Two layers only: a 2px progress hairline welded to the top edge, then a
+/// single 62px row — cover, title/artist, favourite, play, next. Everything sits
+/// on the surface colour with a 1px top hairline so the card reads as part of
+/// the shell instead of a floating bar.
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({super.key});
 
@@ -21,20 +33,12 @@ class MiniPlayer extends StatelessWidget {
     final requested = player.current!;
     final song = player.audibleSong ?? requested;
     final cover = app.api.coverUrl(song.cover, source: song.source);
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final favorite = app.isFavorite(requested);
+
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        color: Theme.of(context).colorScheme.surface,
         border: Border(top: BorderSide(color: context.subtleBorder)),
-        boxShadow: dark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 18,
-                  offset: const Offset(0, -6),
-                ),
-              ],
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -61,26 +65,26 @@ class MiniPlayer extends StatelessWidget {
                           : (pos / total).clamp(0.0, 1.0);
                       return LinearProgressIndicator(
                         value: value,
-                        minHeight: 2.5,
-                        backgroundColor: context.neutral(0.08),
-                        valueColor: AlwaysStoppedAnimation(
-                          Theme.of(context).colorScheme.primary,
+                        minHeight: 2,
+                        backgroundColor: context.neutral(0.07),
+                        valueColor: const AlwaysStoppedAnimation(
+                          AppColors.accent,
                         ),
                       );
                     },
                   ),
                   SizedBox(
-                    height: 66,
+                    height: 62,
                     child: Row(
                       children: [
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         CoverArt(
                           url: cover,
-                          size: 46,
-                          radius: 10,
+                          size: 42,
+                          radius: 8,
                           seed: song.name,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 11),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -94,8 +98,9 @@ class MiniPlayer extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: -0.1,
                                       ),
                                     ),
                                   ),
@@ -107,8 +112,7 @@ class MiniPlayer extends StatelessWidget {
                                         vertical: 1,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFFFC857)
-                                            .withValues(alpha: 0.14),
+                                        color: _kWarn.withValues(alpha: 0.14),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: const Text(
@@ -116,7 +120,7 @@ class MiniPlayer extends StatelessWidget {
                                         style: TextStyle(
                                           fontSize: 8,
                                           fontWeight: FontWeight.w700,
-                                          color: Color(0xFFFFC857),
+                                          color: _kWarn,
                                         ),
                                       ),
                                     ),
@@ -125,20 +129,20 @@ class MiniPlayer extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                song.artist,
+                                song.artist.isEmpty ? song.source : song.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 10.5,
                                   color: context.neutral(0.45),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        IconButton(
-                          tooltip: app.isFavorite(requested) ? '取消喜欢' : '喜欢',
-                          onPressed: () async {
+                        _MiniButton(
+                          tooltip: favorite ? '取消喜欢' : '喜欢',
+                          onTap: () async {
                             await app.toggleFavorite(requested);
                             if (context.mounted) {
                               showAppSnack(
@@ -151,36 +155,42 @@ class MiniPlayer extends StatelessWidget {
                               );
                             }
                           },
-                          icon: Icon(
-                            app.isFavorite(requested)
+                          child: Icon(
+                            favorite
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
-                            size: 20,
-                            color: app.isFavorite(requested)
-                                ? const Color(0xFFFF6B9A)
+                            size: 18,
+                            color: favorite
+                                ? _kHeart
                                 : context.neutral(0.5),
                           ),
                         ),
-                        IconButton(
+                        _MiniButton(
                           tooltip: player.playing ? '暂停' : '播放',
-                          onPressed: () => player.toggle(),
-                          icon: player.loading
+                          size: 38,
+                          onTap: () => player.toggle(),
+                          child: player.loading
                               ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : Icon(
                                   player.playing
                                       ? Icons.pause_rounded
                                       : Icons.play_arrow_rounded,
-                                  size: 30,
+                                  size: 27,
                                 ),
                         ),
-                        IconButton(
+                        _MiniButton(
                           tooltip: '下一首',
-                          onPressed: () => player.next(),
-                          icon: const Icon(Icons.skip_next_rounded, size: 26),
+                          onTap: () => player.next(),
+                          child: const Icon(
+                            Icons.skip_next_rounded,
+                            size: 24,
+                          ),
                         ),
                         const SizedBox(width: 4),
                       ],
@@ -189,6 +199,38 @@ class MiniPlayer extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniButton extends StatelessWidget {
+  const _MiniButton({
+    required this.tooltip,
+    required this.onTap,
+    required this.child,
+    this.size = 34,
+  });
+
+  final String tooltip;
+  final VoidCallback onTap;
+  final Widget child;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: ClickCursor(
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Center(child: child),
           ),
         ),
       ),

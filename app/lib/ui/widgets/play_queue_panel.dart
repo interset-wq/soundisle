@@ -16,8 +16,13 @@ import 'song_tile.dart';
 /// Mirrors MusicPlayer2's playlist panel: a header with queue stats and
 /// actions, a search field, and rows that can be dragged, played or removed
 /// without leaving the current page.
+///
+/// Layout follows the shell's 340px dock: 44px header, one stats line, a 32px
+/// search field, 48px rows, and a one-line drag hint at the bottom. Everything
+/// is hairline-separated rather than boxed, so the panel reads as a column of
+/// the page and not as a second window.
 class PlayQueuePanel extends StatefulWidget {
-  const PlayQueuePanel({super.key, required this.onClose, this.width = 344});
+  const PlayQueuePanel({super.key, required this.onClose, this.width = 340});
 
   final VoidCallback onClose;
   final double width;
@@ -27,7 +32,7 @@ class PlayQueuePanel extends StatefulWidget {
 }
 
 class _PlayQueuePanelState extends State<PlayQueuePanel> {
-  static const double _rowExtent = 54;
+  static const double _rowExtent = 48;
 
   final TextEditingController _search = TextEditingController();
   final ScrollController _scroll = ScrollController();
@@ -94,75 +99,70 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
       color: Theme.of(context).colorScheme.surface,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 6, 0),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.queue_music_rounded,
-                  size: 18,
-                  color: AppColors.accent,
-                ),
-                const SizedBox(width: 8),
-                const Text(
-                  '播放队列',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(width: 8),
-                if (queue.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
+          SizedBox(
+            height: 44,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
+              child: Row(
+                children: [
+                  const Text(
+                    '播放队列',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.1,
                     ),
-                    decoration: BoxDecoration(
-                      color: context.neutral(0.07),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '${queue.length}',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: context.neutral(0.6),
+                  ),
+                  if (queue.isNotEmpty) ...[
+                    const SizedBox(width: 7),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.neutral(0.06),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        '${queue.length}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: context.neutral(0.55),
+                        ),
                       ),
                     ),
+                  ],
+                  const Spacer(),
+                  _PanelIconButton(
+                    icon: Icons.playlist_add_rounded,
+                    tooltip: '保存为歌单',
+                    onPressed: queue.isEmpty
+                        ? null
+                        : () => showAddToCollectionSongs(
+                            context,
+                            List<Song>.of(queue),
+                          ),
                   ),
-                const Spacer(),
-                IconButton(
-                  tooltip: '保存为歌单',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: queue.isEmpty
-                      ? null
-                      : () => showAddToCollectionSongs(
-                          context,
-                          List<Song>.of(queue),
-                        ),
-                  icon: const Icon(Icons.playlist_add_rounded, size: 19),
-                ),
-                IconButton(
-                  tooltip: '清空队列',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: queue.isEmpty
-                      ? null
-                      : () => _confirmClear(context, player),
-                  icon: const Icon(Icons.playlist_remove_rounded, size: 19),
-                ),
-                IconButton(
-                  tooltip: '收起播放队列 (Ctrl+P)',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: widget.onClose,
-                  icon: Icon(
-                    Icons.last_page_rounded,
-                    size: 18,
-                    color: context.neutral(0.55),
+                  _PanelIconButton(
+                    icon: Icons.playlist_remove_rounded,
+                    tooltip: '清空队列',
+                    onPressed: queue.isEmpty
+                        ? null
+                        : () => _confirmClear(context, player),
                   ),
-                ),
-              ],
+                  _PanelIconButton(
+                    icon: Icons.last_page_rounded,
+                    tooltip: '收起播放队列 (Ctrl+P)',
+                    onPressed: widget.onClose,
+                  ),
+                ],
+              ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -170,32 +170,36 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
                     ? '暂无歌曲'
                     : '${queue.length} 首'
                           '${total <= Duration.zero ? '' : ' · ${_fmtLong(total)}'}',
-                style: TextStyle(fontSize: 11, color: context.neutral(0.42)),
+                style: TextStyle(fontSize: 10.5, color: context.neutral(0.4)),
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: SizedBox(
-              height: 36,
+              height: 32,
               child: TextField(
                 controller: _search,
                 onChanged: (_) => setState(() {}),
-                style: const TextStyle(fontSize: 12.5),
+                style: const TextStyle(fontSize: 12),
                 decoration: InputDecoration(
                   hintText: '在队列中搜索',
+                  hintStyle: TextStyle(
+                    fontSize: 12,
+                    color: context.neutral(0.35),
+                  ),
                   isDense: true,
                   filled: true,
-                  fillColor: context.subtleFill,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                  fillColor: context.neutral(0.045),
+                  contentPadding: EdgeInsets.zero,
                   prefixIcon: Icon(
                     Icons.search_rounded,
-                    size: 17,
-                    color: context.neutral(0.45),
+                    size: 16,
+                    color: context.neutral(0.4),
                   ),
                   prefixIconConstraints: const BoxConstraints(
-                    minWidth: 34,
-                    minHeight: 34,
+                    minWidth: 30,
+                    minHeight: 30,
                   ),
                   suffixIcon: query.isEmpty
                       ? null
@@ -208,26 +212,26 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
                           },
                           icon: Icon(
                             Icons.close_rounded,
-                            size: 15,
-                            color: context.neutral(0.45),
+                            size: 14,
+                            color: context.neutral(0.4),
                           ),
                         ),
                   suffixIconConstraints: const BoxConstraints(
-                    minWidth: 32,
-                    minHeight: 32,
+                    minWidth: 30,
+                    minHeight: 30,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(8),
                     borderSide: BorderSide.none,
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(11),
-                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: context.neutral(0.05)),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(8),
                     borderSide: BorderSide(
-                      color: AppColors.accent.withValues(alpha: 0.5),
+                      color: AppColors.accent.withValues(alpha: 0.55),
                     ),
                   ),
                 ),
@@ -246,8 +250,8 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
                     child: Text(
                       '没有匹配的歌曲',
                       style: TextStyle(
-                        fontSize: 12.5,
-                        color: context.neutral(0.45),
+                        fontSize: 12,
+                        color: context.neutral(0.42),
                       ),
                     ),
                   )
@@ -257,20 +261,20 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
           ),
           if (queue.length > 1 && query.isEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 9),
               child: Row(
                 children: [
                   Icon(
                     Icons.drag_indicator_rounded,
-                    size: 14,
-                    color: context.neutral(0.3),
+                    size: 13,
+                    color: context.neutral(0.26),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 3),
                   Text(
                     '拖动可调整播放顺序',
                     style: TextStyle(
-                      fontSize: 10.5,
-                      color: context.neutral(0.3),
+                      fontSize: 10,
+                      color: context.neutral(0.26),
                     ),
                   ),
                 ],
@@ -290,7 +294,7 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
     return ReorderableListView.builder(
       scrollController: _scroll,
       buildDefaultDragHandles: false,
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(left: 6, right: 6, bottom: 8),
       itemCount: entries.length,
       onReorderItem: (oldIndex, newIndex) {
         player.moveQueueItem(oldIndex, newIndex);
@@ -322,7 +326,7 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
   ) {
     return ListView.builder(
       controller: _scroll,
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(left: 6, right: 6, bottom: 8),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
@@ -370,6 +374,32 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
   }
 }
 
+class _PanelIconButton extends StatelessWidget {
+  const _PanelIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+      iconSize: 17,
+      color: context.neutral(0.6),
+      icon: Icon(icon),
+    );
+  }
+}
+
 class _QueueRow extends StatefulWidget {
   const _QueueRow({
     super.key,
@@ -406,44 +436,52 @@ class _QueueRowState extends State<_QueueRow> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+        padding: const EdgeInsets.symmetric(vertical: 1),
         child: Material(
           color: active
-              ? AppColors.accent.withValues(alpha: 0.10)
+              ? AppColors.accent.withValues(alpha: 0.09)
               : _hover
-              ? context.neutral(0.04)
+              ? context.neutral(0.045)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
           child: InkWell(
             mouseCursor: SystemMouseCursors.click,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(8),
             onTap: widget.onPlay,
             child: SizedBox(
-              height: 52,
+              height: 48,
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 28,
-                    child: Center(
-                      child: active
-                          ? const Icon(
-                              Icons.graphic_eq_rounded,
-                              size: 18,
-                              color: AppColors.accent,
-                            )
-                          : Text(
-                              '${widget.index + 1}',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: context.neutral(0.3),
-                              ),
-                            ),
+                  // A 2px accent bar is the cheapest "this is playing" cue and
+                  // survives the row tint disappearing under the cursor.
+                  Container(
+                    width: 2,
+                    height: 20,
+                    margin: const EdgeInsets.only(left: 4, right: 4),
+                    decoration: BoxDecoration(
+                      color: active ? AppColors.accent : Colors.transparent,
+                      borderRadius: BorderRadius.circular(1),
                     ),
                   ),
+                  SizedBox(
+                    width: 16,
+                    child: Text(
+                      '${widget.index + 1}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: active
+                            ? AppColors.accent
+                            : context.neutral(0.3),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 7),
                   CoverArt(
                     url: widget.coverUrl,
-                    size: 34,
-                    radius: 8,
+                    size: 32,
+                    radius: 6,
                     seed: widget.song.name,
                   ),
                   const SizedBox(width: 9),
@@ -457,14 +495,14 @@ class _QueueRowState extends State<_QueueRow> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 12,
                             fontWeight: active
-                                ? FontWeight.w700
+                                ? FontWeight.w600
                                 : FontWeight.w500,
                             color: active ? AppColors.accent : null,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 1.5),
                         Text(
                           widget.song.artist.isEmpty
                               ? widget.song.source
@@ -472,8 +510,8 @@ class _QueueRowState extends State<_QueueRow> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10.5,
-                            color: context.neutral(0.42),
+                            fontSize: 10,
+                            color: context.neutral(0.4),
                           ),
                         ),
                       ],
@@ -484,20 +522,21 @@ class _QueueRowState extends State<_QueueRow> {
                     widget.song.duration > 0 ? widget.song.durationText : '',
                     style: TextStyle(
                       fontSize: 10,
-                      color: context.neutral(0.32),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: context.neutral(0.3),
                     ),
                   ),
                   SizedBox(
-                    width: 26,
+                    width: 24,
                     child: _hover
                         ? IconButton(
                             tooltip: '从队列移除',
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints.tightFor(
-                              width: 24,
-                              height: 24,
+                              width: 22,
+                              height: 22,
                             ),
-                            iconSize: 15,
+                            iconSize: 14,
                             onPressed: widget.onRemove,
                             icon: Icon(
                               Icons.close_rounded,
@@ -507,7 +546,7 @@ class _QueueRowState extends State<_QueueRow> {
                         : const SizedBox.shrink(),
                   ),
                   SizedBox(
-                    width: 22,
+                    width: 20,
                     child: widget.dragIndex == null
                         ? null
                         : ReorderableDragStartListener(
@@ -516,12 +555,13 @@ class _QueueRowState extends State<_QueueRow> {
                               cursor: SystemMouseCursors.grab,
                               child: Icon(
                                 Icons.drag_indicator_rounded,
-                                size: 17,
-                                color: context.neutral(_hover ? 0.45 : 0.18),
+                                size: 16,
+                                color: context.neutral(_hover ? 0.4 : 0.14),
                               ),
                             ),
                           ),
                   ),
+                  const SizedBox(width: 2),
                 ],
               ),
             ),

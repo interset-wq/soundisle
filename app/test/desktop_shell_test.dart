@@ -101,7 +101,12 @@ void main() {
     expect(find.text('第一首'), findsOneWidget);
     expect(find.text('第二首'), findsOneWidget);
     expect(find.text('2 首 · 4 分钟'), findsOneWidget);
-    expect(find.byIcon(Icons.graphic_eq_rounded), findsOneWidget);
+    // The playing row is flagged by the accent title plus a 2px accent bar,
+    // instead of the equaliser glyph the older row carried.
+    final activeTitle = tester.widget<Text>(find.text('第二首'));
+    expect(activeTitle.style?.color, AppColors.accent);
+    final idleTitle = tester.widget<Text>(find.text('第一首'));
+    expect(idleTitle.style?.color, isNull);
   });
 
   testWidgets('clearing the queue keeps the current track', (tester) async {

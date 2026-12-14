@@ -153,8 +153,8 @@ class _PlayerPageState extends State<PlayerPage> {
                         final inset = widget.inShell ? 20.0 : 48.0;
                         final gap = widget.inShell ? 24.0 : 40.0;
                         final artSize = math.min(
-                          (constraints.maxHeight * 0.42).clamp(200.0, 400.0),
-                          constraints.maxWidth * 0.33,
+                          (constraints.maxHeight * 0.36).clamp(220.0, 340.0),
+                          constraints.maxWidth * 0.36,
                         );
                         return Padding(
                           padding: EdgeInsets.fromLTRB(inset, 8, inset, 20),
@@ -186,6 +186,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                             displayed,
                                             app,
                                             player,
+                                            large: true,
                                           ),
                                           // The shell's transport bar already
                                           // has the seek bar and the transport
@@ -370,36 +371,25 @@ class _PlayerPageState extends State<PlayerPage> {
             onPressed: _close,
             icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
           ),
+          const SizedBox(width: 2),
+          SourceBadge(name: app.sourceName(displayed.source)),
           Expanded(
-            child: Column(
-              children: [
-                Text(
-                  '正在播放',
-                  style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: 1.4,
-                    color: context.neutral(0.42),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                SourceBadge(name: app.sourceName(displayed.source)),
-                if (player.playInfo?.fallback == true) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    player.fallbackVersionDiffers
-                        ? '已自动切换到 ${app.sourceName(displayed.source)}：'
-                              '${displayed.artist} - ${displayed.name}'
-                        : '已自动切换到 ${app.sourceName(displayed.source)}',
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 9,
-                      color: const Color(0xFF54D68C).withValues(alpha: 0.9),
-                    ),
-                  ),
-                ],
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: player.playInfo?.fallback == true
+                  ? Text(
+                      player.fallbackVersionDiffers
+                          ? '已自动切换到 ${app.sourceName(displayed.source)}：'
+                                '${displayed.artist} - ${displayed.name}'
+                          : '已自动切换到 ${app.sourceName(displayed.source)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: const Color(0xFF54D68C).withValues(alpha: 0.9),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ),
           if (widget.inShell) _queueButton(context, app, player),
@@ -474,8 +464,9 @@ class _PlayerPageState extends State<PlayerPage> {
     BuildContext context,
     Song song,
     AppState app,
-    PlayerController player,
-  ) {
+    PlayerController player, {
+    bool large = false,
+  }) {
     final artists = splitArtistNames(song.artist);
     final album = song.album.trim();
     return Row(
@@ -484,13 +475,26 @@ class _PlayerPageState extends State<PlayerPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (large) ...[
+                Text(
+                  '正在播放',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.6,
+                    color: AppColors.accent,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               Text(
                 song.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
+                style: TextStyle(
+                  fontSize: large ? 30 : 22,
+                  fontWeight: large ? FontWeight.w700 : FontWeight.w800,
+                  letterSpacing: large ? -0.6 : null,
                   height: 1.2,
                 ),
               ),
@@ -823,7 +827,15 @@ class _PlayerPageState extends State<PlayerPage> {
         return Column(
           children: [
             SliderTheme(
-              data: SliderTheme.of(context).copyWith(trackHeight: 2.5),
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 4,
+                inactiveTrackColor: context.neutral(0.16),
+                activeTrackColor: AppColors.accent,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                overlayColor: AppColors.accent.withValues(alpha: 0.16),
+                thumbColor: Colors.white,
+              ),
               child: Slider(
                 value: total <= 0 ? 0 : played,
                 max: total <= 0 ? 1 : total,
@@ -848,8 +860,8 @@ class _PlayerPageState extends State<PlayerPage> {
                   Text(
                     _fmt(Duration(milliseconds: played.round())),
                     style: TextStyle(
-                      fontSize: 10.5,
-                      color: context.neutral(0.42),
+                      fontSize: 11.5,
+                      color: context.neutral(0.38),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -880,8 +892,8 @@ class _PlayerPageState extends State<PlayerPage> {
                       Text(
                         _fmt(duration),
                         style: TextStyle(
-                          fontSize: 10.5,
-                          color: context.neutral(0.42),
+                          fontSize: 11.5,
+                          color: context.neutral(0.38),
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
@@ -897,8 +909,12 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _controls(BuildContext context, PlayerController player) {
+    final wide =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.shell;
+    final playSize = wide ? 56.0 : 72.0;
+    final skipSize = wide ? 26.0 : 38.0;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         _playModeButton(context, player),
         IconButton(
@@ -907,7 +923,7 @@ class _PlayerPageState extends State<PlayerPage> {
             HapticFeedback.lightImpact();
             player.previous();
           },
-          icon: const Icon(Icons.skip_previous_rounded, size: 38),
+          icon: Icon(Icons.skip_previous_rounded, size: skipSize),
         ),
         Container(
           decoration: BoxDecoration(
@@ -932,8 +948,8 @@ class _PlayerPageState extends State<PlayerPage> {
               customBorder: const CircleBorder(),
               onTap: () => player.toggle(),
               child: SizedBox(
-                width: 72,
-                height: 72,
+                width: playSize,
+                height: playSize,
                 child: Center(
                   child: player.loading
                       ? Padding(
@@ -952,7 +968,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
                             key: ValueKey(player.playing),
-                            size: 40,
+                            size: wide ? 30 : 40,
                             color: context.invertedInk,
                           ),
                         ),
@@ -967,7 +983,7 @@ class _PlayerPageState extends State<PlayerPage> {
             HapticFeedback.lightImpact();
             player.next();
           },
-          icon: const Icon(Icons.skip_next_rounded, size: 38),
+          icon: Icon(Icons.skip_next_rounded, size: skipSize),
         ),
         if (MediaQuery.sizeOf(context).width < AppBreakpoints.desktop)
           IconButton(

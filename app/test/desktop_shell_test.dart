@@ -151,6 +151,11 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
+    // The 82px bar keeps its 280px side blocks only at desktop widths.
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final app = AppState(
       ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
     );
@@ -179,6 +184,10 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final app = AppState(
       ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
     );
@@ -205,6 +214,10 @@ void main() {
 
   testWidgets('hovering the seek bar previews the target time', (tester) async {
     SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final app = AppState(
       ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
     );
@@ -226,8 +239,8 @@ void main() {
     // Idle: the left timestamp is the live position.
     expect(find.text('0:00'), findsOneWidget);
 
-    // Hovering the middle of the track previews half of the 2:05 song.
-    final seek = find.byType(Slider).first;
+    // Hovering the middle of the hairline previews half of the 2:05 song.
+    final seek = find.byKey(const ValueKey('transportProgress'));
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     await tester.sendEventToBinding(pointer.hover(tester.getCenter(seek)));
     await tester.pump();

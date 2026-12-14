@@ -107,6 +107,10 @@ class _SeekBarState extends State<_SeekBar> {
   /// stream. Null when not dragging.
   double? _drag;
 
+  /// Fraction under the pointer, so hovering previews the seek target before
+  /// committing to it.
+  double? _hover;
+
   @override
   Widget build(BuildContext context) {
     final total = widget.player.effectiveDuration;
@@ -115,16 +119,17 @@ class _SeekBarState extends State<_SeekBar> {
       stream: widget.player.player.positionStream,
       builder: (context, snapshot) {
         final live = snapshot.data ?? widget.player.position;
-        final position = _drag == null
+        final preview = _drag ?? _hover;
+        final position = preview == null
             ? live
-            : Duration(milliseconds: (_drag! * totalMs).round());
+            : Duration(milliseconds: (preview * totalMs).round());
         final value = totalMs <= 0
             ? 0.0
             : (position.inMilliseconds / totalMs).clamp(0.0, 1.0);
         final timeStyle = TextStyle(
           fontSize: 10.5,
           fontFeatures: const [FontFeature.tabularFigures()],
-          color: context.neutral(0.42),
+          color: preview == null ? context.neutral(0.42) : AppColors.accent,
         );
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -142,33 +147,56 @@ class _SeekBarState extends State<_SeekBar> {
               Expanded(
                 child: SizedBox(
                   height: 26,
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 3,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 5,
-                      ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 12,
-                      ),
-                    ),
-                    child: Slider(
-                      value: value,
-                      onChangeStart: totalMs <= 0
-                          ? null
-                          : (next) => setState(() => _drag = next),
-                      onChanged: totalMs <= 0
-                          ? null
-                          : (next) => setState(() => _drag = next),
-                      onChangeEnd: totalMs <= 0
-                          ? null
-                          : (next) {
-                              setState(() => _drag = null);
-                              unawaited(widget.player.seek(
-                                Duration(milliseconds: (next * totalMs).round()),
-                              ));
-                            },
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // The slider draws its track a thumb-radius inside the
+                      // box; drop those margins so the preview matches the
+                      // cursor.
+                      void previewAt(Offset local) {
+                        final width = constraints.maxWidth - 10;
+                        if (width <= 0) return;
+                        final next = ((local.dx - 5) / width).clamp(0.0, 1.0);
+                        if (next == _hover) return;
+                        setState(() => _hover = next);
+                      }
+
+                      return MouseRegion(
+                        onHover: (event) => previewAt(event.localPosition),
+                        onExit: (_) {
+                          if (_hover != null) setState(() => _hover = null);
+                        },
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 3,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 5,
+                            ),
+                            overlayShape: const RoundSliderOverlayShape(
+                              overlayRadius: 12,
+                            ),
+                          ),
+                          child: Slider(
+                            value: value,
+                            onChangeStart: totalMs <= 0
+                                ? null
+                                : (next) => setState(() => _drag = next),
+                            onChanged: totalMs <= 0
+                                ? null
+                                : (next) => setState(() => _drag = next),
+                            onChangeEnd: totalMs <= 0
+                                ? null
+                                : (next) {
+                                    setState(() => _drag = null);
+                                    unawaited(widget.player.seek(
+                                      Duration(
+                                        milliseconds: (next * totalMs).round(),
+                                      ),
+                                    ));
+                                  },
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -195,6 +196,42 @@ void main() {
     expect(find.text('测试歌手'), findsOneWidget);
     expect(find.text('2:05'), findsOneWidget);
     expect(find.byTooltip('收起播放队列 (Ctrl+P)'), findsOneWidget);
+  });
+
+  testWidgets('hovering the seek bar previews the target time', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    player.queue = [queueSong('1', '正在播放的歌')];
+    player.index = 0;
+    player.current = player.queue.first;
+
+    await tester.pumpWidget(
+      wrap(
+        app: app,
+        player: player,
+        child: DesktopPlayerBar(queueOpen: true, onToggleQueue: () {}),
+      ),
+    );
+    await tester.pump();
+
+    // Idle: the left timestamp is the live position.
+    expect(find.text('0:00'), findsOneWidget);
+
+    // Hovering the middle of the track previews half of the 2:05 song.
+    final seek = find.byType(Slider).first;
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(tester.getCenter(seek)));
+    await tester.pump();
+    expect(find.text('1:02'), findsOneWidget);
+    expect(find.text('0:00'), findsNothing);
+
+    await tester.sendEventToBinding(pointer.removePointer());
+    await tester.pump();
+    expect(find.text('0:00'), findsOneWidget);
   });
 
   testWidgets('player page toggles the shell playlist dock', (tester) async {

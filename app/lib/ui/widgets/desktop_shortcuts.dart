@@ -18,6 +18,7 @@ class DesktopShortcut {
 
 const List<DesktopShortcut> desktopShortcuts = [
   DesktopShortcut('空格', '播放 / 暂停'),
+  DesktopShortcut('- / =', '音量调低 / 调高'),
   DesktopShortcut('Ctrl + ← / →', '上一首 / 下一首'),
   DesktopShortcut('Ctrl + F 或 /', '搜索'),
   DesktopShortcut('Ctrl + P', '展开 / 收起播放队列'),
@@ -134,6 +135,21 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
       return true;
     }
 
+    // Volume keys follow MusicPlayer2: `-` quieter, `=` (Shift + `=`) louder.
+    // They work wherever focus is, as long as no text field is typing.
+    if (!editing &&
+        (key == LogicalKeyboardKey.equal ||
+            key == LogicalKeyboardKey.numpadAdd)) {
+      _nudgeVolume(0.05);
+      return true;
+    }
+    if (!editing &&
+        (key == LogicalKeyboardKey.minus ||
+            key == LogicalKeyboardKey.numpadSubtract)) {
+      _nudgeVolume(-0.05);
+      return true;
+    }
+
     if (command && key == LogicalKeyboardKey.keyF && !editing) {
       widget.onSearch();
       return true;
@@ -181,6 +197,13 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
       return true;
     }
     return false;
+  }
+
+  /// Steps the volume by [delta] (0…1) and keeps it inside the slider range.
+  /// The engine call is fire-and-forget so a slow audio backend cannot block
+  /// key handling.
+  void _nudgeVolume(double delta) {
+    unawaited(_player.setVolume((_player.volume + delta).clamp(0.0, 1.0)));
   }
 
   int? _tabIndex(LogicalKeyboardKey key) {

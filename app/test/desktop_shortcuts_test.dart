@@ -160,6 +160,47 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('minus and equals step the volume', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: app.api),
+          ChangeNotifierProvider.value(value: app),
+          ChangeNotifierProvider.value(value: player),
+        ],
+        child: MaterialApp(
+          home: DesktopShortcuts(
+            onSearch: () {},
+            onBack: () {},
+            onSelectTab: (_) {},
+            child: const Scaffold(body: Text('content')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final start = player.volume;
+    await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+    await tester.pump();
+    expect(player.volume, closeTo(start + 0.05, 0.0001));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+    await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+    await tester.pump();
+    expect(player.volume, closeTo(start - 0.05, 0.0001));
+
+    // Flush the debounced preference write so no timer outlives the test.
+    await tester.pump(const Duration(milliseconds: 600));
+  });
+
   testWidgets('shortcuts still work when a route covers the shell', (
     tester,
   ) async {

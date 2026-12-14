@@ -93,6 +93,53 @@ PlaybackEndAction playbackEndAction({
   return PlaybackEndAction.advance;
 }
 
+/// What an engine `idle` state means. libmpv/just_audio enter idle on their
+/// own at the end of a track (or after a decode error), and treating every
+/// idle as "the user pressed stop" used to wipe the whole queue.
+enum EngineIdleAction {
+  /// Do nothing: a load/advance is already running, or the desktop engine
+  /// dropped to idle for an internal reason.
+  ignore,
+
+  /// The track reached its end; run the normal completion rules.
+  complete,
+
+  /// A real stop action arrived from the media notification.
+  externalStop,
+}
+
+/// Pure decision helper for engine idle states, kept separate from the audio
+/// player so it can be unit tested.
+EngineIdleAction engineIdleAction({
+  required bool hasCurrent,
+  required bool sessionStarted,
+  required bool stopping,
+  required bool handlingCompletion,
+  required bool loading,
+  required bool mediaSessionWatched,
+  required Duration position,
+  required Duration? duration,
+}) {
+  if (!hasCurrent ||
+      !sessionStarted ||
+      stopping ||
+      handlingCompletion ||
+      loading) {
+    return EngineIdleAction.ignore;
+  }
+  if (duration != null &&
+      duration > Duration.zero &&
+      position > Duration.zero &&
+      position >= duration - const Duration(seconds: 1)) {
+    return EngineIdleAction.complete;
+  }
+  // Only Android's foreground service can deliver a stop action. On desktop
+  // there is no notification stop button, so idle there is always engine
+  // noise and must never clear the queue.
+  if (!mediaSessionWatched) return EngineIdleAction.ignore;
+  return EngineIdleAction.externalStop;
+}
+
 /// Puts [current] first and shuffles the rest. Used when shuffle is enabled so
 /// the song the user picked keeps playing while the upcoming order becomes
 /// random.
@@ -230,14 +277,28 @@ class PlayerController extends ChangeNotifier {
       if (state.processingState == ProcessingState.completed) {
         _handleCompleted();
       }
-      // The notification's stop action reaches the background audio handler
-      // but not this controller. It disposes the platform player, so playback
-      // falls back to `idle`; treat that as an external stop.
-      if (state.processingState == ProcessingState.idle &&
-          current != null &&
-          _sessionStarted &&
-          !_stopping) {
-        unawaited(handleExternalStop());
+      // libmpv enters idle both on an external stop (notification, Android
+      // only) and spontaneously at the end of a track. Decide from the
+      // current position and the watched media session instead of assuming
+      // every idle is a stop, which used to clear the queue mid-playback.
+      if (state.processingState == ProcessingState.idle) {
+        switch (engineIdleAction(
+          hasCurrent: current != null,
+          sessionStarted: _sessionStarted,
+          stopping: _stopping,
+          handlingCompletion: _handlingCompletion,
+          loading: loading,
+          mediaSessionWatched: _sessionWatched,
+          position: player.position,
+          duration: player.duration,
+        )) {
+          case EngineIdleAction.complete:
+            unawaited(_handleCompleted());
+          case EngineIdleAction.externalStop:
+            unawaited(handleExternalStop());
+          case EngineIdleAction.ignore:
+            break;
+        }
       }
       // Only keep the periodic writer alive while audio is actually playing;
       // pause/stop save once and then let the CPU idle.

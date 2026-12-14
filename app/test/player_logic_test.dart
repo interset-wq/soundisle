@@ -153,6 +153,58 @@ void main() {
     });
   });
 
+  group('engineIdleAction', () {
+    EngineIdleAction decide({
+      bool hasCurrent = true,
+      bool sessionStarted = true,
+      bool stopping = false,
+      bool handlingCompletion = false,
+      bool loading = false,
+      bool mediaSessionWatched = false,
+      Duration position = const Duration(minutes: 1),
+      Duration? duration = const Duration(minutes: 2),
+    }) =>
+        engineIdleAction(
+          hasCurrent: hasCurrent,
+          sessionStarted: sessionStarted,
+          stopping: stopping,
+          handlingCompletion: handlingCompletion,
+          loading: loading,
+          mediaSessionWatched: mediaSessionWatched,
+          position: position,
+          duration: duration,
+        );
+
+    test('idle at the end of a track is a completion', () {
+      expect(
+        decide(position: const Duration(minutes: 2), mediaSessionWatched: false),
+        EngineIdleAction.complete,
+      );
+    });
+
+    test('desktop idle away from the end never clears the queue', () {
+      expect(decide(), EngineIdleAction.ignore);
+    });
+
+    test('a watched session turns a mid-track idle into an external stop', () {
+      expect(
+        decide(mediaSessionWatched: true),
+        EngineIdleAction.externalStop,
+      );
+    });
+
+    test('idle during loading or completion handling is ignored', () {
+      expect(
+        decide(loading: true, position: const Duration(minutes: 2)),
+        EngineIdleAction.ignore,
+      );
+      expect(
+        decide(handlingCompletion: true, position: const Duration(minutes: 2)),
+        EngineIdleAction.ignore,
+      );
+    });
+  });
+
   group('shuffledQueue', () {
     test('keeps the selected song first and every song exactly once', () {
       final songs = List.generate(10, (i) => testSong('$i'));

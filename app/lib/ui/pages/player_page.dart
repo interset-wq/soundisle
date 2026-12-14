@@ -20,6 +20,7 @@ import '../widgets/cover_art.dart';
 import '../widgets/local_assets_sheet.dart';
 import '../widgets/player_route.dart';
 import '../widgets/song_tile.dart';
+import 'lyrics_page.dart';
 import '../widgets/source_quality_sheet.dart';
 import '../widgets/swipe_to_skip.dart';
 import 'downloads_page.dart';
@@ -1112,7 +1113,19 @@ class _PlayerPageState extends State<PlayerPage> {
               context,
               icon: _showLyrics ? Icons.image_rounded : Icons.lyrics_rounded,
               label: _showLyrics ? '封面' : '歌词',
-              onTap: () => setState(() => _showLyrics = !_showLyrics),
+              // On a phone the cover slot is too narrow to read from, so 歌词
+              // opens the dedicated page; desktop keeps the inline pane.
+              onTap: () {
+                if (MediaQuery.sizeOf(context).width < 560) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const LyricsPage(),
+                    ),
+                  );
+                  return;
+                }
+                setState(() => _showLyrics = !_showLyrics);
+              },
             ),
           ),
         Expanded(

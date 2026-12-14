@@ -60,6 +60,12 @@ class AppState extends ChangeNotifier {
   bool tapSongOpensPlayer = true;
   static const _prefTapSongOpensPlayer = 'ui.tap_song_opens_player';
 
+  /// Whether the accent colour follows the playing artwork. Off by default:
+  /// a fixed accent is part of the product's identity, so the derived one is an
+  /// opt-in rather than the first thing a new user sees.
+  bool accentFromCover = false;
+  static const _prefAccentFromCover = 'ui.accent_from_cover';
+
   /// Whether the wide desktop shell docks the play queue panel on the right.
   /// Kept as a UI preference so the layout opens the same way next launch.
   bool playQueueOpen = true;
@@ -84,6 +90,7 @@ class AppState extends ChangeNotifier {
       tapSongOpensPlayer = prefs.getBool(_prefTapSongOpensPlayer) ?? true;
       playQueueOpen = prefs.getBool(_prefPlayQueueOpen) ?? true;
       sidebarCollapsed = prefs.getBool(_prefSidebarCollapsed);
+      accentFromCover = prefs.getBool(_prefAccentFromCover) ?? false;
       notifyListeners();
     } catch (_) {}
   }
@@ -129,6 +136,15 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_prefTapSongOpensPlayer, value);
+    } catch (_) {}
+  }
+
+  Future<void> setAccentFromCover(bool value) async {
+    accentFromCover = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefAccentFromCover, value);
     } catch (_) {}
   }
 

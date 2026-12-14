@@ -586,7 +586,7 @@ class _PlayerPageState extends State<PlayerPage> {
                           const SizedBox(width: 3),
                           Text(
                             song.source == 'local' ? '本地' : '已下载',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w600,
                               color: AppColors.accent,
@@ -609,13 +609,13 @@ class _PlayerPageState extends State<PlayerPage> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.radio_rounded,
                             size: 11,
                             color: AppColors.accent,
                           ),
                           const SizedBox(width: 3),
-                          const Text(
+                          Text(
                             '无限电台',
                             style: TextStyle(
                               fontSize: 9.5,
@@ -1180,7 +1180,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 ),
                 title: Text(value == 1.0 ? '正常' : '$value x'),
                 trailing: player.speed == value
-                    ? const Icon(
+                    ? Icon(
                         Icons.check_rounded,
                         size: 20,
                         color: AppColors.accent,
@@ -1257,7 +1257,7 @@ class _PlayerPageState extends State<PlayerPage> {
               dense: true,
               title: const Text('播完当前歌曲'),
               trailing: player.sleepAfterCurrent
-                  ? const Icon(
+                  ? Icon(
                       Icons.check_rounded,
                       size: 20,
                       color: AppColors.accent,
@@ -1352,7 +1352,7 @@ class _PlayerPageState extends State<PlayerPage> {
         : '${offset > 0 ? '+' : ''}${offset.toStringAsFixed(1)}s';
     return Row(
       children: [
-        const Icon(Icons.lyrics_rounded, size: 18, color: AppColors.accent),
+        Icon(Icons.lyrics_rounded, size: 18, color: AppColors.accent),
         const SizedBox(width: 8),
         const Text(
           '歌词',
@@ -1836,7 +1836,7 @@ class _QueueSheetState extends State<_QueueSheet> {
                               width: 26,
                               child: Center(
                                 child: active
-                                    ? const Icon(
+                                    ? Icon(
                                         Icons.graphic_eq_rounded,
                                         color: AppColors.accent,
                                         size: 20,

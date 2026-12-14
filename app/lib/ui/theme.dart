@@ -17,17 +17,74 @@ List<String> get bundledFontFallback =>
     Platform.isLinux ? const [bundledCjkFontFamily] : const [];
 
 class AppColors {
-  /// One accent for the whole product: a cold teal. It reads as a playhead
-  /// rather than a "brand purple", and cover-derived washes sit next to it
-  /// without fighting.
-  static const accent = Color(0xFF3ED6BE);
+  /// The product accent: a cold teal. It reads as a playhead rather than a
+  /// "brand purple", and cover-derived washes sit next to it without fighting.
+  ///
+  /// When "跟随封面着色" is on, [setAccent] replaces it at runtime with a colour
+  /// pulled from the playing artwork. Everything reads [accent] / [accentAlt] /
+  /// [onAccent] as getters so the swap needs no per-widget plumbing.
+  static const defaultAccent = Color(0xFF3ED6BE);
 
   /// Secondary used only in the two- or three-stop gradients (rank cards,
   /// empty states). Deliberately close to [accent] so cards stay monochrome.
-  static const accentAlt = Color(0xFF5AC8E8);
+  static const defaultAccentAlt = Color(0xFF5AC8E8);
 
   /// Ink on top of [accent] fills; the teal is light enough to need dark text.
-  static const onAccent = Color(0xFF03221D);
+  static const defaultOnAccent = Color(0xFF03221D);
+
+  static Color _accent = defaultAccent;
+  static Color _accentAlt = defaultAccentAlt;
+  static Color _onAccent = defaultOnAccent;
+
+  static Color get accent => _accent;
+  static Color get accentAlt => _accentAlt;
+  static Color get onAccent => _onAccent;
+
+  /// Replaces the accent with a cover-derived colour, or restores the teal when
+  /// `null`.
+  ///
+  /// A raw dominant pixel is unusable as a UI accent: album art is full of
+  /// near-black and muddy greys. The colour is therefore pushed into a
+  /// lightness and saturation band that keeps it legible as 12px label text and
+  /// as a fill behind [onAccent].
+  static void setAccent(
+    Color? color, {
+    Brightness brightness = Brightness.dark,
+  }) {
+    if (color == null) {
+      _accent = defaultAccent;
+      _accentAlt = defaultAccentAlt;
+      _onAccent = defaultOnAccent;
+      return;
+    }
+    final hsl = HSLColor.fromColor(color);
+    final dark = brightness == Brightness.dark;
+    // Grey artwork (black-and-white photos, muddy live shots) has no usable
+    // hue. Forcing saturation on it turns the UI olive or brown, which reads as
+    // a bug rather than as "the cover's colour", so keep the brand teal.
+    if (hsl.saturation < 0.22) {
+      _accent = defaultAccent;
+      _accentAlt = defaultAccentAlt;
+      _onAccent = defaultOnAccent;
+      return;
+    }
+    final tuned = hsl
+        .withSaturation(hsl.saturation.clamp(0.35, 0.88))
+        .withLightness(dark
+            ? hsl.lightness.clamp(0.58, 0.72)
+            : hsl.lightness.clamp(0.30, 0.42));
+    _accent = tuned.toColor();
+    _accentAlt = tuned
+        .withHue((tuned.hue + 22) % 360)
+        .withLightness((tuned.lightness + (dark ? 0.06 : -0.04)).clamp(0.0, 1.0))
+        .toColor();
+    _onAccent = _accent.computeLuminance() > 0.26
+        ? const Color(0xFF06201C)
+        : const Color(0xFFFFFFFF);
+  }
+
+  /// Current accent, or [defaultAccent] when nothing has been derived yet.
+  static bool get accentIsDerived => _accent != defaultAccent;
 
   static const darkBackground = Color(0xFF0A0D10);
   static const darkSurface = Color(0xFF0F1318);

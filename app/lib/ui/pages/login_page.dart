@@ -167,7 +167,7 @@ class _LoginPageState extends State<LoginPage> {
                     height: 58,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(10),
-                      gradient: const LinearGradient(
+                      gradient: LinearGradient(
                         colors: [AppColors.accent, AppColors.accentAlt],
                       ),
                     ),

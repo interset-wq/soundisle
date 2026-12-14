@@ -251,7 +251,7 @@ class _AboutSectionState extends State<AboutSection> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.star_rounded, size: 18, color: AppColors.accent),
+          Icon(Icons.star_rounded, size: 18, color: AppColors.accent),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

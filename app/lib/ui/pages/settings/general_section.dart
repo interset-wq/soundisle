@@ -28,6 +28,7 @@ class GeneralSection extends StatelessWidget {
             onPressed: () async {
               await app.setThemeMode('system');
               await app.setTapSongOpensPlayer(true);
+              await app.setAccentFromCover(false);
             },
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
@@ -51,6 +52,12 @@ class GeneralSection extends StatelessWidget {
                 onChanged: (value) => app.setThemeMode(value),
               ),
             ),
+            SettingsSwitchRow(
+              title: '强调色跟随封面',
+              subtitle: '切歌时从专辑封面取色，播到没有封面的歌回到青色',
+              value: app.accentFromCover,
+              onChanged: app.setAccentFromCover,
+            ),
           ],
         ),
         SettingsSectionCard(
@@ -66,7 +73,7 @@ class GeneralSection extends StatelessWidget {
           ],
         ),
         const SettingsNote(
-          '强调色跟随封面、列表密度、侧栏宽度正在设计，会随界面改版逐项加入，不加没有实际作用的开关。',
+          '列表密度、侧栏默认宽度还在设计，会随界面改版逐项加入，不加没有实际作用的开关。',
         ),
         const SizedBox(height: 24),
       ],
@@ -187,7 +194,7 @@ class _ThemeCard extends StatelessWidget {
               ),
               if (selected) ...[
                 const SizedBox(width: 4),
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
                   size: 13,
                   color: AppColors.accent,

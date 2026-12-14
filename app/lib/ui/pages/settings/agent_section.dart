@@ -130,7 +130,7 @@ class _AgentHero extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.smart_toy_rounded, size: 16, color: AppColors.accent),
+              Icon(Icons.smart_toy_rounded, size: 16, color: AppColors.accent),
               const SizedBox(width: 7),
               Text(
                 '让你的 agent 自己装好',

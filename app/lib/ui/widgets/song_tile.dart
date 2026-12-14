@@ -461,7 +461,7 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                             ? '已下载到本地'
                             : '下载到本地',
                         style: downloaded
-                            ? const TextStyle(color: AppColors.accent)
+                            ? TextStyle(color: AppColors.accent)
                             : null,
                       ),
                       subtitle: downloaded
@@ -841,7 +841,7 @@ class CollectionCard extends StatelessWidget {
                         color: Colors.black.withValues(alpha: 0.36),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.favorite_rounded,
                         size: 13,
                         color: AppColors.accentAlt,

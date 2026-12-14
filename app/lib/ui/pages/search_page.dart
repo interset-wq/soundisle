@@ -483,7 +483,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
                 mouseCursor: SystemMouseCursors.click,
                 onTap: () => _submit(_controller.text),
                 borderRadius: BorderRadius.circular(8),
-                child: const SizedBox(
+                child: SizedBox(
                   width: 38,
                   height: 38,
                   child: Icon(
@@ -622,7 +622,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
           ),
           child: Row(
             children: [
-              const Icon(Icons.link_rounded, size: 20, color: AppColors.accent),
+              Icon(Icons.link_rounded, size: 20, color: AppColors.accent),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(

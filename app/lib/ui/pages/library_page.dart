@@ -1071,7 +1071,7 @@ class _LocalTabState extends State<_LocalTab> {
           IconButton(
             tooltip: '播放全部',
             onPressed: () => playSongList(context, visible, 0),
-            icon: const Icon(
+            icon: Icon(
               Icons.play_circle_fill_rounded,
               size: 28,
               color: AppColors.accent,
@@ -1450,7 +1450,7 @@ class _GroupHeader extends StatelessWidget {
                   child: InkResponse(
                     radius: 14,
                     onTap: onPlay,
-                    child: const SizedBox(
+                    child: SizedBox(
                       width: 26,
                       height: 26,
                       child: Icon(
@@ -1542,7 +1542,7 @@ class _FavoritesTab extends StatelessWidget {
               IconButton(
                 tooltip: '播放全部',
                 onPressed: () => playSongList(context, songs, 0),
-                icon: const Icon(
+                icon: Icon(
                   Icons.play_circle_fill_rounded,
                   size: 28,
                   color: AppColors.accent,

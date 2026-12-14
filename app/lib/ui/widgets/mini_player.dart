@@ -67,7 +67,7 @@ class MiniPlayer extends StatelessWidget {
                         value: value,
                         minHeight: 2,
                         backgroundColor: context.neutral(0.07),
-                        valueColor: const AlwaysStoppedAnimation(
+                        valueColor: AlwaysStoppedAnimation(
                           AppColors.accent,
                         ),
                       );

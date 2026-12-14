@@ -594,7 +594,7 @@ class _ContinueHero extends StatelessWidget {
                       children: [
                         Text(
                           isCurrent ? '继续播放' : '上次听到',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.9,

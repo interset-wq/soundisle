@@ -458,6 +458,16 @@ class PlayerController extends ChangeNotifier {
     };
   }
 
+  /// The track [next] would start, without touching playback state. Null when
+  /// nothing follows (empty/single queue) or single-track repeat is on, so the
+  /// UI can hide its "下一首" card instead of promising a track that will not
+  /// play.
+  Song? get upcoming {
+    if (queue.length < 2 || index < 0) return null;
+    if (playMode == PlaybackMode.repeatOne) return null;
+    return queue[(index + 1) % queue.length];
+  }
+
   /// Cycles 顺序 → 列表循环 → 单曲循环 → 随机 → 顺序.
   void cyclePlayMode() {
     setPlayMode(

@@ -38,6 +38,8 @@ class PlayerPage extends StatefulWidget {
 }
 
 class _PlayerPageState extends State<PlayerPage> {
+  /// Speed to restore when the long-press speed burst ends.
+  double? _speedBeforeHold;
   bool _showLyrics = false;
   double? _dragValue;
   final ScrollController _lyricController = ScrollController();
@@ -268,7 +270,11 @@ class _PlayerPageState extends State<PlayerPage> {
                               ),
                               SizedBox(height: compact ? 4 : 8),
                               _controls(context, player),
-                              SizedBox(height: compact ? 8 : 12),
+                              SizedBox(height: compact ? 6 : 10),
+                              if (player.upcoming != null)
+                                _nextUpCard(context, player, app),
+                              if (player.upcoming != null)
+                                SizedBox(height: compact ? 6 : 10),
                               _bottomActions(context, player, app, song),
                             ],
                           ),
@@ -319,7 +325,23 @@ class _PlayerPageState extends State<PlayerPage> {
               padding: const EdgeInsets.symmetric(
                 vertical: 4,
               ),
-              child: Stack(
+              child: GestureDetector(
+                // Long-press the cover for a 2x burst, the way myMusic does:
+                // yanking through a slow lyric read is easier than opening the
+                // speed sheet. Releasing restores the user's own speed.
+                onLongPressStart: (_) {
+                  _speedBeforeHold = player.speed;
+                  if (_speedBeforeHold == 2.0) return;
+                  HapticFeedback.selectionClick();
+                  player.setSpeed(2.0);
+                  showAppSnack(context, '2 倍速播放，松手恢复');
+                },
+                onLongPressEnd: (_) {
+                  final restore = _speedBeforeHold;
+                  _speedBeforeHold = null;
+                  if (restore != null) player.setSpeed(restore);
+                },
+                child: Stack(
                 children: [
                   Container(
                     decoration: BoxDecoration(
@@ -356,7 +378,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                     ),
                 ],
-              ),
+              )),
             ),
     );
   }
@@ -1073,6 +1095,86 @@ class _PlayerPageState extends State<PlayerPage> {
     PlaybackMode.repeatOne => '单曲循环',
     PlaybackMode.shuffle => '随机播放',
   };
+
+  /// Tappable "下一首" strip. myMusic leaves the upcoming track implicit; on a
+  /// phone the listener is looking at a full-screen cover, so the queue is one
+  /// level away. This keeps the next track — and the ability to jump to it —
+  /// on the player itself.
+  Widget _nextUpCard(
+    BuildContext context,
+    PlayerController player,
+    AppState app,
+  ) {
+    final next = player.upcoming;
+    if (next == null) return const SizedBox.shrink();
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        player.next();
+      },
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 7, 12, 7),
+        decoration: BoxDecoration(
+          color: context.subtleFill,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: context.subtleBorder),
+        ),
+        child: Row(
+          children: [
+            Text(
+              '下一首',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.4,
+                color: context.neutral(0.4),
+              ),
+            ),
+            const SizedBox(width: 10),
+            CoverArt(
+              url: app.api.coverUrl(next.cover, source: next.source),
+              size: 30,
+              radius: 6,
+              seed: next.name,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    next.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    next.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: context.neutral(0.42),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.skip_next_rounded,
+              size: 18,
+              color: context.neutral(0.45),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _bottomActions(
     BuildContext context,

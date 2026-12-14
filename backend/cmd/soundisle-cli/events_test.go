@@ -12,6 +12,8 @@ func TestValidateEventTypes(t *testing.T) {
 		{"download"},
 		{"download.*"},
 		{"playback.changed"},
+		{"settings.changed"},
+		{"collection"},
 		{"download", "playback.changed"},
 	}
 	for _, types := range valid {

@@ -181,6 +181,8 @@ var knownEventTypes = []string{
 	"download.failed",
 	"download.canceled",
 	"playback.changed",
+	"settings.changed",
+	"collection.changed",
 }
 
 // validateEventTypes rejects typos instead of silently streaming nothing. The

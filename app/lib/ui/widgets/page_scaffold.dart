@@ -19,12 +19,17 @@ class PageScaffold extends StatelessWidget {
     this.subtitle,
     this.actions = const <Widget>[],
     this.toolbar,
+    this.header,
     this.maxWidth = kListMaxWidth,
     required this.child,
   });
 
   final String title;
   final String? subtitle;
+
+  /// Replaces the plain heading block, for pages whose identity is a cover
+  /// (a collection or a playlist) rather than a word.
+  final Widget? header;
 
   /// 30x30 icon buttons, right aligned in the head row.
   final List<Widget> actions;
@@ -71,32 +76,38 @@ class PageScaffold extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 2, 24, 14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          if (subtitle != null && subtitle!.isNotEmpty) ...[
-                            const SizedBox(height: 4),
+                    if (header != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+                        child: header,
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 2, 24, 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              subtitle!,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: context.neutral(0.4),
+                              title,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3,
                               ),
                             ),
+                            if (subtitle != null && subtitle!.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                subtitle!,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: context.neutral(0.4),
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
                     if (toolbar != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),

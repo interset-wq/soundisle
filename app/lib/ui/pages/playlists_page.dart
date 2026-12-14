@@ -368,10 +368,10 @@ class _PlaylistRow extends StatelessWidget {
     final cover = app.api.coverUrl(playlist.cover, source: playlist.source);
     return Material(
       color: context.neutral(0.04),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(10),
         hoverColor: context.neutral(0.06),
         onTap: onTap,
         child: Padding(

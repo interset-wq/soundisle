@@ -614,7 +614,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(10),
             gradient: LinearGradient(
               colors: [AppColors.accent.withValues(alpha: 0.14), AppColors.accentAlt.withValues(alpha: 0.06)],
             ),

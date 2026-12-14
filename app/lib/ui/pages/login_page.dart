@@ -166,7 +166,7 @@ class _LoginPageState extends State<LoginPage> {
                     width: 58,
                     height: 58,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(10),
                       gradient: const LinearGradient(
                         colors: [AppColors.accent, AppColors.accentAlt],
                       ),
@@ -203,7 +203,7 @@ class _LoginPageState extends State<LoginPage> {
                         height: 272,
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: Colors.black.withValues(
                               alpha: dark ? 0 : 0.06,
@@ -271,7 +271,7 @@ class _LoginPageState extends State<LoginPage> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: context.neutral(0.04),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: context.subtleBorder),
                     ),
                     child: Row(

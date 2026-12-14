@@ -188,10 +188,10 @@ class _TopListRow extends StatelessWidget {
     final cover = app.api.coverUrl(topList.cover, source: topList.source);
     return Material(
       color: context.neutral(0.04),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(10),
         hoverColor: context.neutral(0.06),
         onTap: onTap,
         child: Padding(
@@ -473,7 +473,7 @@ class _TopListSongsPageState extends State<TopListSongsPage>
                               foregroundColor: context.invertedInk,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                             ),
                             icon: const Icon(Icons.play_arrow_rounded),

@@ -317,7 +317,7 @@ class _PlayerPageState extends State<PlayerPage> {
                   Container(
                     decoration: BoxDecoration(
                       borderRadius:
-                          BorderRadius.circular(26),
+                          BorderRadius.circular(14),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black
@@ -1303,11 +1303,11 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _coverFixChip(BuildContext context, Song song) {
     return Material(
       color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(8),
       elevation: 1,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(8),
         onTap: () => showLocalAssetsSheet(context, song),
         child: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),

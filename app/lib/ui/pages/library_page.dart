@@ -1297,10 +1297,10 @@ class _ModeChip extends StatelessWidget {
       color: selected
           ? AppColors.accent.withValues(alpha: 0.22)
           : context.neutral(0.055),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
@@ -1667,7 +1667,7 @@ class _NewCollectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       mouseCursor: SystemMouseCursors.click,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Column(
         children: [
@@ -1675,7 +1675,7 @@ class _NewCollectionCard extends StatelessWidget {
             aspectRatio: 1,
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(10),
                 color: context.neutral(0.04),
                 border: Border.all(color: context.subtleBorder),
               ),

@@ -274,7 +274,7 @@ class _PlaylistPageState extends State<PlaylistPage>
                             foregroundColor: context.invertedInk,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                           icon: const Icon(Icons.play_arrow_rounded),

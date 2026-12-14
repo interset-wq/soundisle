@@ -717,7 +717,7 @@ class PlaylistCard extends StatelessWidget {
       width: width,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         hoverColor: context.neutral(0.055),
         onTap: onTap,
         child: Column(
@@ -814,7 +814,7 @@ class CollectionCard extends StatelessWidget {
       width: width,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         hoverColor: context.neutral(0.055),
         onTap: onTap,
         child: Column(
@@ -889,12 +889,12 @@ class TopListCard extends StatelessWidget {
       width: width,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(10),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,

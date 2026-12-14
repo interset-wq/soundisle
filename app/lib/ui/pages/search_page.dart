@@ -11,6 +11,7 @@ import '../../core/player_controller.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/song_table.dart';
 import '../widgets/song_tile.dart';
 import 'playlist_page.dart';
 
@@ -338,20 +339,10 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
         MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
     final sourceChips = [
       for (final source in searchable)
-        FilterChip(
-          label: Text(source.name),
+        _SourceChip(
+          name: source.name,
           selected: _selectedSources.contains(source.id),
-          showCheckmark: false,
-          visualDensity: VisualDensity.compact,
-          labelStyle: TextStyle(
-            fontSize: 11.5,
-            fontWeight: _selectedSources.contains(source.id) ? FontWeight.w700 : FontWeight.w500,
-            color: _selectedSources.contains(source.id) ? context.invertedFill : context.neutral(0.55),
-          ),
-          selectedColor: AppColors.accent.withValues(alpha: 0.24),
-          backgroundColor: context.neutral(0.045),
-          side: BorderSide.none,
-          onSelected: (_) => _toggleSource(source.id),
+          onTap: () => _toggleSource(source.id),
         ),
     ];
     return Scaffold(
@@ -383,20 +374,32 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
                       itemBuilder: (_, index) => sourceChips[index],
                     ),
                   ),
-              TabBar(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+                child: TabBar(
                 controller: _tabController,
-                indicatorSize: TabBarIndicatorSize.label,
-                indicatorColor: AppColors.accent,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: context.neutral(0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                indicatorPadding: EdgeInsets.zero,
+                splashFactory: NoSplash.splashFactory,
+                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
                 dividerColor: Colors.transparent,
                 labelColor: Theme.of(context).colorScheme.onSurface,
-                unselectedLabelColor: context.neutral(0.42),
-                labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                unselectedLabelColor: context.neutral(0.45),
+                labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                unselectedLabelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+                labelPadding: const EdgeInsets.symmetric(horizontal: 14),
                 tabs: const [
-                  Tab(text: '单曲'),
-                  Tab(text: '歌单'),
-                  Tab(text: '专辑'),
+                  Tab(height: 30, text: '单曲'),
+                  Tab(height: 30, text: '歌单'),
+                  Tab(height: 30, text: '专辑'),
                 ],
+              ),
               ),
               Expanded(
                 child: TabBarView(
@@ -474,20 +477,20 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
             button: true,
             label: '搜索',
             child: Material(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(15),
-              child: Ink(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(15),
-                  gradient: const LinearGradient(colors: [AppColors.accent, Color(0xFF9C8FFF)]),
-                ),
-                child: InkWell(
-                  mouseCursor: SystemMouseCursors.click,
-                  onTap: () => _submit(_controller.text),
-                  borderRadius: BorderRadius.circular(15),
-                  child: const Icon(Icons.arrow_forward_rounded, size: 20, color: Colors.white),
+              color: AppColors.accent,
+              borderRadius: BorderRadius.circular(8),
+              child: InkWell(
+                mouseCursor: SystemMouseCursors.click,
+                onTap: () => _submit(_controller.text),
+                borderRadius: BorderRadius.circular(8),
+                child: const SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 18,
+                    color: AppColors.onAccent,
+                  ),
                 ),
               ),
             ),
@@ -637,62 +640,15 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   /// One hot-chart row: tapping plays the song and continues through the
   /// rest of the chart.
   Widget _hotRow(int index, Song song) {
-    final top = index < 3;
-    return InkWell(
-      mouseCursor: SystemMouseCursors.click,
+    return _HotRow(
+      index: index,
+      song: song,
       onTap: () => playSongList(context, _hot, index),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 20,
-              child: Text(
-                '${index + 1}',
-                style: TextStyle(
-                  fontSize: top ? 14 : 11,
-                  fontWeight: top ? FontWeight.w800 : FontWeight.w500,
-                  color: top ? AppColors.accent : context.neutral(0.38),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    song.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    song.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: context.neutral(0.45)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(
-              Icons.play_circle_outline_rounded,
-              size: 18,
-              color: context.neutral(0.4),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
   Widget _buildSongResults(SearchResponse response) {
+    final wide = usesDesktopShell(context);
     final groups = response.groups.where((g) => g.songs.isNotEmpty || g.error.isNotEmpty).toList();
     final total = response.groups.fold<int>(0, (sum, g) => sum + g.songs.length);
     if (total == 0) {
@@ -716,6 +672,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
             ),
           ),
         ),
+        if (wide) const SliverToBoxAdapter(child: SongTableHeader()),
         for (final group in groups)
           if (group.songs.isNotEmpty) ...[
             SliverToBoxAdapter(
@@ -744,26 +701,43 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
                 ),
               ),
             ),
-            SliverGrid.builder(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: songListColumns(context),
-                mainAxisExtent: kSongRowExtent,
-                crossAxisSpacing: 8,
-              ),
-              itemCount: group.songs.length,
-              itemBuilder: (context, index) {
-                final song = group.songs[index];
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: SongTile(
+            if (wide)
+              SliverList.builder(
+                itemCount: group.songs.length,
+                itemBuilder: (context, index) {
+                  final song = group.songs[index];
+                  final app = context.read<AppState>();
+                  return SongTableRow(
                     song: song,
-                    queue: group.songs,
                     index: index,
-                    dense: true,
-                  ),
-                );
-              },
-            ),
+                    showIndex: false,
+                    coverUrl: app.api.coverUrl(song.cover, source: song.source),
+                    onTap: () => playSongList(context, group.songs, index),
+                    onMore: () => showSongActions(context, song),
+                  );
+                },
+              )
+            else
+              SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: songListColumns(context),
+                  mainAxisExtent: kSongRowExtent,
+                  crossAxisSpacing: 8,
+                ),
+                itemCount: group.songs.length,
+                itemBuilder: (context, index) {
+                  final song = group.songs[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: SongTile(
+                      song: song,
+                      queue: group.songs,
+                      index: index,
+                      dense: true,
+                    ),
+                  );
+                },
+              ),
           ],
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
       ],
@@ -852,6 +826,177 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
           ],
         );
       },
+    );
+  }
+}
+
+/// Source filter pill: 30px, hairline, accent tint when picked.
+/// One hot-chart row: tapping plays the song and continues through the
+  /// rest of the chart.
+class _HotRow extends StatefulWidget {
+  const _HotRow({
+    required this.index,
+    required this.song,
+    required this.onTap,
+  });
+
+  final int index;
+  final Song song;
+  final VoidCallback onTap;
+
+  @override
+  State<_HotRow> createState() => _HotRowState();
+}
+
+class _HotRowState extends State<_HotRow> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = widget.index < 3;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: _hover ? context.neutral(0.03) : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 24,
+                child: Text(
+                  '${widget.index + 1}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: top ? FontWeight.w700 : FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: top ? AppColors.accent : context.neutral(0.3),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      widget.song.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.song.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.neutral(0.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 120),
+                opacity: _hover ? 1 : 0,
+                child: Icon(
+                  Icons.play_arrow_rounded,
+                  size: 18,
+                  color: context.neutral(0.6),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SourceChip extends StatefulWidget {
+  const _SourceChip({
+    required this.name,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_SourceChip> createState() => _SourceChipState();
+}
+
+class _SourceChipState extends State<_SourceChip> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.accent.withValues(alpha: 0.12)
+                : context.neutral(_hover ? 0.07 : 0.04),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected
+                  ? AppColors.accent.withValues(alpha: 0.35)
+                  : context.neutral(0.06),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.accent
+                      : context.neutral(_hover ? 0.4 : 0.28),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                widget.name,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? AppColors.accent : context.neutral(0.55),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -394,6 +395,12 @@ func (s *Store) AddSongs(id string, songs []model.Song) (Collection, error) {
 	for _, song := range songs {
 		if strings.TrimSpace(song.ID) == "" || strings.TrimSpace(song.Source) == "" {
 			continue
+		}
+		if !target.IsFav && song.Source != "local" {
+			return Collection{}, fmt.Errorf(
+				"playlist %q only accepts local songs; download %q first",
+				target.Name, song.Name,
+			)
 		}
 		exists := false
 		for _, existing := range target.Songs {

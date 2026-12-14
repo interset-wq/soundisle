@@ -33,7 +33,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 ## 铁律
 
 1. **song 对象必须原样传递。** `search` 返回的对象至少含 `id`、`source`、`name`、`artist`，还可能含 `extra`（B 站需要 `bvid`/`cid`）。不要根据歌名/歌手重新拼一个对象，否则下载或播放会找不到音源。
-2. **默认 `quality=studio`。** 不要为了“多几个结果”改成 `any`；只有用户明确要 Live、伴奏、翻唱或 Remix 时才放宽。
+2. **搜索默认不带 `quality`，会返回 Live/翻唱等所有版本；`download` 与 `library complete` 才默认 `studio`。** 搜歌时如需排除，显式传 `quality=studio`；不要为了“多几个结果”改成 `any`，只有用户明确要 Live、伴奏、翻唱或 Remix 时才放宽。
 3. **`extra.preview="true"` 的结果永远不要下载**，那是试听片段。只有 Apple Music、Spotify 这类只提供试听 URL 的音源会出现；B 站是视频站，上传的视频就是完整音频，永远不会是试听。标题里的「试听」只是营销词，已被清洗，不代表 `preview`。
 4. **下载后必须验证。** 用 `wait:true` 或 `wait_downloads`，确认 `status=done`、`preview=false`，并检查 `fallback`、`actualSource`、`actualBitrate`、`lossless`。失败就报告原因，不要静默换版本重试。
 5. **播放/队列控制前先看 `player_status`。** `desktop app is not connected` 表示桌面 App 没开，让用户打开 App；不要循环重试。
@@ -71,6 +71,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 ### 歌单与本地库
 
 - 歌单：先 `playlists {action:"list"}` 拿完整 id，再 `add`（可传 `query` 或 `songs`）；`favorites` 是内置收藏歌单。`query` 的每个词都必须出现在结果的歌名/歌手/专辑里，对不上会报错，此时用 `search` 返回的完整 song 对象走 `songs`，不要换关键词硬猜。
+- **普通歌单只收本地音乐**：`add` 只加 `source=local` 的曲目；找不到本地文件时先 `download` 再 `add`，不要把在线 song 对象硬塞进歌单（core 会拒绝）。`favorites` 例外，可收在线歌曲。
 - 本地库：`library` 查看/`scan=true` 重扫；`library_edit {action:"meta"|"complete"}` 修标签或补封面歌词。
 - 去重：`library_cleanup {action:"duplicates"}` 预览，得到用户确认后才 `action:"dedupe", apply:true`。
 - 隔离删除：先 `library` 拿到 `path`（或 `local:` id），再 `library_cleanup {action:"trash", paths:[...]}` 预览；用户确认后才加 `apply:true`。文件改名为 `*.trash`，可手动恢复。

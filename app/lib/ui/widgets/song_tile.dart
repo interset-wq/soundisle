@@ -571,6 +571,10 @@ Future<void> showAddToCollectionSongs(
   if (songs.isEmpty) return;
   final app = context.read<AppState>();
   final single = songs.length == 1;
+  // Normal playlists only accept local songs: an online entry would re-resolve
+  // to a different fallback version later. Favorites are a "want to hear"
+  // marker and keep accepting any source.
+  final allLocal = songs.every((song) => song.source == 'local');
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -582,7 +586,9 @@ Future<void> showAddToCollectionSongs(
           child: ListenableBuilder(
             listenable: app,
             builder: (context, _) {
-              final collections = app.collections.where((e) => true).toList();
+              final collections = app.collections
+                  .where((e) => e.isFavorites || allLocal)
+                  .toList();
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -599,6 +605,17 @@ Future<void> showAddToCollectionSongs(
                       ),
                     ),
                   ),
+                  if (!allLocal)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: Text(
+                        '普通歌单只收录本地音乐，先下载再添加；「我喜欢」不受限制。',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   for (final collection in collections)
                     ListTile(
                       leading: Icon(
@@ -627,19 +644,20 @@ Future<void> showAddToCollectionSongs(
                         }
                       },
                     ),
-                  ListTile(
-                    leading: const Icon(Icons.add_rounded),
-                    title: const Text('新建歌单'),
-                    onTap: () async {
-                      final name = await _askName(context, '新建歌单');
-                      if (name == null || name.trim().isEmpty) return;
-                      final collection = await app.createCollection(
-                        name.trim(),
-                      );
-                      await app.addToCollection(collection.id, songs);
-                      if (sheetContext.mounted) Navigator.pop(sheetContext);
-                    },
-                  ),
+                  if (allLocal)
+                    ListTile(
+                      leading: const Icon(Icons.add_rounded),
+                      title: const Text('新建歌单'),
+                      onTap: () async {
+                        final name = await _askName(context, '新建歌单');
+                        if (name == null || name.trim().isEmpty) return;
+                        final collection = await app.createCollection(
+                          name.trim(),
+                        );
+                        await app.addToCollection(collection.id, songs);
+                        if (sheetContext.mounted) Navigator.pop(sheetContext);
+                      },
+                    ),
                   const SizedBox(height: 8),
                 ],
               );

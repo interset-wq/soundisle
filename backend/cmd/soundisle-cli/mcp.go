@@ -487,9 +487,28 @@ func (s *mcpServer) playlistsTool(ctx context.Context, args map[string]any) (any
 			return nil, err
 		}
 		// Playlists describe the user's own library, so prefer local files the
-		// same way queue replacements do (and honour source=local/online).
-		songs, err := s.resolveQueueSongs(ctx, args)
+		// same way queue replacements do. Normal playlists only hold local
+		// files; force a local search there so the error says "download it
+		// first" instead of quietly picking an online version that would
+		// expire. favorites keeps accepting online songs.
+		collection, err := s.api.Collection(ctx, id)
 		if err != nil {
+			return nil, err
+		}
+		addArgs := args
+		if !collection.IsFav {
+			addArgs = make(map[string]any, len(args)+2)
+			for key, value := range args {
+				addArgs[key] = value
+			}
+			addArgs["source"] = "local"
+			addArgs["sources"] = []string{"local"}
+		}
+		songs, err := s.resolveQueueSongs(ctx, addArgs)
+		if err != nil {
+			if !collection.IsFav {
+				return nil, fmt.Errorf("%w (a playlist only accepts local music, so download it first)", err)
+			}
 			return nil, err
 		}
 		return s.api.AddCollectionSongs(ctx, id, songs)
@@ -1077,7 +1096,7 @@ func mcpTools() []mcpTool {
 		},
 		{
 			Name:        "events",
-			Description: "Read recent core events, or long-poll for new ones. Types are download.queued/started/progress/done/failed/canceled and playback.changed. Pass the returned cursor back as since so nothing is missed.",
+			Description: "Read recent core events, or long-poll for new ones. Types are download.queued/started/progress/done/failed/canceled, playback.changed, settings.changed and collection.changed. Pass the returned cursor back as since so nothing is missed.",
 			InputSchema: objectSchema(map[string]any{
 				"since":       numberProp("Sequence number to resume after; omit for live-only"),
 				"types":       arrayProp("Filter, e.g. download.done or a bare prefix like download"),

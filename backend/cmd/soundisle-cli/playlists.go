@@ -110,11 +110,18 @@ func cmdPlaylists(ctx context.Context, opts globalOptions, args []string) int {
 			return usageError("soundisle playlists add <id> <query...> [--song-json ...]")
 		}
 		id := rest[0]
-		songs, err := playlistSongs(ctx, api, strings.Join(rest[1:], " "), songJSON, sources, quality, limit, opts)
+		// Normal playlists only hold local files, so do not silently add an
+		// online fallback version that would expire. Favorites stay open.
+		collection, err := api.Collection(ctx, id)
 		if err != nil {
 			return fail(err)
 		}
-		collection, err := api.AddCollectionSongs(ctx, id, songs)
+		localOnly := !collection.IsFav
+		songs, err := playlistSongs(ctx, api, strings.Join(rest[1:], " "), songJSON, sources, quality, limit, opts, localOnly)
+		if err != nil {
+			return fail(err)
+		}
+		collection, err = api.AddCollectionSongs(ctx, id, songs)
 		if err != nil {
 			return fail(err)
 		}
@@ -164,8 +171,10 @@ func cmdPlaylists(ctx context.Context, opts globalOptions, args []string) int {
 }
 
 // playlistSongs accepts an explicit song object or searches for the best
-// studio match, mirroring the download command.
-func playlistSongs(ctx context.Context, api *API, query, songJSON, sources, quality string, limit int, opts globalOptions) ([]model.Song, error) {
+// studio match, mirroring the download command. localOnly enforces the rule
+// that a normal playlist holds local files only; it then fails with a hint
+// instead of adding an online song the core would reject anyway.
+func playlistSongs(ctx context.Context, api *API, query, songJSON, sources, quality string, limit int, opts globalOptions, localOnly bool) ([]model.Song, error) {
 	if strings.TrimSpace(songJSON) != "" {
 		var song model.Song
 		if err := json.Unmarshal([]byte(songJSON), &song); err != nil {
@@ -196,12 +205,18 @@ func playlistSongs(ctx context.Context, api *API, query, songJSON, sources, qual
 			}
 			return []model.Song{song}, nil
 		}
-		if plan.localOnly {
-			return nil, fmt.Errorf(
-				"no local match for %q (use --source online to search online)",
-				query,
-			)
-		}
+	}
+	if localOnly {
+		return nil, fmt.Errorf(
+			"no local match for %q: a playlist only accepts local music, so download it first (soundisle download %q)",
+			query, query,
+		)
+	}
+	if plan.localOnly {
+		return nil, fmt.Errorf(
+			"no local match for %q (use --source online to search online)",
+			query,
+		)
 	}
 	resp, err := api.Search(ctx, query, plan.online, "song", limit, quality)
 	if err != nil {

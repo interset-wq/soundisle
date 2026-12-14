@@ -452,6 +452,7 @@ class _PlaylistPageState extends State<PlaylistPage>
 
   Future<void> _showAddAll(BuildContext context, AppState app) async {
     if (_songs.isEmpty) return;
+    final allLocal = _songs.every((song) => song.source == 'local');
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -472,7 +473,20 @@ class _PlaylistPageState extends State<PlaylistPage>
                   ),
                 ),
               ),
-              for (final collection in app.collections)
+              if (!allLocal)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '普通歌单只收录本地音乐，先下载再添加；「我喜欢」不受限制。',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ),
+              for (final collection in app.collections.where(
+                (e) => e.isFavorites || allLocal,
+              ))
                 ListTile(
                   leading: Icon(
                     collection.isFavorites
@@ -483,10 +497,19 @@ class _PlaylistPageState extends State<PlaylistPage>
                   title: Text(collection.name),
                   subtitle: Text('${collection.songs.length} 首'),
                   onTap: () async {
-                    await app.addToCollection(collection.id, _songs);
-                    if (sheet.mounted) Navigator.pop(sheet);
-                    if (context.mounted) {
-                      showAppSnack(context, '已添加到「${collection.name}」');
+                    try {
+                      await app.addToCollection(collection.id, _songs);
+                      if (sheet.mounted) Navigator.pop(sheet);
+                      if (context.mounted) {
+                        showAppSnack(context, '已添加到「${collection.name}」');
+                      }
+                    } catch (error) {
+                      if (context.mounted) {
+                        showAppSnack(
+                          context,
+                          error is ApiException ? error.message : '$error',
+                        );
+                      }
                     }
                   },
                 ),

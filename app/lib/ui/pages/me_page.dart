@@ -99,11 +99,15 @@ class MePage extends StatelessWidget {
                 ),
               ],
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(4, 18, 4, 0),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 18, 4, 0),
               child: Text(
                 '账号、云同步、社交与 MV 会在 v2 开放；这一版全部数据留在本机。',
-                style: TextStyle(fontSize: 11.5, height: 1.6),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.6,
+                  color: context.neutral(0.35),
+                ),
               ),
             ),
           ],

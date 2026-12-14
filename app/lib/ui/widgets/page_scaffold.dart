@@ -20,6 +20,7 @@ class PageScaffold extends StatelessWidget {
     this.actions = const <Widget>[],
     this.toolbar,
     this.header,
+    this.floatingActionButton,
     this.maxWidth = kListMaxWidth,
     required this.child,
   });
@@ -30,6 +31,8 @@ class PageScaffold extends StatelessWidget {
   /// Replaces the plain heading block, for pages whose identity is a cover
   /// (a collection or a playlist) rather than a word.
   final Widget? header;
+
+  final Widget? floatingActionButton;
 
   /// 30x30 icon buttons, right aligned in the head row.
   final List<Widget> actions;
@@ -46,6 +49,7 @@ class PageScaffold extends StatelessWidget {
     return Scaffold(
       // The shell owns the transport bar; a phone-sized route needs its own.
       bottomNavigationBar: inShell ? null : const PageMiniPlayer(),
+      floatingActionButton: floatingActionButton,
       body: SafeArea(
         bottom: false,
         child: Column(

@@ -9,12 +9,12 @@ import 'pages/home_page.dart';
 import 'pages/library_page.dart';
 import 'pages/player_page.dart';
 import 'pages/search_page.dart';
-import 'pages/settings_page.dart';
+import 'pages/settings/settings_nav.dart';
+import 'pages/settings/settings_shell.dart';
 import 'responsive.dart';
 import 'shell_navigation.dart';
 import 'theme.dart';
 import 'widgets/brand_mark.dart';
-import 'widgets/agent_access_dialog.dart';
 import 'widgets/common.dart';
 import 'widgets/desktop_player_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
@@ -214,18 +214,29 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                 ),
                               ),
                               const Divider(height: 1),
-                              const SizedBox(height: 6),
-                              _SidebarAction(
-                                icon: Icons.smart_toy_rounded,
-                                tooltip: 'AI agent 接入',
-                                label: 'Agent',
-                                onTap: () => showAgentAccessDialog(context),
-                              ),
-                              _SidebarAction(
-                                icon: Icons.keyboard_rounded,
-                                tooltip: '键盘快捷键 (?)',
-                                label: '快捷键',
-                                onTap: () => showDesktopShortcutHelp(context),
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  _DeckAction(
+                                    icon: Icons.smart_toy_rounded,
+                                    tooltip: 'Agent 接入（设置 · Agent 接入）',
+                                    statusDot: true,
+                                    onTap: () {
+                                      _select(3);
+                                      SettingsNavigation.open(
+                                        SettingsSection.agent,
+                                      );
+                                    },
+                                  ),
+                                  const SizedBox(width: 6),
+                                  _DeckAction(
+                                    icon: Icons.keyboard_rounded,
+                                    tooltip: '键盘快捷键 (?)',
+                                    onTap: () =>
+                                        showDesktopShortcutHelp(context),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 10),
                             ],
@@ -340,46 +351,72 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 }
 
-/// Compact icon-and-caption button for the bottom of the desktop sidebar. The
-/// rail had a large empty area there, which is the most discoverable place for
-/// the agent and shortcut entry points.
-class _SidebarAction extends StatelessWidget {
-  const _SidebarAction({
+/// Compact entry at the bottom of the desktop rail ("the deck").
+///
+/// The rail is only 78px wide, so text labels got truncated to "Ag…"; these are
+/// 30px hairline squares instead, sitting side by side under the settings item.
+/// The agent one keeps a 5px accent dot, which is the only always-visible sign
+/// that the MCP surface is live.
+class _DeckAction extends StatefulWidget {
+  const _DeckAction({
     required this.icon,
     required this.tooltip,
-    required this.label,
     required this.onTap,
+    this.statusDot = false,
   });
 
   final IconData icon;
   final String tooltip;
-  final String label;
   final VoidCallback onTap;
+  final bool statusDot;
+
+  @override
+  State<_DeckAction> createState() => _DeckActionState();
+}
+
+class _DeckActionState extends State<_DeckAction> {
+  bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
+    final ink = context.neutral(_hover ? 0.88 : 0.58);
     return Tooltip(
-      message: tooltip,
-      child: ClickCursor(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 21, color: context.neutral(0.66)),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: context.neutral(0.62),
-                  ),
-                ),
-              ],
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: Material(
+          color: _hover ? context.neutral(0.06) : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: widget.onTap,
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                border: Border.all(color: context.neutral(_hover ? 0.12 : 0.07)),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Stack(
+                children: [
+                  Center(child: Icon(widget.icon, size: 15, color: ink)),
+                  if (widget.statusDot)
+                    Positioned(
+                      right: 4,
+                      top: 4,
+                      child: Container(
+                        width: 5,
+                        height: 5,
+                        decoration: const BoxDecoration(
+                          color: AppColors.accent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

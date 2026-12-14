@@ -292,7 +292,9 @@ class _SettingsPageState extends State<SettingsPage> {
       physics: const BouncingScrollPhysics(),
       padding: EdgeInsets.fromLTRB(wide ? 26 : 16, wide ? 20 : 12, wide ? 26 : 16, 120),
       child: Align(
-        alignment: Alignment.topLeft,
+        // Centre the capped column: with the queue dock closed a wide window
+        // leaves ~600px of empty space on the right when this sticks left.
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: kSettingsMaxContent),
           child: Column(

@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
-import '../../core/player_controller.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -164,7 +163,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final player = context.watch<PlayerController>();
     final sources = app.sources.where((e) => e.category).toList();
     // Sources load asynchronously at app startup; fall back to the first
     // category-capable source once they arrive.
@@ -181,9 +179,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final showCategories = _categories.isNotEmpty;
     final headerError = _categoriesError ?? _error;
     return Scaffold(
-      bottomNavigationBar: player.hasSong
-          ? const SafeArea(top: false, child: MiniPlayer())
-          : null,
+      bottomNavigationBar: const PageMiniPlayer(),
       appBar: AppBar(
         title: const Text('全部歌单', style: TextStyle(fontWeight: FontWeight.w800)),
       ),

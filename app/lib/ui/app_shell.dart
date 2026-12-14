@@ -10,6 +10,8 @@ import 'pages/library_page.dart';
 import 'pages/player_page.dart';
 import 'pages/search_page.dart';
 import 'pages/settings_page.dart';
+import 'responsive.dart';
+import 'shell_navigation.dart';
 import 'theme.dart';
 import 'widgets/brand_mark.dart';
 import 'widgets/agent_access_dialog.dart';
@@ -143,7 +145,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     return ValueListenableBuilder<int>(
       valueListenable: _index,
       builder: (context, index, _) {
-        final wide = MediaQuery.sizeOf(context).width >= 920;
+        final wide = usesDesktopShell(context);
 
         final Widget shell;
         if (wide) {
@@ -310,12 +312,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         // Installed for every window size: the handler lives on
         // HardwareKeyboard, and a narrow desktop window still wants F11 and
         // the transport keys.
+        //
+        // The wide shell exposes its content navigator so the docked now-playing
+        // view can open search results and other detail pages without covering
+        // the rail, the docked queue or the transport bar.
+        final Widget shellBody = wide
+            ? ShellNavigation(
+                navigatorKey: _contentNavigatorKey,
+                child: shell,
+              )
+            : shell;
         final Widget body = DesktopShortcuts(
           onSearch: _openSearch,
           onBack: _desktopBack,
           onSelectTab: _select,
           onToggleQueue: () => app.setPlayQueueOpen(!app.playQueueOpen),
-          child: shell,
+          child: shellBody,
         );
 
         return PopScope(

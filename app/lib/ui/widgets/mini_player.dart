@@ -195,3 +195,22 @@ class MiniPlayer extends StatelessWidget {
     );
   }
 }
+
+/// Bottom mini player for routed detail pages.
+///
+/// On phones and narrow windows the detail route covers the shell, so the page
+/// supplies its own mini player. The wide desktop shell already shows the
+/// transport bar below the content area; adding a second bar there would push
+/// the page content up for nothing.
+class PageMiniPlayer extends StatelessWidget {
+  const PageMiniPlayer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    if (!player.hasSong || usesDesktopShell(context)) {
+      return const SizedBox.shrink();
+    }
+    return const SafeArea(top: false, child: MiniPlayer());
+  }
+}

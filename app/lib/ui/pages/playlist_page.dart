@@ -102,9 +102,7 @@ class _PlaylistPageState extends State<PlaylistPage>
     final fabInset = sideInset > 16 ? sideInset - 16 : 0.0;
 
     return Scaffold(
-      bottomNavigationBar: player.hasSong
-          ? const SafeArea(top: false, child: MiniPlayer())
-          : null,
+      bottomNavigationBar: const PageMiniPlayer(),
       floatingActionButton: currentIndex < 0
           ? null
           : Padding(

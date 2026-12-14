@@ -45,9 +45,7 @@ class CollectionPage extends StatelessWidget {
         : app.api.coverUrl(first.cover, source: first.source);
 
     return Scaffold(
-      bottomNavigationBar: player.hasSong
-          ? const SafeArea(top: false, child: MiniPlayer())
-          : null,
+      bottomNavigationBar: const PageMiniPlayer(),
       body: ContentFrame(
         maxWidth: kListMaxWidth,
         child: RefreshIndicator(

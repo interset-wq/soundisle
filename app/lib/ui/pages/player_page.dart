@@ -18,6 +18,7 @@ import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/local_assets_sheet.dart';
+import '../widgets/player_route.dart';
 import '../widgets/song_tile.dart';
 import '../widgets/swipe_to_skip.dart';
 import 'downloads_page.dart';
@@ -438,7 +439,7 @@ class _PlayerPageState extends State<PlayerPage> {
     AppState app,
     PlayerController player,
   ) {
-    if (MediaQuery.sizeOf(context).width < AppBreakpoints.desktop) {
+    if (!usesDesktopShell(context)) {
       return const SizedBox.shrink();
     }
     final open = app.playQueueOpen;
@@ -659,13 +660,14 @@ class _PlayerPageState extends State<PlayerPage> {
     String type = 'song',
   }) {
     if (query.trim().isEmpty) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => SearchPage(
-          showBack: true,
-          initialQuery: query,
-          initialType: type,
-        ),
+    openContentFromPlayer(
+      context,
+      inShell: widget.inShell,
+      replace: true,
+      builder: (_) => SearchPage(
+        showBack: true,
+        initialQuery: query,
+        initialType: type,
       ),
     );
   }
@@ -1076,10 +1078,10 @@ class _PlayerPageState extends State<PlayerPage> {
                     duration: const Duration(seconds: 3),
                     action: SnackBarAction(
                       label: '查看',
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const DownloadsPage(),
-                        ),
+                      onPressed: () => openContentFromPlayer(
+                        context,
+                        inShell: widget.inShell,
+                        builder: (_) => const DownloadsPage(),
                       ),
                     ),
                   ),

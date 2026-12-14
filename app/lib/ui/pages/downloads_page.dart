@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
-import '../../core/player_controller.dart';
 import '../../core/platform_actions.dart';
 import '../responsive.dart';
 import '../theme.dart';
@@ -27,7 +26,6 @@ class _DownloadsPageState extends State<DownloadsPage> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final player = context.watch<PlayerController>();
     final tasks = app.downloads;
     final active = tasks
         .where(
@@ -86,9 +84,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
         ),
     ];
     return Scaffold(
-      bottomNavigationBar: player.hasSong
-          ? const SafeArea(top: false, child: MiniPlayer())
-          : null,
+      bottomNavigationBar: const PageMiniPlayer(),
       appBar: AppBar(
         title: const Text('下载中心', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [

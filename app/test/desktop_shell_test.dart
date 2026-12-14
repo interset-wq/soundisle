@@ -7,8 +7,10 @@ import 'package:soundisle/core/app_state.dart';
 import 'package:soundisle/core/models.dart';
 import 'package:soundisle/core/player_controller.dart';
 import 'package:soundisle/ui/pages/player_page.dart';
+import 'package:soundisle/ui/shell_navigation.dart';
 import 'package:soundisle/ui/theme.dart';
 import 'package:soundisle/ui/widgets/desktop_player_bar.dart';
+import 'package:soundisle/ui/widgets/mini_player.dart';
 import 'package:soundisle/ui/widgets/player_route.dart';
 import 'package:soundisle/ui/widgets/play_queue_panel.dart';
 
@@ -264,6 +266,101 @@ void main() {
     // Wide windows keep the shell, so no full-screen route is pushed.
     expect(app.nowPlayingOpen, isTrue);
     expect(find.byType(PlayerPage), findsNothing);
+  });
+
+  testWidgets('page mini player defers to the desktop shell', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    player.queue = [queueSong('1', '第一首')];
+    player.index = 0;
+    player.current = player.queue.first;
+
+    await tester.pumpWidget(
+      wrap(app: app, player: player, child: const PageMiniPlayer()),
+    );
+    await tester.pump();
+
+    // The wide shell already renders DesktopPlayerBar, so the page-level copy
+    // must not add a second bottom bar.
+    expect(find.byType(MiniPlayer), findsNothing);
+
+    tester.view.physicalSize = const Size(800, 900);
+    await tester.pumpAndSettle();
+    expect(find.byType(MiniPlayer), findsOneWidget);
+  });
+
+  testWidgets('follow-up pages from the docked player stay in the shell', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    app.setNowPlayingOpen(true);
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    final navigatorKey = GlobalKey<NavigatorState>();
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ApiClient>.value(value: app.api),
+          ChangeNotifierProvider.value(value: app),
+          ChangeNotifierProvider.value(value: player),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: ShellNavigation(
+            navigatorKey: navigatorKey,
+            child: Stack(
+              children: [
+                Navigator(
+                  key: navigatorKey,
+                  onGenerateRoute: (_) =>
+                      MaterialPageRoute(builder: (_) => const Text('内容页')),
+                ),
+                Center(
+                  child: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => openContentFromPlayer(
+                        context,
+                        inShell: true,
+                        replace: true,
+                        builder: (_) => const Text('目标页'),
+                      ),
+                      child: const Text('打开'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+
+    // The overlay closes and the new page is pushed onto the content
+    // navigator, so the shell chrome around it survives.
+    expect(app.nowPlayingOpen, isFalse);
+    expect(find.text('目标页'), findsOneWidget);
+    expect(navigatorKey.currentState!.canPop(), isTrue);
+
+    navigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('内容页'), findsOneWidget);
+    expect(find.text('目标页'), findsNothing);
   });
 
   testWidgets('openPlayerPage pushes a route on narrow windows', (

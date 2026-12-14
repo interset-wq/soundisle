@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 
 /// Shared layout breakpoints for phone and desktop windows.
 abstract final class AppBreakpoints {
-  /// Above this width the shell switches to a navigation rail.
+  /// Above this width list pages may switch to multi-column layouts.
   static const double desktop = 900;
+
+  /// Above this width the shell also docks the queue and the transport bar.
+  /// Kept slightly wider than [desktop] so the rail, content and queue still
+  /// fit on small laptop windows.
+  static const double shell = 920;
 
   /// Above this width list pages use multi-column layouts where possible.
   static const double wide = 1100;
@@ -17,6 +22,12 @@ const double kSettingsMaxWidth = 900;
 
 /// Height of one dense [SongTile] row.
 const double kSongRowExtent = 58;
+
+/// Whether the app is using the wide desktop shell, which owns the navigation
+/// rail, the docked queue and the bottom transport bar. Pages rendered inside
+/// it must not add their own mini player.
+bool usesDesktopShell(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= AppBreakpoints.shell;
 
 /// Song lists use two columns once the desktop shell is active, so the right
 /// half of the window is not left empty.

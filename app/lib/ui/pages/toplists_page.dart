@@ -66,15 +66,12 @@ class _TopListsPageState extends State<TopListsPage> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final player = context.watch<PlayerController>();
     final sources = app.sources.where((e) => e.topList).toList();
     if (sources.isNotEmpty && !sources.any((e) => e.id == _source)) {
       _source = sources.first.id;
     }
     return Scaffold(
-      bottomNavigationBar: player.hasSong
-          ? const SafeArea(top: false, child: MiniPlayer())
-          : null,
+      bottomNavigationBar: const PageMiniPlayer(),
       appBar: AppBar(
         title: const Text('排行榜', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
@@ -323,9 +320,7 @@ class _TopListSongsPageState extends State<TopListSongsPage>
     final sideInset = contentSideInset(context, kListMaxWidth);
     final fabInset = sideInset > 16 ? sideInset - 16 : 0.0;
     return Scaffold(
-      bottomNavigationBar: player.hasSong
-          ? const SafeArea(top: false, child: MiniPlayer())
-          : null,
+      bottomNavigationBar: const PageMiniPlayer(),
       floatingActionButton: currentIndex < 0
           ? null
           : Padding(

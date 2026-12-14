@@ -220,9 +220,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     builder: (context, depth, _) => ShellTopBar(
                       key: _topBarKey,
                       sidebarCollapsed: sidebarCollapsed,
-                      onToggleSidebar: canExpandSidebar
-                          ? () => app.setSidebarCollapsed(!sidebarCollapsed)
-                          : null,
                       showSearch: index != 1,
                       canGoBack: depth > 1,
                       onBack: _contentBack,
@@ -245,6 +242,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             _select(3);
                             SettingsNavigation.open(SettingsSection.agent);
                           },
+                          onToggleCollapsed: canExpandSidebar
+                              ? () => app.setSidebarCollapsed(!sidebarCollapsed)
+                              : null,
                         ),
                       ),
                       const VerticalDivider(width: 1),

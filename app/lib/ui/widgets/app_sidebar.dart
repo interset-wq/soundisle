@@ -19,9 +19,13 @@ const double kSidebarAutoCollapseWidth = 1120;
 ///
 /// Expanded: 34px nav rows with a 2px accent edge and a bottom block holding
 /// the deck (agent) above 设置. Collapsed: the same content as 46px icon
-/// targets inside a 78px rail. The brand and the collapse control live in the
-/// window header, which spans this column, so the rail starts straight at the
-/// destinations.
+/// targets inside a 78px rail. The brand lives in the window header, which
+/// spans this column, so the rail starts straight at the destinations.
+///
+/// The collapse control sits under 设置, outside the deck and outside the
+/// header cell: while it shared the header with the brand, the collapsed rail
+/// had to fit logo and chevron side by side, which pushed the logo off the
+/// column the nav icons are centred on.
 class AppSidebar extends StatelessWidget {
   const AppSidebar({
     super.key,
@@ -29,12 +33,16 @@ class AppSidebar extends StatelessWidget {
     required this.collapsed,
     required this.onSelect,
     required this.onOpenAgent,
+    this.onToggleCollapsed,
   });
 
   final int index;
   final bool collapsed;
   final ValueChanged<int> onSelect;
   final VoidCallback onOpenAgent;
+
+  /// Null while the window is too narrow to expand the rail anyway.
+  final VoidCallback? onToggleCollapsed;
 
   static const _destinations = <(IconData, String)>[
     (Icons.home_rounded, '首页'),
@@ -82,6 +90,13 @@ class AppSidebar extends StatelessWidget {
                   collapsed: collapsed,
                   onTap: () => onSelect(3),
                 ),
+                if (onToggleCollapsed != null) ...[
+                  const SizedBox(height: 4),
+                  _RailToggle(
+                    collapsed: collapsed,
+                    onTap: onToggleCollapsed!,
+                  ),
+                ],
               ],
             ),
           ),
@@ -96,6 +111,92 @@ class AppSidebar extends StatelessWidget {
       label: collapsed ? null : 'Agent',
       tooltip: 'Agent 接入（设置 · Agent 接入）',
       onTap: onOpenAgent,
+    );
+  }
+}
+
+/// Collapse/expand control, drawn as a quiet row under 设置 so it never
+/// competes with the brand at the top of the rail.
+class _RailToggle extends StatefulWidget {
+  const _RailToggle({required this.collapsed, required this.onTap});
+
+  final bool collapsed;
+  final VoidCallback onTap;
+
+  @override
+  State<_RailToggle> createState() => _RailToggleState();
+}
+
+class _RailToggleState extends State<_RailToggle> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = widget.collapsed ? '展开侧栏' : '收起侧栏';
+    final icon = widget.collapsed
+        ? Icons.keyboard_double_arrow_right_rounded
+        : Icons.keyboard_double_arrow_left_rounded;
+    final ink = context.neutral(_hover ? 0.8 : 0.4);
+    final radius = BorderRadius.circular(8);
+
+    final Widget glyph = widget.collapsed
+        ? Center(
+            child: SizedBox(
+              width: 46,
+              height: 30,
+              child: Icon(icon, size: 16, color: ink),
+            ),
+          )
+        : SizedBox(
+            height: 30,
+            child: Row(
+              children: [
+                Icon(icon, size: 16, color: ink),
+                const SizedBox(width: 9),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: context.neutral(_hover ? 0.78 : 0.44),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+    return Tooltip(
+      message: label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: Material(
+          color: _hover ? context.neutral(0.05) : Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: widget.onTap,
+            // Same 2px edge + 9px gap as a nav row, so the glyph lands on the
+            // nav icons' column.
+            child: widget.collapsed
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: glyph,
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 2),
+                        const SizedBox(width: 9),
+                        Expanded(child: glyph),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ),
     );
   }
 }

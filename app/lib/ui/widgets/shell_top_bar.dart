@@ -17,7 +17,6 @@ class ShellTopBar extends StatefulWidget {
   const ShellTopBar({
     super.key,
     required this.sidebarCollapsed,
-    required this.onToggleSidebar,
     required this.showSearch,
     required this.canGoBack,
     required this.onBack,
@@ -28,7 +27,6 @@ class ShellTopBar extends StatefulWidget {
   });
 
   final bool sidebarCollapsed;
-  final VoidCallback? onToggleSidebar;
   /// False on the search tab, whose page owns a full-width field: two inputs
   /// in one window would only raise the question of which one to use.
   final bool showSearch;
@@ -131,35 +129,27 @@ class ShellTopBarState extends State<ShellTopBar> {
     );
   }
 
+  /// The logo alone when the rail is narrow: centring it keeps it on the same
+  /// column as the nav icons below, which a chevron sharing the cell broke.
   Widget _brand(BuildContext context, bool collapsed) {
+    if (collapsed) {
+      return const Center(child: BrandMark(size: 30, radius: 10));
+    }
     return Padding(
-      padding: EdgeInsets.only(left: collapsed ? 8 : 14, right: 6),
+      padding: const EdgeInsets.only(left: 14, right: 6),
       child: Row(
         children: [
-          BrandMark(size: collapsed ? 30 : 26, radius: collapsed ? 10 : 9),
-          if (!collapsed) ...[
-            const SizedBox(width: 9),
-            Text(
-              '声屿',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
-                color: context.neutral(0.92),
-              ),
+          const BrandMark(size: 26, radius: 9),
+          const SizedBox(width: 9),
+          Text(
+            '声屿',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+              color: context.neutral(0.92),
             ),
-          ],
-          const Spacer(),
-          if (widget.onToggleSidebar != null)
-            _IconAction(
-              icon: collapsed
-                  ? Icons.keyboard_double_arrow_right_rounded
-                  : Icons.keyboard_double_arrow_left_rounded,
-              tooltip: collapsed ? '展开侧栏' : '收起侧栏',
-              size: 26,
-              iconSize: 16,
-              onTap: widget.onToggleSidebar,
-            ),
+          ),
         ],
       ),
     );
@@ -229,8 +219,6 @@ class _IconAction extends StatefulWidget {
     required this.onTap,
     this.active = false,
     this.dim = false,
-    this.size = 30,
-    this.iconSize = 17,
   });
 
   final IconData icon;
@@ -238,8 +226,6 @@ class _IconAction extends StatefulWidget {
   final VoidCallback? onTap;
   final bool active;
   final bool dim;
-  final double size;
-  final double iconSize;
 
   @override
   State<_IconAction> createState() => _IconActionState();
@@ -273,9 +259,9 @@ class _IconActionState extends State<_IconAction> {
             borderRadius: radius,
             onTap: widget.onTap,
             child: SizedBox(
-              width: widget.size,
-              height: widget.size,
-              child: Icon(widget.icon, size: widget.iconSize, color: ink),
+              width: 30,
+              height: 30,
+              child: Icon(widget.icon, size: 17, color: ink),
             ),
           ),
         ),

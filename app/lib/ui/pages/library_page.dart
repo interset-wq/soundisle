@@ -13,7 +13,6 @@ import '../../core/storage_bridge.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/cover_art.dart';
 import '../widgets/download_tile.dart';
 import '../widgets/song_table.dart';
 import '../widgets/song_tile.dart';
@@ -781,6 +780,7 @@ class _LocalTabState extends State<_LocalTab> {
     final app = context.read<AppState>();
     final playingKey = player.current?.key;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SongTableHeader(selecting: _selecting, showSize: true),
         Expanded(
@@ -838,52 +838,74 @@ class _LocalTabState extends State<_LocalTab> {
     );
   }
 
+  /// Artists, albums and folders share one table with collapsible headers, so
+  /// a grouped view looks exactly like the flat song list instead of switching
+  /// to a different row widget.
   Widget _groupedList(List<Song> songs, PlayerController player) {
     final groups = groupLocalSongs(songs, _groupMode);
     final app = context.read<AppState>();
+    final playingKey = player.current?.key;
+    final rows = <Object>[];
+    for (final group in groups) {
+      rows.add(group);
+      final expanded = _selecting || _expandedGroups.contains(group.key);
+      if (expanded) {
+        for (var i = 0; i < group.songs.length; i++) {
+          rows.add(_GroupedSong(group.songs[i], i));
+        }
+      }
+    }
+    // No column header here: the rows are groups, not songs, so a header would
+    // describe columns that are not on screen.
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(
         parent: BouncingScrollPhysics(),
       ),
       padding: const EdgeInsets.only(bottom: 130),
-      itemCount: groups.length,
-      itemBuilder: (context, index) {
-        final group = groups[index];
-        final expanded = _selecting || _expandedGroups.contains(group.key);
-        final first = group.songs.first;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _GroupHeader(
-              title: group.title,
-              subtitle: group.subtitle.isEmpty
-                  ? '${group.songs.length} 首'
-                  : '${group.subtitle} · ${group.songs.length} 首',
-              coverUrl: app.api.coverUrl(first.cover, source: first.source),
-              total: group.songs.length,
-              selectedCount: group.songs
-                  .where((song) => _selected.contains(song.key))
-                  .length,
-              expanded: expanded,
-              selecting: _selecting,
-              onTap: _selecting
-                  ? () => _toggleGroup(group)
-                  : () => _toggleExpanded(group),
-              onPlay: _selecting
-                  ? null
-                  : () => playSongList(context, group.songs, 0),
-            ),
-            if (expanded)
-              for (var i = 0; i < group.songs.length; i++)
-                _songTile(
-                  song: group.songs[i],
-                  queue: group.songs,
-                  index: i,
-                  player: player,
-                  indented: true,
-                ),
-          ],
-        );
+      itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              if (row is SongGroup) {
+                final expanded =
+                    _selecting || _expandedGroups.contains(row.key);
+                return _GroupHeader(
+                  title: row.title,
+                  subtitle: row.subtitle.isEmpty
+                      ? '${row.songs.length} 首'
+                      : '${row.subtitle} · ${row.songs.length} 首',
+                  total: row.songs.length,
+                  selectedCount: row.songs
+                      .where((song) => _selected.contains(song.key))
+                      .length,
+                  expanded: expanded,
+                  selecting: _selecting,
+                  onTap: _selecting
+                      ? () => _toggleGroup(row)
+                      : () => _toggleExpanded(row),
+                  onPlay: _selecting
+                      ? null
+                      : () => playSongList(context, row.songs, 0),
+                );
+              }
+              final entry = row as _GroupedSong;
+              final song = entry.song;
+              final selected = _selecting
+                  ? _selected.contains(song.key)
+                  : playingKey == song.key;
+              return SongTableRow(
+                song: song,
+                index: entry.index,
+                coverUrl: app.api.coverUrl(song.cover, source: song.source),
+                selected: selected,
+                selecting: _selecting,
+                playing: !_selecting && player.playing && playingKey == song.key,
+                showSize: true,
+                onTap: _selecting
+                    ? () => _toggle(song)
+                    : () => playSongList(context, songs, songs.indexOf(song)),
+                onLongPress: _selecting ? null : () => _enterSelection(song),
+                onMore: () => showSongActions(context, song),
+              );
       },
     );
   }
@@ -1330,11 +1352,12 @@ class _ModeChip extends StatelessWidget {
   }
 }
 
+/// A collapsed/expanded group strip: 34px of quiet type rather than a cover
+/// card, so ten artists still fit on one screen.
 class _GroupHeader extends StatelessWidget {
   const _GroupHeader({
     required this.title,
     required this.subtitle,
-    required this.coverUrl,
     required this.total,
     required this.selectedCount,
     required this.expanded,
@@ -1345,7 +1368,6 @@ class _GroupHeader extends StatelessWidget {
 
   final String title;
   final String subtitle;
-  final String coverUrl;
   final int total;
   final int selectedCount;
   final bool expanded;
@@ -1360,82 +1382,99 @@ class _GroupHeader extends StatelessWidget {
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.only(left: 8, right: 6),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: context.neutral(0.04))),
+          ),
           child: Row(
             children: [
-              CoverArt(url: coverUrl, size: 44, radius: 12, seed: title),
               const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: selecting && selectedCount > 0
-                            ? AppColors.accent
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: context.neutral(0.4),
-                      ),
-                    ),
-                  ],
+              Icon(
+                expanded
+                    ? Icons.keyboard_arrow_down_rounded
+                    : Icons.keyboard_arrow_right_rounded,
+                size: 17,
+                color: context.neutral(0.35),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: selecting && selectedCount > 0
+                        ? AppColors.accent
+                        : null,
+                  ),
                 ),
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.neutral(0.32),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
               if (selecting)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.only(right: 4),
                   child: Icon(
                     selectedCount == 0
                         ? Icons.radio_button_unchecked_rounded
                         : (selectedCount == total
                               ? Icons.check_circle_rounded
                               : Icons.remove_circle_outline_rounded),
-                    size: 22,
+                    size: 18,
                     color: selectedCount == 0
                         ? context.neutral(0.28)
                         : AppColors.accent,
                   ),
                 )
-              else ...[
-                IconButton(
-                  tooltip: '播放这组',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onPlay,
-                  icon: const Icon(
-                    Icons.play_circle_fill_rounded,
-                    size: 26,
-                    color: AppColors.accent,
+              else
+                Tooltip(
+                  message: '播放这组',
+                  child: InkResponse(
+                    radius: 14,
+                    onTap: onPlay,
+                    child: const SizedBox(
+                      width: 26,
+                      height: 26,
+                      child: Icon(
+                        Icons.play_arrow_rounded,
+                        size: 17,
+                        color: AppColors.accent,
+                      ),
+                    ),
                   ),
                 ),
-                Icon(
-                  expanded
-                      ? Icons.expand_less_rounded
-                      : Icons.expand_more_rounded,
-                  size: 20,
-                  color: context.neutral(0.35),
-                ),
-                const SizedBox(width: 4),
-              ],
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// One song inside a group, carrying its position within that group.
+class _GroupedSong {
+  const _GroupedSong(this.song, this.index);
+
+  final Song song;
+  final int index;
 }
 
 class _BatchAction extends StatelessWidget {

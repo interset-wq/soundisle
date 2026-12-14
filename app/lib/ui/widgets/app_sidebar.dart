@@ -137,7 +137,6 @@ class AppSidebar extends StatelessWidget {
       icon: Icons.smart_toy_rounded,
       label: collapsed ? null : 'Agent',
       tooltip: 'Agent 接入（设置 · Agent 接入）',
-      statusDot: true,
       onTap: onOpenAgent,
     );
   }
@@ -347,22 +346,20 @@ class _NavItemState extends State<_NavItem> {
 }
 
 /// The deck's single Agent entry. With a label it spans the sidebar (31px
-/// tall, hairline, 12px label, accent ready dot on the right edge); without
-/// one it is a 30px square, which is all 78px of rail can hold.
+/// tall, hairline, 12px label); without one it is a 30px square, which is all
+/// 78px of rail can hold.
 class _DeckButton extends StatefulWidget {
   const _DeckButton({
     required this.icon,
     required this.label,
     required this.tooltip,
     required this.onTap,
-    this.statusDot = false,
   });
 
   final IconData icon;
   final String? label;
   final String tooltip;
   final VoidCallback onTap;
-  final bool statusDot;
 
   @override
   State<_DeckButton> createState() => _DeckButtonState();
@@ -375,22 +372,6 @@ class _DeckButtonState extends State<_DeckButton> {
   Widget build(BuildContext context) {
     final iconInk = context.neutral(_hover ? 0.85 : 0.55);
     final labelInk = context.neutral(_hover ? 0.9 : 0.72);
-    final dot = widget.statusDot
-        ? Container(
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(
-              color: AppColors.accent,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.accent.withValues(alpha: 0.6),
-                  blurRadius: 6,
-                ),
-              ],
-            ),
-          )
-        : const SizedBox.shrink();
 
     final labelled = widget.label != null;
     return Tooltip(
@@ -413,9 +394,8 @@ class _DeckButtonState extends State<_DeckButton> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: labelled
-                  // Now that the deck is a single full-width row, the icon and
-                  // label share the nav rows' 11px indent and the ready dot
-                  // rides the far edge as a status light.
+                  // The deck is a single full-width row, so the icon and label
+                  // take the nav rows' 11px indent instead of centring.
                   ? Padding(
                       padding: const EdgeInsets.only(left: 11, right: 10),
                       child: Row(
@@ -434,18 +414,11 @@ class _DeckButtonState extends State<_DeckButton> {
                               ),
                             ),
                           ),
-                          if (widget.statusDot) dot,
                         ],
                       ),
                     )
-                  : Stack(
-                      children: [
-                        Center(
-                          child: Icon(widget.icon, size: 15, color: iconInk),
-                        ),
-                        if (widget.statusDot)
-                          Positioned(right: 4, top: 4, child: dot),
-                      ],
+                  : Center(
+                      child: Icon(widget.icon, size: 15, color: iconInk),
                     ),
             ),
           ),

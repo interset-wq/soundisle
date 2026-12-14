@@ -641,6 +641,12 @@ class PlayerController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       lyricOffset =
           (prefs.getInt(_lyricOffsetKey) ?? 0).clamp(-5000, 5000) / 1000.0;
+      final savedVolume = prefs.getDouble(_volumeKey);
+      if (savedVolume != null) {
+        _volume = savedVolume.clamp(0.0, 1.0);
+        unawaited(_applyPlayerVolume());
+        notifyListeners();
+      }
       final snapshot = decodePlaybackSnapshot(prefs.getString(_snapshotKey));
       if (snapshot == null) return;
       queue = snapshot.songs;
@@ -1007,7 +1013,9 @@ class PlayerController extends ChangeNotifier {
 
   Timer? _persistTimer;
   Timer? _persistDebounce;
+  Timer? _volumePersist;
   static const _snapshotKey = 'player.snapshot_v1';
+  static const _volumeKey = 'player.volume_v1';
   bool _watchPending = false;
 
   /// The foreground service is created asynchronously after playback starts,
@@ -1093,7 +1101,22 @@ class PlayerController extends ChangeNotifier {
     if ((next - _volume).abs() < 0.001) return;
     _volume = next;
     notifyListeners();
+    _scheduleVolumePersist();
     await _applyPlayerVolume();
+  }
+
+  /// Remembers the level across launches, so a new session does not jump back
+  /// to [defaultVolume]. Muting is not persisted: the old audible level stays
+  /// on disk and comes back on the next start.
+  void _scheduleVolumePersist() {
+    if (_volume <= 0.001) return;
+    _volumePersist?.cancel();
+    _volumePersist = Timer(const Duration(milliseconds: 500), () async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setDouble(_volumeKey, _volume);
+      } catch (_) {}
+    });
   }
 
   /// Applies the shared loudness-normalisation preference. Only local files can
@@ -1564,6 +1587,7 @@ class PlayerController extends ChangeNotifier {
     _disposed = true;
     _persistTimer?.cancel();
     _persistDebounce?.cancel();
+    _volumePersist?.cancel();
     _sleepTimer?.cancel();
     _sleepTicker?.cancel();
     _stateSub.cancel();

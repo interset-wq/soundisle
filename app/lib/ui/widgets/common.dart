@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/platform_actions.dart';
+import '../../core/player_controller.dart';
+import '../responsive.dart';
 import '../theme.dart';
 
 class SectionHeader extends StatelessWidget {
@@ -245,20 +248,39 @@ void showAppSnack(
   Duration duration = const Duration(seconds: 3),
 }) {
   if (!context.mounted) return;
+  // The mini player and the desktop transport bar are persistent chrome: a
+  // fixed snackbar sits on top of them and hides the very controls the message
+  // is about ("已加入下载队列" over the play button). Reserve their height
+  // unless the caller asked for something else.
+  final clearance = aboveBar > 0 ? aboveBar : _chromeClearance(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
   messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(
     SnackBar(
       content: Text(message),
       duration: duration,
-      behavior: aboveBar > 0
+      behavior: clearance > 0
           ? SnackBarBehavior.floating
           : SnackBarBehavior.fixed,
-      margin: aboveBar > 0
-          ? EdgeInsets.fromLTRB(16, 0, 16, aboveBar + 8)
+      margin: clearance > 0
+          ? EdgeInsets.fromLTRB(16, 0, 16, clearance + 8)
           : null,
     ),
   );
+}
+
+/// Height of the playback chrome at the bottom of the window, if any.
+double _chromeClearance(BuildContext context) {
+  PlayerController player;
+  try {
+    player = Provider.of<PlayerController>(context, listen: false);
+  } catch (_) {
+    return 0;
+  }
+  if (!player.hasSong) return 0;
+  // Wide windows keep the 82px transport bar; phones and narrow windows stack a
+  // 62px capsule mini player above the tab bar.
+  return usesDesktopShell(context) ? 88 : 84;
 }
 
 /// Reveals [path] in the system file manager and reports the result.

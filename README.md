@@ -165,6 +165,9 @@ Linux 端会注册 MPRIS（`org.mpris.MediaPlayer2.soundisle`），GNOME/KDE 媒
 桌面包同时附带 `soundisle-cli`。它会自动发现正在运行的 core；没有时用
 `soundisle-core` 启动一个，并复用发现文件里的端口与 token：
 
+> Windows 发布包内 CLI 的可执行文件名是 `soundisle-cli.exe`，而 `soundisle.exe`
+> 是桌面 App 本身。下文为简洁统一写作 `soundisle`，照抄时请替换成实际文件名。
+
 ```bash
 soundisle search "周杰伦 七里香" --source qq,kugou --limit 5
 soundisle download "周杰伦 七里香" --wait
@@ -201,7 +204,7 @@ soundisle library complete "/music/song.mp3"   # 从在线匹配补封面与歌�
 
 `soundisle mcp` 在 stdin/stdout 上启动 MCP server，暴露 `search`、`download`、
 `downloads`、`download_manage`、`wait_downloads`、`events`、`settings`、`discover`、
-`library`、`library_cleanup`、`library_edit`、`playlists`、`status`、`sources`、`resolve`、
+`library`、`library_cleanup`、`library_edit`、`playlists`、`history`、`status`、`sources`、`resolve`、
 `player_status`、`player_control`、`queue_status`、`queue_control` 等 tool，可直接接入
 Claude Desktop、Codex 或其他 MCP 客户端。桌面端侧栏底部的「Agent」入口提供可复制的
 MCP 配置。

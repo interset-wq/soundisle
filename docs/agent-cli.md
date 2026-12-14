@@ -27,11 +27,15 @@ Windows: %APPDATA%\soundisle\core.json
   "pid": 12345,
   "baseUrl": "http://127.0.0.1:35871",
   "dataDir": "/home/user/.local/share/soundisle/cli",
-  "version": "1.0.13",
+  "version": "0.1.0",
   "managedBy": "cli",
   "startedAt": "2026-12-03T10:00:00Z"
 }
 ```
+
+这里的 `version` 是 core/CLI 的版本（当前 `0.1.0`），与桌面 App 的
+`1.0.13+14` 分属不同组件，不要拿它判断 App 版本；App 版本看 `app/pubspec.yaml`
+或 `doctor` 的 App 信息。
 
 - POSIX 下文件权限为 `0600`，目录为 `0700`，因为里面包含 API token。
 - core 正常退出时会删除文件；写入/删除都带 pid 校验，旧进程不会误删新实例。
@@ -81,6 +85,9 @@ soundisle player next
 soundisle player volume 60
 soundisle stop
 ```
+
+`library --json` 默认只返回前 50 首（响应里的 `total` 是曲库总量）；
+需要全量时加 `--limit 0`，或配合 `--offset` 分页，别只数 `songs` 数组。
 
 全局参数可以放在子命令前：
 
@@ -241,6 +248,12 @@ soundisle playlists remove <id> <song-id> [--source qq]
 `add` 支持 `--source`、`--limit` 与 `--quality`，行为与 `download` 的选曲一致。
 搜索结果的歌名/歌手/专辑必须覆盖查询里的每个词才会被加入；对不上时明确报错并提示
 改用 `--song-json`，不会把无关歌曲塞进歌单。
+
+**普通歌单只收录本地音乐**（`source=local`）。在线 URL 会过期，歌单里塞在线结果
+最终只会播回退版本，所以 `add` 在找不到本地文件时会提示先 `soundisle download`，
+core 也会拒绝在线来源。内置的 `favorites`（我喜欢的音乐）不受此限制，仍可收录
+在线歌曲。MCP 的 `playlists add` 与 App 的「添加到歌单」遵循同一规则。
+
 `remove` 不传 `--source` 时会先在该歌单内查找；同一 id 出现在多个音源时会明确报错，
 要求补 `--source`，不会猜一个删除。`--json` 输出与 HTTP 的 collection 结构一致。
 
@@ -364,7 +377,10 @@ playback.changed     playing    周杰伦 - 稻香
 
 `--since` 省略时只收新事件；传 `0` 会先回放核心缓冲区（最多 500 条）再转入实时。
 事件类型：`download.queued`、`download.started`、`download.progress`、
-`download.done`、`download.failed`、`download.canceled`、`playback.changed`。
+`download.done`、`download.failed`、`download.canceled`、`playback.changed`、
+`settings.changed`、`collection.changed`。
+`settings.changed` 在下载目录、响度等设置被 App/CLI/MCP 修改时发布，
+`collection.changed` 在歌单被创建、重命名、删除或增删歌曲时发布。
 `playback.changed` 只在歌曲、播放/暂停、加载状态、队列位置或循环/随机变化时发布，
 不会因为每秒的进度上报而刷屏；需要精确进度时仍读 `player_status`。
 
@@ -501,9 +517,10 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `events` | 读取或长轮询事件流；`since` 续传，`types` 过滤，`waitSeconds` 最多 25 秒 |
 | `settings` | 读取或合并更新下载目录、命名模板、资源缓存与导出、默认音源、音质、主题与响度 |
 | `discover` | 首页发现：`recommend`/`toplists`/`categories`/`category`/`hot`/`user` |
-| `library` | 本地曲库列表；`scan=true` 重新扫描 |
+| `library` | 本地曲库列表；`scan=true` 重新扫描；`limit` 默认 50，全量用 `limit=0` |
 | `library_cleanup` | 查找重复或隔离指定文件：`action=dedupe` 隔离为 `*.dup`，`action=trash` 把 `paths` 隔离为 `*.trash`；两者默认 dry run，`apply=true` 才执行 |
 | `library_edit` | 编辑单个本地曲目：`meta` 覆盖标题/歌手/专辑，`complete` 从在线匹配补封面与歌词 |
+| `history` | 最近播放（`recent`）与播放次数统计（`stats`） |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
 | `status` | core 版本、base URL、数据目录、pid |
 | `doctor` | 自检 health、discovery、目录写入、App 连接、音源与登录 cookie；warning 不终止检查 |

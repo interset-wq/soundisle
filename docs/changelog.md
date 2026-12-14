@@ -38,6 +38,19 @@
 6. 宽屏播放详情页改为复用主界面外壳：导航栏、底部播放条和右侧播放列表都保留，
    与 MusicPlayer2 主窗口一致；播放列表按钮、`Ctrl+P` 与播放条按钮共用同一个侧栏。
    窄屏仍保持上滑的全屏页面。
+7. CLI/MCP 事件白名单补齐 `settings.changed` 与 `collection.changed`，与 core 实际
+   发布的事件一致；`events --type` 不再拒绝 App 已订阅的类型。
+8. `download --json` 在 `--wait`、全部跳过与显式拒绝路径也只输出 JSON（错误写成
+   `{"error": ...}` 到 stdout），stdout 可被脚本直接解析。
+9. 同名下载先核对身份再复用：song id/source 一致或标题/歌手/专辑/时长吻合才复用，
+   否则写入 `(1)` 副本；复用任务标记 `reused`，码率按磁盘文件实测，且不再覆盖已有
+   歌词/封面。
+10. 本地曲库扫描补上 `duration` / `bitrate`：FLAC、Ogg、WAV、MP3 从文件头读取并随
+    条目缓存，`library` / `queue` / `history` 的本地歌曲不再恒为 0。
+11. 普通歌单只收本地音乐（`source=local`），`favorites` 例外；App 添加入口只列出
+    允许的歌单并给出下载提示，CLI/MCP 与 core 使用同一条规则。
+12. 引擎自发 idle 不再被当成「外部停止」清空队列：结束位置走正常完成/切歌，桌面端
+    仅在 Android 媒体会话确实监听时处理外部停止。
 
 ### 1.0.12
 

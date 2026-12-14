@@ -171,6 +171,11 @@ func printDownloads(resp DownloadsResponse, status string) {
 		if task.Preview {
 			note += " preview"
 		}
+		if task.Reused {
+			// No bytes were fetched; the earlier download already held this
+			// exact track, so its lyrics and cover were left alone.
+			note += " reused existing file"
+		}
 		errorText := ""
 		if task.Error != "" {
 			errorText = "  " + task.Error

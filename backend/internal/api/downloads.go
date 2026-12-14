@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dhowden/tag"
 	"github.com/guohuiyuan/music-lib/model"
 )
 
@@ -55,6 +56,9 @@ type DownloadTask struct {
 	ActualBitrate int    `json:"actualBitrate,omitempty"`
 	Lossless      bool   `json:"lossless,omitempty"`
 	Preview       bool   `json:"preview,omitempty"`
+	// Reused means an existing file with the same name already held this exact
+	// track, so no download happened and its lyrics/cover were left untouched.
+	Reused bool `json:"reused,omitempty"`
 
 	// Dir is where this task will write its file. It is copied from the shared
 	// settings at enqueue time so an agent can tell the user where the audio
@@ -328,6 +332,96 @@ func songIdentity(song model.Song) string {
 		return ""
 	}
 	return source + "\x00" + id
+}
+
+// canReuseFile reports whether the file at path really holds song, so the
+// downloader may point the task at it instead of writing a numbered copy.
+// File names are not identities: the same artist/title can come from another
+// album, source or edition.
+func (m *DownloadManager) canReuseFile(path string, song model.Song) bool {
+	if key := songIdentity(song); key != "" {
+		m.mu.RLock()
+		indexed, ok := m.index[key]
+		m.mu.RUnlock()
+		if ok && sameCleanPath(indexed, path) {
+			return true
+		}
+	}
+	// Files that predate the identity index have no record, so compare the
+	// metadata recorded by an earlier task and, failing that, the tags.
+	if existing, ok := m.doneTaskForPath(path); ok && sameTrackMeta(existing.Song, song) {
+		return true
+	}
+	return sameTaggedTrack(path, song)
+}
+
+func (m *DownloadManager) doneTaskForPath(path string) (DownloadTask, bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for i := len(m.order) - 1; i >= 0; i-- {
+		task, ok := m.tasks[m.order[i]]
+		if !ok || task.Status != "done" || task.Path == "" {
+			continue
+		}
+		if sameCleanPath(task.Path, path) {
+			return *task, true
+		}
+	}
+	return DownloadTask{}, false
+}
+
+func sameCleanPath(a, b string) bool {
+	return strings.EqualFold(filepath.Clean(strings.TrimSpace(a)), filepath.Clean(strings.TrimSpace(b)))
+}
+
+// sameTrackMeta compares the display metadata two copies of a track should
+// agree on. A different album or a clearly different length means another
+// version, which must not overwrite the existing file's assets.
+func sameTrackMeta(existing, candidate model.Song) bool {
+	if sameSong(existing, candidate) {
+		return true
+	}
+	name := normalizeTrackField(existing.Name)
+	artist := normalizeTrackField(existing.Artist)
+	if name == "" || artist == "" {
+		return false
+	}
+	if name != normalizeTrackField(candidate.Name) || artist != normalizeTrackField(candidate.Artist) {
+		return false
+	}
+	if normalizeTrackField(existing.Album) != "" && normalizeTrackField(candidate.Album) != "" &&
+		normalizeTrackField(existing.Album) != normalizeTrackField(candidate.Album) {
+		return false
+	}
+	if existing.Duration > 0 && candidate.Duration > 0 && absInt(existing.Duration-candidate.Duration) > 5 {
+		return false
+	}
+	return true
+}
+
+func normalizeTrackField(value string) string {
+	return strings.ToLower(strings.Join(strings.Fields(fixMojibakeText(value)), " "))
+}
+
+func sameTaggedTrack(path string, song model.Song) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	meta, err := tag.ReadFrom(f)
+	if err != nil {
+		return false
+	}
+	tagged := model.Song{
+		Name:   fixMojibakeText(meta.Title()),
+		Artist: fixMojibakeText(meta.Artist()),
+		Album:  fixMojibakeText(meta.Album()),
+	}
+	if strings.TrimSpace(tagged.Name) == "" {
+		return false
+	}
+	return sameTrackMeta(tagged, song)
 }
 
 func (m *DownloadManager) Enqueue(songs []model.Song) []DownloadTask {
@@ -725,11 +819,12 @@ func (m *DownloadManager) process(id string) {
 	}
 	target := filepath.Join(outDir, filename)
 	// Reuse an existing file with the same name instead of writing a "(1)"
-	// copy. This catches the same track downloaded from another source (or a
-	// local copy downloaded again), which the per-identity index cannot see.
+	// copy, but only when it really is this track. Matching by file name alone
+	// silently mixed versions from different sources: the audio stayed the old
+	// encode while the task record and lyrics came from the new one.
 	reused := false
 	if stat, statErr := os.Stat(target); statErr == nil && stat.Size() > 0 {
-		reused = true
+		reused = m.canReuseFile(target, task.Song)
 	}
 	if !reused {
 		target = uniquePath(target)
@@ -843,7 +938,16 @@ func (m *DownloadManager) process(id string) {
 	}
 	lossless := isLosslessExt(ext) || flacInMp4
 	actualBitrate := 0
-	if durationSeconds > 0 && written > 0 {
+	if reused {
+		// The audio on disk came from the earlier download, so report what the
+		// file itself measures. Mixing the old size with the new version's
+		// declared duration is how a 421 kbps file was reported as 491 kbps.
+		if _, measured := probeAudioInfo(target, written); measured > 0 {
+			actualBitrate = measured
+		} else if previous, ok := m.doneTaskForPath(target); ok && previous.ActualBitrate > 0 {
+			actualBitrate = previous.ActualBitrate
+		}
+	} else if durationSeconds > 0 && written > 0 {
 		actualBitrate = int(written * 8 / int64(durationSeconds) / 1000)
 	}
 	m.Update(id, func(t *DownloadTask) {
@@ -865,18 +969,22 @@ func (m *DownloadManager) process(id string) {
 	// Lyrics and cover art are part of "downloaded", not optional extras: a
 	// local song without them looks broken in the player. Both requests are
 	// best-effort and run in parallel so a missing cover never blocks audio.
+	// A reused file keeps the assets it already has; overwriting them with a
+	// different version's lyrics/cover is what made the on-disk trio disagree.
 	var lyricPath, coverPath string
-	var assets sync.WaitGroup
-	assets.Add(2)
-	go func() {
-		defer assets.Done()
-		lyricPath = m.saveLyric(target, task.Song)
-	}()
-	go func() {
-		defer assets.Done()
-		coverPath = m.saveCover(ctx, target, task.Song)
-	}()
-	assets.Wait()
+	if !reused {
+		var assets sync.WaitGroup
+		assets.Add(2)
+		go func() {
+			defer assets.Done()
+			lyricPath = m.saveLyric(target, task.Song)
+		}()
+		go func() {
+			defer assets.Done()
+			coverPath = m.saveCover(ctx, target, task.Song)
+		}()
+		assets.Wait()
+	}
 
 	now := time.Now()
 	m.Update(id, func(t *DownloadTask) {
@@ -886,6 +994,7 @@ func (m *DownloadManager) process(id string) {
 		t.CoverPath = coverPath
 		t.Total = written
 		t.Received = written
+		t.Reused = reused
 		t.Finished = &now
 	})
 	// Remember the identity independently of the task record so the history

@@ -582,3 +582,147 @@ func TestDownloadQualityFloorAcceptsMatchingBitrate(t *testing.T) {
 		t.Fatalf("accepted file missing or wrong size: %v", err)
 	}
 }
+
+func TestReusedDownloadReportsTheFileItFound(t *testing.T) {
+	dir := t.TempDir()
+	store, err := OpenStore(dir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	downloads := filepath.Join(dir, "downloads")
+	settings := store.Settings()
+	settings.DownloadDir = downloads
+	if _, err := store.UpdateSettings(settings); err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+	if err := os.MkdirAll(downloads, 0o755); err != nil {
+		t.Fatalf("mkdir downloads: %v", err)
+	}
+	target := filepath.Join(downloads, "Tester - Tone.wav")
+	if err := os.WriteFile(target, testWAVBytes(16000), 0o644); err != nil {
+		t.Fatalf("write existing wav: %v", err)
+	}
+	old := model.Song{
+		ID: "old", Source: "qq", Name: "Tone", Artist: "Tester",
+		Album: "First", Duration: 1,
+	}
+	m := newTestDownloadManager(t, dir, store)
+	m.tasks["dl-old"] = &DownloadTask{
+		ID: "dl-old", Status: "done", Path: target, Song: old,
+		ActualBitrate: 999, // wrong value recorded by the earlier buggy path
+	}
+	m.order = append(m.order, "dl-old")
+	source := filepath.Join(downloads, "source.wav")
+	if err := os.WriteFile(source, testWAVBytes(16000), 0o644); err != nil {
+		t.Fatalf("write source: %v", err)
+	}
+	fresh := model.Song{
+		ID: "new", Source: "local", Name: "Tone", Artist: "Tester",
+		Album: "First", Duration: 1, Link: source, Ext: "wav",
+	}
+	tasks := m.Enqueue([]model.Song{fresh})
+	if len(tasks) != 1 {
+		t.Fatalf("queued %d tasks, want 1", len(tasks))
+	}
+	m.process(tasks[0].ID)
+	task, _ := m.get(tasks[0].ID)
+	if task.Status != "done" || !task.Reused {
+		t.Fatalf("status = %q reused = %v, want done/reused (%+v)", task.Status, task.Reused, task)
+	}
+	if task.Path != target {
+		t.Fatalf("path = %q, want the reused file %q", task.Path, target)
+	}
+	_, want := probeAudioInfo(target, 16044)
+	if want == 0 || task.ActualBitrate != want {
+		t.Fatalf("actual bitrate = %d, want the file's own %d", task.ActualBitrate, want)
+	}
+	if task.LyricPath != "" || task.CoverPath != "" {
+		t.Fatalf("reused file must keep its assets, got lyric %q cover %q", task.LyricPath, task.CoverPath)
+	}
+}
+
+func TestSameTrackMetaRejectsAnotherVersion(t *testing.T) {
+	base := model.Song{
+		ID: "a", Source: "qq", Name: "River Flows in You", Artist: "Yiruma",
+		Album: "First", Duration: 220,
+	}
+	same := model.Song{
+		ID: "b", Source: "netease", Name: "River Flows in You", Artist: "Yiruma",
+		Album: "First", Duration: 222,
+	}
+	if !sameTrackMeta(base, same) {
+		t.Fatal("same title/artist/album/duration must be reusable")
+	}
+	otherAlbum := same
+	otherAlbum.Album = "Another Compilation"
+	if sameTrackMeta(base, otherAlbum) {
+		t.Fatal("a different album is a different version")
+	}
+	otherLength := same
+	otherLength.Album = ""
+	otherLength.Duration = 180
+	if sameTrackMeta(base, otherLength) {
+		t.Fatal("a clearly different duration is a different version")
+	}
+}
+
+func TestDownloadDoesNotReuseFileForAnotherVersion(t *testing.T) {
+	dir := t.TempDir()
+	store, err := OpenStore(dir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	downloads := filepath.Join(dir, "downloads")
+	settings := store.Settings()
+	settings.DownloadDir = downloads
+	if _, err := store.UpdateSettings(settings); err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+	if err := os.MkdirAll(downloads, 0o755); err != nil {
+		t.Fatalf("mkdir downloads: %v", err)
+	}
+	oldPath := filepath.Join(downloads, "Yiruma - River Flows in You.mp3")
+	if err := os.WriteFile(oldPath, []byte("old audio"), 0o644); err != nil {
+		t.Fatalf("write old audio: %v", err)
+	}
+	old := model.Song{
+		ID: "old", Source: "qq", Name: "River Flows in You", Artist: "Yiruma",
+		Album: "First", Duration: 220,
+	}
+	m := newTestDownloadManager(t, dir, store)
+	m.tasks["dl-old"] = &DownloadTask{
+		ID: "dl-old", Status: "done", Path: oldPath, Song: old,
+	}
+	m.order = append(m.order, "dl-old")
+
+	source := filepath.Join(downloads, "source.mp3")
+	if err := os.WriteFile(source, []byte("new audio"), 0o644); err != nil {
+		t.Fatalf("write source: %v", err)
+	}
+	fresh := model.Song{
+		ID: "new", Name: "River Flows in You", Artist: "Yiruma",
+		Album: "Another Compilation", Duration: 220, Source: "local",
+		Link: source, Ext: "mp3",
+	}
+	tasks := m.Enqueue([]model.Song{fresh})
+	if len(tasks) != 1 {
+		t.Fatalf("queued %d tasks, want 1", len(tasks))
+	}
+	m.process(tasks[0].ID)
+	task, _ := m.get(tasks[0].ID)
+	if task.Status != "done" {
+		t.Fatalf("status = %q (%+v)", task.Status, task)
+	}
+	if task.Path == oldPath {
+		t.Fatal("another version must not overwrite the existing file")
+	}
+	if !strings.Contains(filepath.Base(task.Path), " (1)") {
+		t.Fatalf("new version should get a numbered copy, got %q", task.Path)
+	}
+	if task.Reused {
+		t.Fatal("a different version must not be marked reused")
+	}
+	if data, err := os.ReadFile(oldPath); err != nil || string(data) != "old audio" {
+		t.Fatalf("existing audio was touched: %q, %v", data, err)
+	}
+}

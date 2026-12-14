@@ -28,7 +28,6 @@ class AppSidebar extends StatelessWidget {
     required this.collapsed,
     required this.onSelect,
     required this.onOpenAgent,
-    required this.onOpenShortcuts,
     this.onToggleCollapsed,
   });
 
@@ -36,7 +35,6 @@ class AppSidebar extends StatelessWidget {
   final bool collapsed;
   final ValueChanged<int> onSelect;
   final VoidCallback onOpenAgent;
-  final VoidCallback onOpenShortcuts;
 
   /// Null hides the expand/collapse control (too narrow to expand anyway).
   final VoidCallback? onToggleCollapsed;

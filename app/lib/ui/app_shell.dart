@@ -19,6 +19,7 @@ import 'widgets/desktop_player_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/play_queue_panel.dart';
+import 'widgets/shell_top_bar.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -28,6 +29,8 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  static const _titles = ['首页', '搜索', '音乐库', '设置'];
+
   final GlobalKey<SearchPageState> _searchKey = GlobalKey<SearchPageState>();
   final GlobalKey<NavigatorState> _contentNavigatorKey =
       GlobalKey<NavigatorState>();
@@ -172,28 +175,45 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             _select(3);
                             SettingsNavigation.open(SettingsSection.agent);
                           },
-                          onOpenShortcuts: () =>
-                              showDesktopShortcutHelp(context),
                           onToggleCollapsed: () =>
                               app.setSidebarCollapsed(!sidebarCollapsed),
                         ),
                       ),
                       const VerticalDivider(width: 1),
                       Expanded(
-                        child: Stack(
-                          fit: StackFit.expand,
+                        child: Column(
                           children: [
-                            Navigator(
-                              key: _contentNavigatorKey,
-                              onGenerateRoute: (_) => MaterialPageRoute(
-                                builder: (_) => _tabsView(),
+                            // Settings draws its own breadcrumb header, and the
+                            // docked player fills the area, so both opt out.
+                            if (!app.nowPlayingOpen && index != 3)
+                              ShellTopBar(
+                                title: _titles[index],
+                                onSearch: _openSearch,
+                                onShortcuts: () =>
+                                    showDesktopShortcutHelp(context),
+                                queueOpen: queueOpen,
+                                onToggleQueue: () =>
+                                    app.setPlayQueueOpen(!queueOpen),
+                              ),
+                            Expanded(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Navigator(
+                                    key: _contentNavigatorKey,
+                                    onGenerateRoute: (_) => MaterialPageRoute(
+                                      builder: (_) => _tabsView(),
+                                    ),
+                                  ),
+                                  // The now-playing view lives above the tab
+                                  // content so the rail, docked queue and
+                                  // transport bar stay usable, like
+                                  // MusicPlayer2's main window.
+                                  if (app.nowPlayingOpen)
+                                    const PlayerPage(inShell: true),
+                                ],
                               ),
                             ),
-                            // The now-playing view lives above the tab content
-                            // so the rail, docked queue and transport bar stay
-                            // usable, like MusicPlayer2's main window.
-                            if (app.nowPlayingOpen)
-                              const PlayerPage(inShell: true),
                           ],
                         ),
                       ),

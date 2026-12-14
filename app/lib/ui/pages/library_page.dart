@@ -48,11 +48,14 @@ class _LibraryPageState extends State<LibraryPage>
       appBar: AppBar(
         title: const Text('音乐库', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          IconButton(
-            tooltip: '搜索',
-            onPressed: widget.onOpenSearch,
-            icon: const Icon(Icons.search_rounded),
-          ),
+          // The wide shell owns a top bar with the search action; keeping this
+          // one too would show two magnifiers in the same effort.
+          if (!usesDesktopShell(context))
+            IconButton(
+              tooltip: '搜索',
+              onPressed: widget.onOpenSearch,
+              icon: const Icon(Icons.search_rounded),
+            ),
           const SizedBox(width: 6),
         ],
         bottom: TabBar(

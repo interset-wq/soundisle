@@ -4,11 +4,10 @@ import 'package:provider/provider.dart';
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
-import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
-import '../widgets/mini_player.dart';
+import '../widgets/page_scaffold.dart';
 import '../widgets/song_tile.dart';
 
 /// 全部歌单：按音源和分类浏览歌单，点开即可播放。
@@ -178,182 +177,128 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     }
     final showCategories = _categories.isNotEmpty;
     final headerError = _categoriesError ?? _error;
-    return Scaffold(
-      bottomNavigationBar: const PageMiniPlayer(),
-      appBar: AppBar(
-        title: const Text('全部歌单', style: TextStyle(fontWeight: FontWeight.w800)),
-      ),
-      body: ContentFrame(
-        maxWidth: kListMaxWidth,
-        child: Column(
-          children: [
-            _sourceBar(sources),
-            if (showCategories) _categoryBar(),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () async {
-                  await _loadCategories();
-                },
-                child: !showCategories
-                    ? _categoriesLoading || _loading
-                        ? const LoadingList(count: 8)
-                        : EmptyState(
-                            icon: Icons.queue_music_rounded,
-                            title: '暂无歌单分类',
-                            subtitle: headerError,
-                            action: FilledButton(
-                              onPressed: _loadCategories,
-                              child: const Text('重试'),
-                            ),
-                          )
-                    : _loading
-                    ? const LoadingList(count: 8)
-                    : _error != null
-                    ? EmptyState(
-                        icon: Icons.cloud_off_rounded,
-                        title: '加载失败',
-                        subtitle: _error,
-                        action: FilledButton(
-                          onPressed: _loadPlaylists,
-                          child: const Text('重试'),
-                        ),
-                      )
-                    : _playlists.isEmpty
-                    ? const EmptyState(
-                        icon: Icons.inbox_rounded,
-                        title: '该分类下暂无歌单',
-                      )
-                    : GridView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount:
-                              MediaQuery.sizeOf(context).width >=
-                                  AppBreakpoints.desktop
-                              ? 2
-                              : 1,
-                          mainAxisExtent: 92,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                        ),
-                        itemCount:
-                            _playlists.length + (_loadingMore ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index == _playlists.length) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 14),
-                              child: Center(
-                                child: SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                          final playlist = _playlists[index];
-                          if (index == _playlists.length - 1 && _hasMore) {
-                            _loadMore();
-                          }
-                          return _PlaylistRow(
-                            playlist: playlist,
-                            onTap: () => openPlaylist(context, playlist),
-                          );
+    return PageScaffold(
+      title: '全部歌单',
+      subtitle: _playlists.isEmpty
+          ? null
+          : '${app.sourceName(_source)} · '
+                '${_playlists.length}${_hasMore ? '+' : ''} 个歌单',
+      toolbar: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final source in sources)
+                PagePill(
+                  label: source.name,
+                  selected: source.id == _source,
+                  onTap: () => _selectSource(source.id),
+                ),
+            ],
+          ),
+          if (showCategories) ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final category in _categories)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: PagePill(
+                        label: category.name,
+                        selected: category.id == _categoryId,
+                        onTap: () {
+                          if (category.id == _categoryId) return;
+                          _categoryId = category.id;
+                          _loadPlaylists();
                         },
                       ),
+                    ),
+                ],
               ),
             ),
           ],
-        ),
+        ],
+      ),
+      child: RefreshIndicator(
+        onRefresh: () async {
+          await _loadCategories();
+        },
+        child: !showCategories
+            ? _categoriesLoading || _loading
+                  ? const LoadingList(count: 8)
+                  : EmptyState(
+                      icon: Icons.queue_music_rounded,
+                      title: '暂无歌单分类',
+                      subtitle: headerError,
+                      action: FilledButton(
+                        onPressed: _loadCategories,
+                        child: const Text('重试'),
+                      ),
+                    )
+            : _loading
+            ? const LoadingList(count: 8)
+            : _error != null
+            ? EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: '加载失败',
+                subtitle: _error,
+                action: FilledButton(
+                  onPressed: _loadPlaylists,
+                  child: const Text('重试'),
+                ),
+              )
+            : _playlists.isEmpty
+            ? const EmptyState(
+                icon: Icons.inbox_rounded,
+                title: '该分类下暂无歌单',
+              )
+            : LayoutBuilder(
+                builder: (context, constraints) => GridView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    // Two cards need room for a full playlist name; the queue
+                    // dock usually takes it away.
+                    crossAxisCount: constraints.maxWidth >= 760 ? 2 : 1,
+                    mainAxisExtent: 76,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 8,
+                  ),
+                  itemCount: _playlists.length + (_loadingMore ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (index == _playlists.length) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 14),
+                        child: Center(
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      );
+                    }
+                    final playlist = _playlists[index];
+                    if (index == _playlists.length - 1 && _hasMore) {
+                      _loadMore();
+                    }
+                    return _PlaylistRow(
+                      playlist: playlist,
+                      onTap: () => openPlaylist(context, playlist),
+                    );
+                  },
+                ),
+              ),
       ),
     );
   }
 
-  Widget _sourceBar(List<SourceInfo> sources) {
-    if (sources.isEmpty) return const SizedBox.shrink();
-    final chips = [for (final source in sources) _sourceChip(source)];
-    if (MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop) {
-      // No horizontal scrolling on desktop: wrap the chips instead.
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
-        child: Wrap(spacing: 8, runSpacing: 6, children: chips),
-      );
-    }
-    return SizedBox(
-      height: 46,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        itemCount: chips.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, index) => chips[index],
-      ),
-    );
-  }
-
-  Widget _sourceChip(SourceInfo source) {
-    final selected = source.id == _source;
-    return ChoiceChip(
-      label: Text(source.name),
-      selected: selected,
-      showCheckmark: false,
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        color: selected ? context.invertedFill : context.neutral(0.55),
-      ),
-      selectedColor: AppColors.accent.withValues(alpha: 0.25),
-      backgroundColor: context.neutral(0.05),
-      side: BorderSide.none,
-      onSelected: (_) => _selectSource(source.id),
-    );
-  }
-
-  Widget _categoryBar() {
-    final chips = [for (final category in _categories) _categoryChip(category)];
-    if (MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
-        child: Wrap(spacing: 8, runSpacing: 6, children: chips),
-      );
-    }
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        itemCount: chips.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, index) => chips[index],
-      ),
-    );
-  }
-
-  Widget _categoryChip(PlaylistCategory category) {
-    final selected = category.id == _categoryId;
-    return ChoiceChip(
-      label: Text(category.name),
-      selected: selected,
-      showCheckmark: false,
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        color: selected ? context.invertedFill : context.neutral(0.55),
-      ),
-      selectedColor: AppColors.accent.withValues(alpha: 0.25),
-      backgroundColor: context.neutral(0.05),
-      side: BorderSide.none,
-      onSelected: (_) {
-        if (category.id == _categoryId) return;
-        _categoryId = category.id;
-        _loadPlaylists();
-      },
-    );
-  }
 }
 
 class _PlaylistRow extends StatelessWidget {
@@ -375,19 +320,20 @@ class _PlaylistRow extends StatelessWidget {
         hoverColor: context.neutral(0.06),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
           child: Row(
             children: [
               CoverArt(
                 url: cover,
-                size: 70,
-                radius: 14,
+                size: 56,
+                radius: 8,
                 seed: playlist.name,
                 icon: Icons.queue_music_rounded,
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -395,47 +341,27 @@ class _PlaylistRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (playlist.description.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        playlist.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: context.neutral(0.4),
-                          height: 1.35,
-                        ),
+                    const SizedBox(height: 5),
+                    Text(
+                      [
+                        app.sourceName(playlist.source),
+                        if (_meta(playlist).isNotEmpty) _meta(playlist),
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.neutral(0.38),
                       ),
-                    ],
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        SourceBadge(
-                          name: app.sourceName(playlist.source),
-                          dense: true,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _meta(playlist),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: context.neutral(0.34),
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 6),
               Icon(Icons.chevron_right_rounded, color: context.neutral(0.25)),
             ],
           ),

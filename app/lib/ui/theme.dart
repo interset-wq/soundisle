@@ -17,13 +17,35 @@ List<String> get bundledFontFallback =>
     Platform.isLinux ? const [bundledCjkFontFamily] : const [];
 
 class AppColors {
-  static const accent = Color(0xFF7B6CFF);
-  static const accentAlt = Color(0xFFFF6B9A);
-  static const darkBackground = Color(0xFF0A0A11);
-  static const darkSurface = Color(0xFF14141E);
-  static const darkCard = Color(0xFF1B1B27);
-  static const lightBackground = Color(0xFFF7F6FB);
+  /// One accent for the whole product: a cold teal. It reads as a playhead
+  /// rather than a "brand purple", and cover-derived washes sit next to it
+  /// without fighting.
+  static const accent = Color(0xFF3ED6BE);
+
+  /// Secondary used only in the two- or three-stop gradients (rank cards,
+  /// empty states). Deliberately close to [accent] so cards stay monochrome.
+  static const accentAlt = Color(0xFF5AC8E8);
+
+  /// Ink on top of [accent] fills; the teal is light enough to need dark text.
+  static const onAccent = Color(0xFF03221D);
+
+  static const darkBackground = Color(0xFF0A0D10);
+  static const darkSurface = Color(0xFF0F1318);
+
+  /// Cards and raised rows.
+  static const darkRaised = Color(0xFF151A21);
+
+  /// A second step up, for controls sitting on a raised surface.
+  static const darkRaised2 = Color(0xFF1B212A);
+
+  /// Kept as an alias: pages that predate the token split still reference it.
+  static const darkCard = darkRaised;
+
+  static const lightBackground = Color(0xFFF6F7F9);
   static const lightSurface = Color(0xFFFFFFFF);
+
+  /// Light theme needs a darker teal: #3ED6BE on white is unreadable at 12px.
+  static const lightAccent = Color(0xFF0E8C7A);
   static const lightCard = Color(0xFFFFFFFF);
   static const lightBorder = Color(0x14000000);
 }
@@ -62,10 +84,12 @@ class AppTheme {
       seedColor: AppColors.accent,
       brightness: Brightness.dark,
     ).copyWith(
-      primary: const Color(0xFF9C8FFF),
+      primary: AppColors.accent,
+      onPrimary: AppColors.onAccent,
       secondary: AppColors.accentAlt,
+      onSecondary: AppColors.onAccent,
       surface: AppColors.darkSurface,
-      surfaceContainerHighest: AppColors.darkCard,
+      surfaceContainerHighest: AppColors.darkRaised2,
     );
     final base = ThemeData(
       useMaterial3: true,
@@ -86,15 +110,15 @@ class AppTheme {
         systemOverlayStyle: _overlayStyle(Brightness.dark),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.darkCard,
+        color: AppColors.darkRaised,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         margin: EdgeInsets.zero,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF101018),
-        indicatorColor: AppColors.accent.withValues(alpha: 0.22),
-        height: 68,
+        backgroundColor: AppColors.darkSurface,
+        indicatorColor: AppColors.accent.withValues(alpha: 0.16),
+        height: 64,
         labelTextStyle: WidgetStateProperty.all(TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -103,8 +127,8 @@ class AppTheme {
         elevation: 0,
       ),
       navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: const Color(0xFF0D0D15),
-        indicatorColor: AppColors.accent.withValues(alpha: 0.22),
+        backgroundColor: const Color(0xFF0C1014),
+        indicatorColor: AppColors.accent.withValues(alpha: 0.16),
         // A label style without a colour inherits the ambient white text and
         // disappears on the light rail, so set both colours explicitly.
         selectedLabelTextStyle: TextStyle(
@@ -121,26 +145,26 @@ class AppTheme {
       ),
       sliderTheme: SliderThemeData(
         trackHeight: 3,
-        activeTrackColor: Colors.white,
-        inactiveTrackColor: Colors.white.withValues(alpha: 0.18),
+        activeTrackColor: AppColors.accent,
+        inactiveTrackColor: Colors.white.withValues(alpha: 0.16),
         thumbColor: Colors.white,
-        overlayColor: Colors.white.withValues(alpha: 0.1),
+        overlayColor: AppColors.accent.withValues(alpha: 0.14),
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xFF1B1B27),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        backgroundColor: AppColors.darkRaised2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Color(0xFF161620),
-        modalBackgroundColor: Color(0xFF161620),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        backgroundColor: AppColors.darkRaised,
+        modalBackgroundColor: AppColors.darkRaised,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
         showDragHandle: true,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF2E2E42),
+        backgroundColor: AppColors.darkRaised2,
         contentTextStyle: TextStyle(
           color: Colors.white,
           fontSize: 13.5,
@@ -149,7 +173,7 @@ class AppTheme {
         actionTextColor: AppColors.accent,
         closeIconColor: Colors.white70,
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -158,16 +182,16 @@ class AppTheme {
           color: Colors.white.withValues(alpha: 0.42),
           fontFamilyFallback: bundledFontFallback,
         ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(9),
           borderSide: BorderSide(color: AppColors.accent.withValues(alpha: 0.7)),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       ),
       listTileTheme: ListTileThemeData(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       chipTheme: _chipTheme(scheme),
       segmentedButtonTheme: _segmentedTheme(scheme),
@@ -183,10 +207,10 @@ class AppTheme {
       seedColor: AppColors.accent,
       brightness: Brightness.light,
     ).copyWith(
-      primary: const Color(0xFF6B5CE6),
-      secondary: AppColors.accentAlt,
+      primary: AppColors.lightAccent,
+      secondary: AppColors.lightAccent,
       surface: AppColors.lightSurface,
-      surfaceContainerHighest: const Color(0xFFF0EEF7),
+      surfaceContainerHighest: const Color(0xFFF1F3F5),
     );
     final base = ThemeData(
       useMaterial3: true,
@@ -209,13 +233,13 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: AppColors.lightCard,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         margin: EdgeInsets.zero,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: AppColors.accent.withValues(alpha: 0.16),
-        height: 68,
+        indicatorColor: AppColors.lightAccent.withValues(alpha: 0.14),
+        height: 64,
         labelTextStyle: WidgetStateProperty.all(TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -225,7 +249,7 @@ class AppTheme {
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: AppColors.accent.withValues(alpha: 0.16),
+        indicatorColor: AppColors.lightAccent.withValues(alpha: 0.14),
         // Keep the selected label readable on the white rail; see dark().
         selectedLabelTextStyle: TextStyle(
           fontWeight: FontWeight.w700,
@@ -241,26 +265,26 @@ class AppTheme {
       ),
       sliderTheme: SliderThemeData(
         trackHeight: 3,
-        activeTrackColor: scheme.onSurface,
-        inactiveTrackColor: scheme.onSurface.withValues(alpha: 0.16),
-        thumbColor: scheme.onSurface,
-        overlayColor: scheme.onSurface.withValues(alpha: 0.08),
+        activeTrackColor: AppColors.lightAccent,
+        inactiveTrackColor: scheme.onSurface.withValues(alpha: 0.14),
+        thumbColor: AppColors.lightAccent,
+        overlayColor: AppColors.lightAccent.withValues(alpha: 0.1),
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: Colors.white,
         modalBackgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
         showDragHandle: true,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF2E2E42),
+        backgroundColor: const Color(0xFF23282E),
         contentTextStyle: TextStyle(
           color: Colors.white,
           fontSize: 13.5,
@@ -269,7 +293,7 @@ class AppTheme {
         actionTextColor: AppColors.accent,
         closeIconColor: Colors.white70,
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -278,16 +302,16 @@ class AppTheme {
           color: scheme.onSurface.withValues(alpha: 0.42),
           fontFamilyFallback: bundledFontFallback,
         ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: AppColors.accent.withValues(alpha: 0.7)),
+          borderRadius: BorderRadius.circular(9),
+          borderSide: BorderSide(color: AppColors.lightAccent.withValues(alpha: 0.7)),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       ),
       listTileTheme: ListTileThemeData(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       chipTheme: _chipTheme(scheme),
       segmentedButtonTheme: _segmentedTheme(scheme),
@@ -314,9 +338,9 @@ class AppTheme {
   // leaves the label colour to the ambient text style, which renders white on
   // the light theme's pale chip fills. Always supply an explicit colour.
   static ChipThemeData _chipTheme(ColorScheme scheme) => ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         side: BorderSide.none,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         labelStyle: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
@@ -340,13 +364,13 @@ class AppTheme {
             fontFamilyFallback: bundledFontFallback,
           )),
           side: WidgetStateProperty.all(BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6))),
-          shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
         ),
       );
 
   static FilledButtonThemeData _filledButtonTheme() => FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           textStyle: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w700,

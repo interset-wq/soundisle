@@ -782,7 +782,7 @@ class _LocalTabState extends State<_LocalTab> {
     final playingKey = player.current?.key;
     return Column(
       children: [
-        SongTableHeader(selecting: _selecting),
+        SongTableHeader(selecting: _selecting, showSize: true),
         Expanded(
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(
@@ -808,6 +808,7 @@ class _LocalTabState extends State<_LocalTab> {
                     : () => playSongList(context, songs, index),
                 onLongPress: _selecting ? null : () => _enterSelection(song),
                 onMore: () => showSongActions(context, song),
+                showSize: true,
               );
             },
           ),

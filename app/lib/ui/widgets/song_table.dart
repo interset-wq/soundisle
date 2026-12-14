@@ -4,19 +4,33 @@ import '../../core/models.dart';
 import '../theme.dart';
 import 'cover_art.dart';
 
+/// A byte count as a short human label: 4.2 MB, 812 KB, 1.24 GB.
+String formatBytes(int bytes) {
+  if (bytes <= 0) return '—';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  if (bytes < 1024 * 1024 * 1024) {
+    return '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
+  }
+  return '${(bytes / 1024 / 1024 / 1024).toStringAsFixed(2)} GB';
+}
+
 /// Column layout shared by every desktop song table: `#` 38 / title flex 5 /
-/// artist flex 3 / album flex 3 / duration 58 / format 74 / source 70 / more 34.
+/// artist flex 3 / album flex 3 / duration 58 / size 66 / format 74 /
+/// source 70 / more 34. The size column is opt-in because a stream result has
+/// nothing to report there.
 class SongTableHeader extends StatelessWidget {
   const SongTableHeader({
     super.key,
     this.selecting = false,
     this.trailingLabel = '来源',
     this.leadingLabel = '#',
+    this.showSize = false,
   });
 
   final bool selecting;
   final String trailingLabel;
   final String leadingLabel;
+  final bool showSize;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +58,11 @@ class SongTableHeader extends StatelessWidget {
             width: 58,
             child: Text('时长', style: style, textAlign: TextAlign.right),
           ),
+          if (showSize)
+            SizedBox(
+              width: 66,
+              child: Text('大小', style: style, textAlign: TextAlign.right),
+            ),
           SizedBox(
             width: 74,
             child: Text('格式', style: style, textAlign: TextAlign.center),
@@ -77,6 +96,7 @@ class SongTableRow extends StatefulWidget {
     this.selecting = false,
     this.playing = false,
     this.showIndex = true,
+    this.showSize = false,
   });
 
   final Song song;
@@ -91,6 +111,9 @@ class SongTableRow extends StatefulWidget {
 
   /// Search results hide the ordinal; library rows keep it.
   final bool showIndex;
+
+  /// Only the local library knows a file size, so the column is opt-in.
+  final bool showSize;
 
   @override
   State<SongTableRow> createState() => _SongTableRowState();
@@ -220,6 +243,19 @@ class _SongTableRowState extends State<SongTableRow> {
                   ),
                 ),
               ),
+              if (widget.showSize)
+                SizedBox(
+                  width: 66,
+                  child: Text(
+                    formatBytes(widget.song.size),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: context.neutral(0.34),
+                    ),
+                  ),
+                ),
               SizedBox(
                 width: 74,
                 child: Text(

@@ -362,7 +362,9 @@ class _LyricsPageState extends State<LyricsPage> {
 
   Widget _plainLyrics(BuildContext context, List<String> lines) {
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(28, 28, 28, 28),
+      // Extra bottom room: the transport row sits right under the list and
+      // the shader mask fades the tail, so a tight padding clipped the last line.
+      padding: const EdgeInsets.fromLTRB(28, 28, 28, 56),
       physics: const BouncingScrollPhysics(),
       itemCount: lines.length + 1,
       itemBuilder: (context, i) {

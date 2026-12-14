@@ -1117,7 +1117,7 @@ class _PlayerPageState extends State<PlayerPage> {
               // opens the dedicated page; desktop keeps the inline pane.
               onTap: () {
                 if (MediaQuery.sizeOf(context).width < 560) {
-                  Navigator.of(context).push(
+                  Navigator.of(context, rootNavigator: true).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const LyricsPage(),
                     ),

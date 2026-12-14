@@ -7,6 +7,7 @@ import '../core/app_state.dart';
 import '../core/platform_actions.dart';
 import 'pages/home_page.dart';
 import 'pages/library_page.dart';
+import 'pages/me_page.dart';
 import 'pages/player_page.dart';
 import 'pages/search_page.dart';
 import 'pages/settings/settings_nav.dart';
@@ -31,6 +32,11 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   static const _titles = ['首页', '搜索', '音乐库', '设置'];
 
+  /// Phone bottom bar order, as indices into [_pages]: 曲库第二，设置退到「我的」。
+  /// Kept as a mapping instead of reordering [_pages] so the desktop rail and
+  /// every `_select(n)` call site keep their meaning.
+  static const List<int> _phoneTabs = [0, 2, 1, 4];
+
   final GlobalKey<SearchPageState> _searchKey = GlobalKey<SearchPageState>();
   final GlobalKey<NavigatorState> _contentNavigatorKey =
       GlobalKey<NavigatorState>();
@@ -41,6 +47,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     SearchPage(key: _searchKey, showBack: false),
     LibraryPage(onOpenSearch: _openSearch),
     const SettingsPage(),
+    // Phone-only: the bottom bar would otherwise spend a tab on 设置, which is
+    // a low-frequency entry next to the library.
+    const MePage(),
   ];
 
   @override
@@ -243,10 +252,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             bottomNavigationBar: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Divider(height: 1, thickness: 1, color: context.subtleBorder),
                 NavigationBar(
-                  selectedIndex: index,
-                  onDestinationSelected: _select,
+                  selectedIndex: _phoneTabs.indexOf(index).clamp(0, 3),
+                  onDestinationSelected: (slot) => _select(_phoneTabs[slot]),
                   destinations: const [
                     NavigationDestination(
                       icon: Icon(Icons.home_outlined),
@@ -254,19 +262,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       label: '首页',
                     ),
                     NavigationDestination(
+                      icon: Icon(Icons.library_music_outlined),
+                      selectedIcon: Icon(Icons.library_music_rounded),
+                      label: '曲库',
+                    ),
+                    NavigationDestination(
                       icon: Icon(Icons.search_rounded),
                       selectedIcon: Icon(Icons.search_rounded),
                       label: '搜索',
                     ),
                     NavigationDestination(
-                      icon: Icon(Icons.library_music_outlined),
-                      selectedIcon: Icon(Icons.library_music_rounded),
-                      label: '音乐库',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.settings_outlined),
-                      selectedIcon: Icon(Icons.settings_rounded),
-                      label: '设置',
+                      icon: Icon(Icons.person_outline_rounded),
+                      selectedIcon: Icon(Icons.person_rounded),
+                      label: '我的',
                     ),
                   ],
                 ),

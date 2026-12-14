@@ -515,7 +515,12 @@ class _ContinueHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final narrow = MediaQuery.sizeOf(context).width < AppBreakpoints.desktop;
+    final width = MediaQuery.sizeOf(context).width;
+    final narrow = width < AppBreakpoints.desktop;
+    // Phones get their own tier: the desktop hero (196px, 108px cover, a
+    // labelled 继续 button) eats a third of a 667px-tall screen, and the phone
+    // shell already shows the same song in the mini player right below.
+    final phone = width < 560;
     final current = player.current;
     final fallback = app.recentSongs.isNotEmpty ? app.recentSongs.first : null;
     final song = current ?? fallback;
@@ -525,8 +530,8 @@ class _ContinueHero extends StatelessWidget {
     final queue = isCurrent ? player.queue : app.recentSongs;
     final index = isCurrent ? player.index : 0;
     final cover = coverUrl(song);
-    final height = narrow ? 196.0 : 182.0;
-    final coverSize = narrow ? 108.0 : 148.0;
+    final height = phone ? 110.0 : (narrow ? 196.0 : 182.0);
+    final coverSize = phone ? 72.0 : (narrow ? 108.0 : 148.0);
 
     final meta = <String>[
       if (song.artist.isNotEmpty) song.artist,
@@ -572,7 +577,7 @@ class _ContinueHero extends StatelessWidget {
               child: ColoredBox(color: context.subtleBorder),
             ),
             Padding(
-              padding: EdgeInsets.all(narrow ? 14 : 20),
+              padding: EdgeInsets.all(phone ? 12 : (narrow ? 14 : 20)),
               child: Row(
                 children: [
                   ClickCursor(
@@ -586,22 +591,25 @@ class _ContinueHero extends StatelessWidget {
                       ),
                     ),
                   ),
-                  SizedBox(width: narrow ? 14 : 24),
+                  SizedBox(width: phone ? 12 : (narrow ? 14 : 24)),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          isCurrent ? '继续播放' : '上次听到',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.9,
-                            color: AppColors.accent,
+                        if (!phone)
+                          Text(
+                            isCurrent ? '继续播放' : '上次听到',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.9,
+                              color: AppColors.accent,
+                            ),
                           ),
+                        SizedBox(
+                          height: phone ? 0 : (narrow ? 5 : 7),
                         ),
-                        SizedBox(height: narrow ? 5 : 7),
                         GestureDetector(
                           onTap: onOpenPlayer,
                           child: Text(
@@ -609,7 +617,7 @@ class _ContinueHero extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: narrow ? 21 : 27,
+                              fontSize: phone ? 17 : (narrow ? 21 : 27),
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.4,
                               height: 1.15,
@@ -625,11 +633,11 @@ class _ContinueHero extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: narrow ? 11.5 : 12.5,
+                            fontSize: phone ? 10.5 : (narrow ? 11.5 : 12.5),
                             color: context.neutral(0.5),
                           ),
                         ),
-                        SizedBox(height: narrow ? 8 : 12),
+                        SizedBox(height: phone ? 6 : (narrow ? 8 : 12)),
                         _HeroProgress(
                           player: player,
                           active: isCurrent,
@@ -650,7 +658,30 @@ class _ContinueHero extends StatelessWidget {
                       ],
                     ),
                   ),
-                  SizedBox(width: narrow ? 10 : 18),
+                  SizedBox(width: phone ? 8 : (narrow ? 10 : 18)),
+                  if (phone)
+                    FilledButton(
+                      onPressed: () {
+                        if (isCurrent) {
+                          player.toggle();
+                        } else {
+                          playSongList(context, queue, index, openPlayer: false);
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        shape: const CircleBorder(),
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(38, 38),
+                        fixedSize: const Size(38, 38),
+                      ),
+                      child: Icon(
+                        isCurrent && player.playing
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 20,
+                      ),
+                    )
+                  else
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [

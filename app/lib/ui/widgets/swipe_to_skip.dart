@@ -9,12 +9,14 @@ class SwipeInkWell extends StatelessWidget {
     required this.onTap,
     required this.onNext,
     required this.onPrevious,
+    this.onSwipeUp,
     required this.child,
   });
 
   final VoidCallback onTap;
   final VoidCallback onNext;
   final VoidCallback onPrevious;
+  final VoidCallback? onSwipeUp;
   final Widget child;
 
   @override
@@ -22,6 +24,7 @@ class SwipeInkWell extends StatelessWidget {
     return SwipeToSkip(
       onNext: onNext,
       onPrevious: onPrevious,
+      onSwipeUp: onSwipeUp,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
@@ -40,12 +43,16 @@ class SwipeToSkip extends StatefulWidget {
     required this.child,
     required this.onNext,
     required this.onPrevious,
+    this.onSwipeUp,
     this.enabled = true,
   });
 
   final Widget child;
   final VoidCallback onNext;
   final VoidCallback onPrevious;
+
+  /// Swipe up, used to expand the mini player into the full player page.
+  final VoidCallback? onSwipeUp;
   final bool enabled;
 
   @override
@@ -84,12 +91,22 @@ class _SwipeToSkipState extends State<SwipeToSkip> {
     }
   }
 
+  /// Vertical drag only exists on the mini player, so it stays a separate
+  /// recognizer: horizontal wins for track skips, vertical wins for "expand",
+  /// and a diagonal drag resolves to whichever axis moved first.
+  void _onVerticalEnd(DragEndDetails details) {
+    final dy = details.primaryVelocity ?? 0;
+    if (dy <= -160) widget.onSwipeUp?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragUpdate: widget.enabled ? _onUpdate : null,
       onHorizontalDragEnd: widget.enabled ? _onEnd : null,
+      onVerticalDragEnd:
+          widget.enabled && widget.onSwipeUp != null ? _onVerticalEnd : null,
       child: AnimatedContainer(
         duration: _settling ? const Duration(milliseconds: 180) : Duration.zero,
         curve: Curves.easeOutCubic,

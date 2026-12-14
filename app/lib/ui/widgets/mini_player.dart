@@ -35,17 +35,33 @@ class MiniPlayer extends StatelessWidget {
     final cover = app.api.coverUrl(song.cover, source: song.source);
     final favorite = app.isFavorite(requested);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(top: BorderSide(color: context.subtleBorder)),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: SwipeInkWell(
-          onTap: () => openPlayerPage(context),
-          onNext: () => player.next(),
-          onPrevious: () => player.previous(),
+    // A floating capsule rather than a bar welded to the tab bar: on a phone the
+    // bottom bar already reads as chrome, and two stacked bars look like a
+    // desktop window squeezed onto a phone.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.subtleBorder),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.24),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Material(
+            type: MaterialType.transparency,
+            child: SwipeInkWell(
+              onTap: () => openPlayerPage(context),
+              onNext: () => player.next(),
+              onPrevious: () => player.previous(),
+              onSwipeUp: () => openPlayerPage(context),
           // heightFactor keeps the bar shrink-wrapped: a plain Center would
           // expand to the full bottom-navigation height and leave the body 0px.
           child: Center(
@@ -197,6 +213,8 @@ class MiniPlayer extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
               ),
             ),
           ),

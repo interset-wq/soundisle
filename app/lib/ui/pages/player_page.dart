@@ -483,17 +483,14 @@ class _PlayerPageState extends State<PlayerPage> {
     return Padding(
       padding: const EdgeInsets.only(right: 4),
       child: Tooltip(
-        message: open ? '收起播放列表' : '展开播放列表',
+        message: open
+            ? '收起播放列表${count > 0 ? ' · $count 首' : ''}'
+            : '展开播放列表${count > 0 ? ' · $count 首' : ''}',
         child: TextButton.icon(
           onPressed: () => app.setPlayQueueOpen(!open),
-          icon: Badge.count(
-            count: count,
-            isLabelVisible: count > 0,
-            backgroundColor: AppColors.accent,
-            child: Icon(
-              open ? Icons.queue_music_rounded : Icons.queue_music_outlined,
-              size: 22,
-            ),
+          icon: Icon(
+            open ? Icons.queue_music_rounded : Icons.queue_music_outlined,
+            size: 22,
           ),
           label: const Text('播放列表'),
           style: TextButton.styleFrom(

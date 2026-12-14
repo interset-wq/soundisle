@@ -209,7 +209,8 @@ void main() {
     expect(find.text('正在播放的歌'), findsOneWidget);
     expect(find.text('测试歌手'), findsOneWidget);
     expect(find.text('2:05'), findsOneWidget);
-    expect(find.byTooltip('收起播放队列 (Ctrl+P)'), findsOneWidget);
+    // The queue length moved from a badge on the icon into the tooltip.
+    expect(find.byTooltip('收起播放队列 · 1 首 (Ctrl+P)'), findsOneWidget);
   });
 
   testWidgets('hovering the seek bar previews the target time', (tester) async {

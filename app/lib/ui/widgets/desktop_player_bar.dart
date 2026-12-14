@@ -505,6 +505,9 @@ class _RightControls extends StatelessWidget {
         final room = constraints.maxWidth - 18;
         final showTime = room >= 260;
         final showVolume = room >= 150;
+        final countSuffix = player.queue.isEmpty
+            ? ''
+            : ' · ${player.queue.length} 首';
         return Padding(
           padding: const EdgeInsets.only(right: 18),
           child: Row(
@@ -524,7 +527,12 @@ class _RightControls extends StatelessWidget {
                 color: context.neutral(0.07),
               ),
               Tooltip(
-                message: queueOpen ? '收起播放队列 (Ctrl+P)' : '展开播放队列 (Ctrl+P)',
+                // The count lives in the tooltip instead of a badge on the
+                // icon: a two-digit bubble over a 20px transport glyph reads as
+                // a notification, not as "the queue has 14 tracks".
+                message: queueOpen
+                    ? '收起播放队列$countSuffix (Ctrl+P)'
+                    : '展开播放队列$countSuffix (Ctrl+P)',
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
                   child: InkResponse(
@@ -532,20 +540,14 @@ class _RightControls extends StatelessWidget {
                     onTap: onToggleQueue,
                     child: Padding(
                       padding: const EdgeInsets.all(6),
-                      child: Badge.count(
-                        count: player.queue.length,
-                        isLabelVisible: player.queue.isNotEmpty,
-                        backgroundColor: AppColors.accent,
-                        textColor: AppColors.onAccent,
-                        child: Icon(
-                          queueOpen
-                              ? Icons.queue_music_rounded
-                              : Icons.queue_music_outlined,
-                          size: 20,
-                          color: queueOpen
-                              ? AppColors.accent
-                              : context.neutral(0.5),
-                        ),
+                      child: Icon(
+                        queueOpen
+                            ? Icons.queue_music_rounded
+                            : Icons.queue_music_outlined,
+                        size: 20,
+                        color: queueOpen
+                            ? AppColors.accent
+                            : context.neutral(0.5),
                       ),
                     ),
                   ),

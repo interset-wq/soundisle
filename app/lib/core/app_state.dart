@@ -65,6 +65,12 @@ class AppState extends ChangeNotifier {
   bool playQueueOpen = true;
   static const _prefPlayQueueOpen = 'ui.play_queue_open';
 
+  /// Whether the wide desktop shell shows the labelled 236px sidebar or the
+  /// 78px icon rail. Windows narrower than the auto-collapse breakpoint ignore
+  /// this and always use the rail.
+  bool sidebarCollapsed = false;
+  static const _prefSidebarCollapsed = 'ui.sidebar_collapsed';
+
   /// Recently played songs, newest first. Persisted locally so the home page
   /// can offer "继续听" without an account.
   List<Song> recentSongs = const [];
@@ -76,6 +82,7 @@ class AppState extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       tapSongOpensPlayer = prefs.getBool(_prefTapSongOpensPlayer) ?? true;
       playQueueOpen = prefs.getBool(_prefPlayQueueOpen) ?? true;
+      sidebarCollapsed = prefs.getBool(_prefSidebarCollapsed) ?? false;
       notifyListeners();
     } catch (_) {}
   }
@@ -130,6 +137,15 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_prefPlayQueueOpen, value);
+    } catch (_) {}
+  }
+
+  Future<void> setSidebarCollapsed(bool value) async {
+    sidebarCollapsed = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefSidebarCollapsed, value);
     } catch (_) {}
   }
 

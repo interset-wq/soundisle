@@ -14,8 +14,7 @@ import 'pages/settings/settings_shell.dart';
 import 'responsive.dart';
 import 'shell_navigation.dart';
 import 'theme.dart';
-import 'widgets/brand_mark.dart';
-import 'widgets/common.dart';
+import 'widgets/app_sidebar.dart';
 import 'widgets/desktop_player_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
 import 'widgets/mini_player.dart';
@@ -150,6 +149,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         final Widget shell;
         if (wide) {
           final queueOpen = app.playQueueOpen;
+          // The 236px sidebar only pays for itself when the window still has
+          // room for a usable grid beside it, so narrow desktops fall back to
+          // the collapsed rail regardless of the saved preference.
+          final canExpandSidebar =
+              MediaQuery.sizeOf(context).width >= kSidebarAutoCollapseWidth;
+          final sidebarCollapsed = app.sidebarCollapsed || !canExpandSidebar;
           shell = Scaffold(
             body: Column(
               children: [
@@ -158,89 +163,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     children: [
                       SafeArea(
                         right: false,
-                        child: SizedBox(
-                          width: 78,
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: NavigationRail(
-                                  selectedIndex: index,
-                                  onDestinationSelected: _select,
-                                  labelType: NavigationRailLabelType.all,
-                                  minWidth: 78,
-                                  groupAlignment: -0.9,
-                                  leading: const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 14),
-                                    child: BrandMark(size: 38, radius: 12),
-                                  ),
-                                  destinations: [
-                                    NavigationRailDestination(
-                                      icon: ClickCursor(
-                                        child: Icon(Icons.home_rounded),
-                                      ),
-                                      selectedIcon: ClickCursor(
-                                        child: Icon(Icons.home_rounded),
-                                      ),
-                                      label: ClickCursor(child: Text('首页')),
-                                    ),
-                                    NavigationRailDestination(
-                                      icon: ClickCursor(
-                                        child: Icon(Icons.search_rounded),
-                                      ),
-                                      selectedIcon: ClickCursor(
-                                        child: Icon(Icons.search_rounded),
-                                      ),
-                                      label: ClickCursor(child: Text('搜索')),
-                                    ),
-                                    NavigationRailDestination(
-                                      icon: ClickCursor(
-                                        child: Icon(Icons.library_music_rounded),
-                                      ),
-                                      selectedIcon: ClickCursor(
-                                        child: Icon(Icons.library_music_rounded),
-                                      ),
-                                      label: ClickCursor(child: Text('音乐库')),
-                                    ),
-                                    NavigationRailDestination(
-                                      icon: ClickCursor(
-                                        child: Icon(Icons.settings_rounded),
-                                      ),
-                                      selectedIcon: ClickCursor(
-                                        child: Icon(Icons.settings_rounded),
-                                      ),
-                                      label: ClickCursor(child: Text('设置')),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Divider(height: 1),
-                              const SizedBox(height: 8),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  _DeckAction(
-                                    icon: Icons.smart_toy_rounded,
-                                    tooltip: 'Agent 接入（设置 · Agent 接入）',
-                                    statusDot: true,
-                                    onTap: () {
-                                      _select(3);
-                                      SettingsNavigation.open(
-                                        SettingsSection.agent,
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(width: 6),
-                                  _DeckAction(
-                                    icon: Icons.keyboard_rounded,
-                                    tooltip: '键盘快捷键 (?)',
-                                    onTap: () =>
-                                        showDesktopShortcutHelp(context),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                          ),
+                        child: AppSidebar(
+                          index: index,
+                          collapsed: sidebarCollapsed,
+                          onSelect: _select,
+                          onOpenAgent: () {
+                            _select(3);
+                            SettingsNavigation.open(SettingsSection.agent);
+                          },
+                          onOpenShortcuts: () =>
+                              showDesktopShortcutHelp(context),
+                          onToggleCollapsed: canExpandSidebar
+                              ? () => app.setSidebarCollapsed(
+                                  !app.sidebarCollapsed,
+                                )
+                              : null,
                         ),
                       ),
                       const VerticalDivider(width: 1),
@@ -347,80 +284,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           child: body,
         );
       },
-    );
-  }
-}
-
-/// Compact entry at the bottom of the desktop rail ("the deck").
-///
-/// The rail is only 78px wide, so text labels got truncated to "Ag…"; these are
-/// 30px hairline squares instead, sitting side by side under the settings item.
-/// The agent one keeps a 5px accent dot, which is the only always-visible sign
-/// that the MCP surface is live.
-class _DeckAction extends StatefulWidget {
-  const _DeckAction({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.statusDot = false,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool statusDot;
-
-  @override
-  State<_DeckAction> createState() => _DeckActionState();
-}
-
-class _DeckActionState extends State<_DeckAction> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = context.neutral(_hover ? 0.88 : 0.58);
-    return Tooltip(
-      message: widget.tooltip,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: Material(
-          color: _hover ? context.neutral(0.06) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: widget.onTap,
-            child: Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                border: Border.all(color: context.neutral(_hover ? 0.12 : 0.07)),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Stack(
-                children: [
-                  Center(child: Icon(widget.icon, size: 15, color: ink)),
-                  if (widget.statusDot)
-                    Positioned(
-                      right: 4,
-                      top: 4,
-                      child: Container(
-                        width: 5,
-                        height: 5,
-                        decoration: const BoxDecoration(
-                          color: AppColors.accent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

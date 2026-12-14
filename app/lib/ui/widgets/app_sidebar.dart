@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'brand_mark.dart';
 
 /// Sidebar widths. The wide form is the one the mockups describe; the narrow
 /// one is the old rail, kept because windows between 920 and 1180 cannot give
@@ -18,9 +17,11 @@ const double kSidebarAutoCollapseWidth = 1120;
 
 /// Persistent navigation column for the wide desktop shell.
 ///
-/// Expanded: brand row, 34px nav rows with a 2px accent edge, and a bottom
-/// block holding the deck (agent + shortcuts) above 设置. Collapsed: the same
-/// content as 46px icon targets inside a 78px rail.
+/// Expanded: 34px nav rows with a 2px accent edge and a bottom block holding
+/// the deck (agent) above 设置. Collapsed: the same content as 46px icon
+/// targets inside a 78px rail. The brand and the collapse control live in the
+/// window header, which spans this column, so the rail starts straight at the
+/// destinations.
 class AppSidebar extends StatelessWidget {
   const AppSidebar({
     super.key,
@@ -28,16 +29,12 @@ class AppSidebar extends StatelessWidget {
     required this.collapsed,
     required this.onSelect,
     required this.onOpenAgent,
-    this.onToggleCollapsed,
   });
 
   final int index;
   final bool collapsed;
   final ValueChanged<int> onSelect;
   final VoidCallback onOpenAgent;
-
-  /// Null hides the expand/collapse control (too narrow to expand anyway).
-  final VoidCallback? onToggleCollapsed;
 
   static const _destinations = <(IconData, String)>[
     (Icons.home_rounded, '首页'),
@@ -52,9 +49,7 @@ class AppSidebar extends StatelessWidget {
       color: Theme.of(context).colorScheme.surface,
       child: Column(
         children: [
-          _header(context),
-          const Divider(height: 1),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Expanded(
             child: SingleChildScrollView(
               padding: EdgeInsets.symmetric(horizontal: collapsed ? 0 : 12),
@@ -95,140 +90,12 @@ class AppSidebar extends StatelessWidget {
     );
   }
 
-  Widget _header(BuildContext context) {
-    if (collapsed) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 8),
-        child: Column(
-          children: [
-            const BrandMark(size: 34, radius: 11),
-            if (onToggleCollapsed != null) ...[
-              const SizedBox(height: 4),
-              _ExpandButton(onTap: onToggleCollapsed!),
-            ],
-          ],
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-      child: Row(
-        children: [
-          const BrandMark(size: 30, radius: 10),
-          const SizedBox(width: 9),
-          const Text(
-            '声屿',
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-            ),
-          ),
-          const Spacer(),
-          if (onToggleCollapsed != null)
-            _CollapseButton(onTap: onToggleCollapsed!),
-        ],
-      ),
-    );
-  }
-
   Widget _deck(BuildContext context) {
     return _DeckButton(
       icon: Icons.smart_toy_rounded,
       label: collapsed ? null : 'Agent',
       tooltip: 'Agent 接入（设置 · Agent 接入）',
       onTap: onOpenAgent,
-    );
-  }
-}
-
-class _CollapseButton extends StatefulWidget {
-  const _CollapseButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  State<_CollapseButton> createState() => _CollapseButtonState();
-}
-
-class _CollapseButtonState extends State<_CollapseButton> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return _ToggleButton(
-      icon: Icons.keyboard_double_arrow_left_rounded,
-      tooltip: '收起侧栏',
-      onTap: widget.onTap,
-      hovered: _hover,
-      onHover: (value) => setState(() => _hover = value),
-    );
-  }
-}
-
-/// The only way back out of the collapsed rail, so it is always drawn while
-/// the window is wide enough to expand.
-class _ExpandButton extends StatefulWidget {
-  const _ExpandButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  State<_ExpandButton> createState() => _ExpandButtonState();
-}
-
-class _ExpandButtonState extends State<_ExpandButton> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return _ToggleButton(
-      icon: Icons.keyboard_double_arrow_right_rounded,
-      tooltip: '展开侧栏',
-      onTap: widget.onTap,
-      hovered: _hover,
-      onHover: (value) => setState(() => _hover = value),
-    );
-  }
-}
-
-class _ToggleButton extends StatelessWidget {
-  const _ToggleButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    required this.hovered,
-    required this.onHover,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool hovered;
-  final ValueChanged<bool> onHover;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => onHover(true),
-        onExit: (_) => onHover(false),
-        child: Material(
-          color: hovered ? context.neutral(0.05) : Colors.transparent,
-          borderRadius: BorderRadius.circular(7),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(7),
-            onTap: onTap,
-            child: SizedBox(
-              width: 26,
-              height: 26,
-              child: Icon(icon, size: 16, color: context.neutral(hovered ? 0.8 : 0.4)),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -256,6 +256,10 @@ class AppTheme {
       textButtonTheme: _textButtonTheme(),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
       dividerTheme: DividerThemeData(color: Colors.white.withValues(alpha: 0.06), thickness: 1),
+      pageTransitionsTheme: _pageTransitions,
+      scrollbarTheme: _scrollbarTheme(Colors.white),
+      focusColor: AppColors.accent.withValues(alpha: 0.16),
+      hoverColor: Colors.white.withValues(alpha: 0.035),
     );
   }
 
@@ -376,6 +380,49 @@ class AppTheme {
       textButtonTheme: _textButtonTheme(),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
       dividerTheme: DividerThemeData(color: scheme.onSurface.withValues(alpha: 0.08), thickness: 1),
+      pageTransitionsTheme: _pageTransitions,
+      scrollbarTheme: _scrollbarTheme(Colors.black),
+      focusColor: AppColors.lightAccent.withValues(alpha: 0.18),
+      hoverColor: Colors.black.withValues(alpha: 0.03),
+    );
+  }
+
+  /// Desktop pages slide in from the right with a zoom on Windows by default,
+  /// which makes a music player feel like a settings wizard. A short fade
+  /// keeps the shell (sidebar, deck) visually anchored while the page swaps.
+  static const PageTransitionsTheme _pageTransitions = PageTransitionsTheme(
+    builders: {
+      TargetPlatform.windows: _FadeThroughTransitionBuilder(),
+      TargetPlatform.linux: _FadeThroughTransitionBuilder(),
+      TargetPlatform.macOS: _FadeThroughTransitionBuilder(),
+      TargetPlatform.android: _FadeThroughTransitionBuilder(),
+      TargetPlatform.iOS: _FadeThroughTransitionBuilder(),
+      TargetPlatform.fuchsia: _FadeThroughTransitionBuilder(),
+    },
+  );
+
+  /// A hairline scrollbar: the default Material one is 8px wide with a hard
+  /// grey thumb, which reads as a browser chrome next to 1px hairlines.
+  ///
+  /// [ink] is the base colour the thumb is drawn with (white on dark, black on
+  /// light); alpha is per-state so hover and drag stay distinguishable.
+  static ScrollbarThemeData _scrollbarTheme(Color ink) {
+    return ScrollbarThemeData(
+      thickness: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.dragged)) return 6;
+        if (states.contains(WidgetState.hovered)) return 5;
+        return 3;
+      }),
+      radius: const Radius.circular(3),
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.dragged)) return ink.withValues(alpha: 0.34);
+        if (states.contains(WidgetState.hovered)) return ink.withValues(alpha: 0.26);
+        return ink.withValues(alpha: 0.14);
+      }),
+      trackColor: const WidgetStatePropertyAll(Colors.transparent),
+      trackBorderColor: const WidgetStatePropertyAll(Colors.transparent),
+      crossAxisMargin: 2,
+      mainAxisMargin: 2,
     );
   }
 
@@ -473,4 +520,39 @@ String formatCount(int value) {
   if (value >= 100000000) return '${(value / 100000000).toStringAsFixed(1)}亿';
   if (value >= 10000) return '${(value / 10000).toStringAsFixed(1)}万';
   return '$value';
+}
+
+/// Fade with a 10px rise: enough direction to read as "a page arrived", short
+/// enough that switching tabs still feels instant.
+class _FadeThroughTransitionBuilder extends PageTransitionsBuilder {
+  const _FadeThroughTransitionBuilder();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 190);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (route.isFirst) return child;
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeIn,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.012),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  }
 }

@@ -10,26 +10,44 @@ import 'song_tile.dart';
 
 /// One download task row, shared by the library's 下载 tab and the standalone
 /// download center page.
-class DownloadTile extends StatelessWidget {
+///
+/// The row is deliberately flat: a 40px thumbnail, one line of identity and one
+/// line of state, with progress drawn as a hairline under the row instead of a
+/// bar wedged between two text lines. Status glyphs only appear on hover, except
+/// for states the user must act on (failed, retryable).
+class DownloadTile extends StatefulWidget {
   const DownloadTile({super.key, required this.task});
 
   final DownloadTask task;
 
   @override
+  State<DownloadTile> createState() => _DownloadTileState();
+}
+
+class _DownloadTileState extends State<DownloadTile> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
+    final task = widget.task;
     final app = context.read<AppState>();
     final cover = task.coverPath.isNotEmpty
         ? app.api.localCoverUrl(task.coverPath)
         : app.api.coverUrl(task.cover, source: task.source);
-    final status = statusText(task);
     final local = _localSong(app);
     final exported = app.exportedLocations[task.id];
     final exportError = app.exportErrors[task.id];
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(14),
+    final failed = task.status == 'failed' || task.status == 'canceled';
+    final done = task.status == 'done';
+    final note = _note(context, app, task, exported, exportError);
+    final accent = AppColors.accent;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      cursor: local == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: local == null
             ? null
             : () => playSongList(
@@ -37,193 +55,173 @@ class DownloadTile extends StatelessWidget {
                 app.localSongs,
                 app.localSongs.indexWhere((e) => e.key == local.key),
               ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-          child: Row(
+        child: Container(
+          decoration: BoxDecoration(
+            color: _hover ? context.neutral(0.03) : Colors.transparent,
+            border: Border(
+              bottom: BorderSide(color: context.neutral(0.04)),
+            ),
+          ),
+          child: Stack(
             children: [
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  CoverArt(url: cover, size: 50, radius: 11, seed: task.name),
-                  if (task.status == 'downloading')
-                    SizedBox(
-                      width: 30,
-                      height: 30,
-                      child: CircularProgressIndicator(
-                        value: task.progress == 0 ? null : task.progress,
-                        strokeWidth: 2.6,
-                        backgroundColor: Colors.black.withValues(alpha: 0.35),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 6, 8),
+                child: Row(
                   children: [
-                    Text(
-                      task.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
+                    Stack(
+                      alignment: Alignment.center,
                       children: [
-                        SourceBadge(
-                          name: app.sourceName(task.source),
-                          dense: true,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            task.artist.isEmpty
-                                ? status
-                                : '${task.artist} · $status',
+                        CoverArt(url: cover, size: 40, radius: 8, seed: task.name),
+                        if (task.status == 'downloading')
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.42),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  value: task.progress == 0
+                                      ? null
+                                      : task.progress,
+                                  strokeWidth: 2,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            task.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: failed ? context.neutral(0.55) : null,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            [
+                              app.sourceName(task.source),
+                              if (task.artist.isNotEmpty) task.artist,
+                              statusText(task),
+                            ].join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11,
-                              color: task.status == 'failed'
-                                  ? Colors.redAccent.withValues(alpha: 0.8)
-                                  : context.neutral(0.42),
+                              color: failed
+                                  ? Colors.redAccent.withValues(alpha: 0.85)
+                                  : done
+                                  ? context.neutral(0.4)
+                                  : context.neutral(0.5),
                             ),
                           ),
-                        ),
-                      ],
+                          if (note != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              note.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 10, color: note.color),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                    if (task.fallback && task.status == 'done') ...[
-                      const SizedBox(height: 4),
-                      Row(
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 112,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Icon(
-                            Icons.swap_horiz_rounded,
-                            size: 11,
-                            color: Colors.amber.withValues(alpha: 0.9),
-                          ),
-                          const SizedBox(width: 3),
-                          Expanded(
-                            child: Text(
-                              task.actualArtist.isNotEmpty &&
-                                      task.actualArtist != task.artist
-                                  ? '实际音频来自 ${app.sourceName(task.actualSource)} · ${task.actualArtist}'
-                                  : '实际音频来自 ${app.sourceName(task.actualSource)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: Colors.amber.withValues(alpha: 0.9),
+                          if (task.repairing)
+                            const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          else ...[
+                            if (done &&
+                                (task.lyricPath.isEmpty ||
+                                    task.coverPath.isEmpty))
+                              _RowIcon(
+                                tooltip: '补全歌词/封面',
+                                icon: Icons.auto_fix_high_rounded,
+                                onTap: () async {
+                                  try {
+                                    await app.repairDownloadAssets(task.id);
+                                    if (context.mounted) {
+                                      showAppSnack(context, '正在补全歌词与封面');
+                                    }
+                                  } catch (error) {
+                                    if (context.mounted) {
+                                      showAppSnack(context, '补全失败：$error');
+                                    }
+                                  }
+                                },
                               ),
-                            ),
-                          ),
+                            if (failed)
+                              _RowIcon(
+                                tooltip: '重试',
+                                icon: Icons.refresh_rounded,
+                                onTap: () async {
+                                  try {
+                                    await app.retryDownload(task.id);
+                                  } catch (error) {
+                                    if (context.mounted) {
+                                      showAppSnack(context, '重试失败：$error');
+                                    }
+                                  }
+                                },
+                              ),
+                            if (done)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 4),
+                                child: Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 17,
+                                  color: Color(0xFF54D68C),
+                                ),
+                              ),
+                            if (_hover || failed)
+                              _RowIcon(
+                                tooltip: done ? '移除记录' : '取消并移除',
+                                icon: Icons.close_rounded,
+                                onTap: () => app.removeDownload(task.id),
+                              ),
+                          ],
                         ],
                       ),
-                    ],
-                    if (task.status == 'downloading') ...[
-                      const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(
-                          value: task.progress == 0 ? null : task.progress,
-                          minHeight: 3,
-                          backgroundColor: context.neutral(0.08),
-                        ),
-                      ),
-                    ],
-                    if (task.status == 'done' && exported != null) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.folder_rounded,
-                            size: 11,
-                            color: Color(0xFF54D68C),
-                          ),
-                          const SizedBox(width: 3),
-                          Expanded(
-                            child: Text(
-                              '已保存到 $exported',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: Color(0xFF54D68C),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ] else if (task.status == 'done' &&
-                        exportError != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        '保存到系统音乐库失败：$exportError',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.orangeAccent.withValues(alpha: 0.85),
-                        ),
-                      ),
-                    ],
+                    ),
                   ],
                 ),
               ),
-              if (task.repairing)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+              if (task.status == 'downloading')
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: LinearProgressIndicator(
+                    value: task.progress == 0 ? null : task.progress,
+                    minHeight: 2,
+                    backgroundColor: Colors.transparent,
+                    color: accent,
                   ),
-                )
-              else if (task.status == 'done' &&
-                  (task.lyricPath.isEmpty || task.coverPath.isEmpty))
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: '补全歌词/封面',
-                  icon: const Icon(Icons.auto_fix_high_rounded, size: 19),
-                  onPressed: () async {
-                    try {
-                      await app.repairDownloadAssets(task.id);
-                      if (context.mounted) showAppSnack(context, '正在补全歌词与封面');
-                    } catch (error) {
-                      if (context.mounted) showAppSnack(context, '补全失败：$error');
-                    }
-                  },
                 ),
-              if (task.status == 'failed')
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: '重试',
-                  icon: const Icon(Icons.refresh_rounded, size: 20),
-                  onPressed: () async {
-                    try {
-                      await app.retryDownload(task.id);
-                    } catch (error) {
-                      if (context.mounted) showAppSnack(context, '重试失败：$error');
-                    }
-                  },
-                ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: '移除任务',
-                icon: Icon(
-                  task.status == 'done'
-                      ? Icons.check_circle_rounded
-                      : Icons.close_rounded,
-                  size: task.status == 'done' ? 20 : 18,
-                  color: task.status == 'done'
-                      ? const Color(0xFF54D68C)
-                      : context.neutral(0.35),
-                ),
-                onPressed: () => app.removeDownload(task.id),
-              ),
             ],
           ),
         ),
@@ -231,12 +229,77 @@ class DownloadTile extends StatelessWidget {
     );
   }
 
-  Song? _localSong(AppState app) {
-    if (task.path.isEmpty) return null;
-    for (final song in app.localSongs) {
-      if (song.extra['path'] == task.path) return song;
+  /// The one extra line a row may need: where the file went, or why it did not.
+  _Note? _note(
+    BuildContext context,
+    AppState app,
+    DownloadTask task,
+    String? exported,
+    String? exportError,
+  ) {
+    if (task.fallback && task.status == 'done') {
+      final who =
+          task.actualArtist.isNotEmpty && task.actualArtist != task.artist
+          ? ' · ${task.actualArtist}'
+          : '';
+      return _Note(
+        '实际音频来自 ${app.sourceName(task.actualSource)}$who',
+        Colors.amber.withValues(alpha: 0.9),
+      );
+    }
+    if (task.status == 'done' && exported != null) {
+      return _Note('已保存到 $exported', const Color(0xFF54D68C));
+    }
+    if (task.status == 'done' && exportError != null) {
+      return _Note(
+        '保存到系统音乐库失败：$exportError',
+        Colors.orangeAccent.withValues(alpha: 0.85),
+      );
     }
     return null;
+  }
+
+  Song? _localSong(AppState app) {
+    if (widget.task.path.isEmpty) return null;
+    for (final song in app.localSongs) {
+      if (song.extra['path'] == widget.task.path) return song;
+    }
+    return null;
+  }
+}
+
+class _Note {
+  const _Note(this.text, this.color);
+
+  final String text;
+  final Color color;
+}
+
+class _RowIcon extends StatelessWidget {
+  const _RowIcon({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkResponse(
+        radius: 14,
+        onTap: onTap,
+        child: SizedBox(
+          width: 26,
+          height: 26,
+          child: Icon(icon, size: 16, color: context.neutral(0.45)),
+        ),
+      ),
+    );
   }
 }
 

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../core/app_state.dart';
 import '../core/platform_actions.dart';
+import '../core/update_service.dart';
 import 'pages/home_page.dart';
 import 'pages/library_page.dart';
 import 'pages/me_page.dart';
@@ -59,6 +60,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 启动检查只跑一次，受「启动时检查更新」开关控制；失败不打扰，
+    // 真发现新版本才在 mini player 上方亮出浮条。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final app = context.read<AppState>();
+      unawaited(
+        UpdateService.instance.checkOnStartup(enabled: app.autoCheckUpdates),
+      );
+    });
   }
 
   @override

@@ -78,6 +78,12 @@ class AppState extends ChangeNotifier {
   bool? sidebarCollapsed;
   static const _prefSidebarCollapsed = 'ui.sidebar_collapsed';
 
+  /// Whether the app checks for a new release once at startup. On by default:
+  /// an update nobody is told about is an update nobody installs. The check is
+  /// silent — a failure never surfaces, and a hit only raises the update pill.
+  bool autoCheckUpdates = true;
+  static const _prefAutoCheckUpdates = 'ui.auto_check_updates';
+
   /// Recently played songs, newest first. Persisted locally so the home page
   /// can offer "继续听" without an account.
   List<Song> recentSongs = const [];
@@ -91,6 +97,7 @@ class AppState extends ChangeNotifier {
       playQueueOpen = prefs.getBool(_prefPlayQueueOpen) ?? true;
       sidebarCollapsed = prefs.getBool(_prefSidebarCollapsed);
       accentFromCover = prefs.getBool(_prefAccentFromCover) ?? false;
+      autoCheckUpdates = prefs.getBool(_prefAutoCheckUpdates) ?? true;
       notifyListeners();
     } catch (_) {}
   }
@@ -163,6 +170,15 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_prefSidebarCollapsed, value);
+    } catch (_) {}
+  }
+
+  Future<void> setAutoCheckUpdates(bool value) async {
+    autoCheckUpdates = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefAutoCheckUpdates, value);
     } catch (_) {}
   }
 

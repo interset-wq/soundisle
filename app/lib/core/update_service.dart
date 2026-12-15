@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'update_checker.dart';
 import 'update_mirrors.dart';
@@ -69,6 +70,11 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
   int _currentBuild = 0;
   bool _cancelRequested = false;
   bool _disposed = false;
+  bool _startupCheckStarted = false;
+
+  /// 两次启动检查之间的最小间隔：一天一次足够，也没人愿意每次开 App 都打网络。
+  static const _checkCooldown = Duration(hours: 24);
+  static const _prefLastCheck = 'ui.update_checked_at';
 
   /// 当前运行的版本号，形如 `1.0.13+14`。
   String get currentVersion => _currentVersion;
@@ -131,21 +137,26 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// 检查新版本。已在最新版时留在 [UpdatePhase.idle] 并把说明写进 [notice]。
-  Future<void> check() async {
+  ///
+  /// [silent] 用于启动时的自动检查：查不到、超时、限流都不该在界面上留下
+  /// 一条红字，用户没主动问就不打扰；只有真的发现新版本才亮出浮条。
+  Future<void> check({bool silent = false}) async {
     if (busy) return;
     await ensureVersionLoaded();
     notice = null;
     error = null;
     release = null;
-    _setPhase(UpdatePhase.checking);
+    if (!silent) _setPhase(UpdatePhase.checking);
     try {
       final latest = await UpdateChecker().latest();
       if (latest == null) {
+        if (silent) return;
         notice = '暂时没有可用的正式版本';
         _setPhase(UpdatePhase.idle);
         return;
       }
       if (_currentVersion.isEmpty) {
+        if (silent) return;
         notice = '无法读取当前版本，请稍后重试';
         _setPhase(UpdatePhase.idle);
         return;
@@ -155,6 +166,7 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
         currentBuild: _currentBuild,
         release: latest,
       )) {
+        if (silent) return;
         notice = '已是最新版本（$currentVersionName）';
         _setPhase(UpdatePhase.idle);
         return;
@@ -163,9 +175,34 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
       progress = null;
       _setPhase(UpdatePhase.available);
     } catch (raw) {
+      if (silent) return;
       error = _friendly(raw, during: '检查更新');
       _setPhase(UpdatePhase.error);
     }
+  }
+
+  /// 启动时的一次静默检查。
+  ///
+  /// 三条约束，都是为了不打扰：整个进程只跑一次；`_checkCooldown` 内检查过
+  /// 就直接跳过（反复重启不该反复打网络）；失败静默。
+  Future<void> checkOnStartup({required bool enabled}) async {
+    if (_startupCheckStarted) return;
+    _startupCheckStarted = true;
+    if (!enabled) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final last = DateTime.tryParse(
+        prefs.getString(_prefLastCheck) ?? '',
+      );
+      if (last != null && DateTime.now().difference(last) < _checkCooldown) {
+        return;
+      }
+      await prefs.setString(_prefLastCheck, DateTime.now().toIso8601String());
+    } catch (_) {}
+    // 别和首屏的库列表、封面抢带宽。
+    await Future<void>.delayed(const Duration(seconds: 3));
+    if (phase != UpdatePhase.idle) return;
+    await check(silent: true);
   }
 
   /// 重新检查一次并覆盖当前状态（浮条上的「重试」）。

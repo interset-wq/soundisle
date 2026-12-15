@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api_client.dart';
+import '../../../core/app_state.dart';
 import '../../../core/backend.dart';
 import '../../../core/permissions.dart';
 import '../../../core/update_checker.dart';
@@ -80,6 +81,12 @@ class _AboutSectionState extends State<AboutSection> {
           subtitle: '在应用内下载并校验安装包，安装这一步交给系统确认',
           children: [
             _UpdateBlock(versionLabel: _versionLabel),
+            SettingsSwitchRow(
+              title: '启动时检查更新',
+              subtitle: '每天最多一次；查不到不会提示，发现新版才亮出更新条',
+              value: context.watch<AppState>().autoCheckUpdates,
+              onChanged: context.read<AppState>().setAutoCheckUpdates,
+            ),
             SettingsRow(
               title: '版本发布',
               subtitle: '查看更新日志与历史版本',

@@ -277,8 +277,14 @@ class UpdateChecker {
       'https://api.github.com/repos/interset-wq/soundisle/releases/latest';
 
   /// 清单地址：`/releases/latest/download/<asset>` 永远指向最新正式版。
-  static const manifestUrl =
-      'https://github.com/interset-wq/soundisle/releases/latest/download/update.json';
+  ///
+  /// 构建时可以用 `--dart-define=SOUNDISLE_UPDATE_MANIFEST=<url>` 指到别处，
+  /// 验证「发现新版本」这条链路时不必真的发一个版本。
+  static const manifestUrl = String.fromEnvironment(
+    'SOUNDISLE_UPDATE_MANIFEST',
+    defaultValue:
+        'https://github.com/interset-wq/soundisle/releases/latest/download/update.json',
+  );
 
   static const _cacheTtl = Duration(minutes: 10);
 

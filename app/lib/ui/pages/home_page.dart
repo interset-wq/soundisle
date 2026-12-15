@@ -10,6 +10,7 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
+import '../widgets/pills.dart';
 import '../widgets/song_tile.dart';
 import 'history_page.dart';
 import 'toplists_page.dart';
@@ -237,8 +238,8 @@ class _HomePageState extends State<HomePage> {
       SliverPadding(
         padding: EdgeInsets.fromLTRB(horizontal, 22, horizontal, 0),
         sliver: SliverToBoxAdapter(
-          child: _SourceChips(
-            sources: chartSources,
+          child: PillRow(
+            items: [for (final s in chartSources) PillItem(s.id, s.name)],
             selected: _source,
             onSelect: (id) {
               if (id == _source) return;
@@ -830,66 +831,6 @@ class _ShortcutCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Source chips. Like myMusic, the selected source is the page's scope: it only
-/// decides where charts are read from, not where playback comes from.
-class _SourceChips extends StatelessWidget {
-  const _SourceChips({
-    required this.sources,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final List<SourceInfo> sources;
-  final String selected;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    if (sources.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
-      height: 30,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: sources.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final source = sources[index];
-          final active = source.id == selected;
-          return ClickCursor(
-            child: GestureDetector(
-              onTap: () => onSelect(source.id),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                padding: const EdgeInsets.symmetric(horizontal: 13),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active
-                      ? AppColors.accent.withValues(alpha: 0.14)
-                      : context.subtleFill,
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(
-                    color: active
-                        ? AppColors.accent.withValues(alpha: 0.45)
-                        : context.subtleBorder,
-                  ),
-                ),
-                child: Text(
-                  source.name,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                    color: active ? AppColors.accent : context.neutral(0.62),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
       ),
     );
   }

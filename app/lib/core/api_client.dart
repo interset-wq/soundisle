@@ -296,6 +296,20 @@ class ApiClient {
         .toList();
   }
 
+  /// Recent plays recorded by the core, newest first.
+  Future<List<PlayHistoryEntry>> history({int limit = 120}) async {
+    final json = await _request("GET", "/api/history", query: {"limit": limit}) as Map<String, dynamic>;
+    return (json["history"] as List? ?? const [])
+        .map((e) => PlayHistoryEntry.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  /// Play counts and totals aggregated over the whole recorded history.
+  Future<PlaybackStats> playbackStats() async {
+    final json = await _request("GET", "/api/stats") as Map<String, dynamic>;
+    return PlaybackStats.fromJson(json);
+  }
+
   Future<List<Playlist>> userPlaylists(String source) async {
     final json = await _request('GET', '/api/user_playlists', query: {'source': source}) as Map<String, dynamic>;
     return (json['playlists'] as List? ?? const [])

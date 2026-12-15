@@ -765,3 +765,76 @@ String parsePreferredQuality(Object? raw) {
   }
   return 'best';
 }
+
+/// One row of the core's play history: which song started, and when.
+@immutable
+class PlayHistoryEntry {
+  const PlayHistoryEntry({required this.song, required this.playedAt});
+
+  final Song song;
+  final DateTime playedAt;
+
+  factory PlayHistoryEntry.fromJson(Map<String, dynamic> json) {
+    final rawSong = json["song"];
+    return PlayHistoryEntry(
+      song: rawSong is Map
+          ? Song.fromJson(rawSong.cast<String, dynamic>())
+          : const Song(id: "", name: "未知曲目", artist: ""),
+      playedAt:
+          DateTime.tryParse("${json["playedAt"] ?? ""}")?.toLocal() ??
+              DateTime.fromMillisecondsSinceEpoch(0),
+    );
+  }
+}
+
+/// Aggregated play count for one song.
+@immutable
+class HistoryStat {
+  const HistoryStat({
+    required this.name,
+    required this.artist,
+    this.source = "",
+    this.playCount = 0,
+    required this.lastPlayedAt,
+  });
+
+  final String name;
+  final String artist;
+  final String source;
+  final int playCount;
+  final DateTime lastPlayedAt;
+
+  String get key => "$source:$name:$artist";
+
+  factory HistoryStat.fromJson(Map<String, dynamic> json) => HistoryStat(
+        name: "${json["name"] ?? "未知曲目"}",
+        artist: "${json["artist"] ?? ""}",
+        source: "${json["source"] ?? ""}",
+        playCount: (json["playCount"] as num?)?.toInt() ?? 0,
+        lastPlayedAt:
+            DateTime.tryParse("${json["lastPlayedAt"] ?? ""}")?.toLocal() ??
+                DateTime.fromMillisecondsSinceEpoch(0),
+      );
+}
+
+/// Totals behind the listening statistics view.
+@immutable
+class PlaybackStats {
+  const PlaybackStats({
+    this.totalPlays = 0,
+    this.uniqueSongs = 0,
+    this.top = const [],
+  });
+
+  final int totalPlays;
+  final int uniqueSongs;
+  final List<HistoryStat> top;
+
+  factory PlaybackStats.fromJson(Map<String, dynamic> json) => PlaybackStats(
+        totalPlays: (json["totalPlays"] as num?)?.toInt() ?? 0,
+        uniqueSongs: (json["uniqueSongs"] as num?)?.toInt() ?? 0,
+        top: (json["top"] as List? ?? const [])
+            .map((e) => HistoryStat.fromJson((e as Map).cast<String, dynamic>()))
+            .toList(),
+      );
+}

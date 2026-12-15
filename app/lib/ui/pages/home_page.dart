@@ -15,6 +15,7 @@ import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/song_tile.dart';
 import 'collection_page.dart';
+import 'history_page.dart';
 import 'playlists_page.dart';
 import 'toplists_page.dart';
 
@@ -155,6 +156,19 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(horizontal, 10, horizontal, 0),
+        sliver: SliverToBoxAdapter(
+          child: _ListenRow(
+            detail: app.recentSongs.isEmpty
+                ? '还没有播放记录，听一首就会开始记录'
+                : '最近听了 ${app.recentSongs.length} 首 · 播放次数与最常听排行',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const HistoryPage()),
+            ),
+          ),
+        ),
+      ),
       if (local.isNotEmpty) ...[
         SliverPadding(
           padding: EdgeInsets.fromLTRB(horizontal, 26, horizontal, 0),
@@ -916,6 +930,61 @@ class _DailyMixRow extends StatelessWidget {
                   ),
                 ),
                 Icon(Icons.play_circle_fill_rounded, size: 26, color: AppColors.accent),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Entry card for the listening history page, styled like the daily mix row so
+/// the two shortcuts read as one group.
+class _ListenRow extends StatelessWidget {
+  const _ListenRow({required this.detail, required this.onTap});
+
+  final String detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClickCursor(
+      child: Material(
+        color: context.subtleFill,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            height: 62,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: context.subtleBorder),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.history_rounded, size: 20, color: AppColors.accent),
+                const SizedBox(width: 12),
+                const Text(
+                  '收听记录',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: context.neutral(0.42)),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: context.neutral(0.35),
+                ),
               ],
             ),
           ),

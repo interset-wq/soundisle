@@ -260,6 +260,34 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// The sources the user kept switched on, in the order the core lists them.
+  ///
+  /// Every chip row, picker and source-aware list reads this instead of
+  /// [sources] so platforms that do not work from the user's network (Spotify,
+  /// JOOX, …) stay out of the way until they are turned on in 设置 › 音源.
+  List<SourceInfo> get enabledSources {
+    final enabled = settings.enabledSources;
+    if (enabled.isEmpty) return sources;
+    final ids = enabled.toSet();
+    return [for (final source in sources) if (ids.contains(source.id)) source];
+  }
+
+  /// Same as [enabledSources] but ordered the way the user set them up; any
+  /// enabled source missing from that order is appended in core order.
+  List<SourceInfo> get orderedSources {
+    final enabled = enabledSources;
+    final order = settings.enabledSources;
+    if (order.isEmpty) return enabled;
+    final byId = {for (final source in enabled) source.id: source};
+    final ordered = <SourceInfo>[];
+    for (final id in order) {
+      final source = byId.remove(id);
+      if (source != null) ordered.add(source);
+    }
+    ordered.addAll(byId.values);
+    return ordered;
+  }
+
   String sourceName(String id) => sourceInfo(id)?.name ?? id;
 
   Future<void> initialize() async {
@@ -283,6 +311,7 @@ class AppState extends ChangeNotifier {
     localSongs = results[3] as List<Song>;
     onLocalSongsChanged?.call();
     if (settings.defaultSearch.isNotEmpty) defaultSources = settings.defaultSearch;
+    syncDefaultSources();
     ready = true;
     notifyListeners();
     unawaited(refreshDownloads());
@@ -329,6 +358,7 @@ class AppState extends ChangeNotifier {
       if (_disposed) return;
       settings = next;
       if (next.defaultSearch.isNotEmpty) defaultSources = next.defaultSearch;
+      syncDefaultSources();
       onLoudnessChanged?.call(next.loudnessMode, next.loudnessTarget);
       notifyListeners();
     } catch (_) {
@@ -530,11 +560,38 @@ class AppState extends ChangeNotifier {
     await refreshCollections();
   }
 
+  /// Intersects the saved search order with the enabled switches, so a source
+/// that was turned off silently drops out of search too.
+  void syncDefaultSources() {
+    final enabled = settings.enabledSources;
+    final wanted = settings.defaultSearch;
+    if (enabled.isEmpty) {
+      if (wanted.isNotEmpty) defaultSources = wanted;
+      return;
+    }
+    final keep = <String>[];
+    for (final id in wanted) {
+      if (enabled.contains(id) && !keep.contains(id)) keep.add(id);
+    }
+    defaultSources = keep.isEmpty ? enabled : keep;
+  }
+
   Future<void> setDefaultSources(List<String> ids) async {
     final patch = _settingsPatch();
     patch['defaultSearchSources'] = ids;
     settings = await api.updateSettings(patch);
-    defaultSources = settings.defaultSearch;
+    syncDefaultSources();
+    notifyListeners();
+  }
+
+  /// Switches platforms on or off. The list is also the chip order, so the
+  /// first entry becomes the default source on every page.
+  Future<void> setEnabledSources(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final patch = _settingsPatch();
+    patch['enabledSources'] = ids;
+    settings = await api.updateSettings(patch);
+    syncDefaultSources();
     notifyListeners();
   }
 
@@ -613,6 +670,7 @@ class AppState extends ChangeNotifier {
         'loudnessMode': settings.loudnessMode,
         'loudnessTargetLufs': settings.loudnessTarget,
         'defaultSearchSources': settings.defaultSearch,
+        'enabledSources': settings.enabledSources,
         'preferredQuality': settings.preferredQuality,
         'themeMode': settings.themeMode,
       };

@@ -139,7 +139,7 @@ class _SourceQualityPanelState extends State<_SourceQualityPanel> {
     final app = context.watch<AppState>();
     final player = context.watch<PlayerController>();
     final live = player.current ?? song;
-    final sources = app.sources.where((s) => s.search).toList();
+    final sources = app.enabledSources.where((s) => s.search).toList();
     final meta = [
       if (live.ext.isNotEmpty) live.ext.toUpperCase(),
       if (live.bitrate > 0) '${live.bitrate} kbps',

@@ -115,7 +115,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   Future<void> _initSources() async {
     if (_sourcesInitialized) return;
     final app = context.read<AppState>();
-    final searchable = app.sources.where((e) => e.search).map((e) => e.id).toSet();
+    final searchable = app.enabledSources.where((e) => e.search).map((e) => e.id).toSet();
     final defaults = app.defaultSources.where(searchable.contains).toList();
     // Remember the user's source picker across restarts.
     List<String> stored = const [];
@@ -331,7 +331,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final searchable = app.sources.where((e) => e.search).toList();
+    final searchable = app.enabledSources.where((e) => e.search).toList();
     if (!_sourcesInitialized && app.ready) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _initSources());
     }

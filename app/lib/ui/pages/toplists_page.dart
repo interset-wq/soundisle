@@ -63,7 +63,7 @@ class _TopListsPageState extends State<TopListsPage> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final sources = app.sources.where((e) => e.topList).toList();
+    final sources = app.enabledSources.where((e) => e.topList).toList();
     if (sources.isNotEmpty && !sources.any((e) => e.id == _source)) {
       _source = sources.first.id;
     }

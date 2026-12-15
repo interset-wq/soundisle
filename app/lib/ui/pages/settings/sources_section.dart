@@ -9,6 +9,10 @@ import '../../widgets/common.dart';
 import '../login_page.dart';
 import 'settings_widgets.dart';
 
+/// Mirrors the core's curated default switch list: the mainland services that
+/// work without a proxy. 恢复默认 restores exactly this.
+const defaultEnabledSources = ['netease', 'qq', 'kugou', 'kuwo'];
+
 /// 音源与账号：默认搜索源与各平台登录状态。
 class SourcesSection extends StatefulWidget {
   const SourcesSection({super.key});
@@ -44,10 +48,11 @@ class _SourcesSectionState extends State<SourcesSection> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final searchSources = app.sources.where((e) => e.search).toList();
+    final enabledIds = app.enabledSources.map((e) => e.id).toList();
+    final searchSources = app.enabledSources.where((e) => e.search).toList();
     final accountSources = app.sources
         .where((e) =>
-            e.qrLogin || e.note.isNotEmpty || app.defaultSources.contains(e.id))
+            e.qrLogin && (enabledIds.contains(e.id) || (_cookies[e.id] ?? '').isNotEmpty))
         .toList();
     final loggedIn = app.sources.where((e) => (_cookies[e.id] ?? '').isNotEmpty).length;
 
@@ -59,6 +64,51 @@ class _SourcesSectionState extends State<SourcesSection> {
           subtitle: '登录后可播放会员歌曲、查看我的歌单；未登录也能搜索试听。',
         ),
         const SizedBox(height: 18),
+        SettingsSectionCard(
+          title: '启用的音源',
+          subtitle: '关掉的平台不会出现在任何音源选择里；海外平台需要代理，默认关闭',
+          action: Text(
+            '${enabledIds.length} / ${app.sources.length}',
+            style: TextStyle(fontSize: 10.5, color: context.neutral(0.36)),
+          ),
+          children: [
+            for (final source in app.sources)
+              _sourceSwitchRow(app, source, enabledIds.contains(source.id)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '至少保留一个 · 芯片顺序按此列表排列',
+                      style: TextStyle(fontSize: 10.5, color: context.neutral(0.36)),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => app.setEnabledSources(
+                      app.sources.map((e) => e.id).toList(),
+                    ),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 28),
+                    ),
+                    child: const Text('全选', style: TextStyle(fontSize: 11)),
+                  ),
+                  TextButton(
+                    onPressed: () => app.setEnabledSources(defaultEnabledSources),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 28),
+                    ),
+                    child: const Text('恢复默认', style: TextStyle(fontSize: 11)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         SettingsSectionCard(
           title: '默认搜索源',
           subtitle: '搜索时会同时查询勾选的平台，结果按来源分组',
@@ -112,9 +162,10 @@ class _SourcesSectionState extends State<SourcesSection> {
                     child: const Text('全选', style: TextStyle(fontSize: 11)),
                   ),
                   TextButton(
-                    onPressed: () => app.setDefaultSources(
-                      const ['netease', 'qq', 'kugou', 'kuwo', 'migu'],
-                    ),
+                    onPressed: () => app.setDefaultSources([
+                      for (final id in defaultEnabledSources)
+                        if (enabledIds.contains(id)) id,
+                    ]),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -157,6 +208,45 @@ class _SourcesSectionState extends State<SourcesSection> {
         const SizedBox(height: 24),
       ],
     );
+  }
+
+  /// One platform switch: what it can do, and whether it is on.
+  Widget _sourceSwitchRow(AppState app, SourceInfo source, bool enabled) {
+    final tags = <String>[
+      if (source.search) '搜索',
+      if (source.recommend) '推荐歌单',
+      if (source.category) '分类',
+      if (source.topList) '榜单',
+      if (source.qrLogin) '扫码登录',
+    ];
+    final subtitle = [
+      if (source.note.isNotEmpty) source.note,
+      if (tags.isNotEmpty) tags.join(' · '),
+    ].join(' · ');
+    return SettingsRow(
+      title: source.name,
+      subtitle: subtitle.isEmpty ? null : subtitle,
+      dense: true,
+      onTap: () => _toggleSource(app, source, enabled),
+      trailing: Switch.adaptive(
+        value: enabled,
+        onChanged: (_) => _toggleSource(app, source, enabled),
+      ),
+    );
+  }
+
+  Future<void> _toggleSource(AppState app, SourceInfo source, bool enabled) async {
+    final ids = app.enabledSources.map((e) => e.id).toList();
+    if (enabled) {
+      if (ids.length <= 1) {
+        showAppSnack(context, '至少保留一个音源');
+        return;
+      }
+      ids.remove(source.id);
+    } else {
+      ids.add(source.id);
+    }
+    await app.setEnabledSources(ids);
   }
 
   Widget _accountRow(AppState app, SourceInfo source, bool hasCookie) {

@@ -32,3 +32,46 @@ func TestPlaylistsRejectOnlineSongs(t *testing.T) {
 		t.Fatalf("favorites must still accept online songs: %v", err)
 	}
 }
+
+func TestEnabledSourcesDefaultAndPersist(t *testing.T) {
+	dir := t.TempDir()
+	store, err := OpenStore(dir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	got := store.EnabledSources()
+	want := defaultEnabledSources
+	if len(got) != len(want) {
+		t.Fatalf("fresh install should enable %v, got %v", want, got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("fresh install should enable %v, got %v", want, got)
+		}
+	}
+
+	next := store.Settings()
+	next.EnabledSources = []string{"qq"}
+	if _, err := store.UpdateSettings(next); err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+
+	// A patch without the field must not silently re-enable everything.
+	partial := store.Settings()
+	partial.EnabledSources = nil
+	if _, err := store.UpdateSettings(partial); err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+	if enabled := store.EnabledSources(); len(enabled) != 1 || enabled[0] != "qq" {
+		t.Fatalf("empty list should keep the saved switches, got %v", enabled)
+	}
+
+	// The list survives a restart.
+	reopened, err := OpenStore(dir)
+	if err != nil {
+		t.Fatalf("reopen store: %v", err)
+	}
+	if enabled := reopened.EnabledSources(); len(enabled) != 1 || enabled[0] != "qq" {
+		t.Fatalf("enabled sources should persist, got %v", enabled)
+	}
+}

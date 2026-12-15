@@ -25,6 +25,12 @@ type Settings struct {
 	PreferredQuality string   `json:"preferredQuality"`
 	ThemeMode        string   `json:"themeMode"`
 
+	// EnabledSources is the whole set of sources the user keeps switched on.
+	// Sources that cannot be reached from the user's network (Spotify, JOOX,
+	// …) stay off by default so every chip row, picker and search stays short.
+	// Empty means "the built-in default list".
+	EnabledSources []string `json:"enabledSources"`
+
 	// Assets (lyrics, cover art) are stored outside the music folder by
 	// default: the directory stays audio-only, and cached assets follow the
 	// track by path-derived keys. Setting these to true/empty restores the old
@@ -76,6 +82,7 @@ func OpenStore(dataDir string) (*Store, error) {
 			FilenameTemplate: "{artist} - {name}",
 			EmbedLyrics:      true,
 			DefaultSearch:    append([]string(nil), defaultSearchSources...),
+			EnabledSources:   append([]string(nil), defaultEnabledSources...),
 			PreferredQuality: "best",
 			ThemeMode:        "system",
 			AssetCacheDir:    filepath.Join(dataDir, "assets"),
@@ -116,6 +123,12 @@ func OpenStore(dataDir string) (*Store, error) {
 	}
 	if len(s.state.Settings.DefaultSearch) == 0 {
 		s.state.Settings.DefaultSearch = append([]string(nil), defaultSearchSources...)
+	}
+	// Existing installs saved before the switch existed get the curated list
+	// rather than every platform music-lib knows about.
+	if len(s.state.Settings.EnabledSources) == 0 {
+		s.state.Settings.EnabledSources = append([]string(nil), defaultEnabledSources...)
+		changed = true
 	}
 	if strings.TrimSpace(s.state.Settings.AssetCacheDir) == "" {
 		s.state.Settings.AssetCacheDir = filepath.Join(dataDir, "assets")
@@ -203,7 +216,18 @@ func (s *Store) Settings() Settings {
 	defer s.mu.RUnlock()
 	out := s.state.Settings
 	out.DefaultSearch = append([]string(nil), s.state.Settings.DefaultSearch...)
+	out.EnabledSources = append([]string(nil), s.state.Settings.EnabledSources...)
 	return out
+}
+
+// EnabledSources is the ordered list of platforms the user keeps switched on.
+func (s *Store) EnabledSources() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if len(s.state.Settings.EnabledSources) == 0 {
+		return append([]string(nil), defaultEnabledSources...)
+	}
+	return append([]string(nil), s.state.Settings.EnabledSources...)
 }
 
 func (s *Store) UpdateSettings(next Settings) (Settings, error) {
@@ -222,6 +246,14 @@ func (s *Store) UpdateSettings(next Settings) (Settings, error) {
 	}
 	if len(next.DefaultSearch) == 0 {
 		next.DefaultSearch = append([]string(nil), defaultSearchSources...)
+	}
+	// An omitted/empty list means "leave the switches alone"; the UI always
+	// keeps at least one source on, so an empty value can only be a patch.
+	if len(next.EnabledSources) == 0 {
+		next.EnabledSources = append([]string(nil), s.state.Settings.EnabledSources...)
+		if len(next.EnabledSources) == 0 {
+			next.EnabledSources = append([]string(nil), defaultEnabledSources...)
+		}
 	}
 	next.AssetCacheDir = strings.TrimSpace(next.AssetCacheDir)
 	if next.AssetCacheDir == "" {

@@ -430,7 +430,7 @@ class _HomePageState extends State<HomePage> {
     for (final id in app.defaultSources) {
       add(app.sourceInfo(id));
     }
-    for (final info in app.sources) {
+    for (final info in app.enabledSources) {
       add(info);
     }
     return ordered;

@@ -705,6 +705,7 @@ class AppSettings {
     this.downloadDir = '',
     this.filenameTemplate = '{artist} - {name}',
     this.defaultSearch = const [],
+    this.enabledSources = const [],
     this.themeMode = 'system',
     this.embedLyrics = true,
     this.exportAssetsToSongFolder = false,
@@ -718,6 +719,12 @@ class AppSettings {
   final String filenameTemplate;
   final List<String> defaultSearch;
   final String themeMode;
+
+  /// Platforms the user keeps switched on. Everything that picks a source —
+  /// home charts, playlist shelves, search, downloads — reads this list, so a
+  /// platform that cannot be reached from here (Spotify, JOOX, …) never shows
+  /// up as a dead chip. Empty means "the core's default set".
+  final List<String> enabledSources;
 
   /// Whether downloaded lyrics/cover art are fetched and cached at all.
   final bool embedLyrics;
@@ -746,6 +753,7 @@ class AppSettings {
         downloadDir: '${json['downloadDir'] ?? ''}',
         filenameTemplate: '${json['filenameTemplate'] ?? '{artist} - {name}'}',
         defaultSearch: (json['defaultSearchSources'] as List? ?? const []).map((e) => '$e').toList(),
+        enabledSources: (json['enabledSources'] as List? ?? const []).map((e) => '$e').toList(),
         themeMode: '${json['themeMode'] ?? 'system'}',
         embedLyrics: json['embedLyrics'] != false,
         exportAssetsToSongFolder: json['exportAssetsToSongFolder'] == true,

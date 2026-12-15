@@ -68,6 +68,11 @@ func sourceInfo(id string) (SourceInfo, bool) {
 
 var defaultSearchSources = []string{"netease", "qq", "kugou", "kuwo", "migu"}
 
+// defaultEnabledSources are the platforms a fresh install starts with: the
+// mainland services that actually work without a proxy and have full catalogues.
+// Everything else (Spotify, JOOX, TIDAL, …) is one switch away in 设置 › 音源.
+var defaultEnabledSources = []string{"netease", "qq", "kugou", "kuwo"}
+
 // provider is a uniform façade over music-lib's per-platform packages.
 type provider struct {
 	id       string

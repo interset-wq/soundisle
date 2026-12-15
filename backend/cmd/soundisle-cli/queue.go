@@ -112,6 +112,15 @@ func cmdQueue(ctx context.Context, opts globalOptions, args []string) int {
 	case "remove", "rm":
 		var command coreapi.PlayerCommand
 		var err error
+		removeAt := func(indices []int) (coreapi.PlayerCommand, error) {
+			// A single position still travels as `index` so a slightly older
+			// desktop build keeps handling it; batches use `indices`.
+			if len(indices) == 1 {
+				index := indices[0]
+				return api.QueueCommand(ctx, "queue_remove", nil, &index, "")
+			}
+			return api.QueueEdit(ctx, QueueEditRequest{Action: "queue_remove", Indices: indices})
+		}
 		if strings.TrimSpace(songID) != "" {
 			state, queueErr := api.Queue(ctx)
 			if queueErr != nil {
@@ -121,7 +130,7 @@ func cmdQueue(ctx context.Context, opts globalOptions, args []string) int {
 			if len(indices) == 0 {
 				return fail(fmt.Errorf("no queue entry with song id %q", songID))
 			}
-			command, err = api.QueueEdit(ctx, QueueEditRequest{Action: "queue_remove", Indices: indices})
+			command, err = removeAt(indices)
 		} else {
 			if len(rest) == 0 {
 				return usageError("soundisle-cli queue remove <index...> | --song-id <id>")
@@ -134,7 +143,7 @@ func cmdQueue(ctx context.Context, opts globalOptions, args []string) int {
 				}
 				indices = append(indices, index)
 			}
-			command, err = api.QueueEdit(ctx, QueueEditRequest{Action: "queue_remove", Indices: indices})
+			command, err = removeAt(indices)
 		}
 		return queueResult(ctx, api, opts, command, err, noWait)
 

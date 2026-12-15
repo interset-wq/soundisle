@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -8,6 +10,7 @@ import '../../../core/api_client.dart';
 import '../../../core/backend.dart';
 import '../../../core/permissions.dart';
 import '../../../core/update_checker.dart';
+import '../../../core/update_service.dart';
 import '../../theme.dart';
 import '../../widgets/brand_mark.dart';
 import '../../widgets/common.dart';
@@ -29,9 +32,7 @@ class AboutSection extends StatefulWidget {
 class _AboutSectionState extends State<AboutSection> {
   String _appVersion = '';
   String _coreVersion = '';
-  bool _checking = false;
   NotificationStatus? _notificationStatus;
-  final UpdateChecker _updates = UpdateChecker();
 
   @override
   void initState() {
@@ -76,20 +77,9 @@ class _AboutSectionState extends State<AboutSection> {
         _versionCard(context),
         SettingsSectionCard(
           title: '更新',
-          subtitle: '只在你点击时检查，应用不会后台轮询 GitHub',
+          subtitle: '在应用内下载并校验安装包，安装这一步交给系统确认',
           children: [
-            SettingsRow(
-              title: '检查更新',
-              subtitle: _checking ? '正在从 GitHub 获取最新版本…' : '当前版本 $_versionLabel',
-              trailing: _checking
-                  ? const SizedBox(
-                      width: 15,
-                      height: 15,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const SettingsValue(text: '检查'),
-              onTap: _checking ? null : _checkForUpdate,
-            ),
+            _UpdateBlock(versionLabel: _versionLabel),
             SettingsRow(
               title: '版本发布',
               subtitle: '查看更新日志与历史版本',
@@ -195,6 +185,7 @@ class _AboutSectionState extends State<AboutSection> {
   }
 
   Widget _versionCard(BuildContext context) {
+    final service = UpdateService.instance;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
       decoration: BoxDecoration(
@@ -222,13 +213,25 @@ class _AboutSectionState extends State<AboutSection> {
               ],
             ),
           ),
-          TextButton(
-            onPressed: _checking ? null : _checkForUpdate,
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-            ),
-            child: const Text('检查更新', style: TextStyle(fontSize: 11.5)),
+          ListenableBuilder(
+            listenable: service,
+            builder: (context, _) {
+              final busy = service.busy;
+              return TextButton(
+                onPressed: busy ? null : service.check,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                child: busy
+                    ? const SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('检查更新', style: TextStyle(fontSize: 11.5)),
+              );
+            },
           ),
         ],
       ),
@@ -287,100 +290,6 @@ class _AboutSectionState extends State<AboutSection> {
     if (context.mounted) showAppSnack(context, message);
   }
 
-  /// Checks GitHub on demand only; [UpdateChecker] caches the answer for a few
-  /// minutes so repeat taps stay inside the unauthenticated API quota.
-  Future<void> _checkForUpdate() async {
-    setState(() => _checking = true);
-    try {
-      final release = await _updates.latest();
-      if (!mounted) return;
-      if (release == null) {
-        showAppSnack(context, '暂时没有可用的正式版本');
-        return;
-      }
-      final current = normalizeVersion(_appVersion);
-      if (current.isEmpty) {
-        showAppSnack(context, '无法读取当前版本，请稍后重试');
-        return;
-      }
-      if (isNewerVersion(current, release.version)) {
-        await _showUpdateDialog(release);
-      } else {
-        showAppSnack(context, '已是最新版本（$current）');
-      }
-    } catch (_) {
-      if (!mounted) return;
-      showAppSnack(context, '检查更新失败，请检查网络后重试');
-    } finally {
-      if (mounted) setState(() => _checking = false);
-    }
-  }
-
-  Future<void> _showUpdateDialog(AppRelease release) async {
-    final notes = release.notes.trim();
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('发现新版本 ${release.version}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '当前版本 ${normalizeVersion(_appVersion)}，可更新到 ${release.version}。',
-              style: const TextStyle(fontSize: 13, height: 1.5),
-            ),
-            if (notes.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 200),
-                child: SingleChildScrollView(
-                  child: Text(
-                    notes,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.55,
-                      color: context.neutral(0.65),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            if (release.platformDownloadHint.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                release.platformDownloadHint,
-                style: TextStyle(fontSize: 11.5, height: 1.5, color: context.neutral(0.5)),
-              ),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('稍后'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _openUrl(release.pageUrl);
-            },
-            child: const Text('发布页'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _openUrl(release.platformDownloadUrl ?? release.pageUrl);
-            },
-            child: Text(
-              release.platformDownloadUrl == null ? '去下载' : release.platformDownloadLabel,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _sendTestNotification() async {
     final result = await AppPermissions.sendTestNotification();
     if (!mounted) return;
@@ -428,5 +337,353 @@ class _AboutSectionState extends State<AboutSection> {
     if (!ok && mounted) {
       showAppSnack(context, '无法打开链接，请检查是否安装了浏览器');
     }
+  }
+}
+
+/// 「更新」这一行会在检查、待安装、下载、校验、就绪、失败之间切换。
+///
+/// 下载状态放在 [UpdateService] 单例里，所以离开这一页、页面重建都不会打断
+/// 进度；shell 底部的浮条读的是同一份状态。
+class _UpdateBlock extends StatefulWidget {
+  const _UpdateBlock({required this.versionLabel});
+
+  final String versionLabel;
+
+  @override
+  State<_UpdateBlock> createState() => _UpdateBlockState();
+}
+
+class _UpdateBlockState extends State<_UpdateBlock> {
+  final UpdateService _service = UpdateService.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _service.addListener(_onChanged);
+    _service.ensureVersionLoaded();
+  }
+
+  @override
+  void dispose() {
+    _service.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _check() async {
+    await _service.check();
+    if (!mounted) return;
+    final notice = _service.notice;
+    if (notice != null && notice.isNotEmpty) showAppSnack(context, notice);
+  }
+
+  Future<void> _install() async {
+    await _service.install();
+    if (!mounted) return;
+    final notice = _service.notice;
+    if (notice != null && notice.isNotEmpty) showAppSnack(context, notice);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    switch (_service.phase) {
+      case UpdatePhase.idle:
+      case UpdatePhase.checking:
+        return SettingsRow(
+          title: '检查更新',
+          subtitle: _service.phase == UpdatePhase.checking
+              ? '正在获取最新版本…'
+              : (_service.notice ?? '当前版本 ${widget.versionLabel}'),
+          trailing: _service.phase == UpdatePhase.checking
+              ? const SizedBox(
+                  width: 15,
+                  height: 15,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const SettingsValue(text: '检查'),
+          onTap: _service.phase == UpdatePhase.checking ? null : _check,
+        );
+      case UpdatePhase.available:
+        final release = _service.release;
+        return _UpdatePanel(
+          icon: Icons.system_update_alt_rounded,
+          tone: AppColors.accent,
+          title: '发现新版本 ${release?.version ?? ''}',
+          subtitle: _releaseMeta(release),
+          body: _notes(release?.notes ?? ''),
+          actions: [
+            _PrimaryAction(label: '立即更新', onTap: _service.download),
+            _SecondaryAction(label: '暂不更新', onTap: _service.postpone),
+          ],
+        );
+      case UpdatePhase.downloading:
+      case UpdatePhase.verifying:
+        final verifying = _service.phase == UpdatePhase.verifying;
+        final progress = verifying ? null : _service.progress;
+        return _UpdatePanel(
+          icon: verifying ? Icons.verified_rounded : Icons.download_rounded,
+          tone: AppColors.accent,
+          title: verifying
+              ? '正在校验更新包'
+              : '正在下载 ${_service.release?.version ?? ''}',
+          subtitle: verifying
+              ? '校验大小与 SHA-256，通过后即可安装'
+              : _downloadMeta(),
+          body: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 4,
+              backgroundColor: context.neutral(0.08),
+              valueColor: AlwaysStoppedAnimation<Color>(AppColors.accent),
+            ),
+          ),
+          actions: [_SecondaryAction(label: '取消', onTap: _service.cancel)],
+        );
+      case UpdatePhase.ready:
+        return _UpdatePanel(
+          icon: Icons.check_circle_rounded,
+          tone: AppColors.accent,
+          title: '更新包已就绪 ${_service.release?.version ?? ''}',
+          subtitle: Platform.isAndroid
+              ? '已下载并校验完成，点「安装」唤起系统安装器'
+              : '已下载并校验完成，点「打开目录」解压覆盖旧版本即可',
+          body: const SizedBox.shrink(),
+          actions: [
+            _PrimaryAction(
+              label: Platform.isAndroid ? '安装' : '打开目录',
+              onTap: _install,
+            ),
+            _SecondaryAction(label: '关闭', onTap: _service.dismiss),
+          ],
+        );
+      case UpdatePhase.error:
+        final needsPermission = _service.needsInstallPermission;
+        return _UpdatePanel(
+          icon: Icons.error_outline_rounded,
+          tone: const Color(0xFFE0644F),
+          title: needsPermission ? '还差一步' : '更新没有完成',
+          subtitle: _service.error ?? '请稍后重试',
+          body: const SizedBox.shrink(),
+          actions: [
+            if (needsPermission)
+              _PrimaryAction(label: '去系统设置', onTap: _service.openInstallSettings)
+            else
+              _PrimaryAction(label: '重试', onTap: _service.retry),
+            _SecondaryAction(label: '关闭', onTap: _service.dismiss),
+          ],
+        );
+    }
+  }
+
+  String _releaseMeta(AppRelease? release) {
+    final parts = <String>['当前 ${widget.versionLabel}'];
+    final size = release?.assetSize;
+    if (size != null && size > 0) parts.add('安装包 ${_megabytes(size)}');
+    if (Platform.isAndroid) parts.add('APK');
+    return parts.join(' · ');
+  }
+
+  String _downloadMeta() {
+    final total = _service.total;
+    final received = _service.received;
+    final parts = <String>[];
+    if (total != null && total > 0) {
+      final percent = (received / total * 100).clamp(0, 100).round();
+      parts.add('$percent%');
+      parts.add('${_megabytes(received)} / ${_megabytes(total)}');
+    } else {
+      parts.add('已下载 ${_megabytes(received)}');
+    }
+    final line = _service.lineLabel;
+    if (line != null) parts.add(line);
+    return parts.join(' · ');
+  }
+
+  static String _megabytes(int bytes) {
+    if (bytes <= 0) return '0 MB';
+    final mb = bytes / (1024 * 1024);
+    if (mb < 1) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    return '${mb.toStringAsFixed(1)} MB';
+  }
+
+  /// 更新说明按行拆开，顺便把 Markdown 记号收掉：卡片里没有富文本渲染器，
+  /// 露出 `##` 和 `-` 只会显得脏。标题行加粗，列表行前面点一个点。
+  Widget _notes(String raw) {
+    final lines = <(String, bool)>[];
+    for (final source in raw.split('\n')) {
+      final line = source.trim();
+      if (line.isEmpty) continue;
+      final heading = RegExp(r'^#{1,6}\s*').firstMatch(line) != null;
+      var text = line
+          .replaceFirst(RegExp(r'^#{1,6}\s*'), '')
+          .replaceFirst(RegExp(r'^[-*+]\s+'), '')
+          .replaceAll('**', '')
+          .replaceAll(RegExp(r'`([^`]*)`'), r'$1')
+          .trim();
+      if (text.isEmpty) continue;
+      lines.add((text, heading));
+    }
+    if (lines.isEmpty) return const SizedBox.shrink();
+    return Container(
+      constraints: const BoxConstraints(maxHeight: 132),
+      // 更新日志常常比卡片能放下的行数长，底部渐隐比半行字被硬切干净得多。
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (rect) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white, Colors.white, Colors.transparent],
+          stops: [0, 0.86, 1],
+        ).createShader(rect),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (text, heading) in lines)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.5,
+                      fontWeight: heading ? FontWeight.w700 : FontWeight.w400,
+                      color: context.neutral(heading ? 0.72 : 0.5),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 更新状态卡片：图标 + 标题 + 说明 + 自定义主体（进度条 / 更新日志）+ 操作。
+class _UpdatePanel extends StatelessWidget {
+  const _UpdatePanel({
+    required this.icon,
+    required this.tone,
+    required this.title,
+    required this.subtitle,
+    required this.body,
+    required this.actions,
+  });
+
+  final IconData icon;
+  final Color tone;
+  final String title;
+  final String subtitle;
+  final Widget body;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: tone.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 17, color: tone),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.4,
+                        color: context.neutral(0.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+          body,
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              for (var i = 0; i < actions.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                actions[i],
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PrimaryAction extends StatelessWidget {
+  const _PrimaryAction({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: onTap,
+      style: FilledButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        minimumSize: const Size(0, 32),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 12)),
+    );
+  }
+}
+
+class _SecondaryAction extends StatelessWidget {
+  const _SecondaryAction({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        minimumSize: const Size(0, 32),
+        foregroundColor: context.neutral(0.6),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 12)),
+    );
   }
 }

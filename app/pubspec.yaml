@@ -35,6 +35,8 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   http: ^1.6.0
+  # SHA-256 for verifying downloaded update packages.
+  crypto: ^3.0.8
   just_audio: ^0.10.6
   audio_service: ^0.18.18
   just_audio_media_kit:

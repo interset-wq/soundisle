@@ -21,6 +21,7 @@ import 'widgets/desktop_shortcuts.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/play_queue_panel.dart';
 import 'widgets/shell_top_bar.dart';
+import 'widgets/update_pill.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -131,6 +132,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     return Column(
       children: [
         Expanded(child: _tabsView()),
+        // Sits above the mini player, pushed by layout instead of floating over
+        // it: a download finishing must never cover the transport controls.
+        const UpdatePill(),
         const AnimatedSize(
           duration: Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,
@@ -250,6 +254,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
+                const UpdatePill(),
                 DesktopPlayerBar(
                   queueOpen: queueOpen,
                   onToggleQueue: () => app.setPlayQueueOpen(!queueOpen),

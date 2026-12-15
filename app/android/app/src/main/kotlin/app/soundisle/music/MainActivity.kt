@@ -18,6 +18,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import com.ryanheise.audioservice.SoundisleAudioBridge
 import io.flutter.embedding.engine.FlutterEngine
@@ -38,6 +39,7 @@ class MainActivity : AudioServiceActivity() {
     private val storageChannelName = "app.soundisle/storage"
     private val permissionChannelName = "app.soundisle/permissions"
     private val mediaChannelName = "app.soundisle/media"
+    private val updateChannelName = "app.soundisle/update"
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private companion object {
@@ -99,6 +101,53 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updateChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    // Returns "started" when the system installer opened,
+                    // "permission" when the user still has to allow installs for
+                    // this app, or a human readable error string.
+                    "installApk" -> result.success(installApk(call))
+                    "openInstallSettings" -> {
+                        openInstallSettings()
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /** Hands a downloaded APK to the system package installer. */
+    private fun installApk(call: MethodCall): String {
+        val path = call.argument<String>("path")
+        if (path.isNullOrBlank()) return "缺少安装包路径"
+        val file = File(path)
+        if (!file.isFile) return "安装包不存在，请重新下载"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        ) {
+            return "permission"
+        }
+        return try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            "started"
+        } catch (error: Throwable) {
+            error.message ?: "无法唤起系统安装器"
+        }
+    }
+
+    /** Opens the per-app "install unknown apps" switch. */
+    private fun openInstallSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+            .setData(Uri.parse("package:$packageName"))
+        runCatching { startActivity(intent) }
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {

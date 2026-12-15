@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the app may hand to another app through FileProvider.
+
+     Only the update package is shared: it lives in the app cache directory
+     (path_provider's getTemporaryDirectory) and is opened once by the system
+     package installer, which needs a content:// URI on Android 7+. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

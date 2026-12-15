@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soundisle/core/update_checker.dart';
+import 'package:soundisle/core/update_mirrors.dart';
 
 void main() {
   group('normalizeVersion', () {
@@ -102,6 +103,71 @@ void main() {
         ],
       });
       expect(release.windowsUrl, isNull);
+    });
+
+    test('keeps asset name, size and digest for the running platform', () {
+      final release = AppRelease.fromJson({
+        'tag_name': 'v1.0.14',
+        'assets': [
+          {
+            'name': 'soundisle-1.0.14-android-arm64.apk',
+            'browser_download_url': 'https://example.com/app.apk',
+            'size': 40274944,
+            'digest': 'sha256:abc123',
+          },
+          {
+            'name': 'soundisle-1.0.14-windows-x64.zip',
+            'browser_download_url': 'https://example.com/app-windows.zip',
+            'size': 29183741,
+          },
+        ],
+      });
+      // The test runs on the host, so only the Windows bundle is picked here.
+      if (release.windowsUrl != null) {
+        expect(release.assetName, 'soundisle-1.0.14-windows-x64.zip');
+        expect(release.assetSize, 29183741);
+        expect(release.assetDigest, isNull);
+        expect(
+          release.platformAssetName,
+          'soundisle-1.0.14-windows-x64.zip',
+        );
+      }
+    });
+
+    test('derives a file name when the release omits one', () {
+      final release = AppRelease.fromJson({
+        'tag_name': 'v1.0.13',
+        'assets': [
+          {
+            'browser_download_url': 'https://example.com/dl/soundisle.zip',
+          },
+        ],
+      });
+      if (release.windowsUrl != null) {
+        expect(release.platformAssetName, 'soundisle.zip');
+      }
+    });
+  });
+
+  group('updateUrlCandidates', () {
+    test('walks mirrors first and keeps direct last', () {
+      final candidates = updateUrlCandidates('https://github.com/a/b.zip');
+      expect(candidates.length, greaterThan(1));
+      expect(candidates.last, 'https://github.com/a/b.zip');
+      expect(candidates.first, startsWith('https://'));
+      expect(candidates.first, isNot('https://github.com/a/b.zip'));
+    });
+
+    test('API lookups only use lines that proxy api.github.com', () {
+      final candidates = updateUrlCandidates(
+        'https://api.github.com/repos/a/b/releases/latest',
+        forApi: true,
+      );
+      expect(candidates, contains('https://api.github.com/repos/a/b/releases/latest'));
+      expect(candidates.length, lessThan(5));
+      for (final url in candidates) {
+        expect(url, contains('api.github.com'));
+      }
     });
   });
 }

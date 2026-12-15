@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'update_mirrors.dart';
+
 /// A published GitHub release, reduced to the fields the app needs.
 class AppRelease {
   const AppRelease({
@@ -14,6 +16,9 @@ class AppRelease {
     this.apkUrl,
     this.windowsUrl,
     this.linuxUrl,
+    this.assetName,
+    this.assetSize,
+    this.assetDigest,
   });
 
   /// Release tag as published, for example `v1.0.12`.
@@ -37,6 +42,18 @@ class AppRelease {
   /// Direct download for the Linux tarball/zip, when present.
   final String? linuxUrl;
 
+  /// File name of the asset picked for this platform, e.g.
+  /// `soundisle-1.0.14-windows-x64.zip`.
+  final String? assetName;
+
+  /// Declared byte size of that asset, when GitHub reports one.
+  final int? assetSize;
+
+  /// `sha256:<hex>` from the release asset digest, when GitHub reports one.
+  /// GitHub only fills this in on newer releases; a missing digest just means
+  /// the download is checked by size alone.
+  final String? assetDigest;
+
   /// Asset matching the platform running the app, or null when the release
   /// does not ship that platform.
   String? get platformDownloadUrl {
@@ -44,6 +61,19 @@ class AppRelease {
     if (Platform.isWindows) return windowsUrl;
     if (Platform.isLinux) return linuxUrl;
     return null;
+  }
+
+  /// File name to save [platformDownloadUrl] under.
+  ///
+  /// Falls back to the last URL segment so a release published without an
+  /// `assets[].name` still lands on a sensible name.
+  String get platformAssetName {
+    final declared = (assetName ?? '').trim();
+    if (declared.isNotEmpty) return declared;
+    final url = platformDownloadUrl;
+    if (url == null) return 'soundisle-${version.isNotEmpty ? version : 'update'}';
+    final segment = Uri.tryParse(url)?.pathSegments.lastOrNull ?? '';
+    return segment.isEmpty ? 'soundisle-$version' : segment;
   }
 
   /// Button label for [platformDownloadUrl], e.g. `下载 APK`.
@@ -58,9 +88,9 @@ class AppRelease {
   /// release ships no asset for this platform.
   String get platformDownloadHint {
     if (platformDownloadUrl == null) return '';
-    if (Platform.isAndroid) return '下载后打开 APK 即可覆盖安装，签名与当前版本一致。';
-    if (Platform.isWindows) return '下载后解压覆盖旧目录即可，数据目录不受影响。';
-    if (Platform.isLinux) return '下载后解压覆盖旧目录即可，数据目录不受影响。';
+    if (Platform.isAndroid) return '下载并校验后直接唤起系统安装器。';
+    if (Platform.isWindows) return '下载完成后解压覆盖旧目录即可，数据目录不受影响。';
+    if (Platform.isLinux) return '下载完成后解压覆盖旧目录即可，数据目录不受影响。';
     return '';
   }
 
@@ -70,17 +100,36 @@ class AppRelease {
     String? apkUrl;
     String? windowsUrl;
     String? linuxUrl;
+    String? pickedName;
+    int? pickedSize;
+    String? pickedDigest;
+    void pick(String name, String url, Object? size, Object? digest) {
+      pickedName = name;
+      pickedSize = size is int ? size : int.tryParse('${size ?? ''}');
+      pickedDigest = digest is String && digest.isNotEmpty ? digest : null;
+    }
+
     for (final asset in assets) {
       if (asset is! Map<String, dynamic>) continue;
-      final name = (asset['name'] as String? ?? '').toLowerCase();
+      final rawName = (asset['name'] as String? ?? '');
+      final name = rawName.toLowerCase();
       final url = asset['browser_download_url'] as String?;
       if (url == null) continue;
       if (apkUrl == null && name.endsWith('.apk')) {
         apkUrl = url;
+        if (Platform.isAndroid) {
+          pick(rawName, url, asset['size'], asset['digest']);
+        }
       } else if (windowsUrl == null && _isWindowsBundle(name)) {
         windowsUrl = url;
+        if (Platform.isWindows) {
+          pick(rawName, url, asset['size'], asset['digest']);
+        }
       } else if (linuxUrl == null && _isLinuxBundle(name)) {
         linuxUrl = url;
+        if (Platform.isLinux) {
+          pick(rawName, url, asset['size'], asset['digest']);
+        }
       }
     }
     return AppRelease(
@@ -94,6 +143,9 @@ class AppRelease {
       apkUrl: apkUrl,
       windowsUrl: windowsUrl,
       linuxUrl: linuxUrl,
+      assetName: pickedName,
+      assetSize: pickedSize,
+      assetDigest: pickedDigest,
     );
   }
 }
@@ -146,9 +198,13 @@ bool isNewerVersion(String current, String candidate) {
 
 /// Fetches the latest stable release from GitHub.
 ///
-/// Only called when the user taps "check for updates", never on startup. A
-/// short-lived cache keeps repeated taps from spending the unauthenticated
-/// GitHub API quota.
+/// Only called when the user asks for it, never on startup. A short-lived
+/// cache keeps repeated taps from spending the unauthenticated GitHub API
+/// quota.
+///
+/// The request walks the mirror list in order: `api.github.com` is routinely
+/// unreachable from mainland networks, so a single direct request would fail
+/// for most users.
 class UpdateChecker {
   UpdateChecker({http.Client? client}) : _client = client ?? http.Client();
 
@@ -168,18 +224,38 @@ class UpdateChecker {
         DateTime.now().difference(cachedAt) < _cacheTtl) {
       return _cached;
     }
-    final response = await _client.get(
-      Uri.parse(latestUrl),
-      headers: const {
-        'Accept': 'application/vnd.github+json',
-        'User-Agent': 'Soundisle',
-      },
-    );
+    final candidates = updateUrlCandidates(latestUrl, forApi: true);
+    Object? lastError;
+    for (final candidate in candidates) {
+      try {
+        final release = await _fetch(Uri.parse(candidate));
+        if (release != null) {
+          _cached = release;
+          _cachedAt = DateTime.now();
+        }
+        return release;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError ?? const SocketException('所有线路均不可用');
+  }
+
+  Future<AppRelease?> _fetch(Uri uri) async {
+    final response = await _client
+        .get(
+          uri,
+          headers: const {
+            'Accept': 'application/vnd.github+json',
+            'User-Agent': 'Soundisle',
+          },
+        )
+        .timeout(const Duration(seconds: 12));
     if (response.statusCode == 404) return null;
     if (response.statusCode != 200) {
       throw http.ClientException(
         'GitHub API returned ${response.statusCode}',
-        Uri.parse(latestUrl),
+        uri,
       );
     }
     final decoded = jsonDecode(response.body);
@@ -191,8 +267,6 @@ class UpdateChecker {
     }
     final release = AppRelease.fromJson(decoded);
     if (release.version.isEmpty) return null;
-    _cached = release;
-    _cachedAt = DateTime.now();
     return release;
   }
 }

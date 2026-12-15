@@ -31,8 +31,13 @@ for asset in "$@"; do
 done
 
 VERSION="$(sed -n 's/^version: *//p' app/pubspec.yaml | cut -d+ -f1)"
+VERSION_CODE="$(sed -n 's/^version: *//p' app/pubspec.yaml | cut -d+ -f2)"
 if [[ -z "$VERSION" ]]; then
   echo "cannot read version from app/pubspec.yaml" >&2
+  exit 1
+fi
+if [[ -z "$VERSION_CODE" ]]; then
+  echo "app/pubspec.yaml has no +build number, cannot publish update.json" >&2
   exit 1
 fi
 
@@ -126,5 +131,59 @@ gh release edit "$TAG" \
   --notes-file "$NOTES" \
   --prerelease \
   --latest=false
+
+# Attach the machine-readable manifest the in-app updater reads. Each job only
+# sees its own artifacts, so merge with whatever the other job already wrote and
+# retry until our own entries are visible in the published file.
+REPO="${GITHUB_REPOSITORY:-interset-wq/soundisle}"
+MANIFEST_ARGS=()
+for asset in "$@"; do
+  case "$asset" in
+    *.apk) MANIFEST_ARGS+=("android-arm64=$asset") ;;
+    *windows*x64*.zip) MANIFEST_ARGS+=("windows-x64=$asset") ;;
+    *linux*x64*.tar.gz) MANIFEST_ARGS+=("linux-x64=$asset") ;;
+  esac
+done
+
+if [[ ${#MANIFEST_ARGS[@]} -gt 0 ]]; then
+  WORK="$(mktemp -d)"
+  trap 'rm -f "$NOTES"; rm -rf "$WORK"' EXIT
+  published=false
+  for attempt in 1 2 3 4 5; do
+    rm -f "$WORK/update.json"
+    gh release download "$TAG" --pattern update.json --dir "$WORK" >/dev/null 2>&1 || true
+    python3 scripts/update_manifest.py \
+      --repo "$REPO" \
+      --tag "$TAG" \
+      --version "$VERSION" \
+      --version-code "$VERSION_CODE" \
+      --notes-file "$NOTES" \
+      --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      --existing "$WORK/update.json" \
+      "${MANIFEST_ARGS[@]}" > "$WORK/next.json"
+    gh release upload "$TAG" "$WORK/next.json" --clobber >/dev/null
+    # Re-read what the release now serves: a concurrent job may have uploaded
+    # between our download and our upload.
+    rm -f "$WORK/verify.json"
+    if gh release download "$TAG" --pattern update.json --dir "$WORK" >/dev/null 2>&1; then
+      mv "$WORK/update.json" "$WORK/verify.json"
+      if python3 - "$WORK/verify.json" "${MANIFEST_ARGS[@]}" <<'PY'
+import json, sys
+manifest = json.load(open(sys.argv[1], encoding="utf-8"))
+assets = manifest.get("assets") or {}
+missing = [item.split("=", 1)[0] for item in sys.argv[2:] if item.split("=", 1)[0] not in assets]
+sys.exit(1 if missing else 0)
+PY
+      then
+        published=true
+        break
+      fi
+    fi
+    sleep 3
+  done
+  if [[ "$published" != "true" ]]; then
+    echo "warning: update.json is missing some platform entries; the in-app updater falls back to the GitHub API" >&2
+  fi
+fi
 
 echo "published $TAG"

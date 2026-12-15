@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'update_manifest.dart';
 import 'update_mirrors.dart';
 
 /// A published GitHub release, reduced to the fields the app needs.
@@ -19,6 +20,7 @@ class AppRelease {
     this.assetName,
     this.assetSize,
     this.assetDigest,
+    this.versionCode,
   });
 
   /// Release tag as published, for example `v1.0.12`.
@@ -53,6 +55,20 @@ class AppRelease {
   /// GitHub only fills this in on newer releases; a missing digest just means
   /// the download is checked by size alone.
   final String? assetDigest;
+
+  /// 构建号，只在来自 `update.json` 清单时有值。它和 pubspec 的 `+N`
+  /// 是同一个数，比版本名更可靠：`1.0.9` 与 `1.0.10` 靠字符串比容易出错。
+  final int? versionCode;
+
+  /// 纯十六进制的小写 SHA-256，清单与 API 两条来源都归一到这个形状。
+  String? get assetSha256 {
+    final digest = assetDigest?.trim().toLowerCase();
+    if (digest == null || digest.isEmpty) return null;
+    final hex = digest.startsWith('sha256:')
+        ? digest.substring('sha256:'.length)
+        : digest;
+    return hex.length == 64 ? hex : null;
+  }
 
   /// Asset matching the platform running the app, or null when the release
   /// does not ship that platform.
@@ -196,20 +212,74 @@ bool isNewerVersion(String current, String candidate) {
   return false;
 }
 
-/// Fetches the latest stable release from GitHub.
+/// True when [release] is strictly newer than what is installed.
 ///
-/// Only called when the user asks for it, never on startup. A short-lived
-/// cache keeps repeated taps from spending the unauthenticated GitHub API
-/// quota.
+/// 构建号优先：清单里的 `versionCode` 与 `PackageInfo.buildNumber` 是同一个
+/// 数，比版本名可靠（`1.0.10` 与 `1.0.9` 这种十位数比较不会翻车）。任一侧
+/// 缺失时才退回版本名逐段比较。
+bool isNewerRelease({
+  required String currentName,
+  int? currentBuild,
+  required AppRelease release,
+}) {
+  final next = release.versionCode;
+  if (next != null && next > 0 && currentBuild != null && currentBuild > 0) {
+    return next > currentBuild;
+  }
+  return isNewerVersion(currentName, release.version);
+}
+
+/// 把清单折成界面用的 [AppRelease]。
 ///
-/// The request walks the mirror list in order: `api.github.com` is routinely
-/// unreachable from mainland networks, so a single direct request would fail
-/// for most users.
+/// 清单只保证当前平台那一项，其余平台留空——界面本来也只展示当前平台的
+/// 安装包大小与校验信息。
+AppRelease? releaseFromManifest(UpdateManifest manifest) {
+  if (manifest.versionName.isEmpty) return null;
+  final asset = manifest.assetFor(
+    android: Platform.isAndroid,
+    windows: Platform.isWindows,
+    linux: Platform.isLinux,
+    arm64: isArm64,
+  );
+  if (asset == null) return null;
+  final tag = manifest.tag.isEmpty ? 'v${manifest.versionName}' : manifest.tag;
+  final name = Uri.tryParse(asset.url)?.pathSegments.lastOrNull ?? '';
+  return AppRelease(
+    tag: tag,
+    version: normalizeVersion(manifest.versionName),
+    name: manifest.versionName,
+    notes: manifest.notes.join('\n'),
+    pageUrl: 'https://github.com/interset-wq/soundisle/releases/tag/$tag',
+    apkUrl: Platform.isAndroid ? asset.url : null,
+    windowsUrl: Platform.isWindows ? asset.url : null,
+    linuxUrl: Platform.isLinux ? asset.url : null,
+    assetName: name.isEmpty ? null : name,
+    assetSize: asset.size,
+    assetDigest: asset.sha256 == null ? null : 'sha256:${asset.sha256}',
+    versionCode: manifest.versionCode > 0 ? manifest.versionCode : null,
+  );
+}
+
+/// 拉取最新正式版本。
+///
+/// 来源有两条，顺序固定：
+///
+/// 1. `releases/latest/download/update.json`——CI 打包时算好的清单，带 size
+///    与 sha256，也不占 API 配额。这是 myMusic 用的方式，最可靠。
+/// 2. GitHub Release API——清单还没发布（旧版本）或清单损坏时兜底。
+///
+/// 两条路都按镜像列表逐条换线：`api.github.com` 与 `github.com` 在国内经常
+/// 超时，单独一条直连会让大多数人根本查不到更新。
 class UpdateChecker {
   UpdateChecker({http.Client? client}) : _client = client ?? http.Client();
 
   static const latestUrl =
       'https://api.github.com/repos/interset-wq/soundisle/releases/latest';
+
+  /// 清单地址：`/releases/latest/download/<asset>` 永远指向最新正式版。
+  static const manifestUrl =
+      'https://github.com/interset-wq/soundisle/releases/latest/download/update.json';
+
   static const _cacheTtl = Duration(minutes: 10);
 
   static AppRelease? _cached;
@@ -224,6 +294,35 @@ class UpdateChecker {
         DateTime.now().difference(cachedAt) < _cacheTtl) {
       return _cached;
     }
+    final fromManifest = await _fromManifest();
+    if (fromManifest != null) {
+      _cached = fromManifest;
+      _cachedAt = DateTime.now();
+      return fromManifest;
+    }
+    return _fromApi();
+  }
+
+  /// 逐条线路抓清单；全部失败返回 null，交给 API 兜底。
+  Future<AppRelease?> _fromManifest() async {
+    for (final candidate in updateUrlCandidates(manifestUrl)) {
+      try {
+        final response = await _client
+            .get(Uri.parse(candidate), headers: const {'User-Agent': 'Soundisle'})
+            .timeout(const Duration(seconds: 12));
+        if (response.statusCode != 200) continue;
+        final manifest = UpdateManifest.tryParse(response.body);
+        if (manifest == null) continue;
+        final release = releaseFromManifest(manifest);
+        if (release != null) return release;
+      } catch (_) {
+        // 这条线路不通就换下一条；错误留给最后的 API 兜底统一报。
+      }
+    }
+    return null;
+  }
+
+  Future<AppRelease?> _fromApi() async {
     final candidates = updateUrlCandidates(latestUrl, forApi: true);
     Object? lastError;
     for (final candidate in candidates) {

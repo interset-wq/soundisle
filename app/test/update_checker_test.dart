@@ -149,6 +149,55 @@ void main() {
     });
   });
 
+  group('isNewerRelease', () {
+    AppRelease release({int? code, required String version}) => AppRelease(
+          tag: 'v$version',
+          version: version,
+          name: version,
+          notes: '',
+          pageUrl: '',
+          versionCode: code,
+        );
+
+    test('prefers the build number over the version name', () {
+      // 版本名没变、只提构建号，这仍然是一次真正的更新。
+      expect(
+        isNewerRelease(
+          currentName: '1.0.13',
+          currentBuild: 14,
+          release: release(code: 15, version: '1.0.13'),
+        ),
+        isTrue,
+      );
+      expect(
+        isNewerRelease(
+          currentName: '1.0.13',
+          currentBuild: 14,
+          release: release(code: 14, version: '1.0.13'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('falls back to the version name without a build number', () {
+      expect(
+        isNewerRelease(
+          currentName: '1.0.13',
+          currentBuild: 14,
+          release: release(version: '1.0.14'),
+        ),
+        isTrue,
+      );
+      expect(
+        isNewerRelease(
+          currentName: '1.0.13',
+          release: release(version: '1.0.9'),
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('updateUrlCandidates', () {
     test('walks mirrors first and keeps direct last', () {
       final candidates = updateUrlCandidates('https://github.com/a/b.zip');

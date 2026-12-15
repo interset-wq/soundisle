@@ -66,11 +66,15 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
   String? notice;
 
   String _currentVersion = '';
+  int _currentBuild = 0;
   bool _cancelRequested = false;
   bool _disposed = false;
 
   /// 当前运行的版本号，形如 `1.0.13+14`。
   String get currentVersion => _currentVersion;
+
+  /// 当前构建号，pubspec 里的 `+14`；读不到时为 0。
+  int get currentBuild => _currentBuild;
 
   /// 1.0.13+14 → 1.0.13
   String get currentVersionName => normalizeVersion(_currentVersion);
@@ -113,8 +117,10 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
       final info = await PackageInfo.fromPlatform();
       final build = info.buildNumber.isEmpty ? '' : '+${info.buildNumber}';
       _currentVersion = '${info.version}$build';
+      _currentBuild = int.tryParse(info.buildNumber.trim()) ?? 0;
     } catch (_) {
       _currentVersion = '';
+      _currentBuild = 0;
     }
     notifyListeners();
   }
@@ -144,7 +150,11 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
         _setPhase(UpdatePhase.idle);
         return;
       }
-      if (!isNewerVersion(currentVersionName, latest.version)) {
+      if (!isNewerRelease(
+        currentName: currentVersionName,
+        currentBuild: _currentBuild,
+        release: latest,
+      )) {
         notice = '已是最新版本（$currentVersionName）';
         _setPhase(UpdatePhase.idle);
         return;
@@ -363,21 +373,20 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
 
   _HashingSink? _hashing;
 
-  /// 大小 + SHA-256 双校验。GitHub 只在较新的 Release 上给 digest，
-  /// 没有就直接信大小。
+  /// 大小 + SHA-256 双校验。清单里一定有摘要；走 API 兜底时 GitHub 只在
+  /// 较新的 Release 上给 digest，没有就只信大小。
   Future<void> _verify(File file, AppRelease target) async {
     final expectedSize = target.assetSize;
     final actual = await file.length();
     if (expectedSize != null && expectedSize > 0 && actual != expectedSize) {
       throw const FormatException('下载的文件大小与发布信息不一致');
     }
-    final digest = target.assetDigest;
+    final digest = target.assetSha256;
     final sink = _hashing;
-    if (digest != null && digest.startsWith('sha256:') && sink != null) {
-      final expected = digest.substring('sha256:'.length).toLowerCase();
+    if (digest != null && digest.isNotEmpty && sink != null) {
       final actualHex = sink.finishHex();
       if (actualHex.isEmpty) throw const FormatException('无法校验下载内容');
-      if (actualHex != expected) {
+      if (actualHex != digest.toLowerCase()) {
         throw const FormatException('下载内容校验失败，请重试');
       }
     }

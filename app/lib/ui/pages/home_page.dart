@@ -187,41 +187,46 @@ class _HomePageState extends State<HomePage> {
     final horizontal = phone ? 16.0 : 24.0;
     final twoPane = !narrow && width >= 1040;
 
-    final lastPlayed = app.recentSongs.isNotEmpty ? app.recentSongs.first : null;
-
     final chartSources = _chartSources(app);
     final featured = _charts.isNotEmpty ? _charts.first : null;
     final more = _charts.skip(1).toList();
 
+    final bar = _ChartBar(
+      enabled: !_loading,
+      onShuffle: () => _shufflePlay(context, app, player),
+      onRefresh: () => _load(source: _source),
+    );
+    final chips = PillRow(
+      items: [for (final s in chartSources) PillItem(s.id, s.name)],
+      selected: _source,
+      onSelect: (id) {
+        if (id == _source) return;
+        _load(source: id);
+      },
+    );
+    // The bar is two buttons; on a desktop the source chips share its row
+    // instead of each getting one, which puts the first chart 40px higher.
+    final inlineBar = width >= 760;
+
     final slivers = <Widget>[
       SliverPadding(
-        padding: EdgeInsets.fromLTRB(horizontal, phone ? 6 : 10, horizontal, 0),
+        padding: EdgeInsets.fromLTRB(horizontal, phone ? 8 : 12, horizontal, 0),
         sliver: SliverToBoxAdapter(
-          child: _ChartBar(
-            subtitle: _barDetail(app, lastPlayed),
-            enabled: !_loading,
-            onShuffle: () => _shufflePlay(context, app, player),
-            onRefresh: () => _load(source: _source),
-          ),
-        ),
-      ),
-      SliverPadding(
-        padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 0),
-        sliver: SliverToBoxAdapter(
-          child: _NowStrip(player: player),
-        ),
-      ),
-      SliverPadding(
-        padding: EdgeInsets.fromLTRB(horizontal, 22, horizontal, 0),
-        sliver: SliverToBoxAdapter(
-          child: PillRow(
-            items: [for (final s in chartSources) PillItem(s.id, s.name)],
-            selected: _source,
-            onSelect: (id) {
-              if (id == _source) return;
-              _load(source: id);
-            },
-          ),
+          child: inlineBar
+              ? Row(
+                  children: [
+                    Expanded(child: chips),
+                    const SizedBox(width: 16),
+                    bar,
+                  ],
+                )
+              : Column(
+                  children: [
+                    bar,
+                    const SizedBox(height: 12),
+                    chips,
+                  ],
+                ),
         ),
       ),
       if (_loading && _charts.isEmpty)
@@ -412,22 +417,7 @@ class _HomePageState extends State<HomePage> {
     return ordered;
   }
 
-  /// What is left of the old greeting: the page is 榜单 now, so the title lives
-/// in the header and everything this row still carries is 「随机播放」 and a
-/// refresh. The one line of text is the update time / source, which used to be
-/// repeated inside the featured chart block.
-String _barDetail(AppState app, Song? lastPlayed) {
-  final parts = <String>[];
-  if (lastPlayed != null) {
-    parts.add('上次听到《${lastPlayed.name}》· ${lastPlayed.artist}');
-  }
-  if (app.localSongs.isNotEmpty) {
-    parts.add('${app.localSongs.length} 首本地歌曲');
-  }
-  return parts.join(' · ');
-}
-
-Future<void> _shufflePlay(
+  Future<void> _shufflePlay(
     BuildContext context,
     AppState app,
     PlayerController player,
@@ -449,15 +439,14 @@ String _clock(DateTime time) {
   return '$h:$m';
 }
 
+/// The only chrome left above the charts: 随机播放 and a refresh, right aligned.
 class _ChartBar extends StatelessWidget {
   const _ChartBar({
-    required this.subtitle,
     required this.enabled,
     required this.onShuffle,
     required this.onRefresh,
   });
 
-  final String subtitle;
   final bool enabled;
   final VoidCallback onShuffle;
   final VoidCallback onRefresh;
@@ -466,19 +455,8 @@ class _ChartBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < 560;
     return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        if (subtitle.isNotEmpty)
-          Expanded(
-            child: Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: context.neutral(0.45)),
-            ),
-          )
-        else
-          const Spacer(),
-        const SizedBox(width: 10),
         OutlinedButton.icon(
           onPressed: onShuffle,
           icon: const Icon(Icons.shuffle_rounded, size: 15),
@@ -500,152 +478,6 @@ class _ChartBar extends StatelessWidget {
           icon: Icon(Icons.refresh_rounded, size: 19, color: context.neutral(0.55)),
         ),
       ],
-    );
-  }
-}
-
-/// Compact "what was I doing" strip: one row, 56px, with a hairline progress
-/// bar. The mini player repeats this on mobile, so it collapses to nothing
-/// there when a track is already playing.
-class _NowStrip extends StatelessWidget {
-  const _NowStrip({required this.player});
-
-  final PlayerController player;
-
-  @override
-  Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final phone = MediaQuery.sizeOf(context).width < 560;
-    final song = player.current ?? (app.recentSongs.isNotEmpty ? app.recentSongs.first : null);
-    if (song == null) return const SizedBox.shrink();
-    if (phone && player.current != null) return const SizedBox.shrink();
-
-    final isCurrent = player.current?.key == song.key;
-    final total = isCurrent ? player.effectiveDuration : Duration(milliseconds: song.duration);
-    final isPlaying = isCurrent && player.playing;
-
-    return ClickCursor(
-      child: Material(
-        color: context.subtleFill,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          onTap: () => app.setNowPlayingOpen(true),
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            height: 56,
-            padding: const EdgeInsets.only(left: 8, right: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: context.subtleBorder),
-            ),
-            child: Row(
-              children: [
-                CoverArt(
-                  url: app.api.coverUrl(song.cover, source: song.source),
-                  size: 40,
-                  radius: 8,
-                  seed: song.name,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isCurrent ? song.name : '继续听《${song.name}》',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              song.artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: context.neutral(0.45),
-                              ),
-                            ),
-                          ),
-                          if (total.inSeconds > 0)
-                            _Progress(
-                              player: player,
-                              active: isCurrent,
-                              total: total,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: isPlaying ? '暂停' : '播放',
-                  onPressed: isCurrent
-                      ? () => player.toggle()
-                      : () => playSongList(context, app.recentSongs, 0, openPlayer: false),
-                  icon: Icon(
-                    isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    size: 24,
-                    color: AppColors.accent,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Progress extends StatelessWidget {
-  const _Progress({
-    required this.player,
-    required this.active,
-    required this.total,
-  });
-
-  final PlayerController player;
-  final bool active;
-  final Duration total;
-
-  String _fmt(Duration d) =>
-      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-
-  @override
-  Widget build(BuildContext context) {
-    if (!active) {
-      return Text(
-        _fmt(total),
-        style: TextStyle(
-          fontSize: 11,
-          color: context.neutral(0.35),
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      );
-    }
-    return StreamBuilder<Duration>(
-      stream: player.player.positionStream,
-      builder: (context, snapshot) {
-        final position = snapshot.data ?? player.position;
-        return Text(
-          '${_fmt(position)} / ${_fmt(total)}',
-          style: TextStyle(
-            fontSize: 11,
-            color: context.neutral(0.35),
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        );
-      },
     );
   }
 }

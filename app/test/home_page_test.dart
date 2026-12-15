@@ -33,7 +33,7 @@ Widget host(AppState app, PlayerController player) => MultiProvider(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('home keeps the local shortcuts and the now-playing strip', (
+  testWidgets('home is only charts and one action bar', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -56,13 +56,14 @@ void main() {
     await tester.pumpWidget(host(app, player));
     await tester.pump();
 
-    // Charts are the page's body; 每日推荐 and 收听记录 were removed from it, so
-    // what stays on home is the continue strip, the shuffle/refresh bar and the
-    // source chips.
+    // No greeting, shortcut cards or 上次听到 strip: the page is the chart list
+    // plus a shuffle / refresh bar, so the playing song must not be echoed here.
     expect(find.text('随机播放'), findsOneWidget);
     expect(find.text('每日推荐'), findsNothing);
     expect(find.text('收听记录'), findsNothing);
-    expect(find.text('本地歌曲0'), findsWidgets);
+    expect(find.textContaining('上次听到'), findsNothing);
+    expect(find.textContaining('继续听'), findsNothing);
+    expect(find.text('本地歌曲0'), findsNothing);
     // The song name is only shown once: the old "最近添加" shelf is gone.
     expect(find.text('最近添加'), findsNothing);
     expect(tester.takeException(), isNull);

@@ -318,6 +318,7 @@ class PlayerController extends ChangeNotifier {
         notifyListeners();
       },
     );
+    _positionSub = player.positionStream.listen(_enforceAbRepeat);
     unawaited(_configureAudioSession());
     unawaited(_updateMpvLoudnorm());
     // Never open at full blast; a cold start on headphones should not hurt.
@@ -338,6 +339,7 @@ class PlayerController extends ChangeNotifier {
   late final StreamSubscription<PlayerState> _stateSub;
   late final StreamSubscription<PlaybackEvent> _errorSub;
   StreamSubscription<void>? _noisySub;
+  StreamSubscription<Duration>? _positionSub;
 
   List<Song> queue = [];
   int index = -1;
@@ -384,6 +386,71 @@ class PlayerController extends ChangeNotifier {
 
   /// Playback speed, 1.0 = normal. Applied when a new track starts too.
   double speed = 1.0;
+
+  /// A-B repeat: loop inside [abStart]..[abEnd]. Both null means off; only
+  /// [abStart] set means the user has marked A and still needs to mark B.
+  /// Enforced from the position stream rather than the engine, so it also works
+  /// on engines that expose no loop API.
+  Duration? abStart;
+  Duration? abEnd;
+
+  /// Song the marks belong to. Switching tracks clears them: an A-B window is a
+  /// property of one recording (a solo, a riff), not of the queue.
+  String? _abSongKey;
+  bool _abSeeking = false;
+
+  bool get abActive => abStart != null && abEnd != null;
+
+  /// Marks A at the current position. Marking A after B drops the stale B so
+  /// the next B is guaranteed to be later than A.
+  void markAbStart() {
+    final at = position;
+    abStart = at;
+    _abSongKey = current?.key;
+    if (abEnd != null && abEnd! <= at) abEnd = null;
+    notifyListeners();
+  }
+
+  /// Marks B at the current position; ignored unless A exists and is earlier.
+  void markAbEnd() {
+    final a = abStart;
+    if (a == null) return;
+    final at = position;
+    if (at <= a) return;
+    abEnd = at;
+    notifyListeners();
+  }
+
+  void clearAbRepeat() {
+    if (abStart == null && abEnd == null) return;
+    abStart = null;
+    abEnd = null;
+    _abSongKey = null;
+    notifyListeners();
+  }
+
+  /// Seeks back to A once B is reached. Guarded so the seek it triggers cannot
+  /// re-enter while the previous one is still in flight.
+  void _enforceAbRepeat(Duration at) {
+    final a = abStart;
+    final b = abEnd;
+    if (a == null || b == null) {
+      // A track change invalidates the window even if B was never marked.
+      if (abStart != null && _abSongKey != null && _abSongKey != current?.key) {
+        clearAbRepeat();
+      }
+      return;
+    }
+    if (_abSongKey != current?.key) {
+      clearAbRepeat();
+      return;
+    }
+    if (_abSeeking || at < b) return;
+    _abSeeking = true;
+    unawaited(
+      player.seek(a).whenComplete(() => _abSeeking = false),
+    );
+  }
 
   /// When set, playback pauses automatically at that moment.
   DateTime? sleepAt;
@@ -1668,6 +1735,7 @@ class PlayerController extends ChangeNotifier {
     _stateSub.cancel();
     _errorSub.cancel();
     _noisySub?.cancel();
+    _positionSub?.cancel();
     player.dispose();
     super.dispose();
   }

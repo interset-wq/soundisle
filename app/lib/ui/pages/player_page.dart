@@ -1215,6 +1215,17 @@ class _PlayerPageState extends State<PlayerPage> {
         Expanded(
           child: _action(
             context,
+            icon: Icons.linear_scale_rounded,
+            label: player.abActive
+                ? 'A-B'
+                : (player.abStart != null ? '设 B' : 'AB'),
+            active: player.abStart != null,
+            onTap: () => _showAbSheet(context, player),
+          ),
+        ),
+        Expanded(
+          child: _action(
+            context,
             icon: Icons.bedtime_rounded,
             label: _sleepLabel(
               player.sleepRemaining,
@@ -1238,6 +1249,98 @@ class _PlayerPageState extends State<PlayerPage> {
     if (remaining == null) return '定时';
     final minutes = (remaining.inSeconds / 60).ceil();
     return minutes <= 0 ? '定时' : '$minutes分';
+  }
+
+  /// A-B repeat: mark a start and an end, then loop between them while
+  /// practising a part. Values are positions in the current track, so the sheet
+  /// shows them as clock labels instead of raw numbers.
+  void _showAbSheet(BuildContext context, PlayerController player) {
+    final position = player.position;
+    String clock(Duration value) {
+      final minutes = value.inMinutes;
+      final seconds = value.inSeconds % 60;
+      return '$minutes:${seconds.toString().padLeft(2, '0')}';
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Row(
+                children: [
+                  const Text(
+                    'A-B 重复',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    player.abActive
+                        ? '${clock(player.abStart!)} → ${clock(player.abEnd!)}'
+                        : (player.abStart != null
+                              ? '已设 A ${clock(player.abStart!)}，还差 B'
+                              : '播到起点标 A，再播到终点标 B'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.neutral(0.42),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.flag_rounded, size: 20),
+              title: const Text('设 A 为当前进度'),
+              subtitle: Text(
+                clock(position),
+                style: const TextStyle(fontSize: 11),
+              ),
+              onTap: () {
+                player.markAbStart();
+                Navigator.pop(sheetContext);
+                showAppSnack(context, '已设 A：${clock(position)}');
+              },
+            ),
+            ListTile(
+              dense: true,
+              enabled: player.abStart != null && position > player.abStart!,
+              leading: const Icon(Icons.sports_score_rounded, size: 20),
+              title: const Text('设 B 为当前进度'),
+              subtitle: Text(
+                player.abStart == null
+                    ? '先设置 A'
+                    : (position <= player.abStart!
+                          ? '当前进度还没过 A'
+                          : clock(position)),
+                style: const TextStyle(fontSize: 11),
+              ),
+              onTap: () {
+                player.markAbEnd();
+                Navigator.pop(sheetContext);
+                if (player.abActive) showAppSnack(context, 'A-B 重复已开启');
+              },
+            ),
+            ListTile(
+              dense: true,
+              enabled: player.abStart != null,
+              leading: const Icon(Icons.close_rounded, size: 20),
+              title: const Text('清除 A-B'),
+              onTap: () {
+                player.clearAbRepeat();
+                Navigator.pop(sheetContext);
+                showAppSnack(context, '已清除 A-B');
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showSpeedSheet(BuildContext context, PlayerController player) {

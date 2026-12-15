@@ -38,10 +38,14 @@ class AppSidebar extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final VoidCallback onOpenAgent;
 
-  static const _destinations = <(IconData, String)>[
-    (Icons.home_rounded, '首页'),
-    (Icons.search_rounded, '搜索'),
-    (Icons.library_music_rounded, '音乐库'),
+  /// Destinations in rail order, each pointing at its page index in the shell.
+  /// Kept explicit so the visual order (首页 · 歌单 · 搜索 · 音乐库) can differ
+  /// from the page order without a second mapping table.
+  static const _destinations = <(IconData, String, int)>[
+    (Icons.home_rounded, '首页', 0),
+    (Icons.queue_music_rounded, '歌单', 5),
+    (Icons.search_rounded, '搜索', 1),
+    (Icons.library_music_rounded, '音乐库', 2),
   ];
 
   @override
@@ -62,9 +66,9 @@ class AppSidebar extends StatelessWidget {
                     _NavItem(
                       icon: _destinations[i].$1,
                       label: _destinations[i].$2,
-                      selected: index == i,
+                      selected: index == _destinations[i].$3,
                       collapsed: collapsed,
-                      onTap: () => onSelect(i),
+                      onTap: () => onSelect(_destinations[i].$3),
                     ),
                 ],
               ),

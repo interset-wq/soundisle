@@ -9,6 +9,7 @@ import 'pages/home_page.dart';
 import 'pages/library_page.dart';
 import 'pages/me_page.dart';
 import 'pages/player_page.dart';
+import 'pages/playlists_page.dart';
 import 'pages/search_page.dart';
 import 'pages/settings/settings_shell.dart';
 import 'responsive.dart';
@@ -29,12 +30,13 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
-  /// Phone bottom bar order, as indices into [_pages]: 曲库第二，设置退到「我的」。
+  /// Phone bottom bar order, as indices into [_pages]: 首页 · 歌单 · 曲库 ·
+  /// 搜索 · 我的，设置退到「我的」。
   /// Kept as a mapping instead of reordering [_pages] so the desktop rail and
   /// every `_select(n)` call site keep their meaning.
-  static const List<int> _phoneTabs = [0, 2, 1, 4];
+  static const List<int> _phoneTabs = [0, 5, 2, 1, 4];
 
-  static const _titles = ['首页', '搜索', '音乐库', '设置'];
+  static const _titles = ['首页', '搜索', '音乐库', '设置', '我的', '歌单'];
 
   final GlobalKey<SearchPageState> _searchKey = GlobalKey<SearchPageState>();
   final GlobalKey<NavigatorState> _contentNavigatorKey =
@@ -49,6 +51,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // Phone-only: the bottom bar would otherwise spend a tab on 设置, which is
     // a low-frequency entry next to the library.
     const MePage(),
+    const PlaylistsPage(),
   ];
 
   @override
@@ -268,13 +271,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               mainAxisSize: MainAxisSize.min,
               children: [
                 NavigationBar(
-                  selectedIndex: _phoneTabs.indexOf(index).clamp(0, 3),
+                  selectedIndex: _phoneTabs.indexOf(index).clamp(0, 4),
                   onDestinationSelected: (slot) => _select(_phoneTabs[slot]),
                   destinations: const [
                     NavigationDestination(
                       icon: Icon(Icons.home_outlined),
                       selectedIcon: Icon(Icons.home_rounded),
                       label: '首页',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.queue_music_outlined),
+                      selectedIcon: Icon(Icons.queue_music_rounded),
+                      label: '歌单',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.library_music_outlined),

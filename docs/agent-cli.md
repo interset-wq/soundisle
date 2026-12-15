@@ -555,6 +555,7 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `library_edit` | 编辑单个本地曲目：`meta` 覆盖标题/歌手/专辑，`complete` 从在线匹配补封面与歌词 |
 | `history` | 最近播放（`recent`）与播放次数统计（`stats`） |
 | `rating` | 1–5 星评分：不带 `stars` 列出全部评分，带 `source`/`id`/`stars` 写入，`stars=0` 清除 |
+| `export_m3u` | 把歌单（`collection` 传 id 或唯一名字）、当前队列（`queue`）或直接给的歌曲 JSON（`songs` / `songsFile`）写成 `.m3u8`，落到核心数据目录 `exports/` 下，返回绝对 `path`；四者只能选一个 |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
 | `status` | core 版本、base URL、数据目录、pid |
 | `doctor` | 自检 health、discovery、目录写入、App 连接、音源与登录 cookie；warning 不终止检查 |

@@ -286,6 +286,8 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 			return nil, err
 		}
 		return map[string]any{"key": key, "rating": int(stars)}, nil
+	case "export_m3u":
+		return s.exportM3UTool(ctx, args)
 	case "doctor":
 		report := doctorReport{
 			OK:        true,
@@ -885,6 +887,79 @@ func (s *mcpServer) discoverTool(ctx context.Context, args map[string]any) (any,
 
 // libraryEditTool changes either the display metadata overrides or the
 // cover/lyrics sidecars of a local file. Audio data is never rewritten.
+// exportM3UTool requires exactly one song source so a typo cannot silently fall
+// back to "the queue" and overwrite a playlist the user already had.
+func (s *mcpServer) exportM3UTool(ctx context.Context, args map[string]any) (any, error) {
+	collection := stringArg(args, "collection")
+	songsRaw := stringArg(args, "songs")
+	songsFile := stringArg(args, "songsFile")
+	fromQueue := boolArg(args, "queue", false)
+
+	sources := 0
+	for _, set := range []bool{collection != "", songsRaw != "", songsFile != "", fromQueue} {
+		if set {
+			sources++
+		}
+	}
+	if sources != 1 {
+		return nil, errors.New("exactly one of collection, queue, songs or songsFile is required")
+	}
+
+	name := stringArg(args, "name")
+	var songs []model.Song
+	switch {
+	case collection != "":
+		col, err := findCollection(ctx, s.api, collection)
+		if err != nil {
+			return nil, err
+		}
+		songs = col.Songs
+		if name == "" {
+			name = col.Name
+		}
+	case fromQueue:
+		state, err := s.api.Queue(ctx)
+		if err != nil {
+			return nil, err
+		}
+		songs = state.Queue
+		if name == "" {
+			name = "播放队列"
+		}
+	default:
+		raw := songsRaw
+		if songsFile != "" {
+			data, err := os.ReadFile(songsFile)
+			if err != nil {
+				return nil, err
+			}
+			raw = string(data)
+		}
+		parsed, err := loadSongsJSON(raw)
+		if err != nil {
+			return nil, err
+		}
+		songs = parsed
+	}
+
+	if len(songs) == 0 {
+		return nil, errors.New("the chosen source has no songs")
+	}
+	if name == "" {
+		name = "导出"
+	}
+	out, err := s.api.ExportM3U(ctx, name, songs)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"path":    out.Path,
+		"dir":     out.Dir,
+		"written": out.Written,
+		"skipped": out.Skipped,
+	}, nil
+}
+
 func (s *mcpServer) libraryEditTool(ctx context.Context, args map[string]any) (any, error) {
 	action := strings.ToLower(firstNonEmpty(stringArg(args, "action"), "meta"))
 	target := firstNonEmpty(stringArg(args, "path"), stringArg(args, "songId"), stringArg(args, "songID"))
@@ -1128,6 +1203,17 @@ func mcpTools() []mcpTool {
 				"source": stringProp("Song source, e.g. qq or local (required with stars)"),
 				"id":     stringProp("Song id (required with stars)"),
 				"stars":  numberProp("1-5 to rate, 0 to clear; omit to list ratings"),
+			}),
+		},
+		{
+			Name:        "export_m3u",
+			Description: "Write a song list as an extended .m3u8 playlist that other players (foobar2000, VLC, MusicPlayer2) can open. Pick exactly one source: collection (id or unique name), queue, or songs (a JSON array, either inline or a path on the core machine). The file lands in the core data directory under exports/ and the returned path is absolute.",
+			InputSchema: objectSchema(map[string]any{
+				"collection": stringProp("Collection id or unique name to export"),
+				"queue":      boolProp("Export the current play queue"),
+				"songs":      stringProp("JSON array of song objects to export"),
+				"songsFile":  stringProp("Path on the core machine to a JSON song array file"),
+				"name":       stringProp("Playlist name; defaults to the collection name or 播放队列"),
 			}),
 		},
 		{

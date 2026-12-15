@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -13,6 +14,7 @@ import '../theme.dart';
 import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
+import '../widgets/m3u_export.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/song_list_locator.dart';
 import '../widgets/song_tile.dart';
@@ -432,6 +434,17 @@ class _PlaylistPageState extends State<PlaylistPage>
                   }
                 },
               ),
+              if (_songs.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.playlist_add_rounded),
+                  title: const Text('另存为 m3u 播放列表'),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    unawaited(
+                      exportSongsAsM3U(context, name: widget.name, songs: _songs),
+                    );
+                  },
+                ),
               if (widget.type == 'playlist' && widget.id.isNotEmpty)
                 ListTile(
                   leading: const Icon(Icons.open_in_new_rounded),

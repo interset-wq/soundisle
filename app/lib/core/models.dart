@@ -838,3 +838,25 @@ class PlaybackStats {
             .toList(),
       );
 }
+
+/// Result of exporting a song list as an extended M3U playlist.
+class M3UExport {
+  const M3UExport({
+    required this.path,
+    required this.dir,
+    required this.written,
+    required this.skipped,
+  });
+
+  /// Absolute path of the written `.m3u8` file.
+  final String path;
+
+  /// Directory holding the export, used by the "open folder" action.
+  final String dir;
+
+  /// Songs actually written.
+  final int written;
+
+  /// Songs dropped because they had no file path or link.
+  final int skipped;
+}

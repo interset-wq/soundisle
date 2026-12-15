@@ -13,6 +13,7 @@ import '../../core/storage_bridge.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/m3u_export.dart';
 import '../widgets/download_tile.dart';
 import '../widgets/song_table.dart';
 import '../widgets/song_tile.dart';
@@ -588,6 +589,16 @@ class _LocalTabState extends State<_LocalTab> {
               switch (value) {
                 case 'play':
                   playSongList(context, visible, 0);
+                case 'm3u':
+                  // Exports what is on screen (search + sort applied), which is
+                  // what "this list" means to the person looking at it.
+                  unawaited(
+                    exportSongsAsM3U(
+                      context,
+                      name: '音乐库 ${visible.length} 首',
+                      songs: visible,
+                    ),
+                  );
                 case 'folder':
                   openInFileManager(context, app.settings.downloadDir);
                 case 'import':
@@ -604,6 +615,15 @@ class _LocalTabState extends State<_LocalTab> {
                   value: 'play',
                   height: 38,
                   child: _MenuRow(icon: Icons.play_arrow_rounded, label: '播放全部'),
+                ),
+              if (visible.isNotEmpty)
+                const PopupMenuItem(
+                  value: 'm3u',
+                  height: 38,
+                  child: _MenuRow(
+                    icon: Icons.playlist_add_rounded,
+                    label: '另存为 m3u 播放列表',
+                  ),
                 ),
               if (canOpenDirectories)
                 const PopupMenuItem(

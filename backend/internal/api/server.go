@@ -97,6 +97,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /api/player/commands", s.handlePlayerCommands)
 	mux.HandleFunc("GET /api/queue", s.handleQueue)
 	mux.HandleFunc("POST /api/queue/replace", s.handleQueueReplace)
+	mux.HandleFunc("POST /api/export/m3u", s.handleExportM3U)
 	mux.HandleFunc("POST /api/queue/append", s.handleQueueAppend)
 	mux.HandleFunc("POST /api/queue/insert", s.handleQueueInsert)
 	mux.HandleFunc("POST /api/queue/jump/{index}", s.handleQueueJump)

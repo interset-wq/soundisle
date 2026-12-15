@@ -30,6 +30,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 | 事件/进度 | `events` | `soundisle-cli events` |
 | 最近播放统计 | `history` | `soundisle-cli history ...` |
 | 星级评分 | `rating` | `soundisle-cli rating set <source> <id> <1-5>` |
+| 导出 m3u | `export_m3u` | `soundisle-cli export m3u --collection <id\|名字>` |
 | 排障/自检 | `doctor` | `soundisle-cli doctor --json` |
 
 ## 铁律

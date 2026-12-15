@@ -329,6 +329,28 @@ class ApiClient {
     );
   }
 
+  /// Writes [songs] as an extended M3U playlist inside the core data
+  /// directory and returns where it landed.
+  Future<M3UExport> exportM3U({
+    required String name,
+    required List<Song> songs,
+  }) async {
+    final json = await _request(
+      "POST",
+      "/api/export/m3u",
+      body: {
+        "name": name,
+        "songs": songs.map((song) => song.toJson()).toList(),
+      },
+    ) as Map<String, dynamic>;
+    return M3UExport(
+      path: (json["path"] as String?) ?? '',
+      dir: (json["dir"] as String?) ?? '',
+      written: (json["written"] as num?)?.toInt() ?? 0,
+      skipped: (json["skipped"] as num?)?.toInt() ?? 0,
+    );
+  }
+
   Future<List<Playlist>> userPlaylists(String source) async {
     final json = await _request('GET', '/api/user_playlists', query: {'source': source}) as Map<String, dynamic>;
     return (json['playlists'] as List? ?? const [])

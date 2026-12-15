@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +11,7 @@ import '../theme.dart';
 import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
+import '../widgets/m3u_export.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/song_tile.dart';
 
@@ -273,6 +276,21 @@ class CollectionPage extends StatelessWidget {
                 }
               },
             ),
+            if (collection.songs.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.playlist_add_rounded),
+                title: const Text('另存为 m3u 播放列表'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  unawaited(
+                    exportSongsAsM3U(
+                      context,
+                      name: collection.name,
+                      songs: collection.songs,
+                    ),
+                  );
+                },
+              ),
             if (!collection.isFavorites)
               ListTile(
                 leading: const Icon(

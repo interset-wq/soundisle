@@ -805,16 +805,33 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     return [
       if (groups.length > 1)
         _block(
-          PillRow(
-            items: [for (final group in groups) PillItem(group, group)],
-            selected: _group,
-            onSelect: (group) {
-              if (group == _group) return;
-              setState(() {
-                _group = group;
-                _catsExpanded = false;
-              });
-            },
+          // "全部 / 主题 / 风格" and the category chips below are two different
+          // axes and looked identical; a one-word label says which is which.
+          Row(
+            children: [
+              Text(
+                '分组',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: context.neutral(0.36),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: PillRow(
+                  items: [for (final group in groups) PillItem(group, group)],
+                  selected: _group,
+                  onSelect: (group) {
+                    if (group == _group) return;
+                    setState(() {
+                      _group = group;
+                      _catsExpanded = false;
+                    });
+                  },
+                ),
+              ),
+            ],
           ),
           horizontal,
           top: 18,

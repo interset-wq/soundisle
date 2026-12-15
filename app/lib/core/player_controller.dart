@@ -1416,6 +1416,55 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Replaces one queue entry in place. Replacing the current track restarts
+  /// playback with the new song; other positions stay silent.
+  void replaceAt(int position, Song song) {
+    if (position < 0 || position >= queue.length || song.id.isEmpty) return;
+    final wasCurrent = position == index;
+    queue[position] = song;
+    _schedulePersist();
+    if (wasCurrent) {
+      unawaited(
+        playSong(song, queue: queue, startIndex: position, shuffleRest: false),
+      );
+    }
+    notifyListeners();
+  }
+
+  /// Removes several queue positions in one pass, so removing the current
+  /// track does not restart playback once per entry.
+  void removeManyFromQueue(Iterable<int> positions) {
+    final targets = positions
+        .where((at) => at >= 0 && at < queue.length)
+        .toSet()
+        .toList()
+      ..sort();
+    if (targets.isEmpty) return;
+    final removingCurrent = targets.contains(index);
+    final removedBefore = targets.where((at) => at < index).length;
+    final keep = List<Song>.of(queue);
+    for (final at in targets.reversed) {
+      keep.removeAt(at);
+    }
+    queue = keep;
+    if (queue.isEmpty) {
+      if (removingCurrent) {
+        unawaited(stop());
+        return;
+      }
+      index = -1;
+    } else if (removingCurrent) {
+      index = (index - removedBefore).clamp(0, queue.length - 1);
+      unawaited(
+        playSong(queue[index], queue: queue, startIndex: index, shuffleRest: false),
+      );
+    } else if (index >= 0) {
+      index -= removedBefore;
+    }
+    _schedulePersist();
+    notifyListeners();
+  }
+
   /// Jumps to a queue position and starts playing it.
   Future<void> jumpTo(int position) async {
     if (position < 0 || position >= queue.length) return;

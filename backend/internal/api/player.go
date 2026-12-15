@@ -41,6 +41,10 @@ type PlayerSnapshot struct {
 	Song        *model.Song  `json:"song,omitempty"`
 	UpdatedAt   string       `json:"updatedAt,omitempty"`
 	ClientID    string       `json:"clientId,omitempty"`
+	// LastCommandID is the newest queue command the app has already applied.
+	// Callers wait for it before reading the queue back, so one command can
+	// confirm its own effect without a second round trip.
+	LastCommandID int64 `json:"lastCommandId,omitempty"`
 }
 
 // PlayerCommand is a transport action queued for the desktop app. Transport
@@ -53,6 +57,7 @@ type PlayerCommand struct {
 	Volume    float64      `json:"volume,omitempty"`
 	Songs     []model.Song `json:"songs,omitempty"`
 	Index     *int         `json:"index,omitempty"`
+	Indices   []int        `json:"indices,omitempty"`
 	Loop      string       `json:"loop,omitempty"`
 	Shuffle   *bool        `json:"shuffle,omitempty"`
 	CreatedAt string       `json:"createdAt"`
@@ -189,12 +194,32 @@ func (b *PlayerBroker) Enqueue(action string, position, volume float64) (PlayerC
 	return command, nil
 }
 
-// EnqueueQueue validates and queues a queue-editing command. Unlike transport
+// EnqueueQueue validates and queues a single-position queue edit. Batch edits
+// use EnqueueEdit.
+func (b *PlayerBroker) EnqueueQueue(action string, songs []model.Song, index int, loop string) (PlayerCommand, error) {
+	return b.EnqueueEdit(QueueEdit{Action: action, Songs: songs, Index: index, Loop: loop})
+}
+
+// QueueEdit is one queue mutation. Indices carries a batch of positions for
+// queue_remove so removing several entries stays one atomic state change, and
+// queue_set replaces one entry in place.
+type QueueEdit struct {
+	Action  string
+	Songs   []model.Song
+	Index   int
+	Indices []int
+	Loop    string
+}
+
+// EnqueueEdit validates and queues a queue-editing command. Unlike transport
 // actions, replacing or appending to the queue must work even when the app is
 // idle (no current song), so the idle check is skipped here.
-func (b *PlayerBroker) EnqueueQueue(action string, songs []model.Song, index int, loop string) (PlayerCommand, error) {
-	action = strings.ToLower(strings.TrimSpace(action))
-	loop = strings.ToLower(strings.TrimSpace(loop))
+func (b *PlayerBroker) EnqueueEdit(edit QueueEdit) (PlayerCommand, error) {
+	action := strings.ToLower(strings.TrimSpace(edit.Action))
+	songs := edit.Songs
+	index := edit.Index
+	indices := edit.Indices
+	loop := strings.ToLower(strings.TrimSpace(edit.Loop))
 	if loop != "" && loop != "none" && loop != "playlist" && loop != "track" {
 		return PlayerCommand{}, fmt.Errorf("loop must be none, playlist or track")
 	}
@@ -234,7 +259,23 @@ func (b *PlayerBroker) EnqueueQueue(action string, songs []model.Song, index int
 		if index < 0 {
 			index = -1
 		}
-	case "queue_remove", "queue_jump":
+	case "queue_set":
+		if len(songs) != 1 {
+			return PlayerCommand{}, errors.New("queue_set needs exactly one song")
+		}
+		if index < 0 {
+			return PlayerCommand{}, errors.New("index must be zero or greater")
+		}
+	case "queue_remove":
+		if len(indices) == 0 && index < 0 {
+			return PlayerCommand{}, errors.New("index must be zero or greater")
+		}
+		for _, at := range indices {
+			if at < 0 {
+				return PlayerCommand{}, errors.New("index must be zero or greater")
+			}
+		}
+	case "queue_jump":
 		if index < 0 {
 			return PlayerCommand{}, errors.New("index must be zero or greater")
 		}
@@ -248,9 +289,22 @@ func (b *PlayerBroker) EnqueueQueue(action string, songs []model.Song, index int
 	if !b.connectedLocked(time.Now()) {
 		return PlayerCommand{}, errPlayerNotConnected
 	}
+	known := len(b.state.Queue)
 	switch action {
 	case "queue_remove", "queue_jump":
-		if known := len(b.state.Queue); known > 0 && index >= known {
+		if known > 0 && index >= known {
+			return PlayerCommand{}, fmt.Errorf("index %d is out of range (queue has %d songs)", index, known)
+		}
+		for _, at := range indices {
+			if known > 0 && at >= known {
+				return PlayerCommand{}, fmt.Errorf("index %d is out of range (queue has %d songs)", at, known)
+			}
+		}
+	case "queue_set":
+		if known == 0 && b.state.QueueLength == 0 {
+			return PlayerCommand{}, errors.New("queue is empty; add songs before replacing an entry")
+		}
+		if known > 0 && index >= known {
 			return PlayerCommand{}, fmt.Errorf("index %d is out of range (queue has %d songs)", index, known)
 		}
 	}
@@ -260,12 +314,13 @@ func (b *PlayerBroker) EnqueueQueue(action string, songs []model.Song, index int
 		ID:        b.nextID,
 		Action:    action,
 		Songs:     songs,
+		Indices:   append([]int(nil), indices...),
 		Loop:      loop,
 		CreatedAt: time.Now().UTC().Format(time.RFC3339),
 	}
 	// Index 0 is a valid queue position, so it must survive JSON encoding;
 	// `omitempty` on an int used to drop it and the app ignored the command.
-	if action != "next" && action != "previous" {
+	if action != "next" && action != "previous" && len(command.Indices) == 0 {
 		position := index
 		command.Index = &position
 	}
@@ -414,6 +469,7 @@ func (s *Service) handlePlayerCommands(w http.ResponseWriter, r *http.Request) {
 			Volume   float64      `json:"volume"`
 			Songs    []model.Song `json:"songs"`
 			Index    int          `json:"index"`
+			Indices  []int        `json:"indices"`
 			Loop     string       `json:"loop"`
 			Shuffle  *bool        `json:"shuffle"`
 		}
@@ -431,7 +487,13 @@ func (s *Service) handlePlayerCommands(w http.ResponseWriter, r *http.Request) {
 			}
 			command, err = s.Player.EnqueueShuffle(*payload.Shuffle)
 		case strings.HasPrefix(strings.ToLower(strings.TrimSpace(payload.Action)), "queue_"):
-			command, err = s.Player.EnqueueQueue(payload.Action, payload.Songs, payload.Index, payload.Loop)
+			command, err = s.Player.EnqueueEdit(QueueEdit{
+				Action:  payload.Action,
+				Songs:   payload.Songs,
+				Index:   payload.Index,
+				Indices: payload.Indices,
+				Loop:    payload.Loop,
+			})
 		default:
 			command, err = s.Player.Enqueue(payload.Action, payload.Position, payload.Volume)
 		}
@@ -459,14 +521,15 @@ func (s *Service) handleQueue(w http.ResponseWriter, r *http.Request) {
 		queue = []model.Song{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"available":   snapshot.Available,
-		"playing":     snapshot.Playing,
-		"index":       snapshot.Index,
-		"loop":        snapshot.Loop,
-		"shuffle":     snapshot.Shuffle,
-		"queueLength": len(queue),
-		"queue":       queue,
-		"song":        snapshot.Song,
+		"available":     snapshot.Available,
+		"playing":       snapshot.Playing,
+		"index":         snapshot.Index,
+		"loop":          snapshot.Loop,
+		"shuffle":       snapshot.Shuffle,
+		"queueLength":   len(queue),
+		"queue":         queue,
+		"song":          snapshot.Song,
+		"lastCommandId": snapshot.LastCommandID,
 	})
 }
 

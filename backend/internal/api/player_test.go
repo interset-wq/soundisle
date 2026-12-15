@@ -388,6 +388,50 @@ func TestPlayerBrokerQueueCommands(t *testing.T) {
 	}
 }
 
+func TestPlayerBrokerQueueSetAndBatchRemove(t *testing.T) {
+	broker := NewPlayerBroker()
+	broker.UpdateState(PlayerSnapshot{ClientID: "app-1", Queue: []model.Song{
+		{ID: "1", Source: "kugou"},
+		{ID: "2", Source: "kugou"},
+		{ID: "3", Source: "kugou"},
+	}})
+
+	song := model.Song{ID: "9", Source: "qq", Name: "晴天"}
+	set, err := broker.EnqueueEdit(QueueEdit{Action: "queue_set", Songs: []model.Song{song}, Index: 1})
+	if err != nil {
+		t.Fatalf("set: %v", err)
+	}
+	if set.Action != "queue_set" || set.index() != 1 || len(set.Songs) != 1 {
+		t.Fatalf("unexpected set command: %+v", set)
+	}
+	if _, err := broker.EnqueueEdit(QueueEdit{Action: "queue_set", Songs: []model.Song{song, song}, Index: 1}); err == nil {
+		t.Fatal("set must accept exactly one song")
+	}
+	if _, err := broker.EnqueueEdit(QueueEdit{Action: "queue_set", Songs: []model.Song{song}, Index: 9}); err == nil {
+		t.Fatal("set beyond the reported queue should fail")
+	}
+
+	removed, err := broker.EnqueueEdit(QueueEdit{Action: "queue_remove", Indices: []int{0, 2}})
+	if err != nil {
+		t.Fatalf("batch remove: %v", err)
+	}
+	if len(removed.Indices) != 2 || removed.Index != nil {
+		t.Fatalf("unexpected batch remove: %+v", removed)
+	}
+	if _, err := broker.EnqueueEdit(QueueEdit{Action: "queue_remove", Indices: []int{0, 9}}); err == nil {
+		t.Fatal("batch remove beyond the reported queue should fail")
+	}
+	if _, err := broker.EnqueueEdit(QueueEdit{Action: "queue_remove", Indices: []int{-1}}); err == nil {
+		t.Fatal("negative batch index should fail")
+	}
+
+	empty := NewPlayerBroker()
+	empty.UpdateState(PlayerSnapshot{ClientID: "app-2"})
+	if _, err := empty.EnqueueEdit(QueueEdit{Action: "queue_set", Songs: []model.Song{song}, Index: 0}); err == nil {
+		t.Fatal("set on an empty queue should fail")
+	}
+}
+
 func TestQueueHTTP(t *testing.T) {
 	service, err := NewService(t.TempDir(), "test-token")
 	if err != nil {
@@ -442,27 +486,32 @@ func TestQueueHTTP(t *testing.T) {
 
 	// Simulate the desktop app reporting a queue.
 	service.Player.UpdateState(PlayerSnapshot{
-		ClientID: "app-1",
-		Playing:  true,
-		Index:    0,
-		Loop:     "playlist",
-		Queue:    []model.Song{{ID: "1", Source: "kugou", Name: "稻香"}},
-		Song:     &model.Song{ID: "1", Source: "kugou", Name: "稻香"},
+		ClientID:      "app-1",
+		Playing:       true,
+		Index:         0,
+		Loop:          "playlist",
+		Queue:         []model.Song{{ID: "1", Source: "kugou", Name: "稻香"}},
+		Song:          &model.Song{ID: "1", Source: "kugou", Name: "稻香"},
+		LastCommandID: 7,
 	})
 	got := doJSON("/api/queue", http.MethodGet, nil)
 	if got.code != http.StatusOK {
 		t.Fatalf("queue GET = %d", got.code)
 	}
 	var queue struct {
-		QueueLength int          `json:"queueLength"`
-		Loop        string       `json:"loop"`
-		Queue       []model.Song `json:"queue"`
+		QueueLength   int          `json:"queueLength"`
+		Loop          string       `json:"loop"`
+		Queue         []model.Song `json:"queue"`
+		LastCommandID int64        `json:"lastCommandId"`
 	}
 	if err := json.Unmarshal(got.body, &queue); err != nil {
 		t.Fatal(err)
 	}
 	if queue.QueueLength != 1 || queue.Loop != "playlist" || len(queue.Queue) != 1 {
 		t.Fatalf("unexpected queue: %+v", queue)
+	}
+	if queue.LastCommandID != 7 {
+		t.Fatalf("lastCommandId = %d, want 7", queue.LastCommandID)
 	}
 
 	got = doJSON("/api/queue/replace", http.MethodPost, map[string]any{

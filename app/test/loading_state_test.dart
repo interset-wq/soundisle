@@ -363,4 +363,82 @@ void main() {
     expect(controller.index, 0);
     expect(controller.current?.id, 'local:b');
   });
+
+  // Feedback: replacing one queue entry used to be insert + remove, and a
+  // wrong index deleted innocent tracks. `queue set` must swap in place.
+  test('replaceAt swaps one entry without touching playback', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
+    addTearDown(controller.dispose);
+    const first = Song(id: 'local:a', name: '晴天', artist: '周杰伦', source: 'local');
+    const second = Song(id: 'local:b', name: '稻香', artist: '周杰伦', source: 'local');
+    const third = Song(id: 'local:c', name: '七里香', artist: '周杰伦', source: 'local');
+    const replacement = Song(id: 'local:x', name: '夜曲', artist: '周杰伦', source: 'local');
+    controller.queue = [first, second, third];
+    controller.index = 1;
+    controller.current = second;
+
+    controller.replaceAt(2, replacement);
+
+    expect(controller.queue.map((song) => song.id), ['local:a', 'local:b', 'local:x']);
+    expect(controller.index, 1);
+    expect(controller.current?.id, 'local:b');
+  });
+
+  test('replaceAt on the playing entry starts the replacement', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
+    addTearDown(controller.dispose);
+    const first = Song(id: 'local:a', name: '晴天', artist: '周杰伦', source: 'local');
+    const replacement = Song(id: 'local:x', name: '夜曲', artist: '周杰伦', source: 'local');
+    controller.queue = [first];
+    controller.index = 0;
+    controller.current = first;
+
+    controller.replaceAt(0, replacement);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.queue.single.id, 'local:x');
+    expect(controller.current?.id, 'local:x');
+  });
+
+  // Feedback: removing several entries used to be repeated single removes,
+  // which shifted indexes and could restart playback once per entry.
+  test('removeManyFromQueue removes a batch and keeps the playing index', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
+    addTearDown(controller.dispose);
+    const a = Song(id: 'local:a', name: 'A', artist: 'x', source: 'local');
+    const b = Song(id: 'local:b', name: 'B', artist: 'x', source: 'local');
+    const c = Song(id: 'local:c', name: 'C', artist: 'x', source: 'local');
+    const d = Song(id: 'local:d', name: 'D', artist: 'x', source: 'local');
+    controller.queue = [a, b, c, d];
+    controller.index = 2;
+    controller.current = c;
+
+    controller.removeManyFromQueue([0, 3]);
+
+    expect(controller.queue.map((song) => song.id), ['local:b', 'local:c']);
+    expect(controller.index, 1);
+    expect(controller.current?.id, 'local:c');
+  });
+
+  test('removeManyFromQueue advances when the playing entry is removed', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
+    addTearDown(controller.dispose);
+    const a = Song(id: 'local:a', name: 'A', artist: 'x', source: 'local');
+    const b = Song(id: 'local:b', name: 'B', artist: 'x', source: 'local');
+    const c = Song(id: 'local:c', name: 'C', artist: 'x', source: 'local');
+    controller.queue = [a, b, c];
+    controller.index = 1;
+    controller.current = b;
+
+    controller.removeManyFromQueue([1, 2]);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.queue.map((song) => song.id), ['local:a']);
+    expect(controller.index, 0);
+    expect(controller.current?.id, 'local:a');
+  });
 }

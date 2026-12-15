@@ -66,6 +66,9 @@ class PlayerBridge {
       'shuffle': player.shuffle,
       'queue': player.queue.map((entry) => entry.toJson()).toList(growable: false),
       'song': song?.toJson(),
+      // Lets core (and the CLI) wait until this report proves a queue edit has
+      // been applied, instead of guessing from the queue contents.
+      'lastCommandId': _cursor,
     };
   }
 
@@ -147,7 +150,20 @@ class PlayerBridge {
             _songsFromCommand(command['songs']),
             at: raw is num && raw >= 0 ? raw.toInt() : null,
           );
+        case 'queue_set':
+          final raw = command['index'];
+          final songs = _songsFromCommand(command['songs']);
+          if (raw is num && songs.isNotEmpty) {
+            player.replaceAt(raw.toInt(), songs.first);
+          }
         case 'queue_remove':
+          final indices = command['indices'];
+          if (indices is List && indices.isNotEmpty) {
+            player.removeManyFromQueue(
+              indices.whereType<num>().map((value) => value.toInt()),
+            );
+            break;
+          }
           final index = (command['index'] as num?)?.toInt();
           if (index != null) player.removeFromQueue(index);
         case 'queue_jump':

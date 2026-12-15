@@ -18,8 +18,11 @@ Linux 已能构建运行，但暂停继续推进与发布。
 ## 2. 下一步
 
 1. **Windows 验收修复（P0）**：只处理验收暴露的问题，不提前塞新功能。
-2. **回归与打包**：修复完成后重建 Windows zip，Go 测试、Flutter analyze/test 全绿再交付。
-3. **文档同步**：功能变化写入 `changelog.md`；`testing-guide.md` 只维护当前用例，不按版本追加。
+2. **CLI/MCP 队列易用性（已完成，待发布）**：`queue set` 原位替换、批量 `--songs-json`、
+   多索引删除、零基索引展示与编辑后回显均已实现；下一个版本发布时补 changelog，
+   Android 需随 core 改动重建 gomobile AAR。
+3. **回归与打包**：修复完成后重建 Windows zip，Go 测试、Flutter analyze/test 全绿再交付。
+4. **文档同步**：功能变化写入 `changelog.md`；`testing-guide.md` 只维护当前用例，不按版本追加。
 
 ## 3. 待评估
 

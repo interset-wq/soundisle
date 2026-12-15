@@ -16,20 +16,20 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 
 | 用户想要 | MCP | CLI |
 | --- | --- | --- |
-| 搜歌、找版本 | `search` | `soundisle search "..."` |
-| 下载 | `download` | `soundisle download "..."` |
-| 看/等下载 | `downloads`、`wait_downloads` | `soundisle downloads` |
-| 取消/重试/补资源 | `download_manage` | `soundisle downloads cancel/retry/repair` |
-| 播放控制 | `player_status` → `player_control` | `soundisle player ...` |
-| 队列 | `queue_status`、`queue_control` | `soundisle queue ...` |
-| 本地曲库 | `library`、`library_edit`、`library_cleanup` | `soundisle library ...` |
-| 歌单/收藏 | `playlists` | `soundisle playlists ...` |
-| 首页发现/榜单 | `discover` | `soundisle discover ...` |
-| 歌手页 | `artist` | `soundisle artist ...` |
-| 设置 | `settings` | `soundisle settings ...` |
-| 事件/进度 | `events` | `soundisle events` |
-| 最近播放统计 | `history` | `soundisle history ...` |
-| 排障/自检 | `doctor` | `soundisle doctor --json` |
+| 搜歌、找版本 | `search` | `soundisle-cli search "..."` |
+| 下载 | `download` | `soundisle-cli download "..."` |
+| 看/等下载 | `downloads`、`wait_downloads` | `soundisle-cli downloads` |
+| 取消/重试/补资源 | `download_manage` | `soundisle-cli downloads cancel/retry/repair` |
+| 播放控制 | `player_status` → `player_control` | `soundisle-cli player ...` |
+| 队列 | `queue_status`、`queue_control` | `soundisle-cli queue ...` |
+| 本地曲库 | `library`、`library_edit`、`library_cleanup` | `soundisle-cli library ...` |
+| 歌单/收藏 | `playlists` | `soundisle-cli playlists ...` |
+| 首页发现/榜单 | `discover` | `soundisle-cli discover ...` |
+| 歌手页 | `artist` | `soundisle-cli artist ...` |
+| 设置 | `settings` | `soundisle-cli settings ...` |
+| 事件/进度 | `events` | `soundisle-cli events` |
+| 最近播放统计 | `history` | `soundisle-cli history ...` |
+| 排障/自检 | `doctor` | `soundisle-cli doctor --json` |
 
 ## 铁律
 
@@ -40,7 +40,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 5. **播放/队列控制前先看 `player_status`。** `desktop app is not connected` 表示桌面 App 没开，让用户打开 App；不要循环重试。
 6. **队列索引从 0 开始。** `remove`/`jump`/`insert` 的 `index` 都是位置，不是歌曲 id。`replace` 在播放器为空时也能用，可以从零开始播放。
 7. **破坏性操作先确认。** 删除歌单、`library_cleanup apply=true`、取消下载任务等，必须先得到用户明确同意；`library_cleanup` 默认只做 dry run。移除本地歌曲优先用 `library_cleanup {action:"trash", paths:[...], apply:true}`：它把文件改名为 `*.trash`，不会硬删除，也不处理音乐目录外的路径。
-8. **先自检再猜。** 连接、播放、登录或下载目录异常时先调 `doctor`（CLI `soundisle doctor --json`）；它逐项报告 health、discovery、目录写入、App 连接、音源与 cookie，不要把 warning 当失败。
+8. **先自检再猜。** 连接、播放、登录或下载目录异常时先调 `doctor`（CLI `soundisle-cli doctor --json`）；它逐项报告 health、discovery、目录写入、App 连接、音源与 cookie，不要把 warning 当失败。
 9. **不要轮询。** 用 `wait_downloads` 或 `events` 的 `since` 游标等待，不要反复调用 `downloads`。
 
 ## 标准流程
@@ -51,7 +51,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 2. 选结果时优先：歌手匹配、非试听。B 站结果没有可靠的版本标记，需要人工判断标题；不要因为标题出现过「试听」就跳过。
 3. 把选中的完整 song 对象传回：
    - MCP：`download {songs:[song], wait:true}`
-   - CLI：`soundisle download --song-json '<song>' --wait`
+   - CLI：`soundisle-cli download --song-json '<song>' --wait`
 4. 需要无损或码率下限时再加参数：
    - `minBitrate` / `--min-bitrate` 是硬下限，不达标会失败并删除本次文件；
    - `preferLossless` / `--prefer-lossless` 只影响排序，没有无损仍会用最佳有损版本。
@@ -60,8 +60,24 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 ### 从零播放
 
 - MCP：`queue_control {action:"replace", songs:[...], startIndex:0, loop:"playlist"}`
-- CLI：`soundisle queue replace --song-json '<song>'` 或 `soundisle play "周杰伦 七里香"`
-- 之后用 `queue_status` 确认队列、当前索引和循环/随机状态。
+- CLI：`soundisle-cli queue replace --song-json '<song>'` 或 `soundisle-cli play "周杰伦 七里香"`
+- 编辑命令会返回 `{command, applied, queue}`（CLI 回显一行摘要），默认已经带结果，**不要再补一次 `queue_status`**；只有需要重新读盘时才用它。
+
+### 队列编辑（索引从 0 开始）
+
+`queue` 列表每行带 `[N]`，那就是命令接受的位置。换歌用一条 `set`，不要 insert+remove：
+
+```bash
+soundisle-cli queue set 9 "夜曲"                 # 原位替换第 10 首
+soundisle-cli queue set 9 --song-json '<song>'   # 用 search 的完整对象
+soundisle-cli queue remove 2 5                   # 一次删多个位置
+soundisle-cli queue remove --song-id qq:1234     # 按 id 删
+soundisle-cli queue replace --songs-json batch.json        # 整批灌入（数组）
+soundisle-cli search "周杰伦" --json | soundisle-cli queue replace --songs-json -
+```
+
+- `--songs-json` 接受数组、`-`（stdin）或文件，也能吃 `search --json` 的 `results`/`groups`。
+- 越界会明确报错；不要用「-1」或显示序号直接猜。
 
 ### 播放控制
 
@@ -76,7 +92,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 - 本地库：`library` 查看/`scan=true` 重扫；`library_edit {action:"meta"|"complete"}` 修标签或补封面歌词。
 - 去重：`library_cleanup {action:"duplicates"}` 预览，得到用户确认后才 `action:"dedupe", apply:true`。
 - 隔离删除：先 `library` 拿到 `path`（或 `local:` id），再 `library_cleanup {action:"trash", paths:[...]}` 预览；用户确认后才加 `apply:true`。文件改名为 `*.trash`，可手动恢复。
-- 命令行等价：`soundisle library trash <path|local:id>... [--apply]`。
+- 命令行等价：`soundisle-cli library trash <path|local:id>... [--apply]`。
 
 ### 浏览发现
 
@@ -121,22 +137,21 @@ MCP 下载：
 CLI 下载并等待：
 
 ```bash
-soundisle search "周杰伦 七里香" --quality studio --limit 5 --json
-soundisle download --song-json '<search 返回的 song>' --wait
+soundisle-cli search "周杰伦 七里香" --quality studio --limit 5 --json
+soundisle-cli download --song-json '<search 返回的 song>' --wait
 ```
 
 CLI 从零播放：
 
 ```bash
-soundisle queue replace "周杰伦 七里香" --loop playlist
-soundisle queue
+soundisle-cli queue replace "周杰伦 七里香" --loop playlist
+soundisle-cli queue
 ```
-
 排障：
 
 ```bash
-soundisle doctor           # 人类可读
-soundisle doctor --json    # agent 读取 checks[].status 与 hint
+soundisle-cli doctor           # 人类可读
+soundisle-cli doctor --json    # agent 读取 checks[].status 与 hint
 ```
 
 如果只配置了 MCP、PATH 里没有 CLI，仍可通过 MCP `resources/list` 发现
@@ -145,7 +160,7 @@ soundisle doctor --json    # agent 读取 checks[].status 与 hint
 安装本 skill（路径按 agent 调整）：
 
 ```bash
-soundisle skill install --agent opencode   # ~/.config/opencode/skills/soundisle/SKILL.md
-soundisle skill install --agent claude     # ~/.claude/skills/soundisle/SKILL.md
-soundisle skill install --dir ~/some/skills
+soundisle-cli skill install --agent opencode   # ~/.config/opencode/skills/soundisle/SKILL.md
+soundisle-cli skill install --agent claude     # ~/.claude/skills/soundisle/SKILL.md
+soundisle-cli skill install --dir ~/some/skills
 ```

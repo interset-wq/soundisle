@@ -115,8 +115,19 @@ class AppColors {
 /// without sprinkling `Brightness` checks through every page.
 extension AppThemeColors on BuildContext {
   /// White-ish in the dark theme, near-black in the light theme.
-  Color neutral(double alpha) =>
-      Theme.of(this).colorScheme.onSurface.withValues(alpha: alpha);
+  ///
+  /// In the dark theme dim alphas (secondary text, icons) are lifted toward
+  /// full opacity: translucent white on a dark background reads as washed-out
+  /// grey below WCAG contrast. Fills and hairlines stay subtle by keeping
+  /// alphas at or below 0.15 out of the remap.
+  Color neutral(double alpha) {
+    final scheme = Theme.of(this).colorScheme;
+    if (Theme.of(this).brightness == Brightness.dark && alpha > 0.15) {
+      final t = (alpha.clamp(0.0, 1.0) - 0.15) / 0.85;
+      alpha = 0.35 + t * 0.6;
+    }
+    return scheme.onSurface.withValues(alpha: alpha);
+  }
 
   /// Background for inverted pills (play-all buttons, the main play button).
   Color get invertedFill => Theme.of(this).colorScheme.onSurface;

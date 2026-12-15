@@ -95,6 +95,8 @@ func run(args []string) int {
 		return cmdRating(ctx, opts, commandArgs)
 	case "export":
 		return cmdExport(ctx, opts, commandArgs)
+	case "import":
+		return cmdImport(ctx, opts, commandArgs)
 	case "events":
 		return cmdEvents(ctx, opts, commandArgs)
 	case "playlists", "playlist":
@@ -874,6 +876,7 @@ Commands:
   history [mode]       Recent plays (recent) or play-count stats (stats)
   rating [action]      List ratings, or set/clear one (set <source> <id> <1-5>)
   export m3u           Write a collection, the queue or a songs JSON as .m3u8
+  import m3u           Match an .m3u/.m3u8 against the library (--create saves)
   events               Stream download/playback events (--type, --since)
   playlists [action]   List, show, create, rename, delete, add or remove
                        songs in local playlists

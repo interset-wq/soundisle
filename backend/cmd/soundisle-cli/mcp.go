@@ -288,6 +288,8 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 		return map[string]any{"key": key, "rating": int(stars)}, nil
 	case "export_m3u":
 		return s.exportM3UTool(ctx, args)
+	case "import_m3u":
+		return s.importM3UTool(ctx, args)
 	case "doctor":
 		report := doctorReport{
 			OK:        true,
@@ -887,6 +889,43 @@ func (s *mcpServer) discoverTool(ctx context.Context, args map[string]any) (any,
 
 // libraryEditTool changes either the display metadata overrides or the
 // cover/lyrics sidecars of a local file. Audio data is never rewritten.
+// importM3UTool keeps the dry-run default: an agent should be able to ask "what
+// is in this file?" without creating a playlist nobody asked for.
+func (s *mcpServer) importM3UTool(ctx context.Context, args map[string]any) (any, error) {
+	path := stringArg(args, "path")
+	if path == "" {
+		return nil, errors.New("path is required")
+	}
+	result, err := s.api.ImportM3U(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	created := any(nil)
+	if name := stringArg(args, "create"); name != "" {
+		if len(result.Matched) == 0 {
+			return nil, errors.New("no local songs matched; nothing was created")
+		}
+		collection, err := s.api.CreateCollection(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := s.api.AddCollectionSongs(ctx, collection.ID, result.Matched); err != nil {
+			return nil, err
+		}
+		created = map[string]any{
+			"id": collection.ID, "name": name, "songs": len(result.Matched),
+		}
+	}
+	return map[string]any{
+		"name":     result.Name,
+		"total":    result.Total,
+		"matched":  result.Matched,
+		"missing":  result.Missing,
+		"online":   result.Online,
+		"playlist": created,
+	}, nil
+}
+
 // exportM3UTool requires exactly one song source so a typo cannot silently fall
 // back to "the queue" and overwrite a playlist the user already had.
 func (s *mcpServer) exportM3UTool(ctx context.Context, args map[string]any) (any, error) {
@@ -1214,6 +1253,14 @@ func mcpTools() []mcpTool {
 				"songs":      stringProp("JSON array of song objects to export"),
 				"songsFile":  stringProp("Path on the core machine to a JSON song array file"),
 				"name":       stringProp("Playlist name; defaults to the collection name or 播放队列"),
+			}),
+		},
+		{
+			Name:        "import_m3u",
+			Description: "Read an .m3u/.m3u8 playlist file on the core machine and match its entries against the local library. Returns matched songs plus the entries that were not found, so the user can see what is missing. Nothing is saved unless create is passed, and only local files can match: online links are skipped and counted separately.",
+			InputSchema: objectSchema(map[string]any{
+				"path":   stringProp("Absolute path of the playlist file on the core machine"),
+				"create": stringProp("Name of a new playlist to save the matched songs into; omit for a dry run"),
 			}),
 		},
 		{

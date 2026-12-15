@@ -351,6 +351,30 @@ class ApiClient {
     );
   }
 
+  /// Reads a playlist on the core machine and returns the library songs it
+  /// refers to. Nothing is saved: the caller decides what to do with them.
+  Future<M3UImport> importM3U({String? path, String? content}) async {
+    final json = await _request(
+      "POST",
+      "/api/import/m3u",
+      body: {
+        "path": ?path,
+        "content": ?content,
+      },
+    ) as Map<String, dynamic>;
+    return M3UImport(
+      name: (json["name"] as String?) ?? '',
+      total: (json["total"] as num?)?.toInt() ?? 0,
+      matched: (json["matched"] as List? ?? const [])
+          .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
+          .toList(),
+      missing: (json["missing"] as List? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      online: (json["online"] as num?)?.toInt() ?? 0,
+    );
+  }
+
   Future<List<Playlist>> userPlaylists(String source) async {
     final json = await _request('GET', '/api/user_playlists', query: {'source': source}) as Map<String, dynamic>;
     return (json['playlists'] as List? ?? const [])

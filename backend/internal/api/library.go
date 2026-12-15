@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -351,6 +352,29 @@ func (l *Library) Songs(query string, offset, limit int) []model.Song {
 		return all[offset:]
 	}
 	return all
+}
+
+// SongByPath returns the scanned song for an absolute audio file path. Paths
+// are compared case-insensitively on Windows, where the same file can be
+// spelled two ways and a playlist exported elsewhere may differ in case.
+func (l *Library) SongByPath(path string) (model.Song, bool) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return model.Song{}, false
+	}
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	if entry, ok := l.entries[path]; ok && entry != nil {
+		return entry.song, true
+	}
+	if runtime.GOOS == "windows" {
+		for key, entry := range l.entries {
+			if entry != nil && strings.EqualFold(key, path) {
+				return entry.song, true
+			}
+		}
+	}
+	return model.Song{}, false
 }
 
 func (l *Library) Count() int {

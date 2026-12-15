@@ -860,3 +860,29 @@ class M3UExport {
   /// Songs dropped because they had no file path or link.
   final int skipped;
 }
+
+/// Result of reading an existing playlist file and matching it to the library.
+class M3UImport {
+  const M3UImport({
+    required this.name,
+    required this.total,
+    required this.matched,
+    required this.missing,
+    required this.online,
+  });
+
+  /// Playlist name derived from the file name unless the caller overrode it.
+  final String name;
+
+  /// Entries read from the file, including the ones that could not be matched.
+  final int total;
+
+  /// Library songs the playlist pointed at, in playlist order.
+  final List<Song> matched;
+
+  /// Entries whose file is not in the library, as written in the playlist.
+  final List<String> missing;
+
+  /// Entries that are online links rather than local files.
+  final int online;
+}

@@ -5,6 +5,7 @@
 | [`roadmap.md`](roadmap.md)                             | 当前状态、下一步、待评估候选与明确不做           | 全部                |
 | [`changelog.md`](changelog.md)                         | 历史发布记录与功能/修复索引                      | 全部                |
 | [`agent-cli.md`](agent-cli.md)                         | 发现文件、CLI、MCP server 与 agent skill         | 桌面端              |
+| [`update-mirrors.md`](update-mirrors.md)               | 更新线路表 `mirrors.json` 的结构、安全约束与验证 | 全部                |
 | [`windows-verification.md`](windows-verification.md)   | Windows 构建、冒烟清单、已验证记录与排障         | Windows             |
 | [`android-verification.md`](android-verification.md)   | Android 安装、验收清单与真机验收记录             | Android             |
 | [`testing-guide.md`](testing-guide.md)                 | Android 冒烟、分模块用例、排障决策树与日志采集   | Android             |

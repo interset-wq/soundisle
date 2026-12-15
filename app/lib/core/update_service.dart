@@ -172,6 +172,13 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
     release = null;
     if (!silent) _setPhase(UpdatePhase.checking);
     try {
+      // 先看有没有更新的线路表：镜像域名死掉是常态，查更新之前顺手换一份，
+      // 比让用户困在一份过期的内置表里强。失败不影响什么。
+      // 有时限地等：清单拉不动就不该拖住「查更新」本身，后台继续跑就是了。
+      await MirrorRegistry.refreshIfStale().timeout(
+        const Duration(seconds: 8),
+        onTimeout: () {},
+      );
       final latest = await UpdateChecker().latest();
       if (latest == null) {
         if (silent) return;
@@ -474,14 +481,7 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// 把线路地址缩成一眼能认出来的名字。
-  String _labelOf(String url) {
-    final host = Uri.tryParse(url)?.host ?? '';
-    if (host.isEmpty) return url;
-    if (host == 'github.com' || host.endsWith('githubusercontent.com')) {
-      return 'GitHub 直连';
-    }
-    return host;
-  }
+  String _labelOf(String url) => mirrorLabelFor(url);
 
   /// 把网络异常翻成一句人话，避免把 `SocketException: ...` 甩给用户。
   String _friendly(Object? raw, {required String during}) {

@@ -12,6 +12,10 @@ import 'brand_mark.dart';
 /// There is deliberately no search field. Search is a destination (rail item,
 /// Ctrl F), not a permanent widget: a text box in the header competed with the
 /// page's own input on the search tab and stole width from every other page.
+/// Height of the shell header. The queue dock matches it so the two top
+/// rows line up.
+const double kShellTopBarHeight = 48;
+
 class ShellTopBar extends StatelessWidget {
   const ShellTopBar({
     super.key,
@@ -43,7 +47,7 @@ class ShellTopBar extends StatelessWidget {
     final brandWidth =
         sidebarCollapsed ? kSidebarCollapsedWidth : kSidebarExpandedWidth;
     return Container(
-      height: 48,
+      height: kShellTopBarHeight,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         border: Border(bottom: BorderSide(color: context.neutral(0.055))),

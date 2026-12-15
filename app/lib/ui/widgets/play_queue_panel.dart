@@ -9,6 +9,7 @@ import '../../core/player_controller.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
+import 'shell_top_bar.dart' show kShellTopBarHeight;
 import 'song_tile.dart';
 
 /// Right-hand play queue docked next to the content area on wide screens.
@@ -99,8 +100,13 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
       color: Theme.of(context).colorScheme.surface,
       child: Column(
         children: [
-          SizedBox(
-            height: 44,
+          Container(
+            height: kShellTopBarHeight,
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: context.neutral(0.055)),
+              ),
+            ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
               child: Row(

@@ -10,6 +10,7 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
+import '../widgets/failure_text.dart';
 import '../widgets/pills.dart';
 import '../widgets/song_tile.dart';
 import 'history_page.dart';
@@ -61,7 +62,19 @@ class _HomePageState extends State<HomePage> {
   /// before the source list has arrived.
   Future<void> _load({String? source}) async {
     final api = context.read<ApiClient>();
-    final request = source ?? _source;
+    // Home only ever shows a platform the user kept switched on. Without this
+    // an empty source asked the core for everything and the spotlight could
+    // land on a platform that is hidden from every picker (a stale 汽水音乐
+    // was the first group to answer).
+    final enabled = context
+        .read<AppState>()
+        .enabledSources
+        .map((s) => s.id)
+        .toList(growable: false);
+    var request = source ?? _source;
+    if (request.isNotEmpty && enabled.isNotEmpty && !enabled.contains(request)) {
+      request = enabled.first;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -81,7 +94,7 @@ class _HomePageState extends State<HomePage> {
 
     try {
       final groups = await api.topLists(
-        sources: request.isEmpty ? const [] : [request],
+        sources: request.isEmpty ? enabled : [request],
       );
       final group = groups.firstWhere(
         (g) => g.lists.isNotEmpty,
@@ -123,7 +136,7 @@ class _HomePageState extends State<HomePage> {
       _loading = false;
       _updatedAt = DateTime.now();
       if (charts.isEmpty && hot.isEmpty) {
-        _error = error ?? '榜单没有加载出来，可能是网络问题或平台接口暂时不可用';
+        _error = friendlyFailure(error);
       }
     });
   }
@@ -196,9 +209,6 @@ class _HomePageState extends State<HomePage> {
             detail: _greetingDetail(app, lastPlayed),
             compact: phone,
             onShuffle: () => _shufflePlay(context, app, player),
-            onHistory: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const HistoryPage()),
-            ),
             onRefresh: _loading ? null : () => _load(source: _source),
           ),
         ),
@@ -259,7 +269,7 @@ class _HomePageState extends State<HomePage> {
             child: EmptyState(
               icon: Icons.wifi_off_rounded,
               title: '榜单没有加载出来',
-              subtitle: '${_error ?? '可能是网络问题'}\n换一个音源，或稍后再试。',
+              subtitle: '${_error ?? '可能是网络问题'}\n也可以先换个音源。',
               action: FilledButton(onPressed: () => _load(), child: const Text('重试')),
             ),
           ),
@@ -484,7 +494,6 @@ class _Greeting extends StatelessWidget {
     required this.detail,
     required this.compact,
     required this.onShuffle,
-    required this.onHistory,
     required this.onRefresh,
   });
 
@@ -492,7 +501,6 @@ class _Greeting extends StatelessWidget {
   final String detail;
   final bool compact;
   final VoidCallback onShuffle;
-  final VoidCallback onHistory;
   final VoidCallback? onRefresh;
 
   @override
@@ -531,13 +539,6 @@ class _Greeting extends StatelessWidget {
         onPressed: onShuffle,
         icon: const Icon(Icons.shuffle_rounded, size: 15),
         label: Text(compact ? '随机' : '随机播放'),
-        style: actionStyle,
-      ),
-      const SizedBox(width: 8),
-      OutlinedButton.icon(
-        onPressed: onHistory,
-        icon: const Icon(Icons.history_rounded, size: 15),
-        label: Text(compact ? '记录' : '收听记录'),
         style: actionStyle,
       ),
       const SizedBox(width: 4),
@@ -718,6 +719,9 @@ class _Progress extends StatelessWidget {
 }
 
 /// Two local shortcuts side by side so they cost one band instead of two cards.
+/// Two shortcuts under the greeting. They sit side by side even on a phone:
+/// two 58px rows stacked cost 124px of the first screen for four words, and the
+/// library shortcut already tells the user where 收听记录 lives.
 class _ShortcutBand extends StatelessWidget {
   const _ShortcutBand({
     required this.stacked,
@@ -738,21 +742,20 @@ class _ShortcutBand extends StatelessWidget {
     final daily = _ShortcutCard(
       icon: Icons.auto_awesome_rounded,
       title: '每日推荐',
-      detail: dailyCount > 0 ? '$dailyCount 首 · 每天 0 点更新' : '听几首后开始生成',
+      detail: dailyCount > 0
+          ? (stacked ? '$dailyCount 首' : '$dailyCount 首 · 每天 0 点更新')
+          : '听几首后开始生成',
       accent: true,
+      compact: stacked,
       onTap: onDaily,
     );
     final history = _ShortcutCard(
       icon: Icons.history_rounded,
       title: '收听记录',
-      detail: historyDetail,
+      detail: stacked ? historyDetail.replaceAll(' 首最近播放', ' 首') : historyDetail,
+      compact: stacked,
       onTap: onHistory,
     );
-    if (stacked) {
-      return Column(
-        children: [daily, const SizedBox(height: 8), history],
-      );
-    }
     return Row(
       children: [
         Expanded(child: daily),
@@ -770,6 +773,7 @@ class _ShortcutCard extends StatelessWidget {
     required this.detail,
     required this.onTap,
     this.accent = false,
+    this.compact = false,
   });
 
   final IconData icon;
@@ -777,6 +781,9 @@ class _ShortcutCard extends StatelessWidget {
   final String detail;
   final VoidCallback onTap;
   final bool accent;
+
+  /// Half-width card: the chevron goes, and the icon shrinks into the title row.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -790,15 +797,15 @@ class _ShortcutCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           child: Container(
             height: 58,
-            padding: const EdgeInsets.symmetric(horizontal: 13),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 13),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: context.subtleBorder),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 18, color: tint),
-                const SizedBox(width: 10),
+                Icon(icon, size: compact ? 16 : 18, color: tint),
+                SizedBox(width: compact ? 7 : 10),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -826,7 +833,12 @@ class _ShortcutCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, size: 18, color: context.neutral(0.25)),
+                if (!compact)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: context.neutral(0.25),
+                  ),
               ],
             ),
           ),

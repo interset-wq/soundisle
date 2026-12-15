@@ -89,10 +89,16 @@ void main() {
     await tester.pumpWidget(host(app, player));
     await tester.pump();
 
-    // Compact labels instead of the desktop wording, and the shortcuts stack.
+    // Compact labels instead of the desktop wording. 收听记录 keeps its card
+    // under the greeting, so it is not repeated as a header button any more.
     expect(find.text('随机'), findsOneWidget);
-    expect(find.text('记录'), findsOneWidget);
+    expect(find.text('记录'), findsNothing);
+    expect(find.text('收听记录'), findsOneWidget);
     expect(find.text('每日推荐'), findsOneWidget);
+    // The two shortcuts share one row instead of a 124px stack.
+    final daily = tester.getTopLeft(find.text('每日推荐'));
+    final history = tester.getTopLeft(find.text('收听记录'));
+    expect(daily.dy, history.dy);
     expect(tester.takeException(), isNull);
 
     await tester.pump(const Duration(seconds: 1));

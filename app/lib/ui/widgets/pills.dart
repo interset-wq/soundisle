@@ -67,7 +67,11 @@ class PillChip extends StatelessWidget {
 }
 
 /// A single horizontally scrolling row of pills, used for "which source".
-class PillRow extends StatelessWidget {
+///
+/// A phone window can only fit three or four pills, so the row scrolls. Without
+/// a hint the half-visible fourth pill reads as a clipped layout bug, so the
+/// right edge fades out whenever there is more to scroll to.
+class PillRow extends StatefulWidget {
   const PillRow({
     super.key,
     required this.items,
@@ -80,22 +84,80 @@ class PillRow extends StatelessWidget {
   final ValueChanged<String> onSelect;
 
   @override
+  State<PillRow> createState() => _PillRowState();
+}
+
+class _PillRowState extends State<PillRow> {
+  final _controller = ScrollController();
+  bool _more = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_sync);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _sync() {
+    if (!_controller.hasClients || !mounted) return;
+    final position = _controller.position;
+    final more = position.maxScrollExtent - position.pixels > 1;
+    if (more != _more) setState(() => _more = more);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) return const SizedBox.shrink();
+    if (widget.items.isEmpty) return const SizedBox.shrink();
+    final background = Theme.of(context).scaffoldBackgroundColor;
     return SizedBox(
       height: 30,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return PillChip(
-            label: item.label,
-            selected: item.id == selected,
-            onTap: () => onSelect(item.id),
-          );
-        },
+      child: Stack(
+        children: [
+          ListView.separated(
+            controller: _controller,
+            scrollDirection: Axis.horizontal,
+            itemCount: widget.items.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final item = widget.items[index];
+              return PillChip(
+                label: item.label,
+                selected: item.id == widget.selected,
+                onTap: () => widget.onSelect(item.id),
+              );
+            },
+          ),
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: 0,
+            width: 26,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 160),
+                opacity: _more ? 1 : 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        background.withValues(alpha: 0),
+                        background,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

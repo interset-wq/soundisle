@@ -8,6 +8,7 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
+import '../widgets/failure_text.dart';
 import '../widgets/pills.dart';
 import '../widgets/song_tile.dart';
 import 'collection_page.dart';
@@ -229,7 +230,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       if (!mounted || token != _recToken) return;
       setState(() {
         _recLoading = false;
-        _recError = error is ApiException ? error.message : '$error';
+        _recError = friendlyFailure(error);
       });
     }
   }
@@ -286,7 +287,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       if (!mounted || token != _catToken) return;
       setState(() {
         _catLoading = false;
-        _catError = error is ApiException ? error.message : '$error';
+        _catError = friendlyFailure(error);
       });
     }
   }
@@ -336,7 +337,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       if (!mounted || token != _catToken) return;
       setState(() {
         _catLoading = false;
-        _catError = error is ApiException ? error.message : '$error';
+        _catError = friendlyFailure(error);
       });
     }
   }
@@ -367,7 +368,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       if (!mounted || token != _catToken) return;
       setState(() {
         _catLoadingMore = false;
-        _moreError = error is ApiException ? error.message : '$error';
+        _moreError = friendlyFailure(error);
       });
     }
   }
@@ -408,7 +409,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
             ),
           );
         } catch (error) {
-          errors[info.id] = error is ApiException ? error.message : '$error';
+          errors[info.id] = friendlyFailure(error);
         }
       }),
     );
@@ -497,7 +498,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
           items: base.items,
           page: base.page,
           hasMore: base.hasMore,
-          error: error is ApiException ? error.message : '$error',
+          error: friendlyFailure(error),
         );
       });
     }
@@ -533,6 +534,11 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final onlineSources = _orderedSources(app, (s) => s.recommend || s.category);
     final collections = app.collections;
     final favoriteCount = app.favorites?.songs.length ?? 0;
+    // A phone heading is a single column, so the switch rides the title. On a
+    // wide window the title sits far left and the switch would drift far away
+    // from the chips it filters, so there it goes back on the chip row.
+    final inlineToggle = width < 720;
+    final toggle = _ModeToggle(mode: _mode, onSelect: _selectMode);
 
     final slivers = <Widget>[
       SliverPadding(
@@ -551,51 +557,57 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
           ),
         ),
       ),
-      SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: horizontal),
-        sliver: SliverToBoxAdapter(
-          child: _CollectionStrip(
-            collections: collections,
-            onOpen: (collection) => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => CollectionPage(id: collection.id)),
+      // With no collections yet the heading already says so and offers 新建歌单,
+      // so an empty grid of one placeholder tile is pure noise above the fold.
+      if (collections.isNotEmpty)
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: horizontal),
+          sliver: SliverToBoxAdapter(
+            child: _CollectionStrip(
+              collections: collections,
+              onOpen: (collection) => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => CollectionPage(id: collection.id),
+                ),
+              ),
+              onCreate: _createCollection,
             ),
-            onCreate: _createCollection,
           ),
         ),
-      ),
       if (onlineSources.isNotEmpty) ...[
         SliverPadding(
           padding: EdgeInsets.fromLTRB(horizontal, 26, horizontal, 0),
           sliver: SliverToBoxAdapter(
+            // The mode switch rides the heading instead of taking a 34px row
+            // of its own; myMusic puts it top right of the content for the
+            // same reason, and on a phone that row was a third of the screen.
             child: _Head(
               title: '发现歌单',
               subtitle: _sourceSubtitle(app),
+              trailing: inlineToggle
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: toggle,
+                    )
+                  : null,
             ),
           ),
         ),
         SliverPadding(
           padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 0),
           sliver: SliverToBoxAdapter(
-            child: phone
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _sourcePills(onlineSources),
-                      const SizedBox(height: 10),
-                      _ModeToggle(
-                        mode: _mode,
-                        expanded: true,
-                        onSelect: _selectMode,
-                      ),
-                    ],
-                  )
-                : Row(
-                    children: [
-                      Expanded(child: _sourcePills(onlineSources)),
-                      const SizedBox(width: 16),
-                      _ModeToggle(mode: _mode, onSelect: _selectMode),
-                    ],
-                  ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: inlineToggle
+                  ? _sourcePills(onlineSources)
+                  : Row(
+                      children: [
+                        Expanded(child: _sourcePills(onlineSources)),
+                        const SizedBox(width: 16),
+                        toggle,
+                      ],
+                    ),
+            ),
           ),
         ),
         ..._contentSlivers(app, phone: phone, horizontal: horizontal),
@@ -1236,6 +1248,7 @@ class _Head extends StatelessWidget {
     this.action,
     this.onAction,
     this.icon = Icons.add_rounded,
+    this.trailing,
   });
 
   final String title;
@@ -1244,18 +1257,21 @@ class _Head extends StatelessWidget {
   final VoidCallback? onAction;
   final IconData icon;
 
+  /// Sits on the title line, right aligned (the 推荐/分类 switch). The subtitle
+  /// keeps the full width below it, so a switch never squeezes a sentence.
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
+          Row(
+            children: [
+              Expanded(
+                child: Text(
                   title,
                   style: const TextStyle(
                     fontSize: 17,
@@ -1263,28 +1279,32 @@ class _Head extends StatelessWidget {
                     letterSpacing: -0.2,
                   ),
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (action != null)
-            TextButton.icon(
-              onPressed: onAction,
-              icon: Icon(icon, size: 15),
-              label: Text(action!),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
+              if (trailing != null) trailing!,
+              if (action != null)
+                TextButton.icon(
+                  onPressed: onAction,
+                  icon: Icon(icon, size: 15),
+                  label: Text(action!),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              subtitle!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
             ),
+          ],
         ],
       ),
     );
@@ -1293,15 +1313,10 @@ class _Head extends StatelessWidget {
 
 /// 推荐 / 分类 segmented switch.
 class _ModeToggle extends StatelessWidget {
-  const _ModeToggle({
-    required this.mode,
-    required this.onSelect,
-    this.expanded = false,
-  });
+  const _ModeToggle({required this.mode, required this.onSelect});
 
   final _Browse mode;
   final ValueChanged<_Browse> onSelect;
-  final bool expanded;
 
   @override
   Widget build(BuildContext context) {
@@ -1341,7 +1356,7 @@ class _ModeToggle extends StatelessWidget {
           ),
         ),
       );
-      return expanded ? Expanded(child: Center(child: chip)) : chip;
+      return chip;
     }
 
     return Container(
@@ -1353,7 +1368,7 @@ class _ModeToggle extends StatelessWidget {
         border: Border.all(color: context.subtleBorder),
       ),
       child: Row(
-        mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisSize: MainAxisSize.min,
         children: [
           option(_Browse.recommend, '推荐', Icons.auto_awesome_rounded),
           const SizedBox(width: 2),

@@ -170,13 +170,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           shell = Scaffold(
             body: Column(
               children: [
-                // Doubao-style header: a quiet strip above the rail, the
-                // content and the queue dock. It is the brand cell plus a
-                // centred destination title and the window actions, with no
-                // search field - search is a destination of its own. The
-                // docked player brings its own top bar, so it opts out.
-                if (!app.nowPlayingOpen)
-                  ShellTopBar(
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          children: [
+                            // Doubao-style header: a quiet strip above the
+                            // rail and content. It is the brand cell plus a
+                            // centred destination title and the window
+                            // actions, with no search field - search is a
+                            // destination of its own. The docked player
+                            // brings its own top bar, so it opts out. The
+                            // header stops at the queue dock so its actions
+                            // ride the content column and the title stays
+                            // centred over the content, not the window.
+                            if (!app.nowPlayingOpen)
+                              ShellTopBar(
                     title: _titles[index],
                     sidebarCollapsed: sidebarCollapsed,
                     onToggleSidebar: canExpandSidebar
@@ -189,10 +200,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     onToggleAccentFromCover: () =>
                         app.setAccentFromCover(!app.accentFromCover),
                   ),
-                Expanded(
-                  child: Row(
-                    children: [
-                      SafeArea(
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  SafeArea(
                         right: false,
                         child: AppSidebar(
                           index: index,
@@ -221,6 +232,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             // MusicPlayer2's main window.
                             if (app.nowPlayingOpen)
                               const PlayerPage(inShell: true),
+                          ],
+                        ),
+                      ),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),

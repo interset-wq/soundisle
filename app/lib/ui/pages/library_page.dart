@@ -418,9 +418,11 @@ class _LocalTabState extends State<_LocalTab> {
         children: [
           if (_selecting)
             _selectionToolbar(songs, picked, allSelected)
-          else if (wide)
+          // 空库不画工具条：那一行只会写「0 首歌曲」，和下面的空态重复一遍，
+          // 还把动作并排摆两处。标题、计数、入口全部交给空态自己说。
+          else if (allSongs.isNotEmpty && wide)
             _wideBar(app, allSongs, songs)
-          else
+          else if (allSongs.isNotEmpty)
             _listToolbar(app, allSongs, songs),
           if (_searching && !wide) _searchField(),
           if (allSongs.isNotEmpty && !_selecting && !wide) _modeChips(),
@@ -443,6 +445,30 @@ class _LocalTabState extends State<_LocalTab> {
                           onPressed: widget.onOpenSearch,
                           child: const Text('去搜索音乐'),
                         ),
+                        if (StorageBridge.supported)
+                          OutlinedButton(
+                            onPressed: app.importingExported
+                                ? null
+                                : () => _importFromMusic(app),
+                            child: Text(
+                              app.importingExported ? '导入中…' : '从 Music/声屿 导入',
+                            ),
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: app.scanning
+                              ? null
+                              : () => _rescanFromEmpty(app),
+                          icon: app.scanning
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('重新扫描'),
+                        ),
                         if (canOpenDirectories)
                           OutlinedButton.icon(
                             onPressed: () => openInFileManager(
@@ -453,16 +479,7 @@ class _LocalTabState extends State<_LocalTab> {
                               Icons.folder_open_rounded,
                               size: 18,
                             ),
-                            label: const Text('打开本地音乐目录'),
-                          ),
-                        if (StorageBridge.supported)
-                          OutlinedButton(
-                            onPressed: app.importingExported
-                                ? null
-                                : () => _importFromMusic(app),
-                            child: Text(
-                              app.importingExported ? '导入中…' : '从 Music/声屿 导入',
-                            ),
+                            label: const Text('打开音乐目录'),
                           ),
                       ],
                     ),
@@ -485,6 +502,19 @@ class _LocalTabState extends State<_LocalTab> {
         ],
       ),
     );
+  }
+
+
+  /// 空态里的「重新扫描」：库是空的，扫描就是唯一的自救动作，值得一个按钮。
+  Future<void> _rescanFromEmpty(AppState app) async {
+    try {
+      await app.rescanLibrary();
+      if (mounted) {
+        showAppSnack(context, '扫描完成，共 ${app.localSongs.length} 首');
+      }
+    } catch (error) {
+      if (mounted) showAppSnack(context, '$error');
+    }
   }
 
   Widget _wideBar(AppState app, List<Song> allSongs, List<Song> visible) {

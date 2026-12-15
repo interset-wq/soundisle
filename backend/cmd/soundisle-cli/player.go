@@ -54,7 +54,7 @@ func cmdPlayer(ctx context.Context, opts globalOptions, args []string) int {
 		}
 	case "seek":
 		if strings.TrimSpace(value) == "" {
-			fmt.Fprintln(os.Stderr, "usage: soundisle player seek <seconds|mm:ss>")
+			fmt.Fprintln(os.Stderr, "usage: soundisle-cli player seek <seconds|mm:ss>")
 			return 2
 		}
 		seconds, err := parseClock(value)
@@ -64,7 +64,7 @@ func cmdPlayer(ctx context.Context, opts globalOptions, args []string) int {
 		position = &seconds
 	case "volume":
 		if strings.TrimSpace(value) == "" {
-			fmt.Fprintln(os.Stderr, "usage: soundisle player volume <0-100>")
+			fmt.Fprintln(os.Stderr, "usage: soundisle-cli player volume <0-100>")
 			return 2
 		}
 		percent, err := strconv.ParseFloat(strings.TrimSuffix(strings.TrimSpace(value), "%"), 64)

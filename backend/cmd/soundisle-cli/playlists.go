@@ -51,7 +51,7 @@ func cmdPlaylists(ctx context.Context, opts globalOptions, args []string) int {
 
 	case "show":
 		if len(rest) == 0 {
-			return usageError("soundisle playlists show <id>")
+			return usageError("soundisle-cli playlists show <id>")
 		}
 		collection, err := api.Collection(ctx, rest[0])
 		if err != nil {
@@ -66,7 +66,7 @@ func cmdPlaylists(ctx context.Context, opts globalOptions, args []string) int {
 	case "create", "new":
 		name := strings.TrimSpace(strings.Join(rest, " "))
 		if name == "" {
-			return usageError("soundisle playlists create <name>")
+			return usageError("soundisle-cli playlists create <name>")
 		}
 		collection, err := api.CreateCollection(ctx, name)
 		if err != nil {
@@ -80,7 +80,7 @@ func cmdPlaylists(ctx context.Context, opts globalOptions, args []string) int {
 
 	case "rename":
 		if len(rest) < 2 {
-			return usageError("soundisle playlists rename <id> <name>")
+			return usageError("soundisle-cli playlists rename <id> <name>")
 		}
 		collection, err := api.RenameCollection(ctx, rest[0], strings.Join(rest[1:], " "))
 		if err != nil {
@@ -94,7 +94,7 @@ func cmdPlaylists(ctx context.Context, opts globalOptions, args []string) int {
 
 	case "delete", "rm":
 		if len(rest) == 0 {
-			return usageError("soundisle playlists delete <id>")
+			return usageError("soundisle-cli playlists delete <id>")
 		}
 		if err := api.DeleteCollection(ctx, rest[0]); err != nil {
 			return fail(err)
@@ -107,7 +107,7 @@ func cmdPlaylists(ctx context.Context, opts globalOptions, args []string) int {
 
 	case "add":
 		if len(rest) == 0 {
-			return usageError("soundisle playlists add <id> <query...> [--song-json ...]")
+			return usageError("soundisle-cli playlists add <id> <query...> [--song-json ...]")
 		}
 		id := rest[0]
 		// Normal playlists only hold local files, so do not silently add an
@@ -133,7 +133,7 @@ func cmdPlaylists(ctx context.Context, opts globalOptions, args []string) int {
 
 	case "remove", "rm-song":
 		if len(rest) == 0 {
-			return usageError("soundisle playlists remove <id> <song-id> [--source qq]")
+			return usageError("soundisle-cli playlists remove <id> <song-id> [--source qq]")
 		}
 		id := rest[0]
 		songID := ""
@@ -141,7 +141,7 @@ func cmdPlaylists(ctx context.Context, opts globalOptions, args []string) int {
 			songID = rest[1]
 		}
 		if songID == "" {
-			return usageError("soundisle playlists remove <id> <song-id> [--source qq]")
+			return usageError("soundisle-cli playlists remove <id> <song-id> [--source qq]")
 		}
 		source := ""
 		if parts := splitList(sources); len(parts) > 0 {

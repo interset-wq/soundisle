@@ -304,7 +304,7 @@ func TestQueueControlShuffleToggles(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/queue":
-			_ = json.NewEncoder(w).Encode(map[string]any{"available": true, "shuffle": false, "queue": []any{}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"available": true, "shuffle": false, "queue": []any{}, "lastCommandId": 1})
 		case r.Method == http.MethodPost && r.URL.Path == "/api/player/commands":
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("decode command: %v", err)
@@ -517,6 +517,13 @@ func TestAgentMCPFlowSmoke(t *testing.T) {
 			}}})
 		case "/api/player/commands":
 			_ = json.NewEncoder(w).Encode(coreapi.PlayerCommand{ID: 1, Action: "queue_replace"})
+		case "/api/queue":
+			_ = json.NewEncoder(w).Encode(QueueState{
+				Available:     true,
+				Queue:         []model.Song{song},
+				QueueLength:   1,
+				LastCommandID: 1,
+			})
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 			http.NotFound(w, r)

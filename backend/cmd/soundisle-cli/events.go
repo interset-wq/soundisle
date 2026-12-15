@@ -26,7 +26,7 @@ func cmdEvents(ctx context.Context, opts globalOptions, args []string) int {
 		return 2
 	}
 	if fs.NArg() > 0 {
-		return usageError("soundisle events takes no arguments")
+		return usageError("soundisle-cli events takes no arguments")
 	}
 	client, err := opts.connect()
 	if err != nil {

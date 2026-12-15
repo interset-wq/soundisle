@@ -10,7 +10,7 @@ import (
 )
 
 // skillMarkdown is the agent-facing operating guide shipped with the CLI. It
-// is embedded so `soundisle skill` works even when only the binary is present,
+// is embedded so `soundisle-cli skill` works even when only the binary is present,
 // and so the release bundle always matches the binary.
 //
 //go:embed skilldata/SKILL.md

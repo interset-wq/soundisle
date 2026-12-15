@@ -509,14 +509,15 @@ func (a *API) PlayerCommand(ctx context.Context, action string, position, volume
 
 // QueueState mirrors GET /api/queue.
 type QueueState struct {
-	Available   bool         `json:"available"`
-	Playing     bool         `json:"playing"`
-	Index       int          `json:"index"`
-	Loop        string       `json:"loop"`
-	Shuffle     bool         `json:"shuffle"`
-	QueueLength int          `json:"queueLength"`
-	Queue       []model.Song `json:"queue"`
-	Song        *model.Song  `json:"song"`
+	Available     bool         `json:"available"`
+	Playing       bool         `json:"playing"`
+	Index         int          `json:"index"`
+	Loop          string       `json:"loop"`
+	Shuffle       bool         `json:"shuffle"`
+	QueueLength   int          `json:"queueLength"`
+	Queue         []model.Song `json:"queue"`
+	Song          *model.Song  `json:"song"`
+	LastCommandID int64        `json:"lastCommandId"`
 }
 
 func (a *API) Queue(ctx context.Context) (QueueState, error) {
@@ -529,19 +530,61 @@ func (a *API) Queue(ctx context.Context) (QueueState, error) {
 // channel the desktop app polls. index is nil for append/next, -1 for "after
 // the current track" on insert.
 func (a *API) QueueCommand(ctx context.Context, action string, songs []model.Song, index *int, loop string) (coreapi.PlayerCommand, error) {
+	return a.QueueEdit(ctx, QueueEditRequest{Action: action, Songs: songs, Index: index, Loop: loop})
+}
+
+// QueueEditRequest is one queue mutation. Indices removes several positions in
+// a single command, and Set replaces one entry in place.
+type QueueEditRequest struct {
+	Action  string
+	Songs   []model.Song
+	Index   *int
+	Indices []int
+	Loop    string
+}
+
+// QueueEdit sends a queue mutation through the brokered command channel.
+func (a *API) QueueEdit(ctx context.Context, edit QueueEditRequest) (coreapi.PlayerCommand, error) {
 	var out coreapi.PlayerCommand
-	body := map[string]any{"action": action}
-	if songs != nil {
-		body["songs"] = songs
+	body := map[string]any{"action": edit.Action}
+	if edit.Songs != nil {
+		body["songs"] = edit.Songs
 	}
-	if index != nil {
-		body["index"] = *index
+	if edit.Index != nil {
+		body["index"] = *edit.Index
 	}
-	if loop != "" {
-		body["loop"] = loop
+	if len(edit.Indices) > 0 {
+		body["indices"] = edit.Indices
+	}
+	if edit.Loop != "" {
+		body["loop"] = edit.Loop
 	}
 	err := a.client.postJSON(ctx, "/api/player/commands", body, &out)
 	return out, err
+}
+
+// WaitQueueApplied polls until the app reports that it applied the command, so
+// a single CLI call can show the result instead of forcing a second queue read.
+// A zero timeout uses the default budget; false means the app is still behind.
+func (a *API) WaitQueueApplied(ctx context.Context, id int64, timeout time.Duration) (QueueState, bool) {
+	if timeout <= 0 {
+		timeout = 2500 * time.Millisecond
+	}
+	deadline := time.Now().Add(timeout)
+	for {
+		state, err := a.Queue(ctx)
+		if err == nil && state.LastCommandID >= id {
+			return state, true
+		}
+		if time.Now().After(deadline) {
+			return state, false
+		}
+		select {
+		case <-ctx.Done():
+			return QueueState{}, false
+		case <-time.After(80 * time.Millisecond):
+		}
+	}
 }
 
 // QueueShuffle asks the desktop app to turn shuffle on or off.

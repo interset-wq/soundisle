@@ -166,7 +166,7 @@ func cmdSearch(ctx context.Context, opts globalOptions, args []string) int {
 	}
 	query := strings.Join(fs.Args(), " ")
 	if strings.TrimSpace(query) == "" {
-		fmt.Fprintln(os.Stderr, "usage: soundisle search <query> [--source qq,kugou] [--limit 10]")
+		fmt.Fprintln(os.Stderr, "usage: soundisle-cli search <query> [--source qq,kugou] [--limit 10]")
 		return 2
 	}
 	client, err := opts.connect()
@@ -226,7 +226,7 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 	} else {
 		queries := fs.Args()
 		if len(queries) == 0 {
-			fmt.Fprintln(os.Stderr, "usage: soundisle download <query...> [--source qq,kugou] [--wait]")
+			fmt.Fprintln(os.Stderr, "usage: soundisle-cli download <query...> [--source qq,kugou] [--wait]")
 			return 2
 		}
 		for _, query := range queries {
@@ -372,7 +372,7 @@ func cmdDownloads(ctx context.Context, opts globalOptions, args []string) int {
 		return 0
 	case "cancel", "remove", "rm", "delete":
 		if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
-			return fail(fmt.Errorf("usage: soundisle downloads cancel <id>"))
+			return fail(fmt.Errorf("usage: soundisle-cli downloads cancel <id>"))
 		}
 		if err := api.CancelDownload(ctx, rest[0]); err != nil {
 			return fail(err)
@@ -384,7 +384,7 @@ func cmdDownloads(ctx context.Context, opts globalOptions, args []string) int {
 		return 0
 	case "retry":
 		if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
-			return fail(fmt.Errorf("usage: soundisle downloads retry <id>"))
+			return fail(fmt.Errorf("usage: soundisle-cli downloads retry <id>"))
 		}
 		task, err := api.RetryDownload(ctx, rest[0])
 		if err != nil {
@@ -408,7 +408,7 @@ func cmdDownloads(ctx context.Context, opts globalOptions, args []string) int {
 			return 0
 		}
 		if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
-			return fail(fmt.Errorf("usage: soundisle downloads repair <id> | --all"))
+			return fail(fmt.Errorf("usage: soundisle-cli downloads repair <id> | --all"))
 		}
 		task, err := api.RepairDownload(ctx, rest[0])
 		if err != nil {
@@ -498,21 +498,21 @@ func cmdLibrary(ctx context.Context, opts globalOptions, args []string) int {
 			return runLibraryDedupe(ctx, opts, api, apply)
 		case "trash", "quarantine":
 			if len(rest) < 2 {
-				return usageError("soundisle library trash <path|local:id>... [--apply]")
+				return usageError("soundisle-cli library trash <path|local:id>... [--apply]")
 			}
 			return runLibraryTrash(ctx, opts, api, rest[1:], apply)
 		case "meta", "edit":
 			if len(rest) != 2 {
-				return usageError("soundisle library meta <path|local:id> [--name ...] [--artist ...] [--album ...]")
+				return usageError("soundisle-cli library meta <path|local:id> [--name ...] [--artist ...] [--album ...]")
 			}
 			return runLibraryMeta(ctx, opts, api, rest[1], changed, name, artist, album)
 		case "complete", "assets":
 			if len(rest) != 2 {
-				return usageError("soundisle library complete <path|local:id> [--query ...] [--song-json ...]")
+				return usageError("soundisle-cli library complete <path|local:id> [--query ...] [--song-json ...]")
 			}
 			return runLibraryComplete(ctx, opts, api, rest[1], query, source, songJSON, quality, limit)
 		default:
-			return usageError("soundisle library [dedupe|trash|meta|complete] [--scan] [--query ...]")
+			return usageError("soundisle-cli library [dedupe|trash|meta|complete] [--scan] [--query ...]")
 		}
 	}
 	var out LibraryResponse
@@ -648,7 +648,7 @@ func cmdArtist(ctx context.Context, opts globalOptions, args []string) int {
 	}
 	name := strings.Join(fs.Args(), " ")
 	if strings.TrimSpace(name) == "" && strings.TrimSpace(id) == "" {
-		fmt.Fprintln(os.Stderr, "usage: soundisle artist <name>|--id <id> [--source netease] [--albums] [--page 1] [--limit 20]")
+		fmt.Fprintln(os.Stderr, "usage: soundisle-cli artist <name>|--id <id> [--source netease] [--albums] [--page 1] [--limit 20]")
 		return 2
 	}
 	client, err := opts.connect()
@@ -705,7 +705,7 @@ func cmdResolve(ctx context.Context, opts globalOptions, args []string) int {
 	} else {
 		query := strings.Join(fs.Args(), " ")
 		if query == "" {
-			fmt.Fprintln(os.Stderr, "usage: soundisle resolve <query> [--source qq]")
+			fmt.Fprintln(os.Stderr, "usage: soundisle-cli resolve <query> [--source qq]")
 			return 2
 		}
 		resp, err := api.Search(ctx, query, splitList(sources), "song", limit, "studio")
@@ -856,7 +856,7 @@ func printUsage(w *os.File) {
 	fmt.Fprintf(w, `soundisle-cli %s - script and agent access to Soundisle
 
 Usage:
-  soundisle [global flags] <command> [command flags]
+  soundisle-cli [global flags] <command> [command flags]
 
 Commands:
   search <query>       Search songs across music sources
@@ -878,7 +878,7 @@ Commands:
   player [action]      Show or control playback (play, pause, toggle, next,
                        previous, stop, seek <time>, volume <0-100>)
   queue [action]       Show or edit the playback queue (replace, add, insert,
-                       remove, jump, next, prev, shuffle, clear)
+                       set, remove, jump, next, prev, shuffle, clear)
   stop                 Stop a core started by the CLI
   mcp                  Run an MCP server on stdin/stdout
   skill [action]       Print or install the agent skill (show, path, install)
@@ -894,13 +894,13 @@ Global flags:
   --state-dir <dir>    Directory holding the discovery file
 
 Examples:
-  soundisle search "周杰伦 七里香" --source qq,kugou --limit 5
-  soundisle download "周杰伦 七里香" --wait
-  soundisle downloads --status done --json
-  soundisle library --scan
+  soundisle-cli search "周杰伦 七里香" --source qq,kugou --limit 5
+  soundisle-cli download "周杰伦 七里香" --wait
+  soundisle-cli downloads --status done --json
+  soundisle-cli library --scan
 
 The CLI reuses a core advertised in %s.
 If none is running it starts one; downloads keep it alive so they can finish
-in the background. Use "soundisle stop" to shut it down.
+in the background. Use "soundisle-cli stop" to shut it down.
 `, cliVersion, corepath.DiscoveryFile())
 }

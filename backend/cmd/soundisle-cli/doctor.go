@@ -235,7 +235,7 @@ func printDoctor(report doctorReport, asJSON bool) {
 		_ = printJSON(report)
 		return
 	}
-	fmt.Printf("soundisle doctor (cli %s)\n\n", report.CLI)
+	fmt.Printf("soundisle-cli doctor (cli %s)\n\n", report.CLI)
 	for _, check := range report.Checks {
 		fmt.Printf("  %-13s %-4s %s\n", check.Name, check.Status, check.Detail)
 		if check.Hint != "" && check.Status != "ok" {

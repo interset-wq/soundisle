@@ -10,8 +10,10 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/guohuiyuan/music-lib/model"
+	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
 	"github.com/interset-wq/soundisle/backend/internal/corepath"
 )
 
@@ -118,7 +120,7 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 				"name":    "soundisle",
 				"version": cliVersion,
 			},
-			"instructions": "Soundisle music tools. Read the full guide with resources/read {uri:\"soundisle://skill\"} (the CLI can also print/install it via `soundisle skill`). Key rules: pass the full song objects returned by search to download/queue instead of rebuilding them; keep quality=studio unless the user explicitly wants live/remix/accompaniment; never download results with extra.preview=true; verify downloads with wait_downloads or events instead of polling; check player_status before player_control because the desktop app must be running; queue indices are zero-based and replace works even when nothing is loaded; destructive actions (playlist delete, dedupe apply, library trash apply, cancel) need explicit user confirmation, and library trash renames to *.trash instead of hard-deleting; when setup looks broken call doctor before guessing. Bilibili results keep the video title as name and the UP主 as artist, with extra.needs_metadata=true; they cannot be downloaded until the user supplies a real song name and artist (rebuild the song object and set extra.meta_confirmed=true). Do not guess song metadata from video titles.",
+			"instructions": "Soundisle music tools. Read the full guide with resources/read {uri:\"soundisle://skill\"} (the CLI can also print/install it via `soundisle-cli skill`). Key rules: pass the full song objects returned by search to download/queue instead of rebuilding them; keep quality=studio unless the user explicitly wants live/remix/accompaniment; never download results with extra.preview=true; verify downloads with wait_downloads or events instead of polling; check player_status before player_control because the desktop app must be running; queue indices are zero-based and replace works even when nothing is loaded; destructive actions (playlist delete, dedupe apply, library trash apply, cancel) need explicit user confirmation, and library trash renames to *.trash instead of hard-deleting; when setup looks broken call doctor before guessing. Bilibili results keep the video title as name and the UP主 as artist, with extra.needs_metadata=true; they cannot be downloaded until the user supplies a real song name and artist (rebuild the song object and set extra.meta_confirmed=true). Do not guess song metadata from video titles.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -380,21 +382,24 @@ func (s *mcpServer) queueTool(ctx context.Context, args map[string]any) (any, er
 			return nil, err
 		}
 		index := intArg(args, "startIndex", 0)
-		return s.api.QueueCommand(ctx, "queue_replace", songs, &index, stringArg(args, "loop"))
+		command, err := s.api.QueueCommand(ctx, "queue_replace", songs, &index, stringArg(args, "loop"))
+		return s.queueConfirm(ctx, command, err)
 	case "append", "add":
 		songs, err := s.resolveQueueSongs(ctx, args)
 		if err != nil {
 			return nil, err
 		}
-		return s.api.QueueCommand(ctx, "queue_append", songs, nil, "")
+		command, err := s.api.QueueCommand(ctx, "queue_append", songs, nil, "")
+		return s.queueConfirm(ctx, command, err)
 	case "insert":
 		songs, err := s.resolveQueueSongs(ctx, args)
 		if err != nil {
 			return nil, err
 		}
 		index := intArg(args, "index", -1)
-		return s.api.QueueCommand(ctx, "queue_insert", songs, &index, "")
-	case "remove":
+		command, err := s.api.QueueCommand(ctx, "queue_insert", songs, &index, "")
+		return s.queueConfirm(ctx, command, err)
+	case "set":
 		if _, ok := args["index"]; !ok {
 			return nil, errors.New("index is required")
 		}
@@ -402,7 +407,29 @@ func (s *mcpServer) queueTool(ctx context.Context, args map[string]any) (any, er
 		if index < 0 {
 			return nil, errors.New("index must be zero or greater")
 		}
-		return s.api.QueueCommand(ctx, "queue_remove", nil, &index, "")
+		songs, err := s.resolveQueueSongs(ctx, args)
+		if err != nil {
+			return nil, err
+		}
+		if len(songs) != 1 {
+			return nil, fmt.Errorf("set replaces one entry, got %d songs", len(songs))
+		}
+		command, err := s.api.QueueEdit(ctx, QueueEditRequest{Action: "queue_set", Songs: songs, Index: &index})
+		return s.queueConfirm(ctx, command, err)
+	case "remove":
+		if indices := intListArg(args, "indices"); len(indices) > 0 {
+			command, err := s.api.QueueEdit(ctx, QueueEditRequest{Action: "queue_remove", Indices: indices})
+			return s.queueConfirm(ctx, command, err)
+		}
+		if _, ok := args["index"]; !ok {
+			return nil, errors.New("index or indices is required")
+		}
+		index := intArg(args, "index", -1)
+		if index < 0 {
+			return nil, errors.New("index must be zero or greater")
+		}
+		command, err := s.api.QueueCommand(ctx, "queue_remove", nil, &index, "")
+		return s.queueConfirm(ctx, command, err)
 	case "jump", "goto":
 		if _, ok := args["index"]; !ok {
 			return nil, errors.New("index is required")
@@ -411,12 +438,14 @@ func (s *mcpServer) queueTool(ctx context.Context, args map[string]any) (any, er
 		if index < 0 {
 			return nil, errors.New("index must be zero or greater")
 		}
-		return s.api.QueueCommand(ctx, "queue_jump", nil, &index, "")
+		command, err := s.api.QueueCommand(ctx, "queue_jump", nil, &index, "")
+		return s.queueConfirm(ctx, command, err)
 	case "next", "previous", "prev":
 		if action == "prev" {
 			action = "previous"
 		}
-		return s.api.QueueCommand(ctx, action, nil, nil, "")
+		command, err := s.api.QueueCommand(ctx, action, nil, nil, "")
+		return s.queueConfirm(ctx, command, err)
 	case "shuffle":
 		enabled := true
 		if value, ok := args["enabled"].(bool); ok {
@@ -428,13 +457,30 @@ func (s *mcpServer) queueTool(ctx context.Context, args map[string]any) (any, er
 			}
 			enabled = !state.Shuffle
 		}
-		return s.api.QueueShuffle(ctx, enabled)
+		command, err := s.api.QueueShuffle(ctx, enabled)
+		return s.queueConfirm(ctx, command, err)
 	case "clear":
 		index := -1
-		return s.api.QueueCommand(ctx, "queue_replace", []model.Song{}, &index, "")
+		command, err := s.api.QueueCommand(ctx, "queue_replace", []model.Song{}, &index, "")
+		return s.queueConfirm(ctx, command, err)
 	default:
 		return nil, fmt.Errorf("unknown queue action %q", action)
 	}
+}
+
+// queueConfirm waits briefly for the app to apply the edit and returns the
+// resulting queue with the command, so agents do not spend a second call on
+// queue_status just to learn whether the edit landed.
+func (s *mcpServer) queueConfirm(ctx context.Context, command coreapi.PlayerCommand, err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+	state, applied := s.api.WaitQueueApplied(ctx, command.ID, 3*time.Second)
+	out := map[string]any{"command": command, "applied": applied}
+	if applied {
+		out["queue"] = state
+	}
+	return out, nil
 }
 
 // playlistsTool exposes the app's local collections to agents. The action is a
@@ -998,8 +1044,8 @@ func mcpTools() []mcpTool {
 				),
 				"loudnessTargetLufs": numberProp("Target loudness in LUFS (-18..-12)"),
 				"sources":            arrayProp("Default search sources, e.g. qq, kugou, netease"),
-				"preferredQuality": stringProp("Preferred download quality, e.g. best or studio"),
-				"themeMode":        enumProp("system, light or dark", "system", "light", "dark"),
+				"preferredQuality":   stringProp("Preferred download quality, e.g. best or studio"),
+				"themeMode":          enumProp("system, light or dark", "system", "light", "dark"),
 			}),
 		},
 		{
@@ -1145,20 +1191,21 @@ func mcpTools() []mcpTool {
 		},
 		{
 			Name:        "queue_status",
-			Description: "Show the desktop app's playback queue: songs, current index, loop mode and shuffle. Use this after queue_control to confirm the result.",
+			Description: "Show the desktop app's playback queue: songs, current index, loop mode and shuffle. queue_control already returns the resulting queue, so use this only when you need a fresh read.",
 			InputSchema: objectSchema(map[string]any{}),
 		},
 		{
 			Name:        "queue_control",
-			Description: "Edit the desktop app's queue. Use action=replace with songs or query to start playing from scratch; append/insert add songs; remove/jump use a zero-based index; shuffle toggles or sets shuffle. This works even when nothing is playing.",
+			Description: "Edit the desktop app's queue and get the result back. action=replace with songs or query starts playing from scratch; append/insert add songs; set replaces one entry in place; remove takes index or indices; jump uses a zero-based index. Indexes are zero-based and match the queue array. Returns {command, applied, queue} so no follow-up queue_status is needed. Works even when nothing is playing.",
 			InputSchema: objectSchema(map[string]any{
-				"action":     enumProp("replace, append, insert, remove, jump, next, previous, shuffle or clear", "replace", "append", "insert", "remove", "jump", "next", "previous", "shuffle", "clear"),
-				"songs":      songArrayProp("Explicit song objects from search"),
+				"action":     enumProp("replace, append, insert, set, remove, jump, next, previous, shuffle or clear", "replace", "append", "insert", "set", "remove", "jump", "next", "previous", "shuffle", "clear"),
+				"songs":      songArrayProp("Explicit song objects from search; batch replace/append/insert/set"),
 				"query":      stringProp("Search keywords when songs is not supplied"),
 				"sources":    arrayProp("Source ids for query search"),
 				"limit":      numberProp("Candidates to search (default 10)"),
 				"quality":    stringProp("studio (default) or any, for query search"),
-				"index":      numberProp("Zero-based song index for remove/jump, or insert position for insert"),
+				"index":      numberProp("Zero-based position for set/remove/jump, or insert position for insert"),
+				"indices":    numberArrayProp("Remove several zero-based positions in one atomic edit"),
 				"startIndex": numberProp("Start position for replace (default 0)"),
 				"loop":       enumProp("Repeat mode applied with replace", "none", "playlist", "track"),
 				"enabled":    boolProp("For shuffle: true to enable, false to disable; omit to toggle"),
@@ -1211,6 +1258,14 @@ func songArrayProp(description string) map[string]any {
 		"type":        "array",
 		"description": description,
 		"items":       map[string]any{"type": "object"},
+	}
+}
+
+func numberArrayProp(description string) map[string]any {
+	return map[string]any{
+		"type":        "array",
+		"description": description,
+		"items":       map[string]any{"type": "number"},
 	}
 }
 
@@ -1291,6 +1346,32 @@ func stringListArg(args map[string]any, keys ...string) []string {
 			}
 		case []string:
 			out = append(out, value...)
+		}
+	}
+	return out
+}
+
+// intListArg reads a numeric array such as queue_control indices, accepting the
+// float64 and json.Number shapes a JSON-RPC client may produce.
+func intListArg(args map[string]any, key string) []int {
+	if args == nil {
+		return nil
+	}
+	raw, ok := args[key].([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]int, 0, len(raw))
+	for _, item := range raw {
+		switch value := item.(type) {
+		case float64:
+			out = append(out, int(value))
+		case int:
+			out = append(out, value)
+		case json.Number:
+			if parsed, err := value.Int64(); err == nil {
+				out = append(out, int(parsed))
+			}
 		}
 	}
 	return out

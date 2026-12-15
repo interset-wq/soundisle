@@ -33,7 +33,7 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 		return 2
 	}
 	if len(fs.Args()) > 0 {
-		fmt.Fprintln(os.Stderr, "usage: soundisle settings [--download-dir DIR] [--filename-template T] [--sources qq,kugou] [--theme system|light|dark]")
+		fmt.Fprintln(os.Stderr, "usage: soundisle-cli settings [--download-dir DIR] [--filename-template T] [--sources qq,kugou] [--theme system|light|dark]")
 		return 2
 	}
 	changed := map[string]bool{}

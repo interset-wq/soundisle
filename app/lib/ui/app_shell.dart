@@ -183,9 +183,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         ? () => app.setSidebarCollapsed(!sidebarCollapsed)
                         : null,
                     onShortcuts: () => showDesktopShortcutHelp(context),
-                    queueOpen: queueOpen,
-                    onToggleQueue: () => app.setPlayQueueOpen(!queueOpen),
-                    trailingWidth: queueOpen ? 340 : 0,
+                    themeMode: app.settings.themeMode,
+                    accentFromCover: app.accentFromCover,
+                    onThemeMode: app.setThemeMode,
+                    onToggleAccentFromCover: () =>
+                        app.setAccentFromCover(!app.accentFromCover),
                   ),
                 Expanded(
                   child: Row(

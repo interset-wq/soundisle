@@ -19,9 +19,10 @@ class ShellTopBar extends StatelessWidget {
     required this.sidebarCollapsed,
     required this.onToggleSidebar,
     required this.onShortcuts,
-    required this.queueOpen,
-    required this.onToggleQueue,
-    this.trailingWidth = 0,
+    required this.themeMode,
+    required this.accentFromCover,
+    required this.onThemeMode,
+    required this.onToggleAccentFromCover,
   });
 
   final String title;
@@ -30,13 +31,12 @@ class ShellTopBar extends StatelessWidget {
   /// Null while the window is too narrow to expand the rail anyway.
   final VoidCallback? onToggleSidebar;
   final VoidCallback onShortcuts;
-  final bool queueOpen;
-  final VoidCallback onToggleQueue;
 
-  /// Width of the queue dock when it is open. The bar reserves it so the
-  /// title and the actions stay centred over the content column instead of
-  /// drifting over the dock, which has its own header row.
-  final double trailingWidth;
+  /// `system`, `light` or `dark`, as stored in the settings.
+  final String themeMode;
+  final bool accentFromCover;
+  final ValueChanged<String> onThemeMode;
+  final VoidCallback onToggleAccentFromCover;
 
   @override
   Widget build(BuildContext context) {
@@ -79,17 +79,13 @@ class ShellTopBar extends StatelessWidget {
             tooltip: '键盘快捷键 (F1)',
             onTap: onShortcuts,
           ),
-          _IconAction(
-            icon: Icons.queue_music_rounded,
-            tooltip: queueOpen ? '收起播放队列 (Ctrl P)' : '展开播放队列 (Ctrl P)',
-            active: queueOpen,
-            onTap: onToggleQueue,
+          _ThemeAction(
+            themeMode: themeMode,
+            accentFromCover: accentFromCover,
+            onThemeMode: onThemeMode,
+            onToggleAccentFromCover: onToggleAccentFromCover,
           ),
           const SizedBox(width: 8),
-          if (trailingWidth > 0) ...[
-            Container(width: 1, color: context.neutral(0.055)),
-            SizedBox(width: trailingWidth),
-          ],
         ],
       ),
     );
@@ -122,19 +118,137 @@ class ShellTopBar extends StatelessWidget {
   }
 }
 
+/// Quick colour switch in the header: the three theme modes plus the
+/// cover-derived accent, so trying a scheme does not require walking into
+/// settings and back.
+class _ThemeAction extends StatefulWidget {
+  const _ThemeAction({
+    required this.themeMode,
+    required this.accentFromCover,
+    required this.onThemeMode,
+    required this.onToggleAccentFromCover,
+  });
+
+  final String themeMode;
+  final bool accentFromCover;
+  final ValueChanged<String> onThemeMode;
+  final VoidCallback onToggleAccentFromCover;
+
+  @override
+  State<_ThemeAction> createState() => _ThemeActionState();
+}
+
+class _ThemeActionState extends State<_ThemeAction> {
+  bool _hover = false;
+
+  static const _modes = <(String, String)>[
+    ('system', '跟随系统'),
+    ('light', '浅色'),
+    ('dark', '深色'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = widget.accentFromCover
+        ? AppColors.accent
+        : context.neutral(_hover ? 0.85 : 0.52);
+    return PopupMenuButton<String>(
+      tooltip: '配色',
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 6),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      onSelected: (value) {
+        if (value == 'accent') {
+          widget.onToggleAccentFromCover();
+        } else {
+          widget.onThemeMode(value);
+        }
+      },
+      itemBuilder: (context) => [
+        for (final mode in _modes)
+          PopupMenuItem<String>(
+            value: mode.$1,
+            height: 38,
+            child: _MenuRow(
+              label: mode.$2,
+              selected: widget.themeMode == mode.$1,
+            ),
+          ),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          value: 'accent',
+          height: 38,
+          child: _MenuRow(
+            label: '强调色跟随封面',
+            selected: widget.accentFromCover,
+          ),
+        ),
+      ],
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: _hover ? context.neutral(0.06) : Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Icon(Icons.palette_outlined, size: 17, color: ink),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    required this.label,
+    required this.selected,
+  });
+
+  final String label;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 18,
+          child: selected
+              ? Icon(Icons.check_rounded, size: 15, color: AppColors.accent)
+              : null,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: context.neutral(selected ? 0.92 : 0.72),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _IconAction extends StatefulWidget {
   const _IconAction({
     required this.icon,
     required this.tooltip,
     required this.onTap,
-    this.active = false,
     this.dim = false,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onTap;
-  final bool active;
   final bool dim;
 
   @override
@@ -148,9 +262,7 @@ class _IconActionState extends State<_IconAction> {
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     final Color ink;
-    if (widget.active) {
-      ink = AppColors.accent;
-    } else if (!enabled || widget.dim) {
+    if (!enabled || widget.dim) {
       ink = context.neutral(0.22);
     } else {
       ink = context.neutral(_hover ? 0.85 : 0.52);

@@ -54,53 +54,69 @@ class _LibraryPageState extends State<LibraryPage>
     final tabs = _tabs(app, favoriteCount, desktop: desktop, segmented: wide);
     return Scaffold(
       // The wide shell already prints the destination in its top bar, so the
-      // library draws its own heading instead of a second AppBar.
-      appBar: wide
-          ? null
-          : AppBar(
-              title: const Text(
-                '音乐库',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-              actions: [
-                IconButton(
-                  tooltip: '收听记录',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const HistoryPage()),
-                  ),
-                  icon: const Icon(Icons.history_rounded),
-                ),
-                IconButton(
-                  tooltip: '搜索',
-                  onPressed: widget.onOpenSearch,
-                  icon: const Icon(Icons.search_rounded),
-                ),
-                const SizedBox(width: 6),
-              ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(46),
-                child: tabs,
-              ),
-            ),
-      body: ContentFrame(
-        maxWidth: kHomeMaxWidth,
-        child: Column(
-          children: [
-            if (wide) _wideHeader(app, tabs),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
+      // library draws its own heading instead of a second AppBar. The phone
+      // shell gets the same large-title collapsing header as the other tabs.
+      body: wide
+          ? ContentFrame(
+              maxWidth: kHomeMaxWidth,
+              child: Column(
                 children: [
-                  _LocalTab(onOpenSearch: widget.onOpenSearch),
-                  const _FavoritesTab(),
-                  _CollectionsTab(onOpenSearch: widget.onOpenSearch),
-                  const _DownloadsTab(),
+                  _wideHeader(app, tabs),
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _LocalTab(onOpenSearch: widget.onOpenSearch),
+                        const _FavoritesTab(),
+                        _CollectionsTab(onOpenSearch: widget.onOpenSearch),
+                        const _DownloadsTab(),
+                      ],
+                    ),
+                  ),
                 ],
               ),
+            )
+          : CustomScrollView(
+              slivers: [
+                LargeTitleBar(
+                  title: '音乐库',
+                  actions: [
+                    IconButton(
+                      tooltip: '收听记录',
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const HistoryPage()),
+                      ),
+                      icon: const Icon(Icons.history_rounded),
+                    ),
+                    IconButton(
+                      tooltip: '搜索',
+                      onPressed: widget.onOpenSearch,
+                      icon: const Icon(Icons.search_rounded),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  bottom: PreferredSize(
+                    preferredSize: const Size.fromHeight(46),
+                    child: tabs,
+                  ),
+                ),
+                SliverFillRemaining(
+                  hasScrollBody: true,
+                  child: ContentFrame(
+                    maxWidth: kHomeMaxWidth,
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _LocalTab(onOpenSearch: widget.onOpenSearch),
+                        const _FavoritesTab(),
+                        _CollectionsTab(onOpenSearch: widget.onOpenSearch),
+                        const _DownloadsTab(),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
     );
   }
 

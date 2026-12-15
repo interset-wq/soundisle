@@ -522,50 +522,37 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final width = MediaQuery.sizeOf(context).width;
     final phone = width < 560;
     final horizontal = phone ? 16.0 : 24.0;
+    final phoneShell = !usesDesktopShell(context);
     final onlineSources = _orderedSources(app, (s) => s.recommend || s.category);
-    // A phone heading is a single column, so the switch rides the title. On a
-    // wide window the title sits far left and the switch would drift far away
-    // from the chips it filters, so there it goes back on the chip row.
-    final inlineToggle = width < 720;
     final toggle = _ModeToggle(mode: _mode, onSelect: _selectMode);
 
-    // 我的歌单 lives in 音乐库 now; this page is only the discovery channels, so
-    // it opens straight into 发现歌单.
+    // 我的歌单 lives in 音乐库 now; this page is only the discovery channels,
+    // so it opens straight into the source pills. The 推荐/分类 switch rides
+    // the header on the phone shell and the chip row on wide windows.
     final slivers = <Widget>[
+      if (phoneShell)
+        LargeTitleBar(
+          title: '歌单',
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: toggle,
+            ),
+          ],
+        ),
       if (onlineSources.isNotEmpty) ...[
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(horizontal, phone ? 12 : 18, horizontal, 0),
+          padding: EdgeInsets.fromLTRB(horizontal, phone ? 8 : 18, horizontal, 0),
           sliver: SliverToBoxAdapter(
-            // The mode switch rides the heading instead of taking a 34px row
-            // of its own; myMusic puts it top right of the content for the
-            // same reason, and on a phone that row was a third of the screen.
-            child: _Head(
-              title: '发现歌单',
-              subtitle: _sourceSubtitle(app),
-              trailing: inlineToggle
-                  ? Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: toggle,
-                    )
-                  : null,
-            ),
-          ),
-        ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 0),
-          sliver: SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: inlineToggle
-                  ? _sourcePills(onlineSources)
-                  : Row(
-                      children: [
-                        Expanded(child: _sourcePills(onlineSources)),
-                        const SizedBox(width: 16),
-                        toggle,
-                      ],
-                    ),
-            ),
+            child: phoneShell
+                ? _sourcePills(onlineSources)
+                : Row(
+                    children: [
+                      Expanded(child: _sourcePills(onlineSources)),
+                      const SizedBox(width: 16),
+                      toggle,
+                    ],
+                  ),
           ),
         ),
         ..._contentSlivers(app, phone: phone, horizontal: horizontal),
@@ -586,14 +573,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         ),
       ),
     );
-  }
-
-  String _sourceSubtitle(AppState app) {
-    if (_source == _allSources) {
-      return _mode == _Browse.category ? '全部音源 · 按分类统一浏览' : '全部音源 · 推荐歌单按平台提供';
-    }
-    final name = app.sourceName(_source);
-    return _mode == _Browse.recommend ? '$name · 按热度与口味挑选' : '$name · 按心情和场景找歌单';
   }
 
   Widget _sourcePills(List<SourceInfo> sources) {

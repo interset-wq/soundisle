@@ -6,6 +6,54 @@ import '../../core/player_controller.dart';
 import '../responsive.dart';
 import '../theme.dart';
 
+/// iOS-style large-title page header, matching myMusic's 32sp bold title.
+///
+/// The destination title opens large at the top start and collapses into a
+/// pinned left-aligned title bar while scrolling. The expanded style is a
+/// local headlineMedium override so the collapse interpolation between the
+/// SDK's headlineMedium (expanded) and titleLarge (collapsed) is preserved.
+class LargeTitleBar extends StatelessWidget implements PreferredSizeWidget {
+  const LargeTitleBar({super.key, required this.title, this.actions = const [], this.bottom});
+
+  final String title;
+  final List<Widget> actions;
+
+  /// Optional widget pinned under the title bar (e.g. a tab strip).
+  final PreferredSizeWidget? bottom;
+
+  @override
+  Size get preferredSize => Size.fromHeight(
+    152 + (bottom?.preferredSize.height ?? 0),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.copyWith(
+          headlineMedium: TextStyle(
+            fontSize: 32,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.5,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+      ),
+      child: SliverAppBar.large(
+        centerTitle: false,
+        backgroundColor: theme.scaffoldBackgroundColor,
+        // No tint at rest; a subtle surface tint once content scrolls
+        // underneath keeps the header readable without a hard divider.
+        scrolledUnderElevation: 2,
+        title: Text(title),
+        actions: actions,
+        bottom: bottom,
+      ),
+    );
+  }
+}
+
 class SectionHeader extends StatelessWidget {
   const SectionHeader({super.key, required this.title, this.subtitle, this.action, this.onAction});
 

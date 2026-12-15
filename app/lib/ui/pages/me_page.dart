@@ -7,6 +7,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../theme.dart';
+import '../widgets/common.dart';
 import '../widgets/song_table.dart' show formatBytes;
 import '../widgets/song_tile.dart';
 import 'collection_page.dart';
@@ -50,56 +51,62 @@ class MePage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 6, 18, 120),
-          children: [
-            _Header(onOpenSettings: () => _openSettings(context)),
-            const SizedBox(height: 16),
-            _Bento(
-              favoriteCount: favoriteSongs.length,
-              recentCount: app.recentSongs.length,
-              downloaded: downloaded,
-              downloading: downloading,
-              onFavorites: () => _openCollection(context, app.favorites),
-              onPlayFavorites: favoriteSongs.isEmpty
-                  ? null
-                  : () => context.read<PlayerController>().replaceQueue(
-                      favoriteSongs,
-                    ),
-              onRecent: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const HistoryPage()),
-              ),
-              onDownloads: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const DownloadsPage()),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _LibraryRow(
-              songs: app.localSongs.length,
-              bytes: localBytes,
-              onTap: onOpenLibrary,
-            ),
-            const SizedBox(height: 22),
-            _PlaylistsSection(
-              playlists: playlists,
-              onSeeAll: onOpenPlaylists,
-            ),
-            const SizedBox(height: 22),
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: Text(
-                '账号、云同步、社交与 MV 会在 v2 开放；这一版全部数据留在本机。',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.6,
-                  color: context.neutral(0.33),
+      // Phone-only page: open with a large left-aligned destination title that
+      // collapses into the pinned header while scrolling, like the other tabs.
+      body: CustomScrollView(
+        slivers: [
+          LargeTitleBar(title: '我的'),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                _Header(onOpenSettings: () => _openSettings(context)),
+                const SizedBox(height: 16),
+                _Bento(
+                  favoriteCount: favoriteSongs.length,
+                  recentCount: app.recentSongs.length,
+                  downloaded: downloaded,
+                  downloading: downloading,
+                  onFavorites: () => _openCollection(context, app.favorites),
+                  onPlayFavorites: favoriteSongs.isEmpty
+                      ? null
+                      : () => context.read<PlayerController>().replaceQueue(
+                          favoriteSongs,
+                        ),
+                  onRecent: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const HistoryPage()),
+                  ),
+                  onDownloads: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const DownloadsPage()),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                _LibraryRow(
+                  songs: app.localSongs.length,
+                  bytes: localBytes,
+                  onTap: onOpenLibrary,
+                ),
+                const SizedBox(height: 22),
+                _PlaylistsSection(
+                  playlists: playlists,
+                  onSeeAll: onOpenPlaylists,
+                ),
+                const SizedBox(height: 22),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(
+                    '账号、云同步、社交与 MV 会在 v2 开放；这一版全部数据留在本机。',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.6,
+                      color: context.neutral(0.33),
+                    ),
+                  ),
+                ),
+              ]),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -137,15 +144,8 @@ class _Header extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '我的',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.6,
-                ),
-              ),
-              const SizedBox(height: 4),
+              // The pinned title bar above already says 我的; this row keeps
+              // only the subtitle and the settings action.
               Text(
                 '本地模式 · 音乐只在这台设备上',
                 style: TextStyle(

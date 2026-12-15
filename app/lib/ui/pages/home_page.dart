@@ -209,24 +209,52 @@ class _HomePageState extends State<HomePage> {
     final inlineBar = width >= 760;
 
     final slivers = <Widget>[
+      // The desktop shell shows the destination title in its own top bar; the
+      // phone shell has none, so the page opens with a large left-aligned
+      // title that collapses into the pinned header while scrolling. 随机 and
+      // 刷新 live in the bar's action row: top right at rest, header right
+      // once collapsed.
+      if (!usesDesktopShell(context))
+        LargeTitleBar(
+          title: '榜单',
+          actions: [
+            IconButton(
+              tooltip: '随机播放',
+              onPressed: _loading
+                  ? null
+                  : () => _shufflePlay(context, app, player),
+              icon: const Icon(Icons.shuffle_rounded, size: 20),
+            ),
+            IconButton(
+              tooltip: '刷新榜单',
+              onPressed: _loading ? null : () => _load(source: _source),
+              icon: const Icon(Icons.refresh_rounded, size: 21),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
       SliverPadding(
-        padding: EdgeInsets.fromLTRB(horizontal, phone ? 8 : 12, horizontal, 0),
+        padding: EdgeInsets.fromLTRB(horizontal, phone ? 4 : 12, horizontal, 0),
         sliver: SliverToBoxAdapter(
-          child: inlineBar
-              ? Row(
-                  children: [
-                    Expanded(child: chips),
-                    const SizedBox(width: 16),
-                    bar,
-                  ],
-                )
-              : Column(
-                  children: [
-                    bar,
-                    const SizedBox(height: 12),
-                    chips,
-                  ],
-                ),
+          child: !usesDesktopShell(context)
+              // The phone bar owns the shuffle/refresh actions; only the
+              // source chips stay in the content.
+              ? chips
+              : inlineBar
+                  ? Row(
+                      children: [
+                        Expanded(child: chips),
+                        const SizedBox(width: 16),
+                        bar,
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        bar,
+                        const SizedBox(height: 12),
+                        chips,
+                      ],
+                    ),
         ),
       ),
       if (_loading && _charts.isEmpty)

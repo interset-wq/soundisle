@@ -97,6 +97,8 @@ func run(args []string) int {
 		return cmdPlaylists(ctx, opts, commandArgs)
 	case "sources":
 		return cmdSources(ctx, opts)
+	case "artist":
+		return cmdArtist(ctx, opts, commandArgs)
 	case "resolve":
 		return cmdResolve(ctx, opts, commandArgs)
 	case "player":
@@ -629,6 +631,55 @@ func cmdSources(ctx context.Context, opts globalOptions) int {
 	return 0
 }
 
+// cmdArtist opens one artist: profile, hot songs and album count. Pass --albums
+// to page through the album grid instead.
+func cmdArtist(ctx context.Context, opts globalOptions, args []string) int {
+	fs := flag.NewFlagSet("artist", flag.ContinueOnError)
+	var source, id string
+	var albums bool
+	var page, limit int
+	fs.StringVar(&source, "source", "netease", "source id; other sources aggregate by name")
+	fs.StringVar(&id, "id", "", "platform artist id (netease only)")
+	fs.BoolVar(&albums, "albums", false, "list albums instead of hot songs")
+	fs.IntVar(&page, "page", 1, "album page")
+	fs.IntVar(&limit, "limit", 20, "maximum albums")
+	if err := parseInterspersed(fs, args); err != nil {
+		return 2
+	}
+	name := strings.Join(fs.Args(), " ")
+	if strings.TrimSpace(name) == "" && strings.TrimSpace(id) == "" {
+		fmt.Fprintln(os.Stderr, "usage: soundisle artist <name>|--id <id> [--source netease] [--albums] [--page 1] [--limit 20]")
+		return 2
+	}
+	client, err := opts.connect()
+	if err != nil {
+		return fail(err)
+	}
+	defer client.Close(true)
+	api := newAPI(client)
+
+	if albums {
+		out, err := api.ArtistAlbums(ctx, source, id, name, page, limit)
+		if err != nil {
+			return fail(err)
+		}
+		if opts.json {
+			return printJSON(out)
+		}
+		printArtistAlbums(out)
+		return 0
+	}
+	out, err := api.Artist(ctx, source, id, name)
+	if err != nil {
+		return fail(err)
+	}
+	if opts.json {
+		return printJSON(out)
+	}
+	printArtist(out)
+	return 0
+}
+
 func cmdResolve(ctx context.Context, opts globalOptions, args []string) int {
 	fs := flag.NewFlagSet("resolve", flag.ContinueOnError)
 	var songJSON, sources string
@@ -821,6 +872,8 @@ Commands:
   playlists [action]   List, show, create, rename, delete, add or remove
                        songs in local playlists
   sources              List available music sources
+  artist <name>        Artist profile, hot songs and albums (--id for netease,
+                       --albums to list albums)
   resolve <query>      Resolve a song to a playable stream URL
   player [action]      Show or control playback (play, pause, toggle, next,
                        previous, stop, seek <time>, volume <0-100>)

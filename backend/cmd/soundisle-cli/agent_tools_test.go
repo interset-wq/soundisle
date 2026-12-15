@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,6 +22,7 @@ func TestMCPExposesAgentTools(t *testing.T) {
 		"discover":        {"recommend", "toplists", "categories", "category", "hot", "user"},
 		"library_edit":    {"meta", "complete"},
 		"library_cleanup": {"duplicates", "dedupe", "trash"},
+		"artist":          {"detail", "albums"},
 	}
 	tools := map[string]mcpTool{}
 	for _, tool := range mcpTools() {
@@ -322,6 +324,59 @@ func TestQueueControlShuffleToggles(t *testing.T) {
 	}
 	if body["action"] != "queue_shuffle" || body["shuffle"] != true {
 		t.Fatalf("command = %+v", body)
+	}
+}
+
+func TestArtistToolPassesSelection(t *testing.T) {
+	var detailQuery, albumQuery url.Values
+	detail := coreapi.ArtistDetail{
+		Source:  "netease",
+		Profile: coreapi.ArtistProfile{ID: "6452", Name: "周杰伦", Source: "netease", SongCount: 591},
+		Songs:   []model.Song{{ID: "100", Source: "netease", Name: "晴天", Artist: "周杰伦"}},
+		Albums:  []coreapi.ArtistAlbum{{ID: "200", Name: "叶惠美", Source: "netease"}},
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/artist":
+			detailQuery = r.URL.Query()
+			_ = json.NewEncoder(w).Encode(detail)
+		case "/api/artist/albums":
+			albumQuery = r.URL.Query()
+			_ = json.NewEncoder(w).Encode(coreapi.ArtistAlbumPage{
+				Albums: detail.Albums, Page: 2, HasMore: true,
+			})
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := &Client{BaseURL: server.URL, Token: "token"}
+	s := &mcpServer{api: newAPI(client), client: client}
+	out, err := s.callTool(context.Background(), "artist", map[string]any{
+		"source": "netease", "id": "6452",
+	})
+	if err != nil {
+		t.Fatalf("artist detail: %v", err)
+	}
+	if out.(coreapi.ArtistDetail).Profile.Name != "周杰伦" {
+		t.Fatalf("detail = %+v", out)
+	}
+	if detailQuery.Get("source") != "netease" || detailQuery.Get("id") != "6452" {
+		t.Fatalf("detail query = %v", detailQuery)
+	}
+	if _, err := s.callTool(context.Background(), "artist", map[string]any{
+		"action": "albums", "name": "周杰伦", "page": 2, "limit": 5,
+	}); err != nil {
+		t.Fatalf("artist albums: %v", err)
+	}
+	// source defaults to netease so agents do not have to know the default.
+	if albumQuery.Get("source") != "netease" || albumQuery.Get("name") != "周杰伦" {
+		t.Fatalf("album query = %v", albumQuery)
+	}
+	if albumQuery.Get("page") != "2" || albumQuery.Get("limit") != "5" {
+		t.Fatalf("album paging = %v", albumQuery)
 	}
 }
 

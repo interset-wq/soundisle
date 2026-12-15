@@ -260,6 +260,8 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 		}
 	case "library_edit":
 		return s.libraryEditTool(ctx, args)
+	case "artist":
+		return s.artistTool(ctx, args)
 	case "playlists":
 		return s.playlistsTool(ctx, args)
 	case "history":
@@ -895,6 +897,31 @@ func (s *mcpServer) libraryEditTool(ctx context.Context, args map[string]any) (a
 	}
 }
 
+// artistTool opens one artist. NetEase resolves by id; every other source
+// aggregates search results by name, so name is required there.
+func (s *mcpServer) artistTool(ctx context.Context, args map[string]any) (any, error) {
+	action := strings.ToLower(firstNonEmpty(stringArg(args, "action"), "detail"))
+	source := firstNonEmpty(stringArg(args, "source"), "netease")
+	id := strings.TrimSpace(stringArg(args, "id"))
+	name := strings.TrimSpace(stringArg(args, "name"))
+
+	switch action {
+	case "detail", "show", "artist":
+		if id == "" && name == "" {
+			return nil, errors.New("id or name is required")
+		}
+		return s.api.Artist(ctx, source, id, name)
+	case "albums":
+		if id == "" && name == "" {
+			return nil, errors.New("id or name is required")
+		}
+		return s.api.ArtistAlbums(ctx, source, id, name,
+			intArg(args, "page", 1), intArg(args, "limit", 24))
+	default:
+		return nil, fmt.Errorf("unknown artist action %q", action)
+	}
+}
+
 const skillResourceURI = "soundisle://skill"
 
 // mcpResources exposes the embedded agent skill through MCP itself, so an
@@ -985,6 +1012,18 @@ func mcpTools() []mcpTool {
 				"id":      stringProp("Chart id for toplists, or category id for category"),
 				"page":    numberProp("Category page"),
 				"limit":   numberProp("Maximum songs or playlists"),
+			}),
+		},
+		{
+			Name:        "artist",
+			Description: "Open one artist like the app's artist page: profile, hot songs and albums. action=detail (default) returns the profile, up to 50 hot songs and the first album page; action=albums pages through the grid. NetEase is served by its public artist endpoints and accepts id (or name, which is resolved); every other source aggregates search results by name, so name is required there and the album grid is inferred from the songs. Pass the returned song objects to download or queue.",
+			InputSchema: objectSchema(map[string]any{
+				"action": enumProp("detail (default) or albums", "detail", "albums"),
+				"source": stringProp("Source id; defaults to netease"),
+				"id":     stringProp("Platform artist id (netease)"),
+				"name":   stringProp("Artist name; also resolves the id when missing"),
+				"page":   numberProp("Album page (default 1)"),
+				"limit":  numberProp("Albums per page (default 24)"),
 			}),
 		},
 		{

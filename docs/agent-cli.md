@@ -229,6 +229,25 @@ soundisle discover user --source netease
 或 `queue replace`。榜单、分类和「我的歌单」依赖对应音源的登录状态；未登录时核心会
 返回该音源的错误，而不是伪造空结果。
 
+### artist
+
+`artist` 对应 App 的歌手详情页：歌手资料、热门歌曲（最多 50 首）与首屏专辑。
+
+```bash
+soundisle artist "周杰伦"                       # 按名字找（网易云会先解析歌手 id）
+soundisle artist --id 6452 --source netease     # 已知 id 时直接打开
+soundisle artist "周杰伦" --albums --limit 30   # 只列专辑
+soundisle artist "周杰伦" --albums --page 2     # 翻页
+```
+
+- 网易云有公开的歌手接口，资料、头像、简介、歌曲/专辑/MV 数量和热门歌曲都由它提供；
+  `id` 与 `name` 二选一，`name` 解析失败时不会硬开一个同名歌手。
+- 其他音源没有歌手接口，核心只能按名字聚合搜索结果；此时必须传 `name`，返回的
+  `derivedAlbums=true` 表示专辑是从歌曲标签推断出来的、并不完整。
+- `--source local` 在本地曲库里按歌手名筛选，返回的歌曲可以直接 `queue replace`。
+- 返回的 song / album 对象可以直接交给 `download --song-json`、`playlists add` 或
+  `queue replace`。
+
 ### playlists
 
 本地歌单直接复用 App 的「收藏 / 歌单」数据，下载完成后可以让 agent 把歌曲归档，
@@ -517,6 +536,7 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `events` | 读取或长轮询事件流；`since` 续传，`types` 过滤，`waitSeconds` 最多 25 秒 |
 | `settings` | 读取或合并更新下载目录、命名模板、资源缓存与导出、默认音源、音质、主题与响度 |
 | `discover` | 首页发现：`recommend`/`toplists`/`categories`/`category`/`hot`/`user` |
+| `artist` | 歌手页：`detail`（默认，资料 + 热门歌曲 + 首屏专辑）/ `albums`（翻页）；网易云支持 `id`，其他音源按 `name` 聚合 |
 | `library` | 本地曲库列表；`scan=true` 重新扫描；`limit` 默认 50，全量用 `limit=0` |
 | `library_cleanup` | 查找重复或隔离指定文件：`action=dedupe` 隔离为 `*.dup`，`action=trash` 把 `paths` 隔离为 `*.trash`；两者默认 dry run，`apply=true` 才执行 |
 | `library_edit` | 编辑单个本地曲目：`meta` 覆盖标题/歌手/专辑，`complete` 从在线匹配补封面与歌词 |

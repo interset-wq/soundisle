@@ -56,6 +56,10 @@
     导航、右侧队列与底部播放条不再被整页覆盖。
 14. 桌面播放条细节：音量跨启动记忆（静音不覆盖已保存音量），新增 `-` / `=` 音量
     快捷键并写入快捷键表；进度条悬停时左侧时间实时预览跳转目标并高亮。
+15. 新增歌手详情页：照片头图、别名与歌曲/专辑/MV/粉丝统计、“播放热门”与随机播放，
+    热门歌曲 / 专辑 / 简介三个分段；网易云走公开歌手接口（资料、50 首热门歌曲、专辑翻页），
+    其他音源按名字聚合搜索结果并从歌曲标签推断专辑。播放页的歌手名改为打开该页，
+    同时新增 `GET /api/artist`、`GET /api/artist/albums`、CLI `artist` 与 MCP `artist`。
 
 ### 1.0.12
 
@@ -241,3 +245,4 @@
 | 桌面-52 | 换源播放显示实际曲目：后端返回 `fallbackCover` 与 `resolvedCover`，UI 显示真实歌名/歌手/封面与来源 | `stream.go`、`server.go`、`api_client.dart`、`player_controller.dart`、`player_page.dart` |
 | 桌面-53 | B 站下载预检接入全部入口（播放页、歌单、排行榜、收藏、歌曲菜单）       | `bilibili_meta_dialog.dart`、`player_page.dart`、`playlist_page.dart`、`toplists_page.dart`、`collection_page.dart` |
 | 桌面-54 | 交互修正：快捷键帮助不可叠加且 Esc 先关弹窗；SnackBar 可抬升到桌面播放条/迷你播放器之上 | `desktop_shortcuts.dart`、`common.dart`、`desktop_player_bar.dart`、`mini_player.dart` |
+| 桌面-55 | 歌手详情页：照片头图与统计、播放热门/随机、热门歌曲/专辑/简介分段；网易云公开歌手接口（资料、热门歌曲、专辑翻页），其他音源按名聚合并从歌曲标签推断专辑 | `artist.go`、`artist_netease.go`、`server.go`、`openapi.json`、`artist_page.dart`、`models.dart`、`api_client.dart`、`player_page.dart`、`api.go`、`main.go`、`mcp.go`、`SKILL.md` |

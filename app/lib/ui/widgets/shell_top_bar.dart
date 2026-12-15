@@ -4,126 +4,92 @@ import '../theme.dart';
 import 'app_sidebar.dart' show kSidebarCollapsedWidth, kSidebarExpandedWidth;
 import 'brand_mark.dart';
 
-/// Full-width strip that owns the window-level toolbar, the way Nuclear's
-/// header does: brand at the far left, search in the middle, window actions on
-/// the right, and nothing else competing for the eye.
+/// Quiet 48px strip across the top of the window, in the spirit of Doubao's
+/// desktop header: the brand sits in its own cell over the rail, the content
+/// area gets a small centred title with the window actions pinned right, and
+/// nothing else competes for attention.
 ///
-/// It spans the sidebar too, so the bar reads as one horizontal instrument
-/// instead of a page heading. That is also why the page title left it: every
-/// page already draws its own heading, and a breadcrumb here only repeated it.
-/// Putting search inline means the shortcut (Ctrl F), the icon and the field
-/// are the same entry, so there is no "search page or a text box?" ambiguity.
-class ShellTopBar extends StatefulWidget {
+/// There is deliberately no search field. Search is a destination (rail item,
+/// Ctrl F), not a permanent widget: a text box in the header competed with the
+/// page's own input on the search tab and stole width from every other page.
+class ShellTopBar extends StatelessWidget {
   const ShellTopBar({
     super.key,
+    required this.title,
     required this.sidebarCollapsed,
-    required this.showSearch,
-    required this.canGoBack,
-    required this.onBack,
-    required this.onSubmitSearch,
+    required this.onToggleSidebar,
     required this.onShortcuts,
     required this.queueOpen,
     required this.onToggleQueue,
+    this.trailingWidth = 0,
   });
 
+  final String title;
   final bool sidebarCollapsed;
-  /// False on the search tab, whose page owns a full-width field: two inputs
-  /// in one window would only raise the question of which one to use.
-  final bool showSearch;
-  final bool canGoBack;
-  final VoidCallback onBack;
-  final ValueChanged<String> onSubmitSearch;
+
+  /// Null while the window is too narrow to expand the rail anyway.
+  final VoidCallback? onToggleSidebar;
   final VoidCallback onShortcuts;
   final bool queueOpen;
   final VoidCallback onToggleQueue;
 
-  @override
-  State<ShellTopBar> createState() => ShellTopBarState();
-}
-
-class ShellTopBarState extends State<ShellTopBar> {
-  final TextEditingController _controller = TextEditingController();
-  final FocusNode _focus = FocusNode();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  /// Ctrl F lands in this field rather than in a page: the bar is the search.
-  void focusSearch() {
-    _focus.requestFocus();
-    _controller.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: _controller.text.length,
-    );
-  }
-
-  void _submit(String raw) {
-    final query = raw.trim();
-    if (query.isEmpty) return;
-    _focus.unfocus();
-    widget.onSubmitSearch(query);
-  }
+  /// Width of the queue dock when it is open. The bar reserves it so the
+  /// title and the actions stay centred over the content column instead of
+  /// drifting over the dock, which has its own header row.
+  final double trailingWidth;
 
   @override
   Widget build(BuildContext context) {
-    final collapsed = widget.sidebarCollapsed;
     final brandWidth =
-        collapsed ? kSidebarCollapsedWidth : kSidebarExpandedWidth;
+        sidebarCollapsed ? kSidebarCollapsedWidth : kSidebarExpandedWidth;
     return Container(
-      height: 54,
+      height: 48,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        border: Border(bottom: BorderSide(color: context.neutral(0.06))),
+        border: Border(bottom: BorderSide(color: context.neutral(0.055))),
       ),
       child: Row(
         children: [
-          SizedBox(width: brandWidth, child: _brand(context, collapsed)),
-          Container(width: 1, color: context.neutral(0.06)),
+          SizedBox(width: brandWidth, child: _brand(context)),
+          Container(width: 1, color: context.neutral(0.055)),
+          const SizedBox(width: 8),
+          _IconAction(
+            icon: Icons.view_sidebar_rounded,
+            tooltip: sidebarCollapsed ? '展开侧栏' : '收起侧栏',
+            onTap: onToggleSidebar,
+            dim: onToggleSidebar == null,
+          ),
           Expanded(
-            child: Row(
-              children: [
-                const SizedBox(width: 10),
-                _IconAction(
-                  icon: Icons.arrow_back_rounded,
-                  tooltip: '返回 (Esc)',
-                  onTap: widget.canGoBack ? widget.onBack : null,
-                  dim: !widget.canGoBack,
+            child: Center(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.2,
+                  color: context.neutral(0.62),
                 ),
-                const SizedBox(width: 10),
-                if (widget.showSearch)
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: _searchField(context),
-                      ),
-                    ),
-                  )
-                else
-                  const Spacer(),
-                const SizedBox(width: 10),
-                _IconAction(
-                  icon: Icons.keyboard_rounded,
-                  tooltip: '键盘快捷键 (F1)',
-                  onTap: widget.onShortcuts,
-                ),
-                _IconAction(
-                  icon: Icons.queue_music_rounded,
-                  tooltip: widget.queueOpen
-                      ? '收起播放队列 (Ctrl P)'
-                      : '展开播放队列 (Ctrl P)',
-                  active: widget.queueOpen,
-                  onTap: widget.onToggleQueue,
-                ),
-                const SizedBox(width: 8),
-              ],
+              ),
             ),
           ),
+          _IconAction(
+            icon: Icons.keyboard_rounded,
+            tooltip: '键盘快捷键 (F1)',
+            onTap: onShortcuts,
+          ),
+          _IconAction(
+            icon: Icons.queue_music_rounded,
+            tooltip: queueOpen ? '收起播放队列 (Ctrl P)' : '展开播放队列 (Ctrl P)',
+            active: queueOpen,
+            onTap: onToggleQueue,
+          ),
+          const SizedBox(width: 8),
+          if (trailingWidth > 0) ...[
+            Container(width: 1, color: context.neutral(0.055)),
+            SizedBox(width: trailingWidth),
+          ],
         ],
       ),
     );
@@ -131,8 +97,8 @@ class ShellTopBarState extends State<ShellTopBar> {
 
   /// The logo alone when the rail is narrow: centring it keeps it on the same
   /// column as the nav icons below, which a chevron sharing the cell broke.
-  Widget _brand(BuildContext context, bool collapsed) {
-    if (collapsed) {
+  Widget _brand(BuildContext context) {
+    if (sidebarCollapsed) {
       return const Center(child: BrandMark(size: 30, radius: 10));
     }
     return Padding(
@@ -152,62 +118,6 @@ class ShellTopBarState extends State<ShellTopBar> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _searchField(BuildContext context) {
-    return SizedBox(
-      height: 32,
-      child: TextField(
-        controller: _controller,
-        focusNode: _focus,
-        textInputAction: TextInputAction.search,
-        onSubmitted: _submit,
-        style: TextStyle(fontSize: 13, color: context.neutral(0.9)),
-        cursorHeight: 15,
-        decoration: InputDecoration(
-          isDense: true,
-          filled: true,
-          fillColor: context.neutral(0.045),
-          hintText: '搜索歌曲、艺人、专辑',
-          hintStyle: TextStyle(fontSize: 12.5, color: context.neutral(0.3)),
-          contentPadding: const EdgeInsets.only(top: 8, bottom: 8),
-          prefixIcon: Icon(
-            Icons.search_rounded,
-            size: 16,
-            color: context.neutral(0.42),
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 32,
-            minHeight: 32,
-          ),
-          suffixIcon: Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Text(
-              'Ctrl F',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w500,
-                color: context.neutral(0.32),
-              ),
-            ),
-          ),
-          suffixIconConstraints: const BoxConstraints(
-            minWidth: 0,
-            minHeight: 32,
-          ),
-          border: _fieldBorder(context.neutral(0.07)),
-          enabledBorder: _fieldBorder(context.neutral(0.07)),
-          focusedBorder: _fieldBorder(AppColors.accent.withValues(alpha: 0.55)),
-        ),
-      ),
-    );
-  }
-
-  OutlineInputBorder _fieldBorder(Color color) {
-    return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(color: color),
     );
   }
 }

@@ -34,17 +34,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// every `_select(n)` call site keep their meaning.
   static const List<int> _phoneTabs = [0, 2, 1, 4];
 
+  static const _titles = ['首页', '搜索', '音乐库', '设置'];
+
   final GlobalKey<SearchPageState> _searchKey = GlobalKey<SearchPageState>();
   final GlobalKey<NavigatorState> _contentNavigatorKey =
       GlobalKey<NavigatorState>();
   final ValueNotifier<int> _index = ValueNotifier<int>(0);
-  final GlobalKey<ShellTopBarState> _topBarKey = GlobalKey<ShellTopBarState>();
-
-  /// Route depth of the content navigator, so the header can grey out its back
-  /// chevron when there is nothing to pop.
-  final ValueNotifier<int> _navDepth = ValueNotifier<int>(0);
-  late final NavigatorObserver _depthObserver =
-      _ContentDepth((depth) => _navDepth.value = depth);
 
   late final List<Widget> _pages = <Widget>[
     HomePage(onOpenSearch: _openSearch, onOpenLibrary: () => _select(2)),
@@ -66,7 +61,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _index.dispose();
-    _navDepth.dispose();
     super.dispose();
   }
 
@@ -91,40 +85,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (app.nowPlayingOpen) app.setNowPlayingOpen(false);
     _contentNavigatorKey.currentState?.popUntil((route) => route.isFirst);
     _index.value = index;
-  }
-
-  /// Ctrl F: the header field is the search entry, so focus it in place
-  /// instead of jumping to the search tab (which still owns the results).
-  void _focusHeaderSearch() {
-    // The search tab hides the header field because its own is right there.
-    if (_index.value == 1) {
-      _searchKey.currentState?.focusSearch();
-      return;
-    }
-    final bar = _topBarKey.currentState;
-    if (bar == null) {
-      _openSearch();
-      return;
-    }
-    bar.focusSearch();
-  }
-
-  /// Enter in the header field: run the query on the search tab and leave the
-  /// text in both fields so they never disagree.
-  void _submitHeaderSearch(String query) {
-    _select(1);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _searchKey.currentState?.search(query),
-    );
-  }
-
-  void _contentBack() {
-    final navigator = _contentNavigatorKey.currentState;
-    if (navigator != null && navigator.canPop()) {
-      navigator.maybePop();
-      return;
-    }
-    _desktopBack();
   }
 
   void _openSearch() {
@@ -210,24 +170,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           shell = Scaffold(
             body: Column(
               children: [
-                // Nuclear-style header: one full-width strip above the rail,
-                // the content and the queue dock, so search and the window
-                // actions never move and never belong to a single page. The
+                // Doubao-style header: a quiet strip above the rail, the
+                // content and the queue dock. It is the brand cell plus a
+                // centred destination title and the window actions, with no
+                // search field - search is a destination of its own. The
                 // docked player brings its own top bar, so it opts out.
                 if (!app.nowPlayingOpen)
-                  ValueListenableBuilder<int>(
-                    valueListenable: _navDepth,
-                    builder: (context, depth, _) => ShellTopBar(
-                      key: _topBarKey,
-                      sidebarCollapsed: sidebarCollapsed,
-                      showSearch: index != 1,
-                      canGoBack: depth > 1,
-                      onBack: _contentBack,
-                      onSubmitSearch: _submitHeaderSearch,
-                      onShortcuts: () => showDesktopShortcutHelp(context),
-                      queueOpen: queueOpen,
-                      onToggleQueue: () => app.setPlayQueueOpen(!queueOpen),
-                    ),
+                  ShellTopBar(
+                    title: _titles[index],
+                    sidebarCollapsed: sidebarCollapsed,
+                    onToggleSidebar: canExpandSidebar
+                        ? () => app.setSidebarCollapsed(!sidebarCollapsed)
+                        : null,
+                    onShortcuts: () => showDesktopShortcutHelp(context),
+                    queueOpen: queueOpen,
+                    onToggleQueue: () => app.setPlayQueueOpen(!queueOpen),
+                    trailingWidth: queueOpen ? 340 : 0,
                   ),
                 Expanded(
                   child: Row(
@@ -242,9 +200,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             _select(3);
                             SettingsNavigation.open(SettingsSection.agent);
                           },
-                          onToggleCollapsed: canExpandSidebar
-                              ? () => app.setSidebarCollapsed(!sidebarCollapsed)
-                              : null,
                         ),
                       ),
                       const VerticalDivider(width: 1),
@@ -254,7 +209,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           children: [
                             Navigator(
                               key: _contentNavigatorKey,
-                              observers: [_depthObserver],
                               onGenerateRoute: (_) => MaterialPageRoute(
                                 builder: (_) => _tabsView(),
                               ),
@@ -342,7 +296,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               )
             : shell;
         final Widget body = DesktopShortcuts(
-          onSearch: _focusHeaderSearch,
+          onSearch: _openSearch,
           onBack: _desktopBack,
           onSelectTab: _select,
           onToggleQueue: () => app.setPlayQueueOpen(!app.playQueueOpen),
@@ -357,30 +311,4 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       },
     );
   }
-}
-
-/// Counts the content navigator's stack so the header knows when its back
-/// chevron has somewhere to go. The initial route counts as one.
-class _ContentDepth extends NavigatorObserver {
-  _ContentDepth(this.onChanged);
-
-  final ValueChanged<int> onChanged;
-  int _depth = 0;
-
-  void _emit(int value) {
-    _depth = value;
-    onChanged(_depth);
-  }
-
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _emit(_depth + 1);
-
-  @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _emit(_depth - 1);
-
-  @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _emit(_depth - 1);
 }

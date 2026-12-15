@@ -841,6 +841,132 @@
             ]
           }
         }
+      },
+      "ArtistProfile": {
+        "type": "object",
+        "description": "Artist header. Fields a source cannot provide stay empty or zero.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string",
+            "description": "Alternate names joined with \" / \"."
+          },
+          "description": {
+            "type": "string"
+          },
+          "songCount": {
+            "type": "integer"
+          },
+          "albumCount": {
+            "type": "integer"
+          },
+          "mvCount": {
+            "type": "integer"
+          },
+          "fans": {
+            "type": "integer"
+          },
+          "link": {
+            "type": "string",
+            "description": "Artist page on the provider's website."
+          }
+        }
+      },
+      "ArtistAlbum": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Empty when the album was derived from song tags."
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "publishTime": {
+            "type": "string",
+            "description": "yyyy-MM-dd in UTC+8."
+          },
+          "trackCount": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "ArtistDetail": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ArtistProfile"
+          },
+          "songs": {
+            "type": "array",
+            "description": "The source's hot songs (up to 50), already ranked.",
+            "items": {
+              "$ref": "#/components/schemas/Song"
+            }
+          },
+          "albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistAlbum"
+            }
+          },
+          "hasMoreAlbums": {
+            "type": "boolean"
+          },
+          "derivedAlbums": {
+            "type": "boolean",
+            "description": "True when the album grid was inferred from song tags and is not exhaustive."
+          }
+        }
+      },
+      "ArtistAlbumPage": {
+        "type": "object",
+        "properties": {
+          "albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistAlbum"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
       }
     }
   },
@@ -2547,6 +2673,123 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/artist": {
+      "get": {
+        "summary": "Artist profile, hot songs and the first album page",
+        "description": "NetEase is served by its public artist endpoints. Every other source degrades to a name-based aggregation of search results, so `name` is required there; `local` matches the local library instead.",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "netease"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Platform artist id. NetEase only; other sources need `name`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Artist name. Also used to resolve the id when it is missing.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artist detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown source or no id/name given"
+          },
+          "502": {
+            "description": "Upstream source failed or the artist was not found"
+          }
+        }
+      }
+    },
+    "/api/v1/artist/albums": {
+      "get": {
+        "summary": "List one page of an artist's albums",
+        "description": "NetEase pages upstream. Aggregated sources have no album endpoint, so their derived list is sliced locally.",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "netease"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 24
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Album page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistAlbumPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown source or no id/name given"
+          },
+          "502": {
+            "description": "Upstream source failed or the artist was not found"
           }
         }
       }

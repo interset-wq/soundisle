@@ -167,12 +167,125 @@ class _LyricsPageState extends State<LyricsPage> {
             ),
           ),
           IconButton(
+            tooltip: '歌词校正',
+            onPressed: () => _showOffsetSheet(context, player),
+            icon: Badge(
+              isLabelVisible: player.lyricOffset != 0,
+              label: Text('${player.lyricOffset.toStringAsFixed(1)}s'),
+              backgroundColor: AppColors.accent,
+              textColor: AppColors.onAccent,
+              textStyle: const TextStyle(fontSize: 9),
+              child: Icon(Icons.tune_rounded, size: 20),
+            ),
+          ),
+          IconButton(
             tooltip: '更多操作',
             onPressed: () => showSongActions(context, song),
             icon: const Icon(Icons.more_horiz_rounded, size: 22),
           ),
         ],
       ),
+    );
+  }
+
+  /// Nudges the lyric timeline. Phone lyrics had no way to fix a track whose
+  /// tags are half a second off, even though the desktop pane has had a stepper
+  /// for a while; both write the same persisted [PlayerController.lyricOffset],
+  /// so a correction made here also applies on the desktop player.
+  Future<void> _showOffsetSheet(
+    BuildContext context,
+    PlayerController player,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        final wide = MediaQuery.sizeOf(sheetContext).width >= 560;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, wide ? 20 : 8),
+          child: ListenableBuilder(
+            listenable: player,
+            builder: (context, _) {
+              final offset = player.lyricOffset;
+              final label = offset == 0
+                  ? '未校正'
+                  : '${offset > 0 ? '+' : ''}${offset.toStringAsFixed(1)}s';
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '歌词校正',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '歌词比人声快了就调正数，慢了就调负数。设置对所有歌曲生效。',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.5,
+                      color: context.neutral(0.45),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _OffsetButton(
+                          label: '−0.5s',
+                          onTap: offset <= -5
+                              ? null
+                              : () => player.setLyricOffset(offset - 0.5),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _OffsetButton(
+                          label: '复位',
+                          selected: offset == 0,
+                          onTap: offset == 0
+                              ? null
+                              : () => player.setLyricOffset(0),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _OffsetButton(
+                          label: '+0.5s',
+                          onTap: offset >= 5
+                              ? null
+                              : () => player.setLyricOffset(offset + 0.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: offset == 0
+                            ? context.neutral(0.35)
+                            : AppColors.accent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => Navigator.maybePop(sheetContext),
+                      child: const Text('完成'),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -514,6 +627,55 @@ class _LyricsPageState extends State<LyricsPage> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One of the three lyric-offset steps: 38px tall, teal when it is the state
+/// the user is already in.
+class _OffsetButton extends StatelessWidget {
+  const _OffsetButton({
+    required this.label,
+    this.onTap,
+    this.selected = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return ClickCursor(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.accent.withValues(alpha: 0.14)
+                : context.neutral(0.05),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected
+                  ? AppColors.accent.withValues(alpha: 0.5)
+                  : context.neutral(0.08),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: !enabled
+                  ? context.neutral(0.28)
+                  : (selected ? AppColors.accent : null),
+            ),
+          ),
+        ),
       ),
     );
   }

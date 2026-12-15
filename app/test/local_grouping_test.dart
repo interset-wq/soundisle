@@ -90,6 +90,23 @@ void main() {
     );
     expect(groupLocalSongs(const [], LocalGroupMode.artist), isEmpty);
   });
+
+  test('rating mode orders stars high to low and keeps unrated last', () {
+    final songs = [
+      localSong(id: '1', name: 'A'),
+      localSong(id: '2', name: 'B'),
+      localSong(id: '3', name: 'C'),
+    ];
+    final groups = groupLocalSongs(
+      songs,
+      LocalGroupMode.rating,
+      ratings: {'local\u00001': 2, 'local\u00003': 5},
+    );
+    expect(groups.map((e) => e.title).toList(), ['5 星', '2 星', '未评分']);
+    expect(groups.first.songs.single.name, 'C');
+    expect(groups[1].songs.single.name, 'A');
+    expect(groups.last.songs.single.name, 'B');
+  });
 }
 
 final sampleSongs = [

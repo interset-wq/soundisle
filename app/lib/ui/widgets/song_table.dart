@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/models.dart';
 import '../theme.dart';
 import 'cover_art.dart';
+import 'star_rating.dart';
 
 /// A byte count as a short human label: 4.2 MB, 812 KB, 1.24 GB.
 String formatBytes(int bytes) {
@@ -17,7 +18,8 @@ String formatBytes(int bytes) {
 /// Column layout shared by every desktop song table: `#` 38 / title flex 5 /
 /// artist flex 3 / album flex 3 / duration 58 / size 66 / format 74 /
 /// source 70 / more 34. The size column is opt-in because a stream result has
-/// nothing to report there.
+/// nothing to report there; the rating column is opt-in too, because only a
+/// library row can carry a stored rating.
 class SongTableHeader extends StatelessWidget {
   const SongTableHeader({
     super.key,
@@ -25,12 +27,14 @@ class SongTableHeader extends StatelessWidget {
     this.trailingLabel = '来源',
     this.leadingLabel = '#',
     this.showSize = false,
+    this.showRating = false,
   });
 
   final bool selecting;
   final String trailingLabel;
   final String leadingLabel;
   final bool showSize;
+  final bool showRating;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +58,11 @@ class SongTableHeader extends StatelessWidget {
           Expanded(flex: 5, child: Text('标题', style: style)),
           Expanded(flex: 3, child: Text('艺术家', style: style)),
           Expanded(flex: 3, child: Text('专辑', style: style)),
+          if (showRating)
+            SizedBox(
+              width: 76,
+              child: Text('评分', style: style, textAlign: TextAlign.center),
+            ),
           SizedBox(
             width: 58,
             child: Text('时长', style: style, textAlign: TextAlign.right),
@@ -97,6 +106,7 @@ class SongTableRow extends StatefulWidget {
     this.playing = false,
     this.showIndex = true,
     this.showSize = false,
+    this.showRating = false,
   });
 
   final Song song;
@@ -114,6 +124,9 @@ class SongTableRow extends StatefulWidget {
 
   /// Only the local library knows a file size, so the column is opt-in.
   final bool showSize;
+
+  /// Only a library row can carry a stored rating.
+  final bool showRating;
 
   @override
   State<SongTableRow> createState() => _SongTableRowState();
@@ -231,6 +244,11 @@ class _SongTableRowState extends State<SongTableRow> {
                   style: TextStyle(fontSize: 12, color: context.neutral(0.42)),
                 ),
               ),
+              if (widget.showRating)
+                SizedBox(
+                  width: 76,
+                  child: Center(child: SongRatingCell(song: widget.song)),
+                ),
               SizedBox(
                 width: 58,
                 child: Text(

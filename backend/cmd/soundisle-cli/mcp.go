@@ -271,6 +271,21 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 			return s.api.Stats(ctx)
 		}
 		return s.api.History(ctx, intArg(args, "limit", 50))
+	case "rating":
+		stars, hasStars := args["stars"].(float64)
+		if !hasStars {
+			return s.api.Ratings(ctx)
+		}
+		source := stringArg(args, "source")
+		id := stringArg(args, "id")
+		if source == "" || id == "" {
+			return nil, errors.New("source and id are required to rate a song")
+		}
+		key := source + "\x00" + id
+		if err := s.api.SetRating(ctx, key, int(stars)); err != nil {
+			return nil, err
+		}
+		return map[string]any{"key": key, "rating": int(stars)}, nil
 	case "doctor":
 		report := doctorReport{
 			OK:        true,
@@ -1104,6 +1119,15 @@ func mcpTools() []mcpTool {
 			InputSchema: objectSchema(map[string]any{
 				"mode":  enumProp("recent (default) or stats", "recent", "stats"),
 				"limit": numberProp("Maximum recent entries (default 50)"),
+			}),
+		},
+		{
+			Name:        "rating",
+			Description: "Read or write 1-5 star song ratings. Call with no stars to list every rated song (keys are source/id pairs, the same identity downloads and history use). Pass source, id and stars to rate a song; stars=0 clears the rating. Ratings are user data: only set one when the user asks for it.",
+			InputSchema: objectSchema(map[string]any{
+				"source": stringProp("Song source, e.g. qq or local (required with stars)"),
+				"id":     stringProp("Song id (required with stars)"),
+				"stars":  numberProp("1-5 to rate, 0 to clear; omit to list ratings"),
 			}),
 		},
 		{

@@ -554,6 +554,7 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `library_cleanup` | 查找重复或隔离指定文件：`action=dedupe` 隔离为 `*.dup`，`action=trash` 把 `paths` 隔离为 `*.trash`；两者默认 dry run，`apply=true` 才执行 |
 | `library_edit` | 编辑单个本地曲目：`meta` 覆盖标题/歌手/专辑，`complete` 从在线匹配补封面与歌词 |
 | `history` | 最近播放（`recent`）与播放次数统计（`stats`） |
+| `rating` | 1–5 星评分：不带 `stars` 列出全部评分，带 `source`/`id`/`stars` 写入，`stars=0` 清除 |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
 | `status` | core 版本、base URL、数据目录、pid |
 | `doctor` | 自检 health、discovery、目录写入、App 连接、音源与登录 cookie；warning 不终止检查 |

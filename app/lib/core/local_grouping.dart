@@ -1,7 +1,7 @@
 import 'models.dart';
 
 /// How the local library list is organised.
-enum LocalGroupMode { none, artist, album, folder }
+enum LocalGroupMode { none, artist, album, folder, rating }
 
 /// How the local song list is ordered.
 enum LocalSortMode { added, title, artist, album }
@@ -119,8 +119,35 @@ String localSongFolder(Song song) {
 
 /// Groups songs for the local library tabs. Order inside a group is preserved
 /// (the backend already sorts by artist and title); groups are sorted by name.
-List<SongGroup> groupLocalSongs(List<Song> songs, LocalGroupMode mode) {
+List<SongGroup> groupLocalSongs(
+  List<Song> songs,
+  LocalGroupMode mode, {
+  Map<String, int> ratings = const {},
+}) {
   if (mode == LocalGroupMode.none || songs.isEmpty) return const [];
+  if (mode == LocalGroupMode.rating) {
+    // Stars first (5 -> 1), unrated last, so a rated library stays on top and
+    // the "未评分" bucket can be expanded when the user wants to rate.
+    final byStars = <int, SongGroup>{};
+    for (final song in songs) {
+      final stars = ratings[song.downloadKey] ?? 0;
+      final group = byStars.putIfAbsent(
+        stars,
+        () => SongGroup(
+          key: 'rating:$stars',
+          title: stars == 0 ? '未评分' : '$stars 星',
+        ),
+      );
+      group.songs.add(song);
+    }
+    final ordered = byStars.keys.toList()
+      ..sort((a, b) {
+        if (a == 0) return 1;
+        if (b == 0) return -1;
+        return b.compareTo(a);
+      });
+    return [for (final stars in ordered) byStars[stars]!];
+  }
   final groups = <String, SongGroup>{};
   for (final song in songs) {
     final artist = song.artist.trim();

@@ -91,6 +91,8 @@ func run(args []string) int {
 		return cmdLibrary(ctx, opts, commandArgs)
 	case "history":
 		return cmdHistory(ctx, opts, commandArgs)
+	case "rating", "ratings":
+		return cmdRating(ctx, opts, commandArgs)
 	case "events":
 		return cmdEvents(ctx, opts, commandArgs)
 	case "playlists", "playlist":
@@ -868,6 +870,7 @@ Commands:
   discover [action]    Recommendations, charts, categories and hot songs
   library [action]     List or rescan local music; dedupe, trash, meta or complete
   history [mode]       Recent plays (recent) or play-count stats (stats)
+  rating [action]      List ratings, or set/clear one (set <source> <id> <1-5>)
   events               Stream download/playback events (--type, --since)
   playlists [action]   List, show, create, rename, delete, add or remove
                        songs in local playlists

@@ -33,6 +33,7 @@ type Service struct {
 	Downloads  *DownloadManager
 	Player     *PlayerBroker
 	History    *HistoryStore
+	Ratings    *RatingStore
 	Events     *EventHub
 	Loudness         *LoudnessAnalyzer
 	startedAt        time.Time
@@ -53,7 +54,7 @@ func NewService(dataDir, authToken string) (*Service, error) {
 	s := &Service{
 		DataDir: dataDir, Token: authToken, CoverToken: token(), Store: store, Streams: streams, Library: library,
 		Downloads: NewDownloadManager(store, streams), Player: NewPlayerBroker(),
-		History: NewHistoryStore(dataDir), Events: NewEventHub(eventBufferLimit),
+		History: NewHistoryStore(dataDir), Ratings: NewRatingStore(dataDir), Events: NewEventHub(eventBufferLimit),
 		Loudness: NewLoudnessAnalyzer(dataDir),
 		startedAt: time.Now(),
 
@@ -102,6 +103,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /api/queue/{action}", s.handleQueueStep)
 	mux.HandleFunc("DELETE /api/queue/{index}", s.handleQueueRemove)
 	mux.HandleFunc("GET /api/history", s.handleHistory)
+	mux.HandleFunc("GET /api/ratings", s.handleRatings)
+	mux.HandleFunc("PUT /api/ratings", s.handleSetRating)
 	mux.HandleFunc("GET /api/stats", s.handleStats)
 	mux.HandleFunc("GET /api/events", s.handleEvents)
 	mux.HandleFunc("GET /api/events/recent", s.handleRecentEvents)

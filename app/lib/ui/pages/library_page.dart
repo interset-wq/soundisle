@@ -463,6 +463,7 @@ class _LocalTabState extends State<_LocalTab> {
                 (LocalGroupMode.artist, '歌手'),
                 (LocalGroupMode.album, '专辑'),
                 (LocalGroupMode.folder, '文件夹'),
+                (LocalGroupMode.rating, '评分'),
               ])
                 _SegmentedItem(
                   label: entry.$2,
@@ -771,6 +772,12 @@ class _LocalTabState extends State<_LocalTab> {
             selected: _groupMode == LocalGroupMode.folder,
             onTap: () => _setGroupMode(LocalGroupMode.folder),
           ),
+          _ModeChip(
+            icon: Icons.star_rounded,
+            label: '评分',
+            selected: _groupMode == LocalGroupMode.rating,
+            onTap: () => _setGroupMode(LocalGroupMode.rating),
+          ),
         ],
       ),
     );
@@ -782,7 +789,11 @@ class _LocalTabState extends State<_LocalTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SongTableHeader(selecting: _selecting, showSize: true),
+        SongTableHeader(
+          selecting: _selecting,
+          showSize: true,
+          showRating: true,
+        ),
         Expanded(
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(
@@ -809,6 +820,7 @@ class _LocalTabState extends State<_LocalTab> {
                 onLongPress: _selecting ? null : () => _enterSelection(song),
                 onMore: () => showSongActions(context, song),
                 showSize: true,
+                showRating: true,
               );
             },
           ),
@@ -842,7 +854,11 @@ class _LocalTabState extends State<_LocalTab> {
   /// a grouped view looks exactly like the flat song list instead of switching
   /// to a different row widget.
   Widget _groupedList(List<Song> songs, PlayerController player) {
-    final groups = groupLocalSongs(songs, _groupMode);
+    final groups = groupLocalSongs(
+      songs,
+      _groupMode,
+      ratings: context.read<AppState>().ratings,
+    );
     final app = context.read<AppState>();
     final playingKey = player.current?.key;
     final rows = <Object>[];
@@ -900,6 +916,7 @@ class _LocalTabState extends State<_LocalTab> {
                 selecting: _selecting,
                 playing: !_selecting && player.playing && playingKey == song.key,
                 showSize: true,
+                showRating: true,
                 onTap: _selecting
                     ? () => _toggle(song)
                     : () => playSongList(context, songs, songs.indexOf(song)),

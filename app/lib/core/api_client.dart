@@ -310,6 +310,25 @@ class ApiClient {
     return PlaybackStats.fromJson(json);
   }
 
+  /// Every stored 1–5 star rating keyed by [Song.downloadKey].
+  Future<Map<String, int>> ratings() async {
+    final json = await _request("GET", "/api/ratings") as Map<String, dynamic>;
+    final raw = (json["ratings"] as Map?) ?? const {};
+    return {
+      for (final entry in raw.entries)
+        entry.key.toString(): (entry.value as num?)?.toInt() ?? 0,
+    };
+  }
+
+  /// Stores one rating; `0` clears it.
+  Future<void> setRating(String key, int rating) async {
+    await _request(
+      "PUT",
+      "/api/ratings",
+      body: {"key": key, "rating": rating},
+    );
+  }
+
   Future<List<Playlist>> userPlaylists(String source) async {
     final json = await _request('GET', '/api/user_playlists', query: {'source': source}) as Map<String, dynamic>;
     return (json['playlists'] as List? ?? const [])

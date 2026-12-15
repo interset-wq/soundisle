@@ -93,9 +93,14 @@ class _ThemePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        // A phone is 320-380dp wide inside the card, so stacking the three
+        // previews used to fill a whole screen. They stay side by side and
+        // simply get shorter; the preview is a thumbnail, not a screenshot.
+        final narrow = constraints.maxWidth < 380;
         final cards = <Widget>[
           _ThemeCard(
             label: '跟随系统',
+            compact: narrow,
             selected: value == 'system',
             onTap: () => onChanged('system'),
             preview: const Row(
@@ -108,30 +113,24 @@ class _ThemePicker extends StatelessWidget {
           ),
           _ThemeCard(
             label: '浅色',
+            compact: narrow,
             selected: value == 'light',
             onTap: () => onChanged('light'),
             preview: const _MiniWindow.light(),
           ),
           _ThemeCard(
             label: '深色',
+            compact: narrow,
             selected: value == 'dark',
             onTap: () => onChanged('dark'),
             preview: const _MiniWindow.dark(),
           ),
         ];
-        if (constraints.maxWidth < 380) {
-          return Column(
-            children: [
-              for (final card in cards)
-                Padding(padding: const EdgeInsets.only(bottom: 10), child: card),
-            ],
-          );
-        }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var i = 0; i < cards.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
+              if (i > 0) SizedBox(width: narrow ? 8 : 10),
               Expanded(child: cards[i]),
             ],
           ],
@@ -147,12 +146,16 @@ class _ThemeCard extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.preview,
+    this.compact = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
   final Widget preview;
+
+  /// Shorter thumbnail and label, for three-per-row phone widths.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +166,7 @@ class _ThemeCard extends StatelessWidget {
         children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 150),
-            height: 66,
+            height: compact ? 52 : 66,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),

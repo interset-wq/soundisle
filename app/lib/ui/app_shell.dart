@@ -263,10 +263,41 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           // tab you can leave the player through; the page has its own chevron.
           shell = const Scaffold(body: PlayerPage(inShell: true));
         } else {
+          // Android draws edge to edge, so without this the greeting and the
+          // chart rows slide under the clock. Clearing the status bar once here
+          // keeps home, playlists and the library under one rule, and the
+          // strip above stays the app background instead of showing song rows
+          // behind the system icons.
+          final topInset = MediaQuery.paddingOf(context).top;
           shell = Scaffold(
             // Narrow desktop windows cannot fit the rail and the dock, so the
             // phone navigation bar plus the mini player carry navigation.
-            body: _content(),
+            body: Stack(
+              children: [
+                // Painted behind the status bar so the area above the content
+                // matches the page instead of flashing the window colour.
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: topInset,
+                  child: ColoredBox(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                  ),
+                ),
+                Positioned.fill(
+                  top: topInset,
+                  // Pages that already reserve the status bar themselves (the
+                  // search field, the 我的 list, the library's app bar) must not
+                  // reserve it twice.
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: _content(),
+                  ),
+                ),
+              ],
+            ),
             bottomNavigationBar: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

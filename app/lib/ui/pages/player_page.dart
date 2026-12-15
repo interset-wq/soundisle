@@ -49,40 +49,13 @@ class _PlayerPageState extends State<PlayerPage> {
   int _lastLyricIndex = -1;
   bool _draggingLyrics = false;
 
-  /// Idle chrome, copied from myMusic's phone player: while playback runs and
-  /// the user has not touched anything for a few seconds, the controls fade to
-  /// a ghost so the cover and the lyric line own the screen. The first touch
-  /// only wakes them, it never hits a button.
-  Timer? _idleTimer;
-  bool _chromeDim = false;
-  bool _playingNow = false;
-  bool _phoneLayout = false;
-
   /// Text of the transient pill under the top bar; see [_notice].
   String? _noticeText;
   Timer? _noticeTimer;
 
-  static const _idleDelay = Duration(seconds: 4);
-
   /// Height of the row drawn by [_topBar], used to hang the notice pill just
   /// below it.
   static const double _topBarHeight = 52;
-
-  bool get _canDim => _phoneLayout && _playingNow && _dragValue == null;
-
-  void _armIdle() {
-    _idleTimer?.cancel();
-    if (!_canDim) return;
-    _idleTimer = Timer(_idleDelay, () {
-      if (!mounted || !_canDim) return;
-      setState(() => _chromeDim = true);
-    });
-  }
-
-  void _wakeChrome() {
-    if (_chromeDim) setState(() => _chromeDim = false);
-    _armIdle();
-  }
 
   /// Closes the page the same way it was opened: back to the tab content in
   /// the desktop shell, or pop the full-screen route on narrow layouts.
@@ -101,7 +74,6 @@ class _PlayerPageState extends State<PlayerPage> {
 
   @override
   void dispose() {
-    _idleTimer?.cancel();
     _noticeTimer?.cancel();
     _lyricController.dispose();
     super.dispose();
@@ -130,19 +102,6 @@ class _PlayerPageState extends State<PlayerPage> {
     final cover = app.api.coverUrl(displayed.cover, source: displayed.source);
     final screen = MediaQuery.sizeOf(context);
     final artSize = (screen.shortestSide * 0.68).clamp(220.0, 380.0);
-    _phoneLayout = screen.width < 560;
-    _playingNow = player.playing;
-    // Re-arm on every rebuild that changes the inputs; cheap and idempotent.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (!_canDim) {
-        _idleTimer?.cancel();
-        _idleTimer = null;
-        if (_chromeDim) setState(() => _chromeDim = false);
-      } else if (_idleTimer == null) {
-        _armIdle();
-      }
-    });
 
     final background = Theme.of(context).scaffoldBackgroundColor;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -183,16 +142,12 @@ class _PlayerPageState extends State<PlayerPage> {
             ),
           ),
           SafeArea(
-            child: Listener(
-              onPointerDown: (_) => _wakeChrome(),
-              child: Column(
+            child: Column(
               children: [
                 Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: kListMaxWidth),
-                    child: _chrome(
-                      _topBar(context, song, displayed, app, player),
-                    ),
+                    child: _topBar(context, song, displayed, app, player),
                   ),
                 ),
                 Expanded(
@@ -319,21 +274,17 @@ class _PlayerPageState extends State<PlayerPage> {
                               SizedBox(height: compact ? 12 : 16),
                               _titleRow(context, displayed, app, player),
                               SizedBox(height: compact ? 8 : 12),
-                              _chrome(
-                                _progress(
-                                  context,
-                                  player,
-                                  song,
-                                  remaining:
-                                      MediaQuery.sizeOf(context).width < 560,
-                                ),
+                              _progress(
+                                context,
+                                player,
+                                song,
+                                remaining:
+                                    MediaQuery.sizeOf(context).width < 560,
                               ),
                               SizedBox(height: compact ? 4 : 8),
-                              _chrome(_controls(context, player)),
+                              _controls(context, player),
                               SizedBox(height: compact ? 8 : 12),
-                              _chrome(
-                                _bottomActions(context, player, app, song),
-                              ),
+                              _bottomActions(context, player, app, song),
                             ],
                           ),
                         ),
@@ -342,7 +293,6 @@ class _PlayerPageState extends State<PlayerPage> {
                   ),
                 ),
               ],
-            ),
             ),
           ),
           if (player.loading)
@@ -420,19 +370,6 @@ class _PlayerPageState extends State<PlayerPage> {
     _noticeTimer = Timer(const Duration(milliseconds: 2600), () {
       if (mounted) setState(() => _noticeText = null);
     });
-  }
-
-  /// Fades the transport chrome out while the phone player idles. The faded
-  /// layer also stops taking taps, so the first touch anywhere on the screen
-  /// only wakes the UI instead of hitting an invisible button.
-  Widget _chrome(Widget child) {
-    if (!_phoneLayout) return child;
-    return AnimatedOpacity(
-      opacity: _chromeDim ? 0.16 : 1,
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOut,
-      child: IgnorePointer(ignoring: _chromeDim, child: child),
-    );
   }
 
   /// Artwork or lyrics, plus the swipe-to-skip gesture. Shared by the phone
@@ -1076,14 +1013,12 @@ class _PlayerPageState extends State<PlayerPage> {
                         // Only the preview follows the finger; the seek lands on
                         // release, so dragging does not stutter the audio.
                         setState(() => _dragValue = value);
-                        _wakeChrome();
                       },
                 onChangeEnd: total <= 0
                     ? null
                     : (value) {
                         player.seek(Duration(milliseconds: value.round()));
                         setState(() => _dragValue = null);
-                        _armIdle();
                       },
               ),
             ),

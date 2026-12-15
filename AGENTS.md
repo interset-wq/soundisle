@@ -21,8 +21,8 @@ Three goals drive most decisions:
 
 | Platform | Status |
 | --- | --- |
-| Windows | Active; `1.0.13` desktop acceptance; portable x64 zip |
-| Android | Verified at `1.0.12`; arm64-v8a only |
+| Windows | Active; `1.0.13` released; portable x64 zip |
+| Android | Released at `1.0.13`; arm64-v8a only |
 | Linux | Builds and runs; release paused |
 | iOS/macOS | Not started; gomobile entry points kept |
 

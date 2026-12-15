@@ -20,6 +20,7 @@ import '../widgets/song_table.dart';
 import '../widgets/song_tile.dart';
 import 'collection_page.dart';
 import 'duplicates_page.dart';
+import 'history_page.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({super.key, required this.onOpenSearch});
@@ -62,6 +63,13 @@ class _LibraryPageState extends State<LibraryPage>
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
               actions: [
+                IconButton(
+                  tooltip: '收听记录',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const HistoryPage()),
+                  ),
+                  icon: const Icon(Icons.history_rounded),
+                ),
                 IconButton(
                   tooltip: '搜索',
                   onPressed: widget.onOpenSearch,
@@ -107,18 +115,44 @@ class _LibraryPageState extends State<LibraryPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '音乐库',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            stats,
-            style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '音乐库',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      stats,
+                      style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
+                    ),
+                  ],
+                ),
+              ),
+              // 收听记录 lost its home-page card, so it lives here next to the
+              // library tabs on desktop.
+              IconButton(
+                tooltip: '收听记录',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const HistoryPage()),
+                ),
+                icon: Icon(
+                  Icons.history_rounded,
+                  size: 19,
+                  color: context.neutral(0.55),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           Align(alignment: Alignment.centerLeft, child: tabs),

@@ -5,6 +5,7 @@ import '../../core/app_state.dart';
 import '../theme.dart';
 import 'collection_page.dart';
 import 'downloads_page.dart';
+import 'history_page.dart';
 import 'playlists_page.dart';
 import 'settings/settings_nav.dart';
 import 'settings/settings_shell.dart';
@@ -73,6 +74,16 @@ class MePage extends StatelessWidget {
                   label: '已下载',
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const DownloadsPage()),
+                  ),
+                ),
+                _MeRow(
+                  icon: Icons.history_rounded,
+                  label: '收听记录',
+                  trailing: app.recentSongs.isEmpty
+                      ? null
+                      : '${app.recentSongs.length} 首',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const HistoryPage()),
                   ),
                 ),
               ],

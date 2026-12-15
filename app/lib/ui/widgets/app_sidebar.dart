@@ -39,10 +39,10 @@ class AppSidebar extends StatelessWidget {
   final VoidCallback onOpenAgent;
 
   /// Destinations in rail order, each pointing at its page index in the shell.
-  /// Kept explicit so the visual order (首页 · 歌单 · 搜索 · 音乐库) can differ
+  /// Kept explicit so the visual order (榜单 · 歌单 · 搜索 · 音乐库) can differ
   /// from the page order without a second mapping table.
   static const _destinations = <(IconData, String, int)>[
-    (Icons.home_rounded, '首页', 0),
+    (Icons.leaderboard_rounded, '榜单', 0),
     (Icons.queue_music_rounded, '歌单', 5),
     (Icons.search_rounded, '搜索', 1),
     (Icons.library_music_rounded, '音乐库', 2),

@@ -56,11 +56,12 @@ void main() {
     await tester.pumpWidget(host(app, player));
     await tester.pump();
 
-    // Charts are the page's body, so the local shelf moved to the library; what
-    // stays on home is the one-row continue strip plus the two shortcuts.
+    // Charts are the page's body; 每日推荐 and 收听记录 were removed from it, so
+    // what stays on home is the continue strip, the shuffle/refresh bar and the
+    // source chips.
     expect(find.text('随机播放'), findsOneWidget);
-    expect(find.text('每日推荐'), findsOneWidget);
-    expect(find.text('收听记录'), findsWidgets);
+    expect(find.text('每日推荐'), findsNothing);
+    expect(find.text('收听记录'), findsNothing);
     expect(find.text('本地歌曲0'), findsWidgets);
     // The song name is only shown once: the old "最近添加" shelf is gone.
     expect(find.text('最近添加'), findsNothing);
@@ -69,7 +70,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('home stacks its greeting actions on a phone window', (
+  testWidgets('home is a chart page on a phone window', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -89,16 +90,13 @@ void main() {
     await tester.pumpWidget(host(app, player));
     await tester.pump();
 
-    // Compact labels instead of the desktop wording. 收听记录 keeps its card
-    // under the greeting, so it is not repeated as a header button any more.
+    // No greeting and no shortcut cards: the header says 榜单, and the only
+    // chrome above the charts is the compact shuffle / refresh bar.
     expect(find.text('随机'), findsOneWidget);
-    expect(find.text('记录'), findsNothing);
-    expect(find.text('收听记录'), findsOneWidget);
-    expect(find.text('每日推荐'), findsOneWidget);
-    // The two shortcuts share one row instead of a 124px stack.
-    final daily = tester.getTopLeft(find.text('每日推荐'));
-    final history = tester.getTopLeft(find.text('收听记录'));
-    expect(daily.dy, history.dy);
+    expect(find.text('随机播放'), findsNothing);
+    expect(find.text('每日推荐'), findsNothing);
+    expect(find.text('收听记录'), findsNothing);
+    expect(find.textContaining('晚上好'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pump(const Duration(seconds: 1));

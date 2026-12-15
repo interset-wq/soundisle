@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
-import '../../core/daily_mix.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../responsive.dart';
@@ -13,7 +12,6 @@ import '../widgets/cover_art.dart';
 import '../widgets/failure_text.dart';
 import '../widgets/pills.dart';
 import '../widgets/song_tile.dart';
-import 'history_page.dart';
 import 'toplists_page.dart';
 
 /// Home is a chart page, not a store front: pick a source, read the featured
@@ -189,11 +187,6 @@ class _HomePageState extends State<HomePage> {
     final horizontal = phone ? 16.0 : 24.0;
     final twoPane = !narrow && width >= 1040;
 
-    final daily = buildDailyMix(
-      favorites: app.favorites?.songs ?? const [],
-      recent: app.recentSongs,
-      filler: _hot,
-    );
     final lastPlayed = app.recentSongs.isNotEmpty ? app.recentSongs.first : null;
 
     final chartSources = _chartSources(app);
@@ -202,47 +195,20 @@ class _HomePageState extends State<HomePage> {
 
     final slivers = <Widget>[
       SliverPadding(
-        padding: EdgeInsets.fromLTRB(horizontal, phone ? 10 : 16, horizontal, 0),
+        padding: EdgeInsets.fromLTRB(horizontal, phone ? 6 : 10, horizontal, 0),
         sliver: SliverToBoxAdapter(
-          child: _Greeting(
-            greeting: _greeting(),
-            detail: _greetingDetail(app, lastPlayed),
-            compact: phone,
+          child: _ChartBar(
+            subtitle: _barDetail(app, lastPlayed),
+            enabled: !_loading,
             onShuffle: () => _shufflePlay(context, app, player),
-            onRefresh: _loading ? null : () => _load(source: _source),
+            onRefresh: () => _load(source: _source),
           ),
         ),
       ),
       SliverPadding(
-        padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 0),
+        padding: EdgeInsets.fromLTRB(horizontal, 14, horizontal, 0),
         sliver: SliverToBoxAdapter(
           child: _NowStrip(player: player),
-        ),
-      ),
-      SliverPadding(
-        padding: EdgeInsets.fromLTRB(horizontal, 10, horizontal, 0),
-        sliver: SliverToBoxAdapter(
-          child: _ShortcutBand(
-            stacked: phone,
-            dailyCount: daily.length,
-            onDaily: () => openPlaylist(
-              context,
-              Playlist(
-                id: '',
-                name: '每日推荐',
-                creator: '每日自动混音',
-                description: '根据你的喜欢与最近播放生成，每天 0 点更新',
-                trackCount: daily.length,
-              ),
-              initialSongs: daily,
-            ),
-            historyDetail: app.recentSongs.isEmpty
-                ? '听一首就会开始记录'
-                : '${app.recentSongs.length} 首最近播放',
-            onHistory: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const HistoryPage()),
-            ),
-          ),
         ),
       ),
       SliverPadding(
@@ -446,27 +412,22 @@ class _HomePageState extends State<HomePage> {
     return ordered;
   }
 
-  String _greeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 6) return '夜深了';
-    if (hour < 12) return '早上好';
-    if (hour < 18) return '下午好';
-    return '晚上好';
+  /// What is left of the old greeting: the page is 榜单 now, so the title lives
+/// in the header and everything this row still carries is 「随机播放」 and a
+/// refresh. The one line of text is the update time / source, which used to be
+/// repeated inside the featured chart block.
+String _barDetail(AppState app, Song? lastPlayed) {
+  final parts = <String>[];
+  if (lastPlayed != null) {
+    parts.add('上次听到《${lastPlayed.name}》· ${lastPlayed.artist}');
   }
-
-  String _greetingDetail(AppState app, Song? lastPlayed) {
-    final parts = <String>[];
-    if (lastPlayed != null) {
-      parts.add('上次听到《${lastPlayed.name}》· ${lastPlayed.artist}');
-    }
-    if (app.localSongs.isNotEmpty) {
-      parts.add('${app.localSongs.length} 首本地歌曲');
-    }
-    if (parts.isEmpty) return '把本地音乐加进来，或者直接搜索';
-    return parts.join(' · ');
+  if (app.localSongs.isNotEmpty) {
+    parts.add('${app.localSongs.length} 首本地歌曲');
   }
+  return parts.join(' · ');
+}
 
-  Future<void> _shufflePlay(
+Future<void> _shufflePlay(
     BuildContext context,
     AppState app,
     PlayerController player,
@@ -488,85 +449,56 @@ String _clock(DateTime time) {
   return '$h:$m';
 }
 
-class _Greeting extends StatelessWidget {
-  const _Greeting({
-    required this.greeting,
-    required this.detail,
-    required this.compact,
+class _ChartBar extends StatelessWidget {
+  const _ChartBar({
+    required this.subtitle,
+    required this.enabled,
     required this.onShuffle,
     required this.onRefresh,
   });
 
-  final String greeting;
-  final String detail;
-  final bool compact;
+  final String subtitle;
+  final bool enabled;
   final VoidCallback onShuffle;
-  final VoidCallback? onRefresh;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    final actionStyle = OutlinedButton.styleFrom(
-      visualDensity: VisualDensity.compact,
-      minimumSize: const Size(0, 32),
-      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 13),
-      side: BorderSide(color: context.subtleBorder),
-      foregroundColor: context.neutral(0.75),
-      textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-    );
-    final title = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final phone = MediaQuery.sizeOf(context).width < 560;
+    return Row(
       children: [
-        Text(
-          greeting,
-          style: TextStyle(
-            fontSize: compact ? 23 : 27,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.6,
-            height: 1.15,
+        if (subtitle.isNotEmpty)
+          Expanded(
+            child: Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12.5, color: context.neutral(0.45)),
+            ),
+          )
+        else
+          const Spacer(),
+        const SizedBox(width: 10),
+        OutlinedButton.icon(
+          onPressed: onShuffle,
+          icon: const Icon(Icons.shuffle_rounded, size: 15),
+          label: Text(phone ? '随机' : '随机播放'),
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            minimumSize: const Size(0, 30),
+            padding: EdgeInsets.symmetric(horizontal: phone ? 10 : 13),
+            side: BorderSide(color: context.subtleBorder),
+            foregroundColor: context.neutral(0.75),
+            textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
           ),
         ),
-        const SizedBox(height: 5),
-        Text(
-          detail,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12.5, color: context.neutral(0.45)),
+        const SizedBox(width: 2),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: '刷新榜单',
+          onPressed: enabled ? onRefresh : null,
+          icon: Icon(Icons.refresh_rounded, size: 19, color: context.neutral(0.55)),
         ),
-      ],
-    );
-    final actions = <Widget>[
-      OutlinedButton.icon(
-        onPressed: onShuffle,
-        icon: const Icon(Icons.shuffle_rounded, size: 15),
-        label: Text(compact ? '随机' : '随机播放'),
-        style: actionStyle,
-      ),
-      const SizedBox(width: 4),
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        tooltip: '刷新榜单',
-        onPressed: onRefresh,
-        icon: Icon(Icons.refresh_rounded, size: 19, color: context.neutral(0.55)),
-      ),
-    ];
-    // Phones have no room for the buttons beside the greeting; the subtitle
-    // would be truncated to "上次听到《…" otherwise.
-    if (compact) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          title,
-          const SizedBox(height: 8),
-          Row(children: actions),
-        ],
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(child: title),
-        const SizedBox(width: 10),
-        ...actions,
       ],
     );
   }
@@ -714,136 +646,6 @@ class _Progress extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// Two local shortcuts side by side so they cost one band instead of two cards.
-/// Two shortcuts under the greeting. They sit side by side even on a phone:
-/// two 58px rows stacked cost 124px of the first screen for four words, and the
-/// library shortcut already tells the user where 收听记录 lives.
-class _ShortcutBand extends StatelessWidget {
-  const _ShortcutBand({
-    required this.stacked,
-    required this.dailyCount,
-    required this.onDaily,
-    required this.historyDetail,
-    required this.onHistory,
-  });
-
-  final bool stacked;
-  final int dailyCount;
-  final VoidCallback onDaily;
-  final String historyDetail;
-  final VoidCallback onHistory;
-
-  @override
-  Widget build(BuildContext context) {
-    final daily = _ShortcutCard(
-      icon: Icons.auto_awesome_rounded,
-      title: '每日推荐',
-      detail: dailyCount > 0
-          ? (stacked ? '$dailyCount 首' : '$dailyCount 首 · 每天 0 点更新')
-          : '听几首后开始生成',
-      accent: true,
-      compact: stacked,
-      onTap: onDaily,
-    );
-    final history = _ShortcutCard(
-      icon: Icons.history_rounded,
-      title: '收听记录',
-      detail: stacked ? historyDetail.replaceAll(' 首最近播放', ' 首') : historyDetail,
-      compact: stacked,
-      onTap: onHistory,
-    );
-    return Row(
-      children: [
-        Expanded(child: daily),
-        const SizedBox(width: 8),
-        Expanded(child: history),
-      ],
-    );
-  }
-}
-
-class _ShortcutCard extends StatelessWidget {
-  const _ShortcutCard({
-    required this.icon,
-    required this.title,
-    required this.detail,
-    required this.onTap,
-    this.accent = false,
-    this.compact = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String detail;
-  final VoidCallback onTap;
-  final bool accent;
-
-  /// Half-width card: the chevron goes, and the icon shrinks into the title row.
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final tint = accent ? AppColors.accent : context.neutral(0.6);
-    return ClickCursor(
-      child: Material(
-        color: context.subtleFill,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            height: 58,
-            padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 13),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: context.subtleBorder),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, size: compact ? 16 : 18, color: tint),
-                SizedBox(width: compact ? 7 : 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        detail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: context.neutral(0.42),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (!compact)
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: context.neutral(0.25),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

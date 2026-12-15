@@ -9,7 +9,7 @@ import 'package:soundisle/ui/pages/library_page.dart';
 import 'package:soundisle/ui/theme.dart';
 
 void main() {
-  testWidgets('wide library draws its own heading and one toolbar', (
+  testWidgets('wide library draws its own heading and no empty toolbar', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -43,11 +43,16 @@ void main() {
     expect(find.text('音乐库'), findsOneWidget);
     expect(find.byType(AppBar), findsNothing);
 
-    // Segmented tabs plus the grouping switch both live in the page.
+    // Segmented tabs live in the page.
     expect(find.textContaining('本地'), findsWidgets);
+
+    // An empty library hides the grouping toolbar entirely: that row only
+    // restates "0 首歌曲" and the empty state already owns the actions.
+    expect(find.text('还没有本地音乐'), findsOneWidget);
     for (final label in ['歌曲', '歌手', '专辑', '文件夹']) {
-      expect(find.text(label), findsOneWidget);
+      expect(find.text(label), findsNothing);
     }
-    expect(find.text('在音乐库中搜索'), findsOneWidget);
+    expect(find.text('在音乐库中搜索'), findsNothing);
+    expect(find.text('重新扫描'), findsOneWidget);
   });
 }

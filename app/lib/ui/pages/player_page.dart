@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -48,6 +49,41 @@ class _PlayerPageState extends State<PlayerPage> {
   int _lastLyricIndex = -1;
   bool _draggingLyrics = false;
 
+  /// Idle chrome, copied from myMusic's phone player: while playback runs and
+  /// the user has not touched anything for a few seconds, the controls fade to
+  /// a ghost so the cover and the lyric line own the screen. The first touch
+  /// only wakes them, it never hits a button.
+  Timer? _idleTimer;
+  bool _chromeDim = false;
+  bool _playingNow = false;
+  bool _phoneLayout = false;
+
+  /// Text of the transient pill under the top bar; see [_notice].
+  String? _noticeText;
+  Timer? _noticeTimer;
+
+  static const _idleDelay = Duration(seconds: 4);
+
+  /// Height of the row drawn by [_topBar], used to hang the notice pill just
+  /// below it.
+  static const double _topBarHeight = 52;
+
+  bool get _canDim => _phoneLayout && _playingNow && _dragValue == null;
+
+  void _armIdle() {
+    _idleTimer?.cancel();
+    if (!_canDim) return;
+    _idleTimer = Timer(_idleDelay, () {
+      if (!mounted || !_canDim) return;
+      setState(() => _chromeDim = true);
+    });
+  }
+
+  void _wakeChrome() {
+    if (_chromeDim) setState(() => _chromeDim = false);
+    _armIdle();
+  }
+
   /// Closes the page the same way it was opened: back to the tab content in
   /// the desktop shell, or pop the full-screen route on narrow layouts.
   void _close() {
@@ -65,6 +101,8 @@ class _PlayerPageState extends State<PlayerPage> {
 
   @override
   void dispose() {
+    _idleTimer?.cancel();
+    _noticeTimer?.cancel();
     _lyricController.dispose();
     super.dispose();
   }
@@ -92,6 +130,19 @@ class _PlayerPageState extends State<PlayerPage> {
     final cover = app.api.coverUrl(displayed.cover, source: displayed.source);
     final screen = MediaQuery.sizeOf(context);
     final artSize = (screen.shortestSide * 0.68).clamp(220.0, 380.0);
+    _phoneLayout = screen.width < 560;
+    _playingNow = player.playing;
+    // Re-arm on every rebuild that changes the inputs; cheap and idempotent.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!_canDim) {
+        _idleTimer?.cancel();
+        _idleTimer = null;
+        if (_chromeDim) setState(() => _chromeDim = false);
+      } else if (_idleTimer == null) {
+        _armIdle();
+      }
+    });
 
     final background = Theme.of(context).scaffoldBackgroundColor;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -132,12 +183,16 @@ class _PlayerPageState extends State<PlayerPage> {
             ),
           ),
           SafeArea(
-            child: Column(
+            child: Listener(
+              onPointerDown: (_) => _wakeChrome(),
+              child: Column(
               children: [
                 Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: kListMaxWidth),
-                    child: _topBar(context, song, displayed, app, player),
+                    child: _chrome(
+                      _topBar(context, song, displayed, app, player),
+                    ),
                   ),
                 ),
                 Expanded(
@@ -264,16 +319,21 @@ class _PlayerPageState extends State<PlayerPage> {
                               SizedBox(height: compact ? 12 : 16),
                               _titleRow(context, displayed, app, player),
                               SizedBox(height: compact ? 8 : 12),
-                              _progress(
-                                context,
-                                player,
-                                song,
-                                remaining: MediaQuery.sizeOf(context).width < 560,
+                              _chrome(
+                                _progress(
+                                  context,
+                                  player,
+                                  song,
+                                  remaining:
+                                      MediaQuery.sizeOf(context).width < 560,
+                                ),
                               ),
                               SizedBox(height: compact ? 4 : 8),
-                              _controls(context, player),
+                              _chrome(_controls(context, player)),
                               SizedBox(height: compact ? 8 : 12),
-                              _bottomActions(context, player, app, song),
+                              _chrome(
+                                _bottomActions(context, player, app, song),
+                              ),
                             ],
                           ),
                         ),
@@ -282,6 +342,7 @@ class _PlayerPageState extends State<PlayerPage> {
                   ),
                 ),
               ],
+            ),
             ),
           ),
           if (player.loading)
@@ -294,8 +355,83 @@ class _PlayerPageState extends State<PlayerPage> {
                 backgroundColor: Colors.transparent,
               ),
             ),
+          Positioned(
+            left: 16,
+            right: 16,
+            top: MediaQuery.paddingOf(context).top + _topBarHeight + 6,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _noticeText == null ? 0 : 1,
+                duration: const Duration(milliseconds: 160),
+                child: _noticeText == null
+                    ? const SizedBox.shrink()
+                    : Center(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Color.alphaBlend(
+                              Colors.white.withValues(alpha: 0.06),
+                              Theme.of(context).scaffoldBackgroundColor,
+                            ),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: context.neutral(0.12)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.3),
+                                blurRadius: 18,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 9,
+                          ),
+                          child: Text(
+                            _noticeText!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: context.neutral(0.86),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  /// Transient message for the player, drawn as a pill under the top bar.
+  ///
+  /// A bottom snackbar is the wrong tool on this page: the transport row sits
+  /// in the middle of the screen (the column spreads its children), so any
+  /// bottom-anchored bar lands on the play button. myMusic solves it with a
+  /// floating notice above the buttons; a top pill keeps the same promise
+  /// without pushing the layout around.
+  void _notice(String message) {
+    _noticeTimer?.cancel();
+    setState(() => _noticeText = message);
+    _noticeTimer = Timer(const Duration(milliseconds: 2600), () {
+      if (mounted) setState(() => _noticeText = null);
+    });
+  }
+
+  /// Fades the transport chrome out while the phone player idles. The faded
+  /// layer also stops taking taps, so the first touch anywhere on the screen
+  /// only wakes the UI instead of hitting an invisible button.
+  Widget _chrome(Widget child) {
+    if (!_phoneLayout) return child;
+    return AnimatedOpacity(
+      opacity: _chromeDim ? 0.16 : 1,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOut,
+      child: IgnorePointer(ignoring: _chromeDim, child: child),
     );
   }
 
@@ -324,6 +460,20 @@ class _PlayerPageState extends State<PlayerPage> {
                 vertical: 4,
               ),
               child: GestureDetector(
+                // Double-tap the cover to like it, the way myMusic does: on a
+                // phone the heart at the edge of the title is a stretch away.
+                onDoubleTap: () async {
+                  final app = context.read<AppState>();
+                  final adding = !app.isFavorite(song);
+                  HapticFeedback.mediumImpact();
+                  try {
+                    await app.toggleFavorite(song);
+                    if (!context.mounted) return;
+                    _notice(adding ? '已加入「我喜欢」' : '已取消喜欢');
+                  } catch (error) {
+                    if (context.mounted) _notice('$error');
+                  }
+                },
                 // Long-press the cover for a 2x burst, the way myMusic does:
                 // yanking through a slow lyric read is easier than opening the
                 // speed sheet. Releasing restores the user's own speed.
@@ -332,7 +482,7 @@ class _PlayerPageState extends State<PlayerPage> {
                   if (_speedBeforeHold == 2.0) return;
                   HapticFeedback.selectionClick();
                   player.setSpeed(2.0);
-                  showAppSnack(context, '2 倍速播放，松手恢复');
+                  _notice('2 倍速播放，松手恢复');
                 },
                 onLongPressEnd: (_) {
                   final restore = _speedBeforeHold;
@@ -450,7 +600,7 @@ class _PlayerPageState extends State<PlayerPage> {
             tooltip: '更多操作',
             onPressed: () {
               if (player.errorText != null) {
-                showAppSnack(context, player.errorText!);
+                _notice(player.errorText!);
               } else {
                 showSongActions(context, song);
               }
@@ -897,15 +1047,23 @@ class _PlayerPageState extends State<PlayerPage> {
               0.0,
               total <= 0 ? 0.0 : total,
             );
+        final dragging = _dragValue != null;
         return Column(
           children: [
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                trackHeight: 4,
+                trackHeight: dragging ? 5 : 4,
                 inactiveTrackColor: context.neutral(0.16),
                 activeTrackColor: AppColors.accent,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                // A bigger thumb while dragging is the only "handle" a phone
+                // needs to know it has grabbed the track.
+                thumbShape: RoundSliderThumbShape(
+                  enabledThumbRadius: dragging ? 9 : 6,
+                  elevation: dragging ? 3 : 0,
+                ),
+                overlayShape: RoundSliderOverlayShape(
+                  overlayRadius: dragging ? 20 : 14,
+                ),
                 overlayColor: AppColors.accent.withValues(alpha: 0.16),
                 thumbColor: Colors.white,
               ),
@@ -915,13 +1073,17 @@ class _PlayerPageState extends State<PlayerPage> {
                 onChanged: total <= 0
                     ? null
                     : (value) {
+                        // Only the preview follows the finger; the seek lands on
+                        // release, so dragging does not stutter the audio.
                         setState(() => _dragValue = value);
+                        _wakeChrome();
                       },
                 onChangeEnd: total <= 0
                     ? null
                     : (value) {
                         player.seek(Duration(milliseconds: value.round()));
                         setState(() => _dragValue = null);
+                        _armIdle();
                       },
               ),
             ),
@@ -933,8 +1095,9 @@ class _PlayerPageState extends State<PlayerPage> {
                   Text(
                     _fmt(Duration(milliseconds: played.round())),
                     style: TextStyle(
-                      fontSize: 11.5,
-                      color: context.neutral(0.38),
+                      fontSize: dragging ? 13 : 11.5,
+                      fontWeight: dragging ? FontWeight.w700 : FontWeight.w400,
+                      color: dragging ? AppColors.accent : context.neutral(0.38),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -1064,15 +1227,10 @@ class _PlayerPageState extends State<PlayerPage> {
           IconButton(
             tooltip: '播放列表',
             onPressed: () => _showQueue(context),
-            icon: Badge.count(
-              count: player.queue.length,
-              isLabelVisible: player.queue.isNotEmpty,
-              backgroundColor: AppColors.accent,
-              child: Icon(
-                Icons.queue_music_rounded,
-                size: 24,
-                color: context.neutral(0.55),
-              ),
+            icon: Icon(
+              Icons.queue_music_rounded,
+              size: 24,
+              color: context.neutral(0.55),
             ),
           ),
       ],
@@ -1095,7 +1253,7 @@ class _PlayerPageState extends State<PlayerPage> {
       onPressed: () {
         HapticFeedback.selectionClick();
         player.cyclePlayMode();
-        showAppSnack(context, _playModeLabel(player.playMode));
+        _notice(_playModeLabel(player.playMode));
       },
       icon: Icon(
         icon,
@@ -1165,11 +1323,11 @@ class _PlayerPageState extends State<PlayerPage> {
             active: isLocal || downloaded,
             onTap: () async {
               if (isLocal) {
-                showAppSnack(context, '本地歌曲，无需下载');
+                _notice('本地歌曲，无需下载');
                 return;
               }
               if (downloaded) {
-                showAppSnack(context, '已下载，可在音乐库 → 本地中播放');
+                _notice('已下载，可在音乐库 → 本地中播放');
                 return;
               }
               if (downloading) {
@@ -1196,10 +1354,10 @@ class _PlayerPageState extends State<PlayerPage> {
                 if (targets == null) return;
                 final result = await app.downloadSongs(targets);
                 if (context.mounted) {
-                  showAppSnack(context, app.describeDownloadEnqueue(result));
+                  _notice(app.describeDownloadEnqueue(result));
                 }
               } catch (error) {
-                if (context.mounted) showAppSnack(context, '$error');
+                if (context.mounted) _notice('$error');
               }
             },
           ),
@@ -1303,7 +1461,7 @@ class _PlayerPageState extends State<PlayerPage> {
               onTap: () {
                 player.markAbStart();
                 Navigator.pop(sheetContext);
-                showAppSnack(context, '已设 A：${clock(position)}');
+                _notice('已设 A：${clock(position)}');
               },
             ),
             ListTile(
@@ -1322,7 +1480,7 @@ class _PlayerPageState extends State<PlayerPage> {
               onTap: () {
                 player.markAbEnd();
                 Navigator.pop(sheetContext);
-                if (player.abActive) showAppSnack(context, 'A-B 重复已开启');
+                if (player.abActive) _notice('A-B 重复已开启');
               },
             ),
             ListTile(
@@ -1333,7 +1491,7 @@ class _PlayerPageState extends State<PlayerPage> {
               onTap: () {
                 player.clearAbRepeat();
                 Navigator.pop(sheetContext);
-                showAppSnack(context, '已清除 A-B');
+                _notice('已清除 A-B');
               },
             ),
             const SizedBox(height: 8),
@@ -1437,8 +1595,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 onTap: () {
                   player.setSleepTimer(option.$2);
                   Navigator.pop(sheetContext);
-                  showAppSnack(
-                    context,
+                  _notice(
                     option.$2 == null ? '已取消定时停止' : '将在 ${option.$1}后暂停播放',
                   );
                 },
@@ -1457,8 +1614,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 final enable = !player.sleepAfterCurrent;
                 player.setSleepAfterCurrent(enable);
                 Navigator.pop(sheetContext);
-                showAppSnack(
-                  context,
+                _notice(
                   enable ? '将在当前歌曲结束后暂停' : '已取消本曲结束后暂停',
                 );
               },

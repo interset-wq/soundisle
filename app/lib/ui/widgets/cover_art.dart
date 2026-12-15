@@ -9,6 +9,7 @@ class CoverArt extends StatelessWidget {
     this.radius = 12,
     this.seed = '',
     this.icon = Icons.music_note_rounded,
+    this.fill = false,
   });
 
   final String url;
@@ -17,25 +18,25 @@ class CoverArt extends StatelessWidget {
   final String seed;
   final IconData icon;
 
+  /// Fill the incoming constraints instead of a [size] box, for banner covers.
+  final bool fill;
+
   @override
   Widget build(BuildContext context) {
-    final child = ClipRRect(
+    final size = this.size;
+    final box = url.isEmpty
+        ? _fallback(context)
+        : CachedNetworkImage(
+            imageUrl: url,
+            fit: BoxFit.cover,
+            fadeInDuration: const Duration(milliseconds: 220),
+            placeholder: (_, _) => _fallback(context, loading: true),
+            errorWidget: (_, _, _) => _fallback(context),
+          );
+    return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: url.isEmpty
-            ? _fallback(context)
-            : CachedNetworkImage(
-                imageUrl: url,
-                fit: BoxFit.cover,
-                fadeInDuration: const Duration(milliseconds: 220),
-                placeholder: (_, _) => _fallback(context, loading: true),
-                errorWidget: (_, _, _) => _fallback(context),
-              ),
-      ),
+      child: fill ? SizedBox.expand(child: box) : SizedBox(width: size, height: size, child: box),
     );
-    return child;
   }
 
   Widget _fallback(BuildContext context, {bool loading = false}) {

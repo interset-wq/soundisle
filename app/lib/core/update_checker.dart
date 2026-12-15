@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -309,23 +310,41 @@ class UpdateChecker {
     return _fromApi();
   }
 
-  /// 逐条线路抓清单；全部失败返回 null，交给 API 兜底。
+  /// 逐条线路抓清单，谁先回来用谁；全部失败返回 null，交给 API 兜底。
+  ///
+  /// 并发而不是串行：七条线路排队试一遍，慢的时候要一分多钟才有结果，启动
+  /// 检查等不起。清单只有几 KB，同时发几个请求的成本远小于让用户干等。
   Future<AppRelease?> _fromManifest() async {
-    for (final candidate in updateUrlCandidates(manifestUrl)) {
-      try {
-        final response = await _client
-            .get(Uri.parse(candidate), headers: const {'User-Agent': 'Soundisle'})
-            .timeout(const Duration(seconds: 12));
-        if (response.statusCode != 200) continue;
-        final manifest = UpdateManifest.tryParse(response.body);
-        if (manifest == null) continue;
-        final release = releaseFromManifest(manifest);
-        if (release != null) return release;
-      } catch (_) {
-        // 这条线路不通就换下一条；错误留给最后的 API 兜底统一报。
-      }
+    final candidates = updateUrlCandidates(manifestUrl);
+    final completer = Completer<AppRelease?>();
+    var pending = candidates.length;
+    for (final candidate in candidates) {
+      _tryManifest(candidate).then((release) {
+        if (release != null && !completer.isCompleted) {
+          completer.complete(release);
+        }
+      }).whenComplete(() {
+        pending -= 1;
+        if (pending == 0 && !completer.isCompleted) completer.complete(null);
+      });
     }
-    return null;
+    if (pending == 0 && !completer.isCompleted) completer.complete(null);
+    return completer.future;
+  }
+
+  Future<AppRelease?> _tryManifest(String candidate) async {
+    try {
+      final response = await _client
+          .get(Uri.parse(candidate), headers: const {'User-Agent': 'Soundisle'})
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return null;
+      final manifest = UpdateManifest.tryParse(response.body);
+      if (manifest == null) return null;
+      return releaseFromManifest(manifest);
+    } catch (_) {
+      // 这条线路不通就换下一条；错误留给最后的 API 兜底统一报。
+      return null;
+    }
   }
 
   Future<AppRelease?> _fromApi() async {

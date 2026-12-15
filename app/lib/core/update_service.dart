@@ -29,6 +29,30 @@ enum UpdatePhase { idle, checking, available, downloading, verifying, ready, err
 class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
   UpdateService._() {
     WidgetsBinding.instance.addObserver(this);
+    // Android 把安装会话的结果从这里送回来：系统确认、装完、被拦住都算。
+    // 没有这条回调，用户只能看着「已交给系统安装器」猜到底装没装。
+    _channel.setMethodCallHandler(_onInstallCallback);
+  }
+
+  Future<Object?> _onInstallCallback(MethodCall call) async {
+    if (call.method != 'installStatus') return null;
+    final args = call.arguments;
+    final status = args is Map ? '${args['status'] ?? ''}' : '';
+    final message = args is Map ? '${args['message'] ?? ''}' : '';
+    switch (status) {
+      case 'pending':
+        notice = message.isEmpty ? '等待系统确认安装' : message;
+        _setPhase(UpdatePhase.ready);
+      case 'success':
+        needsInstallPermission = false;
+        notice = '更新包已安装，重新打开声屿即可用新版本';
+        _setPhase(UpdatePhase.ready);
+      case 'failed':
+        needsInstallPermission = message.contains('未知应用');
+        error = message.isEmpty ? '安装失败' : message;
+        _setPhase(UpdatePhase.error);
+    }
+    return null;
   }
 
   static final UpdateService instance = UpdateService._();
@@ -302,7 +326,7 @@ class UpdateService extends ChangeNotifier with WidgetsBindingObserver {
         });
         switch (result) {
           case 'started':
-            notice = '已交给系统安装器，按提示完成即可';
+            notice = '正在交给系统安装，按提示确认后自动完成';
             _setPhase(UpdatePhase.ready);
           case 'permission':
             needsInstallPermission = true;

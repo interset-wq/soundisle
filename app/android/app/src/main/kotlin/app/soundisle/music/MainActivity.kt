@@ -8,6 +8,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.PackageInstaller
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -102,11 +103,12 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updateChannelName)
+            .also { UpdateInstallBridge.channel = it }
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    // Returns "started" when the system installer opened,
-                    // "permission" when the user still has to allow installs for
-                    // this app, or a human readable error string.
+                    // Returns "started" when the install session was handed to the
+                    // system, "permission" when the user still has to allow installs
+                    // for this app, or a human readable error string.
                     "installApk" -> result.success(installApk(call))
                     "openInstallSettings" -> {
                         openInstallSettings()
@@ -117,7 +119,14 @@ class MainActivity : AudioServiceActivity() {
             }
     }
 
-    /** Hands a downloaded APK to the system package installer. */
+    /**
+     * Hands a downloaded APK to the system package installer.
+     *
+     * 首选 [PackageInstaller] 会话：APK 字节直接写进系统会话，不经过
+     * FileProvider，也不依赖 ROM 是否注册 `ACTION_VIEW`，装成功还是被拦住由
+     * [UpdateInstallReceiver] 回传。会话建立失败（少数 ROM 会拒绝）时退回
+     * `ACTION_VIEW` intent，至少还能把系统安装器叫起来。
+     */
     private fun installApk(call: MethodCall): String {
         val path = call.argument<String>("path")
         if (path.isNullOrBlank()) return "缺少安装包路径"
@@ -129,17 +138,73 @@ class MainActivity : AudioServiceActivity() {
             return "permission"
         }
         return try {
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(intent)
+            commitInstallSession(file)
             "started"
         } catch (error: Throwable) {
-            error.message ?: "无法唤起系统安装器"
+            runCatching { openInstallerIntent(file) }
+                .map { "started" }
+                .getOrElse { error.message ?: "无法唤起系统安装器" }
         }
+    }
+
+    /** 把 APK 写进系统安装会话并提交，结果由 [UpdateInstallReceiver] 回调。 */
+    private fun commitInstallSession(file: File) {
+        val installer = packageManager.packageInstaller
+        // 上一次等确认时进程被杀，会话仍归系统所有；开新会话前先清掉遗留的。
+        installer.mySessions.forEach { session ->
+            runCatching { installer.abandonSession(session.sessionId) }
+        }
+        val params = PackageInstaller.SessionParams(
+            PackageInstaller.SessionParams.MODE_FULL_INSTALL,
+        ).apply {
+            setAppPackageName(packageName)
+            setSize(file.length())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setInstallReason(PackageManager.INSTALL_REASON_USER)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // 只是请求；不是 installer of record 或 ROM 强制确认时仍会回调
+                // PENDING_USER_ACTION。
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
+            }
+        }
+        var sessionId = -1
+        var committed = false
+        try {
+            sessionId = installer.createSession(params)
+            installer.openSession(sessionId).use { session ->
+                file.inputStream().use { input ->
+                    session.openWrite("base.apk", 0, file.length()).use { output ->
+                        input.copyTo(output, 64 * 1024)
+                        output.flush()
+                        session.fsync(output)
+                    }
+                }
+                val result = UpdateInstallReceiver.resultIntent(this, sessionId)
+                session.commit(result.intentSender)
+                committed = true
+            }
+        } catch (error: Throwable) {
+            // commit 之后会话就归系统管了，close 失败也不能再 abandon。
+            if (sessionId >= 0 && !committed) {
+                runCatching { installer.abandonSession(sessionId) }
+            }
+            throw error
+        }
+    }
+
+    /** 兜底路径：用 FileProvider 交给系统安装器。 */
+    private fun openInstallerIntent(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
     }
 
     /** Opens the per-app "install unknown apps" switch. */

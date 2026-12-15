@@ -11,8 +11,6 @@ import '../widgets/cover_art.dart';
 import '../widgets/failure_text.dart';
 import '../widgets/pills.dart';
 import '../widgets/song_tile.dart';
-import 'collection_page.dart';
-import 'library_page.dart' show askCollectionName;
 
 /// How the online half of the page is browsed. myMusic splits 推荐 and 分类 into
 /// two modes of one page instead of stacking them, so neither section buries
@@ -515,13 +513,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     await _loadCurrent();
   }
 
-  Future<void> _createCollection() async {
-    final app = context.read<AppState>();
-    final name = await askCollectionName(context);
-    if (name == null || name.trim().isEmpty) return;
-    await app.createCollection(name.trim());
-  }
-
   // -------------------------------------------------------------------- build
 
   @override
@@ -532,51 +523,18 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final phone = width < 560;
     final horizontal = phone ? 16.0 : 24.0;
     final onlineSources = _orderedSources(app, (s) => s.recommend || s.category);
-    final collections = app.collections;
-    final favoriteCount = app.favorites?.songs.length ?? 0;
     // A phone heading is a single column, so the switch rides the title. On a
     // wide window the title sits far left and the switch would drift far away
     // from the chips it filters, so there it goes back on the chip row.
     final inlineToggle = width < 720;
     final toggle = _ModeToggle(mode: _mode, onSelect: _selectMode);
 
+    // 我的歌单 lives in 音乐库 now; this page is only the discovery channels, so
+    // it opens straight into 发现歌单.
     final slivers = <Widget>[
-      SliverPadding(
-        padding: EdgeInsets.fromLTRB(horizontal, phone ? 12 : 18, horizontal, 0),
-        sliver: SliverToBoxAdapter(
-          child: _Head(
-            title: '我的歌单',
-            subtitle: collections.isEmpty
-                ? '还没有歌单，新建一个开始收藏'
-                : [
-                    '${collections.length} 个歌单',
-                    if (favoriteCount > 0) '$favoriteCount 首喜欢',
-                  ].join(' · '),
-            action: '新建歌单',
-            onAction: _createCollection,
-          ),
-        ),
-      ),
-      // With no collections yet the heading already says so and offers 新建歌单,
-      // so an empty grid of one placeholder tile is pure noise above the fold.
-      if (collections.isNotEmpty)
-        SliverPadding(
-          padding: EdgeInsets.symmetric(horizontal: horizontal),
-          sliver: SliverToBoxAdapter(
-            child: _CollectionStrip(
-              collections: collections,
-              onOpen: (collection) => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => CollectionPage(id: collection.id),
-                ),
-              ),
-              onCreate: _createCollection,
-            ),
-          ),
-        ),
       if (onlineSources.isNotEmpty) ...[
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(horizontal, 26, horizontal, 0),
+          padding: EdgeInsets.fromLTRB(horizontal, phone ? 12 : 18, horizontal, 0),
           sliver: SliverToBoxAdapter(
             // The mode switch rides the heading instead of taking a 34px row
             // of its own; myMusic puts it top right of the content for the
@@ -1443,6 +1401,9 @@ class _FeaturePlaylist extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A phone banner is 172px; a 21px two-line title plus the meta row would
+    // press against the bottom edge, so the type steps down with the height.
+    final compact = height < 190;
     final meta = [
       '编辑推荐',
       if (playlist.playCount > 0) '${formatCount(playlist.playCount)}次播放',
@@ -1482,9 +1443,9 @@ class _FeaturePlaylist extends StatelessWidget {
                   ),
                 ),
                 Positioned(
-                  left: 18,
-                  right: 18,
-                  bottom: 16,
+                  left: 16,
+                  right: 16,
+                  bottom: compact ? 12 : 16,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1493,7 +1454,7 @@ class _FeaturePlaylist extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: compact ? 11 : 11.5,
                           fontWeight: FontWeight.w600,
                           color: Colors.white.withValues(alpha: 0.72),
                         ),
@@ -1503,8 +1464,8 @@ class _FeaturePlaylist extends StatelessWidget {
                         playlist.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 21,
+                        style: TextStyle(
+                          fontSize: compact ? 17.5 : 21,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.3,
                           height: 1.2,
@@ -1698,107 +1659,6 @@ class _ErrorBlock extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// The user's own playlists as a wrapping card grid: at most six plus a create
-/// tile, so the section never pushes the online half of the page away.
-class _CollectionStrip extends StatelessWidget {
-  const _CollectionStrip({
-    required this.collections,
-    required this.onOpen,
-    required this.onCreate,
-  });
-
-  final List<Collection> collections;
-  final ValueChanged<Collection> onOpen;
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = collections.take(6).toList();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final columns = width >= 900
-            ? 7
-            : width >= 640
-            ? 6
-            : width >= 420
-            ? 4
-            : 3;
-        const spacing = 14.0;
-        final cardWidth = (width - spacing * (columns - 1)) / columns;
-        return Wrap(
-          spacing: spacing,
-          runSpacing: 16,
-          children: [
-            for (final collection in shown)
-              CollectionCard(
-                collection: collection,
-                width: cardWidth,
-                onTap: () => onOpen(collection),
-              ),
-            if (shown.length < columns * 2)
-              SizedBox(
-                width: cardWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AspectRatio(
-                      aspectRatio: 1,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Material(
-                          color: context.subtleFill,
-                          child: InkWell(
-                            onTap: onCreate,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                border: Border.all(color: context.subtleBorder),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.add_rounded,
-                                    size: 26,
-                                    color: context.neutral(0.45),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '新建歌单',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: context.neutral(0.5),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '把喜欢的歌收进来',
-                      maxLines: 2,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: context.neutral(0.32),
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
     );
   }
 }

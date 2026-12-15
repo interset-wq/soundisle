@@ -12,9 +12,7 @@ import 'package:soundisle/ui/theme.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('playlists tab shows local playlists before the online shelves', (
-    tester,
-  ) async {
+  testWidgets('playlists tab is the online shelves only', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
@@ -49,9 +47,13 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('我的歌单'), findsOneWidget);
-    expect(find.text('深夜循环'), findsOneWidget);
-    expect(find.text('新建歌单'), findsWidgets);
+    // 我的歌单 moved to 音乐库: owning collections must not put a local section,
+    // a create action or the collection name back on this page. 发现歌单 only
+    // appears once the core reports a browsable source, which this test has no
+    // backend for, so the assertion is that nothing local is left.
+    expect(find.text('我的歌单'), findsNothing);
+    expect(find.text('深夜循环'), findsNothing);
+    expect(find.text('新建歌单'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pump(const Duration(seconds: 1));

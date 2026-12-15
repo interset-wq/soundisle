@@ -96,7 +96,7 @@ class AppSidebar extends StatelessWidget {
     return _DeckButton(
       icon: Icons.smart_toy_rounded,
       label: collapsed ? null : 'Agent',
-      tooltip: 'Agent 接入（设置 · Agent 接入）',
+      tooltip: 'Agent 接入',
       onTap: onOpenAgent,
     );
   }

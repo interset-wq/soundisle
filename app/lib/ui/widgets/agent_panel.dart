@@ -3,15 +3,43 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/backend.dart';
-import '../../theme.dart';
-import '../../widgets/common.dart';
-import 'settings_widgets.dart';
+import '../../core/backend.dart';
+import '../theme.dart';
+import 'common.dart';
+import '../pages/settings/settings_widgets.dart';
 
-/// Agent 接入：把侧栏那个临时对话框里的内容升级成完整一页，并且把「复制给
-/// agent 的提示词」放在最上面——这是这个页面唯一的主动作。
-class AgentSection extends StatelessWidget {
-  const AgentSection({super.key});
+/// Agent 接入面板。桌面端唯一的入口是侧栏底部的 Agent 按钮，所以它是对话框
+/// 而不是设置里的一页；「复制给 agent 的提示词」仍然放在最上面，那是这里唯一
+/// 的主动作。
+class AgentPanel extends StatelessWidget {
+  const AgentPanel({super.key, this.onClose});
+
+  final VoidCallback? onClose;
+
+  /// Opens the panel as a centred dialog. Desktop only: the deck button is the
+  /// single entry point, and the deck does not exist on narrow layouts.
+  static Future<void> show(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.55),
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Theme.of(dialogContext).colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        insetPadding: const EdgeInsets.all(28),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720, maxHeight: 700),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 2),
+            child: AgentPanel(
+              onClose: () => Navigator.of(dialogContext).pop(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,10 +65,18 @@ class AgentSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SettingsPaneHeader(
+        SettingsPaneHeader(
           title: 'Agent 接入',
           subtitle: '声屿自带 MCP server、命令行与 agent skill，agent 可以直接搜索、'
               '下载、管理播放队列和歌单。',
+          action: onClose == null
+              ? null
+              : IconButton(
+                  tooltip: '关闭',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: onClose,
+                ),
         ),
         const SizedBox(height: 18),
         _AgentHero(prompt: prompt),

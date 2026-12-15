@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../theme.dart';
 import 'about_section.dart';
-import 'agent_section.dart';
 import 'general_section.dart';
 import 'library_section.dart';
 import 'playback_section.dart';
@@ -44,8 +43,8 @@ class _SettingsPageState extends State<SettingsPage> {
     super.dispose();
   }
 
-  /// The deck's Agent button asks for the Agent category; the request is
-  /// consumed so revisiting the page keeps whatever the user last chose.
+  /// Another page asked for a category; the request is consumed so revisiting
+  /// the page keeps whatever the user last chose.
   void _handleExternalRequest() {
     final request = SettingsNavigation.request.value;
     if (request == null) return;
@@ -329,7 +328,6 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsSection.playback => const PlaybackSection(),
       SettingsSection.sources => const SourcesSection(),
       SettingsSection.library => const LibrarySection(),
-      SettingsSection.agent => const AgentSection(),
       SettingsSection.desktop => const DesktopSection(),
       SettingsSection.about => const AboutSection(),
     };

@@ -10,10 +10,10 @@ import 'pages/library_page.dart';
 import 'pages/me_page.dart';
 import 'pages/player_page.dart';
 import 'pages/search_page.dart';
-import 'pages/settings/settings_nav.dart';
 import 'pages/settings/settings_shell.dart';
 import 'responsive.dart';
 import 'shell_navigation.dart';
+import 'widgets/agent_panel.dart';
 import 'widgets/app_sidebar.dart';
 import 'widgets/desktop_player_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
@@ -209,10 +209,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           index: index,
                           collapsed: sidebarCollapsed,
                           onSelect: _select,
-                          onOpenAgent: () {
-                            _select(3);
-                            SettingsNavigation.open(SettingsSection.agent);
-                          },
+                          onOpenAgent: () => AgentPanel.show(context),
                         ),
                       ),
                       const VerticalDivider(width: 1),

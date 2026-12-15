@@ -19,6 +19,7 @@ import '../widgets/download_tile.dart';
 import '../widgets/song_table.dart';
 import '../widgets/song_tile.dart';
 import 'collection_page.dart';
+import 'duplicates_page.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({super.key, required this.onOpenSearch});
@@ -602,6 +603,10 @@ class _LocalTabState extends State<_LocalTab> {
                       songs: visible,
                     ),
                   );
+                case 'dupes':
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const DuplicatesPage()),
+                  );
                 case 'folder':
                   openInFileManager(context, app.settings.downloadDir);
                 case 'import':
@@ -664,6 +669,15 @@ class _LocalTabState extends State<_LocalTab> {
                   label: '重新扫描',
                 ),
               ),
+              if (allSongs.isNotEmpty)
+                const PopupMenuItem(
+                  value: 'dupes',
+                  height: 38,
+                  child: _MenuRow(
+                    icon: Icons.copy_all_rounded,
+                    label: '查找重复歌曲',
+                  ),
+                ),
               if (allSongs.isNotEmpty)
                 const PopupMenuItem(
                   value: 'select',

@@ -261,6 +261,36 @@ func TestLibraryTrashDryRunThenApply(t *testing.T) {
 	}
 }
 
+func TestLibraryTrashKeepsSidecarsSharedWithSiblingAudio(t *testing.T) {
+	lib, dir := newTestLibrary(t)
+	lossy := filepath.Join(dir, "Artist - Song.mp3")
+	lossless := filepath.Join(dir, "Artist - Song.flac")
+	writeFakeAudio(t, lossy, 16)
+	writeFakeAudio(t, lossless, 32)
+	lyric := filepath.Join(dir, "Artist - Song.lrc")
+	if err := os.WriteFile(lyric, []byte("[00:00.00]hello"), 0o644); err != nil {
+		t.Fatalf("write lyric: %v", err)
+	}
+	if _, err := lib.Scan(); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+
+	result := lib.Trash([]string{lossy}, true)
+	if len(result.Skipped) != 0 {
+		t.Fatalf("skipped = %+v", result.Skipped)
+	}
+	if _, err := os.Stat(lossy + ".trash"); err != nil {
+		t.Fatalf("audio was not quarantined: %v", err)
+	}
+	// The .flac twin still plays from that base name, so its lyrics must stay.
+	if _, err := os.Stat(lyric); err != nil {
+		t.Fatalf("shared lyric sidecar was moved: %v", err)
+	}
+	if _, err := os.Stat(lyric + ".trash"); !os.IsNotExist(err) {
+		t.Fatalf("unexpected lyric quarantine")
+	}
+}
+
 func TestLibraryTrashRejectsOutsideAndNonAudio(t *testing.T) {
 	lib, dir := newTestLibrary(t)
 	inside := filepath.Join(dir, "Artist - Song.mp3")

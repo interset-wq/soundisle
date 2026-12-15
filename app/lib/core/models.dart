@@ -861,6 +861,101 @@ class M3UExport {
   final int skipped;
 }
 
+/// One file inside a duplicate group.
+@immutable
+class DuplicateFile {
+  const DuplicateFile({
+    required this.path,
+    required this.fileName,
+    required this.ext,
+    required this.size,
+    required this.lossless,
+    required this.keep,
+  });
+
+  final String path;
+  final String fileName;
+  final String ext;
+  final int size;
+  final bool lossless;
+
+  /// The copy the core would retain on its own (lossless first, then bigger).
+  final bool keep;
+
+  factory DuplicateFile.fromJson(Map<String, dynamic> json) => DuplicateFile(
+        path: json["path"] as String? ?? "",
+        fileName: json["fileName"] as String? ?? "",
+        ext: json["ext"] as String? ?? "",
+        size: (json["size"] as num?)?.toInt() ?? 0,
+        lossless: json["lossless"] as bool? ?? false,
+        keep: json["keep"] as bool? ?? false,
+      );
+}
+
+/// Local files that share one artist + title, grouped by the core.
+@immutable
+class DuplicateGroup {
+  const DuplicateGroup({
+    required this.key,
+    required this.artist,
+    required this.name,
+    required this.files,
+    required this.keepPath,
+  });
+
+  final String key;
+  final String artist;
+  final String name;
+  final List<DuplicateFile> files;
+
+  /// The copy kept by default.
+  final String keepPath;
+
+  /// Bytes that would come back if every extra copy were quarantined.
+  int get reclaimBytes => files
+      .where((file) => file.path != keepPath)
+      .fold(0, (sum, file) => sum + file.size);
+
+  factory DuplicateGroup.fromJson(Map<String, dynamic> json) =>
+      DuplicateGroup(
+        key: json["key"] as String? ?? "",
+        artist: json["artist"] as String? ?? "",
+        name: json["name"] as String? ?? "",
+        keepPath: json["keepPath"] as String? ?? "",
+        files: (json["files"] as List? ?? const [])
+            .map((e) => DuplicateFile.fromJson((e as Map).cast<String, dynamic>()))
+            .toList(),
+      );
+}
+
+/// Outcome of quarantining local files (`*.trash` rename, never a delete).
+@immutable
+class TrashOutcome {
+  const TrashOutcome({
+    required this.applied,
+    required this.moved,
+    required this.skipped,
+  });
+
+  final bool applied;
+  final List<String> moved;
+
+  /// `path: reason` pairs for files the core refused to touch.
+  final List<String> skipped;
+
+  factory TrashOutcome.fromJson(Map<String, dynamic> json) => TrashOutcome(
+        applied: json["applied"] as bool? ?? false,
+        moved: [
+          for (final path in (json["moved"] as List? ?? const [])) path as String,
+        ],
+        skipped: [
+          for (final item in (json["skipped"] as List? ?? const []))
+            if (item is Map)
+              "${item["path"]}: ${item["reason"]}",
+        ],
+      );
+}
+
 /// Result of reading an existing playlist file and matching it to the library.
 class M3UImport {
   const M3UImport({

@@ -499,6 +499,39 @@ class ApiClient {
     return (json['deleted'] as num?)?.toInt() ?? 0;
   }
 
+  /// Quarantines local files by renaming them to `*.trash`. The audio is never
+  /// deleted and lyric/cover sidecars travel with it, so this is the safe way
+  /// to clean up duplicates from the UI.
+  Future<TrashOutcome> trashLocalSongs(
+    List<String> paths, {
+    bool apply = false,
+  }) async {
+    if (paths.isEmpty) {
+      return const TrashOutcome(applied: false, moved: [], skipped: []);
+    }
+    final json = await _request(
+      'POST',
+      '/api/library/trash',
+      body: {'paths': paths, 'apply': apply},
+      timeout: const Duration(seconds: 90),
+    ) as Map<String, dynamic>;
+    return TrashOutcome.fromJson(json);
+  }
+
+  /// Groups local files that normalize to the same artist + title. The core
+  /// re-scans first, so a track downloaded a minute ago is already counted.
+  Future<List<DuplicateGroup>> libraryDuplicates() async {
+    final json = await _request(
+      'GET',
+      '/api/library/duplicates',
+      timeout: const Duration(seconds: 120),
+    ) as Map<String, dynamic>;
+    return [
+      for (final group in (json['groups'] as List? ?? const []))
+        DuplicateGroup.fromJson((group as Map).cast<String, dynamic>()),
+    ];
+  }
+
   /// Stores user-edited title/artist/album for a local track. The audio file
   /// is not modified; the backend keeps the overrides in `local_meta.json`.
   Future<Song> updateLocalMeta(

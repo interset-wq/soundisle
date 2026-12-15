@@ -313,8 +313,16 @@ func (l *Library) Trash(paths []string, apply bool) TrashResult {
 
 // sidecarTrashPlan pairs every existing lyric/cover sidecar of [audio] with a
 // free ".trash" target, so quarantining a track takes its assets along.
+//
+// A lossless file and its lossy twin (`song.flac` + `song.mp3`) share one
+// sidecar base name, so assets are left untouched when another playable file
+// with the same base name survives — otherwise deduping would rob the copy we
+// keep of its lyrics and cover.
 func sidecarTrashPlan(audio string) [][2]string {
 	base := strings.TrimSuffix(audio, filepath.Ext(audio))
+	if siblingAudioExists(audio) {
+		return nil
+	}
 	candidates := []string{lyricSidecarPath(audio)}
 	for _, ext := range sidecarCoverExts {
 		candidates = append(candidates, base+".cover"+ext)
@@ -327,6 +335,22 @@ func sidecarTrashPlan(audio string) [][2]string {
 		plan = append(plan, [2]string{src, uniqueTrashTarget(src)})
 	}
 	return plan
+}
+
+// siblingAudioExists reports whether a playable file other than [audio] shares
+// its base name in the same folder.
+func siblingAudioExists(audio string) bool {
+	ext := strings.ToLower(filepath.Ext(audio))
+	base := strings.TrimSuffix(audio, filepath.Ext(audio))
+	for candidate := range audioExtensions {
+		if candidate == ext {
+			continue
+		}
+		if fileExists(base + candidate) {
+			return true
+		}
+	}
+	return false
 }
 
 // uniqueTrashTarget returns "<path>.trash" or a numbered variant when that name

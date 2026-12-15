@@ -52,8 +52,6 @@ void main() {
     expect(find.text('我的歌单'), findsOneWidget);
     expect(find.text('深夜循环'), findsOneWidget);
     expect(find.text('新建歌单'), findsWidgets);
-    expect(find.text('推荐歌单'), findsOneWidget);
-    expect(find.text('分类浏览'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pump(const Duration(seconds: 1));

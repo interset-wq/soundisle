@@ -52,7 +52,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     const SettingsPage(),
     // Phone-only: the bottom bar would otherwise spend a tab on 设置, which is
     // a low-frequency entry next to the library.
-    const MePage(),
+    MePage(
+      onOpenLibrary: () => _select(2),
+      onOpenPlaylists: () => _select(5),
+    ),
     const PlaylistsPage(),
   ];
 

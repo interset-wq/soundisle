@@ -100,9 +100,14 @@ class _TopListsPageState extends State<TopListsPage> {
                 ),
               )
             : _lists.isEmpty
-            ? const EmptyState(
+            ? EmptyState(
                 icon: Icons.leaderboard_outlined,
                 title: '暂无榜单',
+                subtitle: '当前音源没有返回榜单，换个音源或重新加载试试',
+                action: FilledButton(
+                  onPressed: _load,
+                  child: const Text('重新加载'),
+                ),
               )
             : LayoutBuilder(
                 builder: (context, constraints) => GridView.builder(

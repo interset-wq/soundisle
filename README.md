@@ -125,8 +125,8 @@ cd app && flutter run -d linux
 ```
 
 Linux 构建需要 `libgtk-3-dev` 等桌面开发库，播放还需要 libmpv
-（`sudo apt install libmpv2`；开发编译可装 `libmpv-dev`）。当前只保持可编译，
-不作为 Release 资产发布。
+（`sudo apt install libmpv2`；开发编译可装 `libmpv-dev`）。无头播放的 ALSA 后端需要
+cgo，编译时另装 `libasound2-dev`。当前只保持可编译，不作为 Release 资产发布。
 
 ## 桌面操作
 
@@ -159,6 +159,23 @@ Windows 端额外提供单实例（重复双击只恢复已有窗口）与窗口
 Linux 端会注册 MPRIS（`org.mpris.MediaPlayer2.soundisle`），GNOME/KDE 媒体控件、
 锁屏媒体键与 `playerctl` 可读取当前歌曲、封面与进度，并控制播放、切歌、进度、音量、
 循环与随机。
+
+## 无头模式（无显示器）
+
+没有桌面会话的机器（NAS、迷你主机、只跑 agent 的服务器）可以让 core 自己出声：
+
+```bash
+soundisle-core --headless
+```
+
+- 队列、循环、随机、`lastCommandId` 与桌面 App 是同一套语义，`soundisle player` /
+  `queue` / MCP 的 `player_*`、`queue_*`、HTTP 接口都不需要改动。
+- 纯 Go 解码 mp3/flac/wav/ogg；m4a/aac/wma 等容器交给系统 `ffmpeg` 转成 PCM 再播放，
+  未安装 ffmpeg 时该曲目会在 player 状态里报错，其余功能不受影响。
+- 没有声卡时 core 仍会启动：搜索、下载、CLI/MCP 可用，播放命令返回错误原因。
+- 无头模式由 core 独占播放：桌面 App 上报播放状态会收到 409，切回 UI 请重启不带
+  `--headless` 的 core。
+- 播放错误通过 `soundisle player` 的 `error` 字段与 `GET /api/v1/player` 暴露。
 
 ## 命令行与 Agent 接入
 
@@ -194,7 +211,8 @@ soundisle library complete "/music/song.mp3"   # 从在线匹配补封面与歌�
 ```
 
 播放控制经 core 中转给已打开的桌面 App，音频仍由 App 的播放器输出；App 未运行时会
-明确报错，不会假装成功。`player` 支持 `play`、`pause`、`toggle`、`next`、`previous`、
+明确报错，不会假装成功；用 `--headless` 启动 core 时则由 core 自己出声（见上一节）。
+`player` 支持 `play`、`pause`、`toggle`、`next`、`previous`、
 `stop`、`seek` 与 `volume`；`queue` 支持 `replace`、`add`、`insert`、`remove`、`jump`、
 `next`、`prev`、`shuffle` 与 `clear`，即使当前没有歌曲也能用。
 

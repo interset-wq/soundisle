@@ -47,6 +47,7 @@ App 会依次在可执行文件目录、`backend/bin` 查找 core，也可以设
 | WIN-11 | 强制结束清理 | 任务管理器结束 App 后 2 秒内 core 自行退出，`core.json` 删除 |
 | WIN-12 | 单实例 | 已运行时再次双击 `soundisle.exe`，只恢复已有窗口，不产生第二个 core |
 | WIN-13 | 窗口状态记忆 | 调整窗口大小/位置或最大化后关闭，重新启动应恢复原样；模拟显示器变化（把保存的坐标改到屏幕外）时回退到 1280×720 |
+| WIN-14 | 无头模式 | 不启动 App，直接运行 `soundisle-core.exe --headless`：`soundisle-cli player` 显示 `playing`，本机能听到声音；`queue replace` / `next` / `seek` 与 App 行为一致；`player --json` 的 `error` 为空；播放 m4a 时未装 ffmpeg 应给出明确错误而不是静默 |
 
 ## 4. 已验证记录
 

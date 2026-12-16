@@ -274,7 +274,9 @@ GET /api/v1/health         # 运行状态与 apiVersion，无需 token
 ### player
 
 播放控制通过 core 中转，真正的音频仍由桌面 App 的播放器输出，所以队列、媒体键、
-音频焦点和通知都保持不变。
+音频焦点和通知都保持不变。用 `soundisle-core --headless` 启动时改由 core 自己解码
+出声（mp3/flac/wav/ogg 原生，其余容器走系统 `ffmpeg`），命令与状态字段完全一致；
+此时 App 不能再上报播放状态，`PUT /api/player` 会返回 409。
 
 ```bash
 soundisle-cli player                 # 当前歌曲、播放状态、进度、音量、队列位置
@@ -291,8 +293,10 @@ soundisle-cli play                   # player 子命令的快捷写法
 
 - `play/pause/toggle/next/previous/seek/volume` 也可以直接作为顶层命令。
 - `player --json` 输出与 HTTP 接口一致的结构，便于脚本判断。
-- 这些命令要求桌面 App 正在运行并通过心跳上报状态；否则会返回
+- 这些命令要求有播放器在运行：桌面 App，或 `--headless` 的 core；两者都没有时返回
   `desktop app is not connected`，不会静默成功。
+- `--headless` 下若某首歌无法解码（缺少 ffmpeg、音频设备不可用），命令仍会入队成功，
+  失败原因出现在 `player` 的 `error` 字段里。
 - Linux 端同时注册 MPRIS，桌面媒体键与 `playerctl` 直接驱动同一个播放器，
   不需要经过 CLI。
 - `play` / `next` 等需要已有歌曲：播放器为空时返回

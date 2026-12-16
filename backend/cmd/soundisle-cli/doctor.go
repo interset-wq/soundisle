@@ -138,7 +138,7 @@ func buildDoctor(ctx context.Context, report *doctorReport, client *Client, api 
 	if err != nil {
 		report.add("player", "warn", err.Error(), "播放/队列控制需要桌面 App")
 	} else if !state.Available {
-		report.add("player", "warn", "desktop app is not connected", "打开声屿桌面 App 后再使用 player/queue")
+		report.add("player", "warn", "desktop app is not connected", "打开声屿桌面 App 后再使用 player/queue；无显示器时用 soundisle-core --headless")
 	} else {
 		detail := "desktop app connected"
 		if state.Playing {

@@ -39,7 +39,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 2. **搜索默认不带 `quality`，会返回 Live/翻唱等所有版本；`download` 与 `library complete` 才默认 `studio`。** 搜歌时如需排除，显式传 `quality=studio`；不要为了“多几个结果”改成 `any`，只有用户明确要 Live、伴奏、翻唱或 Remix 时才放宽。
 3. **`extra.preview="true"` 的结果永远不要下载**，那是试听片段。只有 Apple Music、Spotify 这类只提供试听 URL 的音源会出现；B 站是视频站，上传的视频就是完整音频，永远不会是试听。标题里的「试听」只是营销词，已被清洗，不代表 `preview`。
 4. **下载后必须验证。** 用 `wait:true` 或 `wait_downloads`，确认 `status=done`、`preview=false`，并检查 `fallback`、`actualSource`、`actualBitrate`、`lossless`。失败就报告原因，不要静默换版本重试。
-5. **播放/队列控制前先看 `player_status`。** `desktop app is not connected` 表示桌面 App 没开，让用户打开 App；不要循环重试。
+5. **播放/队列控制前先看 `player_status`。** `desktop app is not connected` 表示没有播放器在跑（桌面 App 未打开，core 也没带 `--headless`），让用户开 App 或用 `soundisle-core --headless` 启动；不要循环重试。
 6. **队列索引从 0 开始。** `remove`/`jump`/`insert` 的 `index` 都是位置，不是歌曲 id。`replace` 在播放器为空时也能用，可以从零开始播放。
 7. **破坏性操作先确认。** 删除歌单、`library_cleanup apply=true`、取消下载任务等，必须先得到用户明确同意；`library_cleanup` 默认只做 dry run。移除本地歌曲优先用 `library_cleanup {action:"trash", paths:[...], apply:true}`：它把文件改名为 `*.trash`，不会硬删除，也不处理音乐目录外的路径。
 8. **先自检再猜。** 连接、播放、登录或下载目录异常时先调 `doctor`（CLI `soundisle-cli doctor --json`）；它逐项报告 health、discovery、目录写入、App 连接、音源与 cookie，不要把 warning 当失败。
@@ -83,9 +83,10 @@ soundisle-cli search "周杰伦" --json | soundisle-cli queue replace --songs-js
 
 ### 播放控制
 
-1. `player_status` 确认 App 已连接、当前歌曲与音量。
+1. `player_status` 确认有播放器在线（桌面 App 或 `--headless` 的 core）、当前歌曲与音量。
 2. `player_control {action:"play"|"pause"|"toggle"|"next"|"previous"|"stop"|"seek"|"volume", position?, volumePercent?}`。
 3. 队列为空时 `play` 会失败（`nothing is loaded...`），先 `queue_control replace` 装歌。
+4. `player_status` 的 `error` 非空表示上一首没能播放（缺少 ffmpeg、音频设备不可用等）；把原因告诉用户，不要反复重试。
 
 ### 歌单与本地库
 
@@ -112,7 +113,7 @@ soundisle-cli search "周杰伦" --json | soundisle-cli queue replace --songs-js
 
 | 报错/状态 | 含义 | 正确做法 |
 | --- | --- | --- |
-| `desktop app is not connected` | 桌面 App 未运行 | 请用户打开 App，不要重试刷屏 |
+| `desktop app is not connected` | 没有播放器在跑（App 未开、core 也未带 `--headless`） | 请用户开 App 或用 `--headless` 启动 core，不要重试刷屏 |
 | `nothing is loaded in the desktop player` | 队列为空 | 先 `queue_control replace` |
 | `no trustworthy match` / `已停止下载` | 严格回退拒绝了不可信版本 | 报告原因；仅当用户明确同意时才用 `quality=any` |
 | `min bitrate` 失败 | 音源达不到硬下限 | 报告实际码率；不要擅自降低 `minBitrate` |

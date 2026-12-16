@@ -120,7 +120,7 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 				"name":    "soundisle",
 				"version": cliVersion,
 			},
-			"instructions": "Soundisle music tools. Read the full guide with resources/read {uri:\"soundisle://skill\"} (the CLI can also print/install it via `soundisle-cli skill`). Key rules: pass the full song objects returned by search to download/queue instead of rebuilding them; keep quality=studio unless the user explicitly wants live/remix/accompaniment; never download results with extra.preview=true; verify downloads with wait_downloads or events instead of polling; check player_status before player_control because the desktop app must be running; queue indices are zero-based and replace works even when nothing is loaded; destructive actions (playlist delete, dedupe apply, library trash apply, cancel) need explicit user confirmation, and library trash renames to *.trash instead of hard-deleting; when setup looks broken call doctor before guessing. Bilibili results keep the video title as name and the UP主 as artist, with extra.needs_metadata=true; they cannot be downloaded until the user supplies a real song name and artist (rebuild the song object and set extra.meta_confirmed=true). Do not guess song metadata from video titles.",
+			"instructions": "Soundisle music tools. Read the full guide with resources/read {uri:\"soundisle://skill\"} (the CLI can also print/install it via `soundisle-cli skill`). Key rules: pass the full song objects returned by search to download/queue instead of rebuilding them; keep quality=studio unless the user explicitly wants live/remix/accompaniment; never download results with extra.preview=true; verify downloads with wait_downloads or events instead of polling; check player_status before player_control because a player must be running (the desktop app, or a core started with --headless); queue indices are zero-based and replace works even when nothing is loaded; destructive actions (playlist delete, dedupe apply, library trash apply, cancel) need explicit user confirmation, and library trash renames to *.trash instead of hard-deleting; when setup looks broken call doctor before guessing. Bilibili results keep the video title as name and the UP主 as artist, with extra.needs_metadata=true; they cannot be downloaded until the user supplies a real song name and artist (rebuild the song object and set extra.meta_confirmed=true). Do not guess song metadata from video titles.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -1251,12 +1251,12 @@ func mcpTools() []mcpTool {
 		},
 		{
 			Name:        "player_status",
-			Description: "Show what the open desktop app is playing: current song, play/pause, position, duration, volume and queue position.",
+			Description: "Show what the running player (the desktop app, or a core started with --headless) is playing: current song, play/pause, position, duration, volume and queue position.",
 			InputSchema: objectSchema(map[string]any{}),
 		},
 		{
 			Name:        "player_control",
-			Description: "Control playback in the open desktop app. Use player_status first to check whether the app is connected.",
+			Description: "Control playback in the running player (the desktop app, or a core started with --headless). Use player_status first to check whether it is connected.",
 			InputSchema: objectSchema(map[string]any{
 				"action":        enumProp("play, pause, toggle, next, previous, stop, seek or volume", "play", "pause", "toggle", "next", "previous", "stop", "seek", "volume"),
 				"position":      numberProp("Seek target in seconds (only for seek)"),
@@ -1309,12 +1309,12 @@ func mcpTools() []mcpTool {
 		},
 		{
 			Name:        "queue_status",
-			Description: "Show the desktop app's playback queue: songs, current index, loop mode and shuffle. queue_control already returns the resulting queue, so use this only when you need a fresh read.",
+			Description: "Show the running player's playback queue: songs, current index, loop mode and shuffle. queue_control already returns the resulting queue, so use this only when you need a fresh read.",
 			InputSchema: objectSchema(map[string]any{}),
 		},
 		{
 			Name:        "queue_control",
-			Description: "Edit the desktop app's queue and get the result back. action=replace with songs or query starts playing from scratch; append/insert add songs; set replaces one entry in place; remove takes index or indices; jump uses a zero-based index. Indexes are zero-based and match the queue array. Returns {command, applied, queue} so no follow-up queue_status is needed. Works even when nothing is playing.",
+			Description: "Edit the running player's queue and get the result back. action=replace with songs or query starts playing from scratch; append/insert add songs; set replaces one entry in place; remove takes index or indices; jump uses a zero-based index. Indexes are zero-based and match the queue array. Returns {command, applied, queue} so no follow-up queue_status is needed. Works even when nothing is playing.",
 			InputSchema: objectSchema(map[string]any{
 				"action":     enumProp("replace, append, insert, set, remove, jump, next, previous, shuffle or clear", "replace", "append", "insert", "set", "remove", "jump", "next", "previous", "shuffle", "clear"),
 				"songs":      songArrayProp("Explicit song objects from search; batch replace/append/insert/set"),

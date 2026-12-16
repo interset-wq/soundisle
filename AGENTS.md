@@ -96,6 +96,11 @@ CI (`.github/workflows/`) runs `go test ./...`, `flutter analyze`,
   (`X-Music-Token` header or `?token=`).
 - Desktop runs the `soundisle-core` sidecar; Android/iOS start the gomobile core
   in-process. Playback commands from CLI/MCP are relayed to the running app.
+- With `--headless` the core plays audio itself (`backend/internal/headless`):
+  it consumes the same `PlayerBroker` commands, decodes mp3/flac/wav/ogg with
+  beep, and shells out to `ffmpeg` for m4a/aac. The app's `PUT /api/player`
+  reports are rejected with 409 while headless. `engine.go` mirrors
+  `app/lib/core/player_controller.dart`; change both together.
 - State (settings, collections, cookies, download records) is stored as JSON
   files in the app data directory; there is no SQLite.
 - `packages/just_audio_media_kit` is a vendored fork, not a pub.dev dependency.

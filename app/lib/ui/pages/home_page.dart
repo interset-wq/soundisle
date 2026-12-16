@@ -298,19 +298,22 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     )
-                  : _featuredBlock(context, player, featured),
+                  : _HeroBlock(
+                      chart: featured,
+                      songs: _featured,
+                      onPlay: () => _playChart(context, featured),
+                      onOpen: () => _openChart(context, featured),
+                    ),
             ),
           ),
         if (!twoPane && more.isNotEmpty)
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(horizontal, 26, horizontal, 0),
+            padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 0),
             sliver: SliverToBoxAdapter(
-              child: _MoreCharts(
+              child: _ChartStrip(
                 charts: more,
                 sourceName: app.sourceName(_source),
                 onOpen: (chart) => _openChart(context, chart),
-                columns: phone ? 2 : 3,
-                limit: phone ? 4 : 6,
                 onAll: () => _openAllCharts(context),
               ),
             ),
@@ -716,6 +719,7 @@ class _RankRow extends StatelessWidget {
     this.selected = false,
     this.playing = false,
     this.showCover = true,
+    this.coverSize = 36,
   });
 
   final Song song;
@@ -725,6 +729,7 @@ class _RankRow extends StatelessWidget {
   final bool selected;
   final bool playing;
   final bool showCover;
+  final double coverSize;
 
   @override
   Widget build(BuildContext context) {
@@ -760,7 +765,7 @@ class _RankRow extends StatelessWidget {
               if (showCover) ...[
                 CoverArt(
                   url: app.api.coverUrl(song.cover, source: song.source),
-                  size: 36,
+                  size: coverSize,
                   radius: 7,
                   seed: song.name,
                 ),
@@ -969,6 +974,278 @@ class _ChartCard extends StatelessWidget {
   }
 }
 
+/// 方案 A 英雄区：前三名封面拼贴 + 底部渐晕 + 大字榜单名 + 播放 FAB，
+/// 整卡可点进榜单详情。全部由内置 Stack/InkWell/IconButton 组装。
+class _HeroBlock extends StatelessWidget {
+  const _HeroBlock({
+    required this.chart,
+    required this.songs,
+    required this.onPlay,
+    required this.onOpen,
+  });
+
+  final TopList chart;
+  final List<Song> songs;
+  final VoidCallback onPlay;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final covers = songs.take(3).toList();
+    final meta = [
+      chart.source.isEmpty
+          ? '主推榜单'
+          : app.sourceName(chart.source),
+      if (chart.updateFrequency.isNotEmpty) chart.updateFrequency,
+    ].join(' · ');
+
+    Widget coverTile(Song? song) {
+      return Expanded(
+        child: CoverArt(
+          url: song == null
+              ? ''
+              : app.api.coverUrl(song.cover, source: song.source),
+          size: double.infinity,
+          radius: 0,
+          seed: song?.name ?? chart.name,
+          icon: Icons.leaderboard_rounded,
+        ),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: SizedBox(
+        height: 210,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (covers.isEmpty)
+              CoverArt(
+                url: app.api.coverUrl(chart.cover, source: chart.source),
+                size: double.infinity,
+                radius: 0,
+                seed: chart.name,
+                icon: Icons.leaderboard_rounded,
+              )
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 7, child: coverTile(covers.first)),
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: coverTile(covers.length > 1 ? covers[1] : null),
+                        ),
+                        Expanded(
+                          child: coverTile(covers.length > 2 ? covers[2] : null),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            // 底部渐晕，保证白字可读。
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    Color(0xE606090B),
+                    Color(0x5906090B),
+                    Color(0x1406090B),
+                  ],
+                  stops: [0, 0.55, 1],
+                ),
+              ),
+            ),
+            // 整卡点击进详情；文字/FAB 在其后声明，保持可点。
+            Positioned.fill(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onOpen,
+                  mouseCursor: SystemMouseCursors.click,
+                ),
+              ),
+            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 13,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    meta,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      letterSpacing: 1,
+                      color: Colors.white.withValues(alpha: 0.62),
+                    ),
+                  ),
+                  Text(
+                    chart.name.isEmpty ? '主推榜单' : chart.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      height: 1.25,
+                      color: Colors.white,
+                    ),
+                  ),
+                  if (songs.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          '①',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            fontStyle: FontStyle.italic,
+                            color: AppColors.accent,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '${songs.first.name} — ${songs.first.artist}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: IconButton.filled(
+                tooltip: '播放全部',
+                onPressed: onPlay,
+                icon: const Icon(Icons.play_arrow_rounded, size: 24),
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  foregroundColor: AppColors.onAccent,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 方案 A 榜单卡带：横滑封面卡，显式高度（规避无界高度测量坑）。
+class _ChartStrip extends StatelessWidget {
+  const _ChartStrip({
+    required this.charts,
+    required this.sourceName,
+    required this.onOpen,
+    this.onAll,
+  });
+
+  final List<TopList> charts;
+  final String sourceName;
+  final ValueChanged<TopList> onOpen;
+  final VoidCallback? onAll;
+
+  @override
+  Widget build(BuildContext context) {
+    if (charts.isEmpty) return const SizedBox.shrink();
+    final app = context.watch<AppState>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Head(
+          title: '更多榜单',
+          subtitle: '$sourceName · ${charts.length} 个',
+          action: onAll == null ? null : '全部榜单',
+          onAction: onAll,
+        ),
+        SizedBox(
+          height: 130,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: charts.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final chart = charts[index];
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 96,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CoverArt(
+                        url: app.api.coverUrl(chart.cover, source: chart.source),
+                        size: double.infinity,
+                        radius: 0,
+                        seed: chart.name,
+                        icon: Icons.leaderboard_rounded,
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [Color(0x99000000), Color(0x00000000)],
+                            stops: [0, 0.6],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 9,
+                        right: 8,
+                        bottom: 8,
+                        child: Text(
+                          chart.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => onOpen(chart),
+                          mouseCursor: SystemMouseCursors.click,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _HotSection extends StatelessWidget {
   const _HotSection({
     required this.songs,
@@ -993,7 +1270,8 @@ class _HotSection extends StatelessWidget {
         rank: index + 1,
         queue: songs,
         index: index,
-        showCover: false,
+        showCover: true,
+        coverSize: twoColumn ? 36 : 44,
         selected: player.current?.key == song.key,
         playing: player.playing && player.current?.key == song.key,
       );

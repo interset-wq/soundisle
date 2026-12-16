@@ -248,7 +248,7 @@ class _LoadingListState extends State<LoadingList> with SingleTickerProviderStat
               width: 54,
               height: 54,
               decoration: BoxDecoration(
-                color: context.neutral(0.05),
+                color: context.neutral(0.14),
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
@@ -261,7 +261,7 @@ class _LoadingListState extends State<LoadingList> with SingleTickerProviderStat
                     width: 150 + (index % 3) * 30,
                     height: 12,
                     decoration: BoxDecoration(
-                      color: context.neutral(0.06),
+                      color: context.neutral(0.16),
                       borderRadius: BorderRadius.circular(6),
                     ),
                   ),
@@ -270,7 +270,7 @@ class _LoadingListState extends State<LoadingList> with SingleTickerProviderStat
                     width: 90,
                     height: 10,
                     decoration: BoxDecoration(
-                      color: context.neutral(0.035),
+                      color: context.neutral(0.10),
                       borderRadius: BorderRadius.circular(6),
                     ),
                   ),

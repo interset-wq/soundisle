@@ -78,9 +78,11 @@ class _HomePageState extends State<HomePage> {
       _error = null;
       if (source != null) {
         _source = source;
+        _charts = const [];
+        _featured = const [];
+        _hot = const [];
+        // 清空后立即显示骨架屏（LoadingList），不保留旧内容。
       }
-      // 旧榜单/热门保留到新数据到达（streaming）：切换音源时页面不清空，
-      // 首次加载（内容为空）才会走骨架屏分支。
     });
 
     List<TopList> charts = const [];

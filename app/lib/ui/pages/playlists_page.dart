@@ -172,19 +172,26 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (id == _source) return;
     setState(() {
       _source = id;
-      // 内容列表（_rec/_categories/_catItems/_aggCats）保留到新数据到达
-      // （streaming）：各加载器会置自己的 loading 标志显示骨架，页面不清空。
+      // 清空内容列表，立即显示骨架屏（各加载器会置自己的 loading 标志），
+      // 不保留旧音源的内容。
+      _rec = const [];
+      _recError = null;
       _recOffset = 0;
+      _categories = const [];
       _group = '全部';
       _catsExpanded = false;
       _categoryId = '';
+      _catItems = const [];
       _catError = null;
       _moreError = null;
       _hasMore = false;
+      _aggCats = const [];
       _aggSelected = null;
       _aggError = null;
+      _aggSourceErrors = const {};
       _aggGroup = '全部';
       _aggExpanded = false;
+      _aggStates.clear();
     });
     _loadCurrent();
   }

@@ -91,9 +91,11 @@ void main() {
     await tester.pumpWidget(host(app, player));
     await tester.pump();
 
-    // No greeting and no shortcut cards: the header says 榜单, and the only
-    // chrome above the charts is the compact shuffle / refresh bar.
-    expect(find.text('随机'), findsOneWidget);
+    // No greeting and no shortcut cards: the header says 榜单, and the shuffle /
+    // refresh actions live in the large title's action row as icons.
+    expect(find.text('榜单'), findsWidgets);
+    expect(find.byTooltip('随机播放'), findsOneWidget);
+    expect(find.text('随机'), findsNothing);
     expect(find.text('随机播放'), findsNothing);
     expect(find.text('每日推荐'), findsNothing);
     expect(find.text('收听记录'), findsNothing);

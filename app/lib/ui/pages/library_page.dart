@@ -70,7 +70,7 @@ class _LibraryPageState extends State<LibraryPage>
                         _LocalTab(onOpenSearch: widget.onOpenSearch),
                         _FavoritesTab(onOpenSearch: widget.onOpenSearch),
                         _CollectionsTab(onOpenSearch: widget.onOpenSearch),
-                        const _DownloadsTab(),
+                        _DownloadsTab(onOpenSearch: widget.onOpenSearch),
                       ],
                     ),
                   ),
@@ -116,7 +116,7 @@ class _LibraryPageState extends State<LibraryPage>
                     _LocalTab(onOpenSearch: widget.onOpenSearch),
                     _FavoritesTab(onOpenSearch: widget.onOpenSearch),
                     _CollectionsTab(onOpenSearch: widget.onOpenSearch),
-                    const _DownloadsTab(),
+                    _DownloadsTab(onOpenSearch: widget.onOpenSearch),
                   ],
                 ),
               ),
@@ -1968,7 +1968,9 @@ class _NewCollectionCard extends StatelessWidget {
 }
 
 class _DownloadsTab extends StatelessWidget {
-  const _DownloadsTab();
+  const _DownloadsTab({required this.onOpenSearch});
+
+  final VoidCallback onOpenSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -1994,34 +1996,39 @@ class _DownloadsTab extends StatelessWidget {
           parent: BouncingScrollPhysics(),
         ),
         slivers: [
-          SliverToBoxAdapter(
-            child: _ListToolbar(
-              icon: Icons.download_rounded,
-              title: active > 0 ? '正在下载 $active 个任务' : '下载任务',
-              subtitle: StorageBridge.supported
-                  ? '完成后自动保存到系统 Music/声屿'
-                  : app.settings.downloadDir,
-              actions: [
-                if (missingAssets > 0)
-                  IconButton(
-                    tooltip: '补全全部歌词/封面',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.auto_fix_high_rounded, size: 19),
-                    onPressed: () async {
-                      try {
-                        final queued = await app.repairMissingDownloadAssets();
-                        if (context.mounted) {
-                          showAppSnack(
-                            context,
-                            queued == 0 ? '没有需要补全的任务' : '正在补全 $queued 个任务的歌词与封面',
-                          );
+          // 空列表时不显示标题工具条：空态自己说明一切，和本地 tab 一致。
+          if (tasks.isNotEmpty)
+            SliverToBoxAdapter(
+              child: _ListToolbar(
+                icon: Icons.download_rounded,
+                title: active > 0 ? '正在下载 $active 个任务' : '下载任务',
+                subtitle: StorageBridge.supported
+                    ? '完成后自动保存到系统 Music/声屿'
+                    : app.settings.downloadDir,
+                actions: [
+                  if (missingAssets > 0)
+                    IconButton(
+                      tooltip: '补全全部歌词/封面',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.auto_fix_high_rounded, size: 19),
+                      onPressed: () async {
+                        try {
+                          final queued = await app.repairMissingDownloadAssets();
+                          if (context.mounted) {
+                            showAppSnack(
+                              context,
+                              queued == 0
+                                  ? '没有需要补全的任务'
+                                  : '正在补全 $queued 个任务的歌词与封面',
+                            );
+                          }
+                        } catch (error) {
+                          if (context.mounted) {
+                            showAppSnack(context, '补全失败：$error');
+                          }
                         }
-                      } catch (error) {
-                        if (context.mounted) showAppSnack(context, '补全失败：$error');
-                      }
-                    },
-                  ),
-                if (tasks.isNotEmpty)
+                      },
+                    ),
                   TextButton(
                     onPressed: () async {
                       final removed = await app.clearFinishedDownloads();
@@ -2031,16 +2038,20 @@ class _DownloadsTab extends StatelessWidget {
                     },
                     child: const Text('清除记录', style: TextStyle(fontSize: 11.5)),
                   ),
-              ],
+                ],
+              ),
             ),
-          ),
           if (tasks.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: const EmptyState(
+              child: EmptyState(
                 icon: Icons.download_for_offline_outlined,
                 title: '暂无下载任务',
                 subtitle: '歌曲、专辑和歌单都可以一键下载到本地',
+                action: FilledButton(
+                  onPressed: onOpenSearch,
+                  child: const Text('去搜索音乐'),
+                ),
               ),
             )
           else

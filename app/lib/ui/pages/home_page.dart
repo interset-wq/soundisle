@@ -259,9 +259,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       if (_loading && _charts.isEmpty)
-        const SliverToBoxAdapter(
-          child: SizedBox(height: 420, child: LoadingList(count: 6)),
-        )
+        const SliverToBoxAdapter(child: _ToplistSkeleton())
       else if (_charts.isEmpty && _hot.isEmpty)
         SliverToBoxAdapter(
           child: SizedBox(
@@ -1242,6 +1240,124 @@ class _ChartStrip extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 榜单页骨架屏：与实际布局同构（英雄区 + 横滑卡带 + 热歌行），
+/// 数据到达前的占位形状和真实 UI 一致。
+class _ToplistSkeleton extends StatefulWidget {
+  const _ToplistSkeleton();
+
+  @override
+  State<_ToplistSkeleton> createState() => _ToplistSkeletonState();
+}
+
+class _ToplistSkeletonState extends State<_ToplistSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.55, end: 1).animate(
+        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 英雄区
+            Container(
+              height: 210,
+              decoration: BoxDecoration(
+                color: context.neutral(0.14),
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+            const SizedBox(height: 24),
+            // “更多榜单”标题条
+            Container(
+              width: 96,
+              height: 14,
+              decoration: BoxDecoration(
+                color: context.neutral(0.16),
+                borderRadius: BorderRadius.circular(7),
+              ),
+            ),
+            const SizedBox(height: 12),
+            // 横滑卡带
+            SizedBox(
+              height: 130,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: 4,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (_, _) => Container(
+                  width: 96,
+                  decoration: BoxDecoration(
+                    color: context.neutral(0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            // 热歌行 × 6
+            for (var i = 0; i < 6; i++) ...[
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: context.neutral(0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 150 + (i % 3) * 30,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: context.neutral(0.16),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          width: 90,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: context.neutral(0.10),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

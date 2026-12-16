@@ -29,8 +29,9 @@ class CoverArt extends StatelessWidget {
         : CachedNetworkImage(
             imageUrl: url,
             fit: BoxFit.cover,
-            fadeInDuration: const Duration(milliseconds: 220),
-            placeholder: (_, _) => _fallback(context, loading: true),
+            fadeInDuration: const Duration(milliseconds: 240),
+            fadeOutDuration: const Duration(milliseconds: 120),
+            placeholder: (_, _) => const _CoverShimmer(),
             errorWidget: (_, _, _) => _fallback(context),
           );
     return ClipRRect(
@@ -39,7 +40,7 @@ class CoverArt extends StatelessWidget {
     );
   }
 
-  Widget _fallback(BuildContext context, {bool loading = false}) {
+  Widget _fallback(BuildContext context) {
     final colors = _palette(seed);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -50,13 +51,7 @@ class CoverArt extends StatelessWidget {
         ),
       ),
       child: Center(
-        child: loading
-            ? SizedBox(
-                width: size * 0.24,
-                height: size * 0.24,
-                child: CircularProgressIndicator(strokeWidth: 1.6, color: Colors.white.withValues(alpha: 0.7)),
-              )
-            : Icon(icon, size: size * 0.36, color: Colors.white.withValues(alpha: 0.82)),
+        child: Icon(icon, size: size * 0.36, color: Colors.white.withValues(alpha: 0.82)),
       ),
     );
   }
@@ -72,5 +67,69 @@ class CoverArt extends StatelessWidget {
     ];
     final hash = value.isEmpty ? 0 : value.codeUnits.fold<int>(0, (a, b) => (a * 31 + b) & 0x7fffffff);
     return palettes[hash % palettes.length];
+  }
+}
+
+/// 加载占位：中性灰底上一道流光周期性扫过，不随封面变色，
+/// 和网易云/QQ音乐的封面骨架屏一致。
+class _CoverShimmer extends StatefulWidget {
+  const _CoverShimmer();
+
+  @override
+  State<_CoverShimmer> createState() => _CoverShimmerState();
+}
+
+class _CoverShimmerState extends State<_CoverShimmer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final base = dark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05);
+    final sheen = dark ? Colors.white.withValues(alpha: 0.09) : Colors.white.withValues(alpha: 0.55);
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = Curves.easeInOut.transform(_controller.value);
+        return ClipRect(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(decoration: BoxDecoration(color: base)),
+              Align(
+                alignment: Alignment(-3 + t * 6, 0),
+                child: FractionallySizedBox(
+                  widthFactor: 0.45,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [
+                          sheen.withValues(alpha: 0),
+                          sheen,
+                          sheen.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

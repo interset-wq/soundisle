@@ -121,7 +121,7 @@ class _HomePageState extends State<HomePage> {
         }(),
       () async {
         try {
-          hot = await api.hotSongs(resolved, limit: 20);
+          hot = await api.hotSongs(resolved, limit: 10);
         } catch (_) {}
       }(),
     ]);

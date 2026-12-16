@@ -103,6 +103,11 @@ CI (`.github/workflows/`) runs `go test ./...`, `flutter analyze`,
 
 ## Domain rules to preserve
 
+- **All provider access goes through `music-lib`.** Never hand-roll a crawler or
+  a provider API client inside `backend/`. If a source cannot be served by
+  `music-lib`, leave the feature out (or upstream it) instead of adding
+  provider-specific HTTP code here. Aggregating existing `music-lib` search
+  results is fine; scraping is not.
 - **Normal playlists accept local songs only** (`source=local`). The built-in
   `favorites` collection may hold online songs. App, CLI, MCP, and core enforce
   the same rule; keep them in sync.

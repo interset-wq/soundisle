@@ -310,48 +310,6 @@ func (a *API) HotSongs(ctx context.Context, source string, limit int) ([]model.S
 	return out.Songs, err
 }
 
-// Artist loads one artist's profile, hot songs and first album page. NetEase
-// resolves by id; every other source aggregates search results by name, so the
-// caller must pass name there.
-func (a *API) Artist(ctx context.Context, source, id, name string) (coreapi.ArtistDetail, error) {
-	values := url.Values{}
-	if source != "" {
-		values.Set("source", source)
-	}
-	if id != "" {
-		values.Set("id", id)
-	}
-	if name != "" {
-		values.Set("name", name)
-	}
-	var out coreapi.ArtistDetail
-	err := a.client.getJSON(ctx, "/api/artist", values, &out)
-	return out, err
-}
-
-// ArtistAlbums pages through one artist's albums.
-func (a *API) ArtistAlbums(ctx context.Context, source, id, name string, page, limit int) (coreapi.ArtistAlbumPage, error) {
-	values := url.Values{}
-	if source != "" {
-		values.Set("source", source)
-	}
-	if id != "" {
-		values.Set("id", id)
-	}
-	if name != "" {
-		values.Set("name", name)
-	}
-	if page > 0 {
-		values.Set("page", strconv.Itoa(page))
-	}
-	if limit > 0 {
-		values.Set("limit", strconv.Itoa(limit))
-	}
-	var out coreapi.ArtistAlbumPage
-	err := a.client.getJSON(ctx, "/api/artist/albums", values, &out)
-	return out, err
-}
-
 // UserPlaylists lists playlists saved in the signed-in account of a source.
 func (a *API) UserPlaylists(ctx context.Context, source string) ([]model.Playlist, error) {
 	values := url.Values{}

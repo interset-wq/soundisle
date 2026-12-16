@@ -25,7 +25,6 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 | 本地曲库 | `library`、`library_edit`、`library_cleanup` | `soundisle-cli library ...` |
 | 歌单/收藏 | `playlists` | `soundisle-cli playlists ...` |
 | 首页发现/榜单 | `discover` | `soundisle-cli discover ...` |
-| 歌手页 | `artist` | `soundisle-cli artist ...` |
 | 设置 | `settings` | `soundisle-cli settings ...` |
 | 事件/进度 | `events` | `soundisle-cli events` |
 | 最近播放统计 | `history` | `soundisle-cli history ...` |
@@ -100,12 +99,6 @@ soundisle-cli search "周杰伦" --json | soundisle-cli queue replace --songs-js
 ### 浏览发现
 
 `discover` 的 `recommend`/`toplists`/`category`/`hot`/`user` 返回的 song/playlist 对象可直接用于 `download`、`queue_control` 或 `playlists add`。需要登录的音源未登录时会明确报错，不要伪造结果。
-
-### 歌手页
-
-- `artist {name, source?}` 返回歌手资料、热门歌曲（最多 50 首）和首屏专辑；`artist {action:"albums", page, limit}` 翻专辑。返回的 song 对象可直接 `download`、`queue_control` 或 `playlists add`。
-- 网易云有歌手接口，`id` 和 `name` 都行（`name` 会先在网易云解析）；其他音源只能按名字聚合搜索结果，**必须传 `name`**，此时 `derivedAlbums=true` 表示专辑是从歌曲标签推出来的，不是完整列表。`local` 在本地库里按歌手名筛选。
-- 想了解风格/代表作时可先拉歌手页再挑歌，比逐个关键词搜索更准。
 
 ## B 站结果怎么读
 

@@ -25,7 +25,6 @@ import 'lyrics_page.dart';
 import '../widgets/source_quality_sheet.dart';
 import '../widgets/swipe_to_skip.dart';
 import 'downloads_page.dart';
-import 'artist_page.dart';
 import 'search_page.dart';
 
 class PlayerPage extends StatefulWidget {
@@ -649,8 +648,8 @@ class _PlayerPageState extends State<PlayerPage> {
                         if (artists.isNotEmpty)
                           Flexible(
                             // One link per artist: providers join collaborators
-                            // with `;`, `/` or `、`, and opening the whole string
-                            // as one artist would land on an empty page.
+                            // with `;`, `/` or `、`, and searching the whole
+                            // string would miss the individual artists.
                             child: Wrap(
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
@@ -666,12 +665,8 @@ class _PlayerPageState extends State<PlayerPage> {
                                   _metaLink(
                                     context,
                                     artists[i],
-                                    () => _openArtist(
-                                      context,
-                                      song,
-                                      artists[i],
-                                    ),
-                                    tooltip: '打开歌手页',
+                                    () => _searchFor(context, artists[i]),
+                                    tooltip: '搜索歌手',
                                   ),
                                 ],
                               ],
@@ -787,7 +782,6 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
-  /// Opens the search tab for a tapped artist/album. The player route is
   /// Opens a standalone search page for the tapped artist or album.
   ///
   /// It replaces the player page rather than the whole stack, so pressing back
@@ -807,23 +801,6 @@ class _PlayerPageState extends State<PlayerPage> {
         showBack: true,
         initialQuery: query,
         initialType: type,
-      ),
-    );
-  }
-
-  /// Opens the artist page for the tapped name. NetEase serves the photo and
-  /// bio; every other source degrades to a name-based aggregation in the core,
-  /// so the current track's source is all the page needs.
-  void _openArtist(BuildContext context, Song song, String artist) {
-    final name = artist.trim();
-    if (name.isEmpty) return;
-    openContentFromPlayer(
-      context,
-      inShell: widget.inShell,
-      replace: true,
-      builder: (_) => ArtistPage(
-        source: song.source,
-        name: name,
       ),
     );
   }

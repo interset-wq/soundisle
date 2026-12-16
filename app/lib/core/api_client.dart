@@ -210,36 +210,6 @@ class ApiClient {
     return DetailResponse.fromJson(json);
   }
 
-  Future<ArtistDetail> artist({
-    required String source,
-    String id = '',
-    String name = '',
-  }) async {
-    final json = await _request('GET', '/api/artist', query: {
-      'source': source,
-      if (id.isNotEmpty) 'id': id,
-      if (name.isNotEmpty) 'name': name,
-    }, timeout: const Duration(seconds: 30)) as Map<String, dynamic>;
-    return ArtistDetail.fromJson(json);
-  }
-
-  Future<ArtistAlbumPage> artistAlbums({
-    required String source,
-    String id = '',
-    String name = '',
-    int page = 1,
-    int limit = 24,
-  }) async {
-    final json = await _request('GET', '/api/artist/albums', query: {
-      'source': source,
-      if (id.isNotEmpty) 'id': id,
-      if (name.isNotEmpty) 'name': name,
-      'page': page,
-      'limit': limit,
-    }, timeout: const Duration(seconds: 30)) as Map<String, dynamic>;
-    return ArtistAlbumPage.fromJson(json);
-  }
-
   Future<DetailResponse> parseLink(String link) async {
     final json = await _request('GET', '/api/parse', query: {'url': link}, timeout: const Duration(seconds: 60)) as Map<String, dynamic>;
     return DetailResponse.fromJson(json);

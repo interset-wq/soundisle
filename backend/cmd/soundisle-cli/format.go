@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"sort"
-	"strings"
 
 	"github.com/guohuiyuan/music-lib/model"
 	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
@@ -202,82 +201,6 @@ func printLibrary(resp LibraryResponse) {
 	}
 }
 
-func printArtist(detail coreapi.ArtistDetail) {
-	profile := detail.Profile
-	title := firstNonEmpty(profile.Name, "unknown artist")
-	if profile.Alias != "" {
-		title += " (" + profile.Alias + ")"
-	}
-	if profile.Source != "" {
-		title += "  [" + profile.Source + "]"
-	}
-	fmt.Println(title)
-	counts := make([]string, 0, 4)
-	if profile.SongCount > 0 {
-		counts = append(counts, fmt.Sprintf("%d songs", profile.SongCount))
-	}
-	if profile.AlbumCount > 0 {
-		counts = append(counts, fmt.Sprintf("%d albums", profile.AlbumCount))
-	}
-	if profile.MVCount > 0 {
-		counts = append(counts, fmt.Sprintf("%d MV", profile.MVCount))
-	}
-	if profile.Fans > 0 {
-		counts = append(counts, fmt.Sprintf("%d fans", profile.Fans))
-	}
-	if len(counts) > 0 {
-		fmt.Println(strings.Join(counts, " · "))
-	}
-	if profile.Link != "" {
-		fmt.Println(profile.Link)
-	}
-	for i, song := range detail.Songs {
-		fmt.Println(formatSong(i+1, song))
-	}
-	if len(detail.Songs) == 0 {
-		fmt.Println("no hot songs")
-	}
-	switch {
-	case len(detail.Albums) == 0:
-	case detail.DerivedAlbums:
-		fmt.Printf("%d albums inferred from these songs (soundisle artist %q --albums)\n", len(detail.Albums), profile.Name)
-	default:
-		more := ""
-		if detail.HasMoreAlbums {
-			more = ", more available"
-		}
-		fmt.Printf("%d albums shown%s (soundisle artist %q --albums)\n", len(detail.Albums), more, profile.Name)
-	}
-}
-
-func printArtistAlbums(page coreapi.ArtistAlbumPage) {
-	if len(page.Albums) == 0 {
-		fmt.Println("no albums")
-		return
-	}
-	for i, album := range page.Albums {
-		parts := make([]string, 0, 3)
-		if album.PublishTime != "" {
-			parts = append(parts, album.PublishTime)
-		}
-		if album.TrackCount > 0 {
-			parts = append(parts, fmt.Sprintf("%d tracks", album.TrackCount))
-		}
-		if album.Type != "" {
-			parts = append(parts, album.Type)
-		}
-		extra := ""
-		if len(parts) > 0 {
-			extra = "  " + strings.Join(parts, " · ")
-		}
-		fmt.Printf("%2d. %s [%s]%s\n", i+1, album.Name, firstNonEmpty(album.Source, album.Artist), extra)
-	}
-	fmt.Printf("page %d", page.Page)
-	if page.HasMore {
-		fmt.Print(" · more available with --page")
-	}
-	fmt.Println()
-}
 
 func printSources(resp SourcesResponse) {
 	defaults := map[string]bool{}

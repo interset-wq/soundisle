@@ -38,9 +38,6 @@ type Service struct {
 	Loudness         *LoudnessAnalyzer
 	startedAt        time.Time
 
-	artistBaseURL    string
-	artistHTTPClient *http.Client
-
 	downloadEvents *downloadEventPublisher
 }
 
@@ -57,9 +54,6 @@ func NewService(dataDir, authToken string) (*Service, error) {
 		History: NewHistoryStore(dataDir), Ratings: NewRatingStore(dataDir), Events: NewEventHub(eventBufferLimit),
 		Loudness: NewLoudnessAnalyzer(dataDir),
 		startedAt: time.Now(),
-
-		artistBaseURL:    defaultNeteaseArtistBase,
-		artistHTTPClient: &http.Client{Timeout: 15 * time.Second},
 	}
 	s.downloadEvents = newDownloadEventPublisher(s.Events)
 	s.Downloads.SetNotifier(s.downloadEvents.handle)
@@ -78,8 +72,6 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/search", s.handleSearch)
 	mux.HandleFunc("GET /api/playlist", s.handlePlaylist)
 	mux.HandleFunc("GET /api/album", s.handleAlbum)
-	mux.HandleFunc("GET /api/artist", s.handleArtist)
-	mux.HandleFunc("GET /api/artist/albums", s.handleArtistAlbums)
 	mux.HandleFunc("GET /api/toplists", s.handleTopLists)
 	mux.HandleFunc("GET /api/toplist", s.handleTopListSongs)
 	mux.HandleFunc("GET /api/categories", s.handleCategories)
@@ -342,58 +334,6 @@ func (s *Service) handleAlbum(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, detail)
-}
-
-func (s *Service) handleArtist(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	source, id, name := q.Get("source"), q.Get("id"), q.Get("name")
-	if strings.TrimSpace(id) == "" && strings.TrimSpace(name) == "" {
-		writeError(w, http.StatusBadRequest, "id or name is required")
-		return
-	}
-	if source != "" && source != "local" {
-		if _, ok := sourceInfo(source); !ok {
-			writeError(w, http.StatusBadRequest, "unknown source: "+source)
-			return
-		}
-	}
-	if source != "" && source != "netease" && source != "local" && strings.TrimSpace(name) == "" {
-		writeError(w, http.StatusBadRequest, "name is required for this source")
-		return
-	}
-	detail, err := s.Artist(r.Context(), source, id, name)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, detail)
-}
-
-func (s *Service) handleArtistAlbums(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	source, id, name := q.Get("source"), q.Get("id"), q.Get("name")
-	if strings.TrimSpace(id) == "" && strings.TrimSpace(name) == "" {
-		writeError(w, http.StatusBadRequest, "id or name is required")
-		return
-	}
-	if source != "" && source != "local" {
-		if _, ok := sourceInfo(source); !ok {
-			writeError(w, http.StatusBadRequest, "unknown source: "+source)
-			return
-		}
-	}
-	if source != "" && source != "netease" && source != "local" && strings.TrimSpace(name) == "" {
-		writeError(w, http.StatusBadRequest, "name is required for this source")
-		return
-	}
-	page, _ := strconv.Atoi(q.Get("page"))
-	limit, _ := strconv.Atoi(q.Get("limit"))
-	result, err := s.ArtistAlbums(r.Context(), source, id, name, page, limit)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, result)
 }
 
 func (s *Service) handleTopLists(w http.ResponseWriter, r *http.Request) {

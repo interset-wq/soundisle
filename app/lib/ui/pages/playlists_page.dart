@@ -83,6 +83,15 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
 
   bool _bootstrapped = false;
 
+  /// 骨架屏最短展示时长：本地核心响应太快，骨架会一闪而过甚至完全
+  /// 看不见，所以把每次加载的骨架至少拉到这个节奏。
+  static const _skeletonMin = Duration(milliseconds: 700);
+
+  Future<void> _holdSkeleton(Stopwatch clock) async {
+    final left = _skeletonMin - clock.elapsed;
+    if (left > Duration.zero) await Future<void>.delayed(left);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -229,6 +238,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_source.isEmpty || _source == _allSources) return;
     final api = context.read<ApiClient>();
     final token = ++_recToken;
+    final clock = Stopwatch()..start();
     setState(() {
       _recLoading = true;
       _recError = null;
@@ -238,11 +248,15 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     try {
       final items = await api.recommend(_source);
       if (!mounted || token != _recToken) return;
+      await _holdSkeleton(clock);
+      if (!mounted || token != _recToken) return;
       setState(() {
         _rec = items;
         _recLoading = false;
       });
     } catch (error) {
+      if (!mounted || token != _recToken) return;
+      await _holdSkeleton(clock);
       if (!mounted || token != _recToken) return;
       setState(() {
         _recLoading = false;
@@ -271,6 +285,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_source.isEmpty || _source == _allSources) return;
     final api = context.read<ApiClient>();
     final token = ++_catToken;
+    final clock = Stopwatch()..start();
     setState(() {
       _categories = const [];
       _catItems = const [];
@@ -290,6 +305,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         orElse: () => const CategoryGroup(source: '', name: ''),
       );
       final first = group.categories.isEmpty ? '' : group.categories.first.id;
+      await _holdSkeleton(clock);
+      if (!mounted || token != _catToken) return;
       setState(() {
         _categories = group.categories;
         _categoryId = first;
@@ -300,6 +317,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       });
       if (group.categories.isNotEmpty) await _loadCategoryItems();
     } catch (error) {
+      if (!mounted || token != _catToken) return;
+      await _holdSkeleton(clock);
       if (!mounted || token != _catToken) return;
       setState(() {
         _catLoading = false;
@@ -328,6 +347,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final source = _source;
     final categoryId = _categoryId;
     final token = ++_catToken;
+    final clock = Stopwatch()..start();
     setState(() {
       _catLoading = true;
       _catError = null;
@@ -343,6 +363,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         limit: _pageSize,
       );
       if (!mounted || token != _catToken) return;
+      await _holdSkeleton(clock);
+      if (!mounted || token != _catToken) return;
       setState(() {
         _catItems = items;
         _catPage = 1;
@@ -350,6 +372,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         _catLoading = false;
       });
     } catch (error) {
+      if (!mounted || token != _catToken) return;
+      await _holdSkeleton(clock);
       if (!mounted || token != _catToken) return;
       setState(() {
         _catLoading = false;
@@ -394,6 +418,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   Future<void> _loadAggregateCategories() async {
     final app = context.read<AppState>();
     final sources = _orderedSources(app, (s) => s.category);
+    final clock = Stopwatch()..start();
     setState(() {
       _aggLoading = true;
       _aggError = null;
@@ -429,6 +454,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         }
       }),
     );
+    if (!mounted) return;
+    await _holdSkeleton(clock);
     if (!mounted) return;
     setState(() {
       _aggLoading = false;

@@ -49,7 +49,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     SearchPage(key: _searchKey, showBack: false),
     LibraryPage(onOpenSearch: _openSearch),
     const SettingsPage(),
-    const PlaylistsPage(),
   ];
 
   @override
@@ -157,7 +156,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     return ValueListenableBuilder<int>(
       valueListenable: _index,
       builder: (context, index, _) {
-        return IndexedStack(index: index, children: _pages);
+        return IndexedStack(
+          index: index,
+          children: [
+            ..._pages,
+            // 歌单页懒加载：等首次切到这个 tab 才发起请求，骨架屏
+            // 才有被看见的机会（其余页保持常驻）。
+            PlaylistsPage(active: index == _pages.length),
+          ],
+        );
       },
     );
   }

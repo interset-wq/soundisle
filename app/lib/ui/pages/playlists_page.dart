@@ -32,7 +32,13 @@ const _pageSize = 30;
 /// platform's categories by group + name, then shows each platform's own
 /// playlists in its own section with its own paging.
 class PlaylistsPage extends StatefulWidget {
-  const PlaylistsPage({super.key});
+  const PlaylistsPage({super.key, this.active = true});
+
+  /// Shell keeps every tab mounted in an [IndexedStack], so the page is built
+  /// at startup while sitting offscreen. Loading only starts once the tab is
+  /// actually shown for the first time, or the skeleton would flash invisibly
+  /// at launch and the user would never see it.
+  final bool active;
 
   @override
   State<PlaylistsPage> createState() => _PlaylistsPageState();
@@ -96,8 +102,15 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     _ensureBootstrapped();
   }
 
+  @override
+  void didUpdateWidget(covariant PlaylistsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 首次切到本 tab 时 shell 才把 active 置真，这里补上第一次加载。
+    _ensureBootstrapped();
+  }
+
   void _ensureBootstrapped() {
-    if (_bootstrapped) return;
+    if (_bootstrapped || !widget.active) return;
     final app = context.read<AppState>();
     final sources = _orderedSources(app, (s) => s.recommend || s.category);
     if (sources.isEmpty) return;

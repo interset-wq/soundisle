@@ -775,8 +775,9 @@ class _LocalTabState extends State<_LocalTab> {
                   ),
                 ),
             ],
-            child: _Pill(
-              child: Row(
+            child: Chip(
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     Icons.sort_rounded,
@@ -799,6 +800,14 @@ class _LocalTabState extends State<_LocalTab> {
                   ),
                 ],
               ),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              side: BorderSide(color: context.neutral(0.1)),
+              backgroundColor: Colors.transparent,
             ),
           ),
           const SizedBox(width: 6),
@@ -906,16 +915,13 @@ class _LocalTabState extends State<_LocalTab> {
                   ),
                 ),
             ],
-            child: _Pill(
-              padded: false,
-              child: SizedBox(
-                width: 30,
-                height: 30,
-                child: Icon(
-                  Icons.more_horiz_rounded,
-                  size: 17,
-                  color: context.neutral(0.55),
-                ),
+            child: SizedBox(
+              width: 30,
+              height: 30,
+              child: Icon(
+                Icons.more_horiz_rounded,
+                size: 20,
+                color: context.neutral(0.55),
               ),
             ),
           ),
@@ -1523,29 +1529,6 @@ class _TabStripDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant _TabStripDelegate oldDelegate) =>
       child != oldDelegate.child;
-}
-
-/// Compact 30px pills used by the wide library toolbar.
-class _Pill extends StatelessWidget {
-  const _Pill({required this.child, this.padded = true});
-
-  final Widget child;
-  final bool padded;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 30,
-      padding: padded
-          ? const EdgeInsets.symmetric(horizontal: 10)
-          : EdgeInsets.zero,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: context.neutral(0.1)),
-      ),
-      child: Center(widthFactor: 1, child: child),
-    );
-  }
 }
 
 class _MenuRow extends StatelessWidget {

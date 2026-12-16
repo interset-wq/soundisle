@@ -183,6 +183,9 @@ class _HeadButton extends StatelessWidget {
 
 /// A 30px pill used by the pages' filter rows, so downloads, playlists and
 /// charts stop using three different chip heights.
+///
+/// Built on the built-in [ChoiceChip]: hover, press and focus states come from
+/// Material instead of being hand-drawn here.
 class PagePill extends StatelessWidget {
   const PagePill({
     super.key,
@@ -200,48 +203,45 @@ class PagePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accent;
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? accent.withValues(alpha: 0.1) : context.neutral(0.04),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected
-                ? accent.withValues(alpha: 0.32)
-                : Colors.transparent,
+    return ChoiceChip(
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? accent : context.neutral(0.58),
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+          if (count != null) ...[
+            const SizedBox(width: 6),
             Text(
-              label,
+              '$count',
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? accent : context.neutral(0.58),
+                fontSize: 11,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: selected
+                    ? accent.withValues(alpha: 0.75)
+                    : context.neutral(0.32),
               ),
             ),
-            if (count != null) ...[
-              const SizedBox(width: 6),
-              Text(
-                '$count',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: selected
-                      ? accent.withValues(alpha: 0.75)
-                      : context.neutral(0.32),
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      side: BorderSide(
+        color: selected ? accent.withValues(alpha: 0.32) : Colors.transparent,
+      ),
+      selectedColor: accent.withValues(alpha: 0.1),
+      backgroundColor: context.neutral(0.04),
     );
   }
 }

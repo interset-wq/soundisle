@@ -1274,61 +1274,28 @@ class _ModeToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget option(_Browse value, String label, IconData icon) {
-      final active = mode == value;
-      final chip = ClickCursor(
-        child: GestureDetector(
-          onTap: () => onSelect(value),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            decoration: BoxDecoration(
-              color: active ? AppColors.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 14,
-                  color: active ? AppColors.onAccent : context.neutral(0.5),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: active ? AppColors.onAccent : context.neutral(0.55),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    return SegmentedButton<_Browse>(
+      segments: const [
+        ButtonSegment(
+          value: _Browse.recommend,
+          label: Text('推荐', style: TextStyle(fontSize: 12.5)),
+          icon: Icon(Icons.auto_awesome_rounded, size: 14),
         ),
-      );
-      return chip;
-    }
-
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: context.subtleFill,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: context.subtleBorder),
+        ButtonSegment(
+          value: _Browse.category,
+          label: Text('分类', style: TextStyle(fontSize: 12.5)),
+          icon: Icon(Icons.category_rounded, size: 14),
+        ),
+      ],
+      selected: {mode},
+      onSelectionChanged: (selection) => onSelect(selection.first),
+      style: ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+        ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          option(_Browse.recommend, '推荐', Icons.auto_awesome_rounded),
-          const SizedBox(width: 2),
-          option(_Browse.category, '分类', Icons.category_rounded),
-        ],
-      ),
+      showSelectedIcon: false,
     );
   }
 }

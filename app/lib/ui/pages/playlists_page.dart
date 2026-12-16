@@ -1301,6 +1301,7 @@ class _ModeToggle extends StatelessWidget {
 }
 
 /// "更多 N 个" / "收起" — sized like a pill so it sits inside a [PillWrap].
+/// Built on the built-in [TextButton] so its states come from Material.
 class _ChipTextAction extends StatelessWidget {
   const _ChipTextAction({required this.label, required this.onTap});
 
@@ -1309,26 +1310,17 @@ class _ChipTextAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClickCursor(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: context.neutral(0.45),
-              ),
-            ),
-          ),
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 30),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        textStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
         ),
       ),
+      child: Text(label, style: TextStyle(color: context.neutral(0.45))),
     );
   }
 }

@@ -60,10 +60,15 @@ class PageScaffold extends StatelessWidget {
                 children: [
                   const SizedBox(width: 8),
                   if (Navigator.of(context).canPop())
-                    _HeadButton(
+                    IconButton(
                       tooltip: '返回',
-                      icon: Icons.arrow_back_rounded,
-                      onTap: () => Navigator.of(context).maybePop(),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.arrow_back_rounded,
+                        size: 18,
+                        color: context.neutral(0.6),
+                      ),
                     ),
                   const Spacer(),
                   for (final action in actions) ...[
@@ -132,7 +137,8 @@ class PageScaffold extends StatelessWidget {
   }
 }
 
-/// A quiet 30px icon button for the head row.
+/// A quiet 30px icon button for the head row. Thin wrapper over the built-in
+/// [IconButton] so hover/press/focus states come from Material.
 class HeadAction extends StatelessWidget {
   const HeadAction({
     super.key,
@@ -146,37 +152,12 @@ class HeadAction extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => _HeadButton(
-    tooltip: tooltip,
-    icon: icon,
-    onTap: onTap,
-  );
-}
-
-class _HeadButton extends StatelessWidget {
-  const _HeadButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkResponse(
-        radius: 18,
-        onTap: onTap,
-        child: SizedBox(
-          width: 30,
-          height: 30,
-          child: Icon(icon, size: 18, color: context.neutral(0.6)),
-        ),
-      ),
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, size: 18, color: context.neutral(0.6)),
     );
   }
 }

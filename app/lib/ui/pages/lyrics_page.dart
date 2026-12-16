@@ -135,13 +135,13 @@ class _LyricsPageState extends State<LyricsPage> {
     PlayerController player,
   ) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: Row(
         children: [
           IconButton(
             tooltip: '返回播放页',
             onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 28),
+            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
           ),
           Expanded(
             child: Column(
@@ -153,15 +153,15 @@ class _LyricsPageState extends State<LyricsPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
                   '${song.artist} · ${app.sourceName(song.source)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10.5, color: context.neutral(0.4)),
+                  style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
                 ),
               ],
             ),
@@ -586,8 +586,8 @@ class _LyricsPageState extends State<LyricsPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
@@ -595,7 +595,7 @@ class _LyricsPageState extends State<LyricsPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 11.5,
                         color: context.neutral(0.4),
                       ),
                     ),

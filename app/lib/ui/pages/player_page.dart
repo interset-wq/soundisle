@@ -519,7 +519,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11,
-                        color: const Color(0xFF54D68C).withValues(alpha: 0.9),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     )
                   : const SizedBox.shrink(),

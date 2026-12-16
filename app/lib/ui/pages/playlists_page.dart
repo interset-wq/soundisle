@@ -623,7 +623,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_recLoading) {
       return [
         _block(
-          const SizedBox(height: 220, child: LoadingList(count: 4)),
+          _PlaylistGridSkeleton(heroHeight: phone ? 172 : 208),
           horizontal,
           top: 20,
         ),
@@ -710,7 +710,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_catLoading && _categories.isEmpty) {
       return [
         _block(
-          const SizedBox(height: 240, child: LoadingList(count: 4)),
+          const _PlaylistGridSkeleton(rows: 3),
           horizontal,
           top: 20,
         ),
@@ -810,7 +810,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       ),
       if (_catLoading)
         _block(
-          const SizedBox(height: 220, child: LoadingList(count: 4)),
+          const _PlaylistGridSkeleton(rows: 2),
           horizontal,
           top: 0,
         )
@@ -895,7 +895,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_aggLoading && _aggCats.isEmpty) {
       return [
         _block(
-          const SizedBox(height: 240, child: LoadingList(count: 4)),
+          const _PlaylistGridSkeleton(rows: 3),
           horizontal,
           top: 20,
         ),
@@ -1043,9 +1043,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       if (state.items.isEmpty) {
         slivers.add(
           _block(
-            state.loading
-                ? const SizedBox(height: 160, child: LoadingList(count: 3))
-                : Text(
+            state.loading ? const _PlaylistGridSkeleton(rows: 1) : Text(
                     '这个平台在这个分类下还没有歌单',
                     style: TextStyle(fontSize: 12, color: context.neutral(0.4)),
                   ),

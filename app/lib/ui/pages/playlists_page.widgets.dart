@@ -543,3 +543,95 @@ class _PlaylistGrid extends StatelessWidget {
     );
   }
 }
+
+/// 歌单网格的同构骨架：方封面块 + 两行文字块，形状与 [PlaylistCard] 一致，
+/// 带 900ms 呼吸脉冲（与榜单骨架一致），可选一个顶部大卡占位。
+class _PlaylistGridSkeleton extends StatefulWidget {
+  const _PlaylistGridSkeleton({this.rows = 2, this.heroHeight});
+
+  final int rows;
+
+  /// 非空时在网格上方先画一个整宽大卡（对应「编辑推荐」的 hero）。
+  final double? heroHeight;
+
+  @override
+  State<_PlaylistGridSkeleton> createState() => _PlaylistGridSkeletonState();
+}
+
+class _PlaylistGridSkeletonState extends State<_PlaylistGridSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fill = dark
+        ? Colors.white.withValues(alpha: 0.07)
+        : Colors.black.withValues(alpha: 0.05);
+    final line = dark
+        ? Colors.white.withValues(alpha: 0.13)
+        : Colors.black.withValues(alpha: 0.10);
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = Curves.easeInOut.transform(_controller.value);
+        final cardFill = Color.lerp(fill, line, t * 0.5)!;
+        Widget block(double w, double h, {double radius = 6, Color? color}) =>
+            Container(
+              width: w,
+              height: h,
+              decoration: BoxDecoration(
+                color: color ?? cardFill,
+                borderRadius: BorderRadius.circular(radius),
+              ),
+            );
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            const spacing = 14.0;
+            final width = constraints.maxWidth;
+            var columns = (width / 130).floor();
+            if (columns < 2) columns = 2;
+            if (columns > 7) columns = 7;
+            final cardWidth = (width - spacing * (columns - 1)) / columns;
+            Widget card() => SizedBox(
+              width: cardWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  block(cardWidth, cardWidth, radius: 10),
+                  const SizedBox(height: 8),
+                  block(cardWidth * 0.8, 12),
+                  const SizedBox(height: 6),
+                  block(cardWidth * 0.55, 10),
+                ],
+              ),
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (widget.heroHeight != null)
+                  block(width, widget.heroHeight!, radius: 14),
+                Wrap(
+                  spacing: spacing,
+                  runSpacing: 18,
+                  children: [
+                    for (var i = 0; i < widget.rows * columns; i++) card(),
+                  ],
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}

@@ -15,6 +15,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/m3u_export.dart';
 import '../widgets/m3u_import.dart';
+import '../widgets/pills.dart';
 import '../widgets/download_tile.dart';
 import '../widgets/song_table.dart';
 import '../widgets/song_tile.dart';
@@ -67,7 +68,7 @@ class _LibraryPageState extends State<LibraryPage>
                       controller: _tabController,
                       children: [
                         _LocalTab(onOpenSearch: widget.onOpenSearch),
-                        const _FavoritesTab(),
+                        _FavoritesTab(onOpenSearch: widget.onOpenSearch),
                         _CollectionsTab(onOpenSearch: widget.onOpenSearch),
                         const _DownloadsTab(),
                       ],
@@ -76,10 +77,13 @@ class _LibraryPageState extends State<LibraryPage>
                 ],
               ),
             )
-          : CustomScrollView(
-              slivers: [
+          : NestedScrollView(
+              // 榜单/歌单是顶层单滚动流，header 天然跟随内容收起；这里四个
+              // 子 tab 各有自己的滚动体，必须交给 NestedScrollView 统一协调，
+              // 否则内层吃掉滚动手势，大标题永远收不起来。
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
                 LargeTitleBar(
-                  title: '音乐库',
+                  title: '曲库',
                   actions: [
                     IconButton(
                       tooltip: '收听记录',
@@ -95,27 +99,27 @@ class _LibraryPageState extends State<LibraryPage>
                     ),
                     const SizedBox(width: 6),
                   ],
-                  bottom: PreferredSize(
-                    preferredSize: const Size.fromHeight(46),
-                    child: tabs,
-                  ),
+                  // tab 条不能放进 LargeTitleBar 的 bottom：SliverAppBar.large
+                  // 一旦收到 bottom 就把大标题的 28px 底部留白清零，标题会比
+                  // 榜单/歌单低一截。独立 pinned sliver 既保住留白又保持钉住。
                 ),
-                SliverFillRemaining(
-                  hasScrollBody: true,
-                  child: ContentFrame(
-                    maxWidth: kHomeMaxWidth,
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _LocalTab(onOpenSearch: widget.onOpenSearch),
-                        const _FavoritesTab(),
-                        _CollectionsTab(onOpenSearch: widget.onOpenSearch),
-                        const _DownloadsTab(),
-                      ],
-                    ),
-                  ),
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _TabStripDelegate(tabs),
                 ),
               ],
+              body: ContentFrame(
+                maxWidth: kHomeMaxWidth,
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _LocalTab(onOpenSearch: widget.onOpenSearch),
+                    _FavoritesTab(onOpenSearch: widget.onOpenSearch),
+                    _CollectionsTab(onOpenSearch: widget.onOpenSearch),
+                    const _DownloadsTab(),
+                  ],
+                ),
+              ),
             ),
     );
   }
@@ -139,7 +143,7 @@ class _LibraryPageState extends State<LibraryPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      '音乐库',
+                      '曲库',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
@@ -428,94 +432,240 @@ class _LocalTabState extends State<_LocalTab> {
     final picked = _selectedSongs(songs);
     final allSelected = songs.isNotEmpty && picked.length == songs.length;
     final wide = usesDesktopShell(context);
+    // The phone shell pins only the large title and the tab strip; everything
+    // below them scrolls as one flow, so the toolbar and chips no longer eat
+    // half the viewport. The wide shell keeps the fixed column layout.
+    final middle = wide
+        ? <Widget>[
+            if (_selecting)
+              _selectionToolbar(songs, picked, allSelected)
+            // 空库不画工具条：那一行只会写「0 首歌曲」，和下面的空态重复一遍，
+            // 还把动作并排摆两处。标题、计数、入口全部交给空态自己说。
+            else if (allSongs.isNotEmpty)
+              _wideBar(app, allSongs, songs),
+            Expanded(
+              child: allSongs.isEmpty
+                  ? (app.scanning ? _scanningState() : _emptyLibrary())
+                  : songs.isEmpty
+                  ? _emptySearch(allSongs.length)
+                  : _groupMode == LocalGroupMode.none
+                  ? _songTable(songs, player)
+                  : _groupedList(songs, player),
+            ),
+            if (_selecting) _batchBar(app, player, picked),
+          ]
+        : <Widget>[
+            if (_selecting) _selectionToolbar(songs, picked, allSelected),
+            Expanded(
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                slivers: [
+                  if (!_selecting && allSongs.isNotEmpty) ...[
+                    SliverToBoxAdapter(child: _phoneToolbar(app, songs)),
+                    SliverToBoxAdapter(child: _modeChips()),
+                  ],
+                  if (_searching) SliverToBoxAdapter(child: _searchField()),
+                  ..._contentSlivers(allSongs, songs, player),
+                ],
+              ),
+            ),
+            if (_selecting) _batchBar(app, player, picked),
+          ];
     return RefreshIndicator(
       onRefresh: app.refreshLibrary,
-      child: Column(
-        children: [
-          if (_selecting)
-            _selectionToolbar(songs, picked, allSelected)
-          // 空库不画工具条：那一行只会写「0 首歌曲」，和下面的空态重复一遍，
-          // 还把动作并排摆两处。标题、计数、入口全部交给空态自己说。
-          else if (allSongs.isNotEmpty && wide)
-            _wideBar(app, allSongs, songs)
-          else if (allSongs.isNotEmpty)
-            _listToolbar(app, allSongs, songs),
-          if (_searching && !wide) _searchField(),
-          if (allSongs.isNotEmpty && !_selecting && !wide) _modeChips(),
-          Expanded(
-            child: allSongs.isEmpty
-                ? EmptyState(
-                    icon: Icons.folder_open_rounded,
-                    title: '还没有本地音乐',
-                    subtitle: StorageBridge.supported
-                        ? '从歌曲菜单下载，或把之前保存在 Music/声屿 的歌曲导回来'
-                        : canOpenDirectories
-                        ? '把音频放进系统 Music 目录或下载目录，然后点「重新扫描」即可入库'
-                        : '从歌曲菜单下载后，文件会保存到下载目录并自动出现在这里',
-                    action: Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        FilledButton(
-                          onPressed: widget.onOpenSearch,
-                          child: const Text('去搜索音乐'),
-                        ),
-                        if (StorageBridge.supported)
-                          OutlinedButton(
-                            onPressed: app.importingExported
-                                ? null
-                                : () => _importFromMusic(app),
-                            child: Text(
-                              app.importingExported ? '导入中…' : '从 Music/声屿 导入',
-                            ),
-                          ),
-                        OutlinedButton.icon(
-                          onPressed: app.scanning
-                              ? null
-                              : () => _rescanFromEmpty(app),
-                          icon: app.scanning
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.refresh_rounded, size: 18),
-                          label: const Text('重新扫描'),
-                        ),
-                        if (canOpenDirectories)
-                          OutlinedButton.icon(
-                            onPressed: () => openInFileManager(
-                              context,
-                              app.settings.downloadDir,
-                            ),
-                            icon: const Icon(
-                              Icons.folder_open_rounded,
-                              size: 18,
-                            ),
-                            label: const Text('打开音乐目录'),
-                          ),
-                      ],
-                    ),
-                  )
-                : songs.isEmpty
-                ? EmptyState(
-                    icon: Icons.search_off_rounded,
-                    title: '没有匹配的歌曲',
-                    subtitle: '换个关键词，或清除搜索查看全部 ${allSongs.length} 首',
-                    action: OutlinedButton(
-                      onPressed: _clearSearch,
-                      child: const Text('清除搜索'),
-                    ),
-                  )
-                : _groupMode == LocalGroupMode.none
-                ? (wide ? _songTable(songs, player) : _songList(songs, player))
-                : _groupedList(songs, player),
+      child: Column(children: middle),
+    );
+  }
+
+  /// Sliver version of the local list body, so the phone layout can keep the
+  /// toolbar and chips in the same scroll flow as the rows.
+  List<Widget> _contentSlivers(
+    List<Song> allSongs,
+    List<Song> songs,
+    PlayerController player,
+  ) {
+    if (allSongs.isEmpty) {
+      final scanning = context.read<AppState>().scanning;
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: scanning ? _scanningState() : _emptyLibrary(),
+        ),
+      ];
+    }
+    if (songs.isEmpty) {
+      return [
+        SliverFillRemaining(hasScrollBody: false, child: _emptySearch(allSongs.length)),
+      ];
+    }
+    if (_groupMode == LocalGroupMode.none) {
+      return [
+        SliverPadding(
+          padding: const EdgeInsets.only(bottom: 130),
+          sliver: SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: songListColumns(context),
+              mainAxisExtent: kSongRowExtent,
+              crossAxisSpacing: 8,
+            ),
+            itemCount: songs.length,
+            itemBuilder: (context, index) => _songTile(
+              song: songs[index],
+              queue: songs,
+              index: index,
+              player: player,
+            ),
           ),
-          if (_selecting) _batchBar(app, player, picked),
+        ),
+      ];
+    }
+    final groups = groupLocalSongs(
+      songs,
+      _groupMode,
+      ratings: context.read<AppState>().ratings,
+    );
+    final app = context.read<AppState>();
+    final playingKey = player.current?.key;
+    final rows = <Object>[];
+    for (final group in groups) {
+      rows.add(group);
+      final expanded = _selecting || _expandedGroups.contains(group.key);
+      if (expanded) {
+        for (var i = 0; i < group.songs.length; i++) {
+          rows.add(_GroupedSong(group.songs[i], i));
+        }
+      }
+    }
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.only(bottom: 130),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate((context, index) {
+            final row = rows[index];
+            if (row is SongGroup) {
+              final expanded = _selecting || _expandedGroups.contains(row.key);
+              return _GroupHeader(
+                title: row.title,
+                subtitle: row.subtitle.isEmpty
+                    ? '${row.songs.length} 首'
+                    : '${row.subtitle} · ${row.songs.length} 首',
+                total: row.songs.length,
+                selectedCount: row.songs
+                    .where((song) => _selected.contains(song.key))
+                    .length,
+                expanded: expanded,
+                selecting: _selecting,
+                onTap: _selecting
+                    ? () => _toggleGroup(row)
+                    : () => _toggleExpanded(row),
+                onPlay: _selecting
+                    ? null
+                    : () => playSongList(context, row.songs, 0),
+              );
+            }
+            final entry = row as _GroupedSong;
+            final song = entry.song;
+            final selected = _selecting
+                ? _selected.contains(song.key)
+                : playingKey == song.key;
+            return SongTableRow(
+              song: song,
+              index: entry.index,
+              coverUrl: app.api.coverUrl(song.cover, source: song.source),
+              selected: selected,
+              selecting: _selecting,
+              playing: !_selecting && player.playing && playingKey == song.key,
+              showSize: true,
+              showRating: true,
+              onTap: _selecting
+                  ? () => _toggle(song)
+                  : () => playSongList(context, songs, songs.indexOf(song)),
+              onLongPress: _selecting ? null : () => _enterSelection(song),
+              onMore: () => showSongActions(context, song),
+            );
+          }, childCount: rows.length),
+        ),
+      ),
+    ];
+  }
+
+  /// 首次扫描会有一段空窗：库为空不代表没有音乐，只显示空态会让人误判。
+  Widget _scanningState() {
+    return EmptyState(
+      icon: Icons.sync_rounded,
+      title: '正在扫描本地音乐…',
+      subtitle: '扫描完成后歌曲会出现在这里',
+      action: const SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+    );
+  }
+
+  Widget _emptyLibrary() {
+    final app = context.read<AppState>();
+    return EmptyState(
+      icon: Icons.folder_open_rounded,
+      title: '还没有本地音乐',
+      subtitle: StorageBridge.supported
+          ? '从歌曲菜单下载，或把之前保存在 Music/声屿 的歌曲导回来'
+          : canOpenDirectories
+          ? '把音频放进系统 Music 目录或下载目录，然后点「重新扫描」即可入库'
+          : '从歌曲菜单下载后，文件会保存到下载目录并自动出现在这里',
+      action: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        alignment: WrapAlignment.center,
+        children: [
+          FilledButton(
+            onPressed: widget.onOpenSearch,
+            child: const Text('去搜索音乐'),
+          ),
+          if (StorageBridge.supported)
+            OutlinedButton(
+              onPressed: app.importingExported
+                  ? null
+                  : () => _importFromMusic(app),
+              child: Text(
+                app.importingExported ? '导入中…' : '从 Music/声屿 导入',
+              ),
+            ),
+          OutlinedButton.icon(
+            onPressed: app.scanning ? null : () => _rescanFromEmpty(app),
+            icon: app.scanning
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('重新扫描'),
+          ),
+          if (canOpenDirectories)
+            OutlinedButton.icon(
+              onPressed: () => openInFileManager(
+                context,
+                app.settings.downloadDir,
+              ),
+              icon: const Icon(Icons.folder_open_rounded, size: 18),
+              label: const Text('打开音乐目录'),
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _emptySearch(int total) {
+    return EmptyState(
+      icon: Icons.search_off_rounded,
+      title: '没有匹配的歌曲',
+      subtitle: '换个关键词，或清除搜索查看全部 $total 首',
+      action: OutlinedButton(
+        onPressed: _clearSearch,
+        child: const Text('清除搜索'),
       ),
     );
   }
@@ -539,21 +689,9 @@ class _LocalTabState extends State<_LocalTab> {
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
       child: Row(
         children: [
-          _SegmentedView(
-            children: [
-              for (final entry in const [
-                (LocalGroupMode.none, '歌曲'),
-                (LocalGroupMode.artist, '歌手'),
-                (LocalGroupMode.album, '专辑'),
-                (LocalGroupMode.folder, '文件夹'),
-                (LocalGroupMode.rating, '评分'),
-              ])
-                _SegmentedItem(
-                  label: entry.$2,
-                  selected: _groupMode == entry.$1,
-                  onTap: () => _setGroupMode(entry.$1),
-                ),
-            ],
+          SizedBox(
+            width: 340,
+            child: _groupPills(),
           ),
           const Spacer(),
           SizedBox(
@@ -679,7 +817,7 @@ class _LocalTabState extends State<_LocalTab> {
                   unawaited(
                     exportSongsAsM3U(
                       context,
-                      name: '音乐库 ${visible.length} 首',
+                      name: '曲库 ${visible.length} 首',
                       songs: visible,
                     ),
                   );
@@ -858,8 +996,18 @@ class _LocalTabState extends State<_LocalTab> {
             horizontal: 12,
           ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: context.neutral(0.07)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: context.neutral(0.07)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(
+              color: AppColors.accent.withValues(alpha: 0.5),
+            ),
           ),
         ),
       ),
@@ -869,41 +1017,23 @@ class _LocalTabState extends State<_LocalTab> {
   Widget _modeChips() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        children: [
-          _ModeChip(
-            icon: Icons.list_rounded,
-            label: '歌曲',
-            selected: _groupMode == LocalGroupMode.none,
-            onTap: () => _setGroupMode(LocalGroupMode.none),
-          ),
-          _ModeChip(
-            icon: Icons.person_rounded,
-            label: '歌手',
-            selected: _groupMode == LocalGroupMode.artist,
-            onTap: () => _setGroupMode(LocalGroupMode.artist),
-          ),
-          _ModeChip(
-            icon: Icons.album_rounded,
-            label: '专辑',
-            selected: _groupMode == LocalGroupMode.album,
-            onTap: () => _setGroupMode(LocalGroupMode.album),
-          ),
-          _ModeChip(
-            icon: Icons.folder_rounded,
-            label: '文件夹',
-            selected: _groupMode == LocalGroupMode.folder,
-            onTap: () => _setGroupMode(LocalGroupMode.folder),
-          ),
-          _ModeChip(
-            icon: Icons.star_rounded,
-            label: '评分',
-            selected: _groupMode == LocalGroupMode.rating,
-            onTap: () => _setGroupMode(LocalGroupMode.rating),
-          ),
-        ],
+      child: _groupPills(),
+    );
+  }
+
+  /// 分组切换统一走歌单页同款 [PillRow]，两端共用一套选择逻辑。
+  Widget _groupPills() {
+    return PillRow(
+      items: const [
+        PillItem('none', '歌曲'),
+        PillItem('artist', '歌手'),
+        PillItem('album', '专辑'),
+        PillItem('folder', '文件夹'),
+        PillItem('rating', '评分'),
+      ],
+      selected: _groupMode.name,
+      onSelect: (id) => _setGroupMode(
+        LocalGroupMode.values.firstWhere((mode) => mode.name == id),
       ),
     );
   }
@@ -951,27 +1081,6 @@ class _LocalTabState extends State<_LocalTab> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _songList(List<Song> songs, PlayerController player) {
-    return GridView.builder(
-      physics: const AlwaysScrollableScrollPhysics(
-        parent: BouncingScrollPhysics(),
-      ),
-      padding: const EdgeInsets.only(bottom: 130),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: songListColumns(context),
-        mainAxisExtent: kSongRowExtent,
-        crossAxisSpacing: 8,
-      ),
-      itemCount: songs.length,
-      itemBuilder: (context, index) => _songTile(
-        song: songs[index],
-        queue: songs,
-        index: index,
-        player: player,
-      ),
     );
   }
 
@@ -1103,28 +1212,43 @@ class _LocalTabState extends State<_LocalTab> {
     return Padding(padding: const EdgeInsets.only(left: 10), child: tile);
   }
 
-  Widget _listToolbar(AppState app, List<Song> allSongs, List<Song> visible) {
-    final searching = _query.trim().isNotEmpty;
-    return _ListToolbar(
-      icon: Icons.folder_rounded,
-      title: searching ? '找到 ${visible.length} 首' : '已下载到本地',
-      subtitle: searching
-          ? '共 ${allSongs.length} 首本地歌曲'
-          : StorageBridge.supported
-          ? '${allSongs.length} 首歌曲 · 副本在系统 Music/声屿'
-          : (app.settings.downloadDir.isEmpty
-                ? '${allSongs.length} 首歌曲'
-                : app.settings.downloadDir),
-      actions: [
-        if (canOpenDirectories)
-          IconButton(
-            tooltip: '在文件管理器中打开本地音乐目录',
-            visualDensity: VisualDensity.compact,
-            onPressed: () =>
-                openInFileManager(context, app.settings.downloadDir),
-            icon: const Icon(Icons.folder_open_rounded, size: 20),
+  /// 手机端工具条：一行动作（播放全部 / 搜索 / 排序 / 更多）加分组胶囊。
+  /// 「已下载到本地」标题行删掉了——它和页面头部、空态重复，还把内容往下推。
+  Widget _phoneToolbar(AppState app, List<Song> visible) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
+      child: Row(
+        children: [
+          FilledButton.icon(
+            onPressed: visible.isEmpty
+                ? null
+                : () => playSongList(context, visible, 0),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              foregroundColor: AppColors.onAccent,
+              minimumSize: const Size(0, 32),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            icon: const Icon(Icons.play_arrow_rounded, size: 17),
+            label: Text('播放全部 ${visible.length}'),
           ),
-        if (allSongs.isNotEmpty && !_selecting)
+          const Spacer(),
+          IconButton(
+            tooltip: _searching ? '关闭搜索' : '搜索本地音乐',
+            visualDensity: VisualDensity.compact,
+            onPressed: _toggleSearch,
+            icon: Icon(
+              _searching ? Icons.search_off_rounded : Icons.search_rounded,
+              size: 20,
+            ),
+          ),
           PopupMenuButton<LocalSortMode>(
             tooltip: '排序方式',
             initialValue: _sortMode,
@@ -1134,6 +1258,7 @@ class _LocalTabState extends State<_LocalTab> {
               for (final mode in LocalSortMode.values)
                 PopupMenuItem<LocalSortMode>(
                   value: mode,
+                  height: 38,
                   child: Row(
                     children: [
                       SizedBox(
@@ -1151,75 +1276,103 @@ class _LocalTabState extends State<_LocalTab> {
                 ),
             ],
           ),
-        if (allSongs.isNotEmpty)
-          IconButton(
-            tooltip: _searching ? '关闭搜索' : '搜索本地音乐',
-            visualDensity: VisualDensity.compact,
-            onPressed: _toggleSearch,
-            icon: Icon(
-              _searching ? Icons.search_off_rounded : Icons.search_rounded,
-              size: 20,
-            ),
+          PopupMenuButton<String>(
+            tooltip: '更多',
+            position: PopupMenuPosition.under,
+            onSelected: (value) {
+              switch (value) {
+                case 'import-m3u':
+                  unawaited(importM3UAsPlaylist(context));
+                case 'm3u':
+                  unawaited(
+                    exportSongsAsM3U(
+                      context,
+                      name: '曲库 ${visible.length} 首',
+                      songs: visible,
+                    ),
+                  );
+                case 'folder':
+                  openInFileManager(context, app.settings.downloadDir);
+                case 'import':
+                  _importFromMusic(app);
+                case 'scan':
+                  unawaited(_rescan(app));
+                case 'dupes':
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const DuplicatesPage()),
+                  );
+                case 'select':
+                  _enterSelection();
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'import-m3u',
+                height: 38,
+                child: _MenuRow(
+                  icon: Icons.playlist_play_rounded,
+                  label: '从 m3u 导入歌单',
+                ),
+              ),
+              if (visible.isNotEmpty)
+                const PopupMenuItem(
+                  value: 'm3u',
+                  height: 38,
+                  child: _MenuRow(
+                    icon: Icons.playlist_add_rounded,
+                    label: '另存为 m3u 播放列表',
+                  ),
+                ),
+              if (canOpenDirectories)
+                const PopupMenuItem(
+                  value: 'folder',
+                  height: 38,
+                  child: _MenuRow(
+                    icon: Icons.folder_open_rounded,
+                    label: '打开本地音乐目录',
+                  ),
+                ),
+              if (StorageBridge.supported)
+                PopupMenuItem(
+                  value: 'import',
+                  height: 38,
+                  enabled: !app.importingExported,
+                  child: const _MenuRow(
+                    icon: Icons.library_music_rounded,
+                    label: '从 Music/声屿 导入',
+                  ),
+                ),
+              PopupMenuItem(
+                value: 'scan',
+                height: 38,
+                enabled: !app.scanning,
+                child: const _MenuRow(
+                  icon: Icons.refresh_rounded,
+                  label: '重新扫描',
+                ),
+              ),
+              if (visible.isNotEmpty)
+                const PopupMenuItem(
+                  value: 'dupes',
+                  height: 38,
+                  child: _MenuRow(
+                    icon: Icons.copy_all_rounded,
+                    label: '查找重复歌曲',
+                  ),
+                ),
+              if (visible.isNotEmpty)
+                const PopupMenuItem(
+                  value: 'select',
+                  height: 38,
+                  child: _MenuRow(
+                    icon: Icons.checklist_rounded,
+                    label: '批量管理',
+                  ),
+                ),
+            ],
           ),
-        if (StorageBridge.supported)
-          IconButton(
-            tooltip: '从 Music/声屿 导入',
-            visualDensity: VisualDensity.compact,
-            onPressed: app.importingExported
-                ? null
-                : () => _importFromMusic(app),
-            icon: app.importingExported
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.library_music_rounded, size: 20),
-          ),
-        IconButton(
-          tooltip: '重新扫描',
-          visualDensity: VisualDensity.compact,
-          onPressed: app.scanning
-              ? null
-              : () async {
-                  try {
-                    await app.rescanLibrary();
-                    if (mounted) {
-                      showAppSnack(
-                        context,
-                        '扫描完成，共 ${app.localSongs.length} 首',
-                      );
-                    }
-                  } catch (error) {
-                    if (mounted) showAppSnack(context, '$error');
-                  }
-                },
-          icon: app.scanning
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.refresh_rounded, size: 20),
-        ),
-        if (allSongs.isNotEmpty && !_searching)
-          IconButton(
-            tooltip: '批量管理',
-            visualDensity: VisualDensity.compact,
-            onPressed: () => _enterSelection(),
-            icon: const Icon(Icons.checklist_rounded, size: 20),
-          ),
-        if (visible.isNotEmpty)
-          IconButton(
-            tooltip: '播放全部',
-            onPressed: () => playSongList(context, visible, 0),
-            icon: Icon(
-              Icons.play_circle_fill_rounded,
-              size: 28,
-              color: AppColors.accent,
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1342,6 +1495,36 @@ class _LocalTabState extends State<_LocalTab> {
   }
 }
 
+/// 曲库手机壳的 tab 条：独立于 LargeTitleBar 的 pinned sliver，高度固定。
+/// 不放进 app bar 的 bottom，是为了保住大标题的 28px 底部留白。
+class _TabStripDelegate extends SliverPersistentHeaderDelegate {
+  const _TabStripDelegate(this.child);
+
+  final Widget child;
+
+  @override
+  double get minExtent => 46;
+
+  @override
+  double get maxExtent => 46;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: child,
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _TabStripDelegate oldDelegate) =>
+      child != oldDelegate.child;
+}
+
 /// Compact 30px pills used by the wide library toolbar.
 class _Pill extends StatelessWidget {
   const _Pill({required this.child, this.padded = true});
@@ -1379,117 +1562,6 @@ class _MenuRow extends StatelessWidget {
         const SizedBox(width: 10),
         Text(label, style: const TextStyle(fontSize: 12.5)),
       ],
-    );
-  }
-}
-
-/// Segmented switch: a 30px track with one raised selected segment.
-class _SegmentedView extends StatelessWidget {
-  const _SegmentedView({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: context.neutral(0.04),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: context.neutral(0.06)),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: children),
-    );
-  }
-}
-
-class _SegmentedItem extends StatelessWidget {
-  const _SegmentedItem({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.symmetric(horizontal: 11),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? context.neutral(0.09) : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? null : context.neutral(0.5),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeChip extends StatelessWidget {
-  const _ModeChip({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected
-          ? AppColors.accent.withValues(alpha: 0.22)
-          : context.neutral(0.055),
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: selected ? AppColors.accent : context.neutral(0.45),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? context.invertedFill : context.neutral(0.6),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1665,84 +1737,99 @@ class _BatchAction extends StatelessWidget {
 }
 
 class _FavoritesTab extends StatelessWidget {
-  const _FavoritesTab();
+  const _FavoritesTab({required this.onOpenSearch});
+
+  final VoidCallback onOpenSearch;
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final player = context.watch<PlayerController>();
     final songs = app.favorites?.songs ?? const <Song>[];
-    return Column(
-      children: [
-        _ListToolbar(
-          icon: Icons.favorite_rounded,
-          iconColor: AppColors.accentAlt,
-          title: '我喜欢的音乐',
-          subtitle: '${songs.length} 首歌曲',
-          actions: [
-            if (songs.isNotEmpty)
-              IconButton(
-                tooltip: '播放全部',
-                onPressed: () => playSongList(context, songs, 0),
-                icon: Icon(
-                  Icons.play_circle_fill_rounded,
-                  size: 28,
-                  color: AppColors.accent,
-                ),
-              ),
-          ],
-        ),
-        Expanded(
-          child: songs.isEmpty
-              ? const EmptyState(
-                  icon: Icons.favorite_border_rounded,
-                  title: '还没有喜欢的歌曲',
-                  subtitle: '播放时点击心形按钮，喜欢的音乐会出现在这里',
-                )
-              : GridView.builder(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 130),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: songListColumns(context),
-                    mainAxisExtent: kSongRowExtent,
-                    crossAxisSpacing: 8,
+    // The toolbar scrolls with the grid instead of sitting pinned above it.
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      slivers: [
+        SliverToBoxAdapter(
+          child: _ListToolbar(
+            icon: Icons.favorite_rounded,
+            iconColor: AppColors.accentAlt,
+            title: '我喜欢的音乐',
+            subtitle: '${songs.length} 首歌曲',
+            actions: [
+              if (songs.isNotEmpty)
+                IconButton(
+                  tooltip: '播放全部',
+                  onPressed: () => playSongList(context, songs, 0),
+                  icon: Icon(
+                    Icons.play_circle_fill_rounded,
+                    size: 28,
+                    color: AppColors.accent,
                   ),
-                  itemCount: songs.length,
-                  itemBuilder: (context, index) {
-                    final song = songs[index];
-                    return SongTile(
-                      song: song,
-                      queue: songs,
-                      index: index,
-                      dense: true,
-                      selected: player.current?.key == song.key,
-                      playing:
-                          player.playing && player.current?.key == song.key,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${index + 1}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: context.neutral(0.25),
-                            ),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(
-                              Icons.more_horiz_rounded,
-                              size: 19,
-                              color: context.neutral(0.4),
-                            ),
-                            onPressed: () => showSongActions(context, song),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
                 ),
+            ],
+          ),
         ),
+        if (songs.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: Icons.favorite_border_rounded,
+              title: '还没有喜欢的歌曲',
+              subtitle: '播放时点击心形按钮，喜欢的音乐会出现在这里',
+              action: FilledButton(
+                onPressed: onOpenSearch,
+                child: const Text('去搜索音乐'),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.only(bottom: 130),
+            sliver: SliverGrid.builder(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: songListColumns(context),
+                mainAxisExtent: kSongRowExtent,
+                crossAxisSpacing: 8,
+              ),
+              itemCount: songs.length,
+              itemBuilder: (context, index) {
+                final song = songs[index];
+                return SongTile(
+                  song: song,
+                  queue: songs,
+                  index: index,
+                  dense: true,
+                  selected: player.current?.key == song.key,
+                  playing:
+                      player.playing && player.current?.key == song.key,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${index + 1}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.neutral(0.25),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          Icons.more_horiz_rounded,
+                          size: 19,
+                          color: context.neutral(0.4),
+                        ),
+                        onPressed: () => showSongActions(context, song),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -1783,8 +1870,9 @@ class _CollectionsTab extends StatelessWidget {
                       child: Text(
                         '我的歌单',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 17,
                           fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
                         ),
                       ),
                     ),
@@ -1899,64 +1987,76 @@ class _DownloadsTab extends StatelessWidget {
         .length;
     return RefreshIndicator(
       onRefresh: app.refreshDownloads,
-      child: Column(
-        children: [
-          _ListToolbar(
-            icon: Icons.download_rounded,
-            title: active > 0 ? '正在下载 $active 个任务' : '下载任务',
-            subtitle: StorageBridge.supported
-                ? '完成后自动保存到系统 Music/声屿'
-                : app.settings.downloadDir,
-            actions: [
-              if (missingAssets > 0)
-                IconButton(
-                  tooltip: '补全全部歌词/封面',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.auto_fix_high_rounded, size: 19),
-                  onPressed: () async {
-                    try {
-                      final queued = await app.repairMissingDownloadAssets();
-                      if (context.mounted) {
-                        showAppSnack(
-                          context,
-                          queued == 0 ? '没有需要补全的任务' : '正在补全 $queued 个任务的歌词与封面',
-                        );
+      // The toolbar scrolls with the task list instead of sitting pinned
+      // above it, same as the other tabs.
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        slivers: [
+          SliverToBoxAdapter(
+            child: _ListToolbar(
+              icon: Icons.download_rounded,
+              title: active > 0 ? '正在下载 $active 个任务' : '下载任务',
+              subtitle: StorageBridge.supported
+                  ? '完成后自动保存到系统 Music/声屿'
+                  : app.settings.downloadDir,
+              actions: [
+                if (missingAssets > 0)
+                  IconButton(
+                    tooltip: '补全全部歌词/封面',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.auto_fix_high_rounded, size: 19),
+                    onPressed: () async {
+                      try {
+                        final queued = await app.repairMissingDownloadAssets();
+                        if (context.mounted) {
+                          showAppSnack(
+                            context,
+                            queued == 0 ? '没有需要补全的任务' : '正在补全 $queued 个任务的歌词与封面',
+                          );
+                        }
+                      } catch (error) {
+                        if (context.mounted) showAppSnack(context, '补全失败：$error');
                       }
-                    } catch (error) {
-                      if (context.mounted) showAppSnack(context, '补全失败：$error');
-                    }
-                  },
-                ),
-              if (tasks.isNotEmpty)
-                TextButton(
-                  onPressed: () async {
-                    final removed = await app.clearFinishedDownloads();
-                    if (context.mounted && removed > 0) {
-                      showAppSnack(context, '已清除 $removed 条下载记录');
-                    }
-                  },
-                  child: const Text('清除记录', style: TextStyle(fontSize: 11.5)),
-                ),
-            ],
-          ),
-          Expanded(
-            child: tasks.isEmpty
-                ? const EmptyState(
-                    icon: Icons.download_for_offline_outlined,
-                    title: '暂无下载任务',
-                    subtitle: '歌曲、专辑和歌单都可以一键下载到本地',
-                  )
-                : ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(
-                      parent: BouncingScrollPhysics(),
-                    ),
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 130),
-                    itemCount: tasks.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 2),
-                    itemBuilder: (context, index) =>
-                        _DownloadTile(task: tasks[index]),
+                    },
                   ),
+                if (tasks.isNotEmpty)
+                  TextButton(
+                    onPressed: () async {
+                      final removed = await app.clearFinishedDownloads();
+                      if (context.mounted && removed > 0) {
+                        showAppSnack(context, '已清除 $removed 条下载记录');
+                      }
+                    },
+                    child: const Text('清除记录', style: TextStyle(fontSize: 11.5)),
+                  ),
+              ],
+            ),
           ),
+          if (tasks.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: const EmptyState(
+                icon: Icons.download_for_offline_outlined,
+                title: '暂无下载任务',
+                subtitle: '歌曲、专辑和歌单都可以一键下载到本地',
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 130),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final tile = _DownloadTile(task: tasks[index]);
+                  if (index == tasks.length - 1) return tile;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: tile,
+                  );
+                }, childCount: tasks.length),
+              ),
+            ),
         ],
       ),
     );
@@ -1992,44 +2092,77 @@ class _ListToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The action row can carry up to six buttons; on a phone they would
+    // squeeze the title into a vertical strip of single characters, so the
+    // narrow layout stacks the actions under the title instead.
+    final narrow = MediaQuery.sizeOf(context).width < 560;
+    final iconBox = Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: (iconColor ?? AppColors.accent).withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, size: 20, color: iconColor ?? AppColors.accent),
+    );
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.2,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            color: context.neutral(0.4),
+          ),
+        ),
+      ],
+    );
+    if (narrow) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                iconBox,
+                const SizedBox(width: 12),
+                Expanded(child: titleBlock),
+              ],
+            ),
+            if (actions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 52),
+                child: Wrap(
+                  alignment: WrapAlignment.start,
+                  spacing: 2,
+                  children: actions,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: (iconColor ?? AppColors.accent).withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 20, color: iconColor ?? AppColors.accent),
-          ),
+          iconBox,
           const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: context.neutral(0.38),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          Expanded(child: titleBlock),
           ...actions,
         ],
       ),

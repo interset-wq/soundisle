@@ -1287,17 +1287,6 @@ class _PlayerPageState extends State<PlayerPage> {
         Expanded(
           child: _action(
             context,
-            icon: Icons.linear_scale_rounded,
-            label: player.abActive
-                ? 'A-B'
-                : (player.abStart != null ? '设 B' : 'AB'),
-            active: player.abStart != null,
-            onTap: () => _showAbSheet(context, player),
-          ),
-        ),
-        Expanded(
-          child: _action(
-            context,
             icon: Icons.bedtime_rounded,
             label: _sleepLabel(
               player.sleepRemaining,
@@ -1321,13 +1310,6 @@ class _PlayerPageState extends State<PlayerPage> {
     if (remaining == null) return '定时';
     final minutes = (remaining.inSeconds / 60).ceil();
     return minutes <= 0 ? '定时' : '$minutes分';
-  }
-
-  /// A-B repeat: mark a start and an end, then loop between them while
-  /// practising a part. Values are positions in the current track, so the sheet
-  /// shows them as clock labels instead of raw numbers.
-  void _showAbSheet(BuildContext context, PlayerController player) {
-    showAbRepeatSheet(context, player, onNotice: _notice);
   }
 
   void _showSpeedSheet(BuildContext context, PlayerController player) {

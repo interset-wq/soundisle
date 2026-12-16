@@ -30,6 +30,8 @@ class PillChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final selected = this.selected;
+    // 选中用 accent 实心底 + 深色墨字：亮度上和灰字拉开两档，一眼分清。
     return ChoiceChip(
       label: Text(
         label,
@@ -37,8 +39,8 @@ class PillChip extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 12.5,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-          color: selected ? AppColors.accent : context.neutral(0.62),
+          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+          color: selected ? AppColors.onAccent : context.neutral(0.45),
         ),
       ),
       selected: selected,
@@ -49,14 +51,12 @@ class PillChip extends StatelessWidget {
       labelPadding: const EdgeInsets.symmetric(horizontal: 13),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
       side: BorderSide(
-        color: selected
-            ? AppColors.accent.withValues(alpha: 0.45)
-            : context.subtleBorder,
+        color: selected ? Colors.transparent : context.subtleBorder,
       ),
       labelStyle: TextStyle(
-        color: selected ? AppColors.accent : context.neutral(0.62),
+        color: selected ? AppColors.onAccent : context.neutral(0.45),
       ),
-      selectedColor: AppColors.accent.withValues(alpha: 0.14),
+      selectedColor: AppColors.accent,
       backgroundColor: context.subtleFill,
     );
   }

@@ -125,7 +125,7 @@ extension AppThemeColors on BuildContext {
     final scheme = Theme.of(this).colorScheme;
     if (Theme.of(this).brightness == Brightness.dark && alpha > 0.15) {
       final t = (alpha.clamp(0.0, 1.0) - 0.15) / 0.85;
-      alpha = 0.45 + t * 0.53;
+      alpha = 0.55 + t * 0.43;
     }
     return scheme.onSurface.withValues(alpha: alpha);
   }
@@ -248,7 +248,7 @@ class AppTheme {
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.06),
         hintStyle: TextStyle(
-          color: Colors.white.withValues(alpha: 0.52),
+          color: Colors.white.withValues(alpha: 0.62),
           fontFamilyFallback: bundledFontFallback,
         ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide.none),

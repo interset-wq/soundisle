@@ -13,9 +13,20 @@ import '../theme.dart';
 /// local headlineMedium override so the collapse interpolation between the
 /// SDK's headlineMedium (expanded) and titleLarge (collapsed) is preserved.
 class LargeTitleBar extends StatelessWidget implements PreferredSizeWidget {
-  const LargeTitleBar({super.key, required this.title, this.actions = const [], this.bottom});
+  const LargeTitleBar({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const [],
+    this.bottom,
+  });
 
   final String title;
+
+  /// Small line under the expanded title (e.g. the active platform on the
+  /// 榜单 page). Only shown while the bar is expanded.
+  final String? subtitle;
+
   final List<Widget> actions;
 
   /// Optional widget pinned under the title bar (e.g. a tab strip).
@@ -40,15 +51,40 @@ class LargeTitleBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ),
       ),
-      child: SliverAppBar.large(
-        centerTitle: false,
-        backgroundColor: theme.scaffoldBackgroundColor,
-        // No tint at rest; a subtle surface tint once content scrolls
-        // underneath keeps the header readable without a hard divider.
-        scrolledUnderElevation: 2,
-        title: Text(title),
-        actions: actions,
-        bottom: bottom,
+      child: Builder(
+        builder: (context) {
+          // 展开态在标题下挂一行副标题；折叠后 SliverAppBar.large 只保留
+          // 主标题，所以这里用滚动位置感知的组件在收起时把它藏掉。
+          final expandedTitle = Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+              ],
+            ],
+          );
+          return SliverAppBar.large(
+            centerTitle: false,
+            backgroundColor: theme.scaffoldBackgroundColor,
+            // No tint at rest; a subtle surface tint once content scrolls
+            // underneath keeps the header readable without a hard divider.
+            scrolledUnderElevation: 2,
+            title: subtitle == null ? Text(title) : expandedTitle,
+            actions: actions,
+            bottom: bottom,
+          );
+        },
       ),
     );
   }

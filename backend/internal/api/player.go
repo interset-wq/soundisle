@@ -45,6 +45,10 @@ type PlayerSnapshot struct {
 	// Callers wait for it before reading the queue back, so one command can
 	// confirm its own effect without a second round trip.
 	LastCommandID int64 `json:"lastCommandId,omitempty"`
+	// Error is set by the headless player when a track could not be prepared
+	// (unsupported format, missing ffmpeg, no audio device). The desktop app
+	// keeps its error in the UI and never reports it.
+	Error string `json:"error,omitempty"`
 }
 
 // PlayerCommand is a transport action queued for the desktop app. Transport
@@ -421,23 +425,19 @@ func (s *Service) handlePlayerState(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		writeJSON(w, http.StatusOK, s.Player.Snapshot())
 	case http.MethodPut:
+		// In headless mode the core owns audio, so a second player reporting
+		// state would replace the queue behind the engine's back.
+		if s.Headless {
+			writeError(w, http.StatusConflict, "core is running headless; start it without --headless to use the desktop app")
+			return
+		}
 		var state PlayerSnapshot
 		if err := decodeJSON(r, &state); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		prev := s.Player.Snapshot()
-		out := s.Player.UpdateState(state)
-		// A different song than the previous report means the user (or queue)
-		// started a new track: record it so agents can read real play history.
-		if state.Playing && state.Song != nil &&
-			historySongKey(state.Song) != historySongKey(prev.Song) {
-			s.History.Record(state.Song, time.Now())
-		}
-		if playbackChanged(prev, out) {
-			s.Events.Publish("playback.changed", map[string]any{"player": out})
-		}
-		writeJSON(w, http.StatusOK, out)
+		s.ApplyPlayerState(state)
+		writeJSON(w, http.StatusOK, s.Player.Snapshot())
 	case http.MethodDelete:
 		s.Player.Disconnect(r.URL.Query().Get("clientId"))
 		s.Events.Publish("playback.changed", map[string]any{"player": s.Player.Snapshot()})
@@ -445,6 +445,24 @@ func (s *Service) handlePlayerState(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
+}
+
+// ApplyPlayerState records a report from whatever owns audio: the desktop app
+// or the headless engine. Keeping the bookkeeping here means history and
+// playback.changed behave the same in both modes.
+func (s *Service) ApplyPlayerState(state PlayerSnapshot) PlayerSnapshot {
+	prev := s.Player.Snapshot()
+	out := s.Player.UpdateState(state)
+	// A different song than the previous report means the user (or queue)
+	// started a new track: record it so agents can read real play history.
+	if state.Playing && state.Song != nil &&
+		historySongKey(state.Song) != historySongKey(prev.Song) {
+		s.History.Record(state.Song, time.Now())
+	}
+	if playbackChanged(prev, out) {
+		s.Events.Publish("playback.changed", map[string]any{"player": out})
+	}
+	return out
 }
 
 func (s *Service) handlePlayerCommands(w http.ResponseWriter, r *http.Request) {

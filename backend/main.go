@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/interset-wq/soundisle/backend/internal/api"
 	"github.com/interset-wq/soundisle/backend/internal/corepath"
+	"github.com/interset-wq/soundisle/backend/internal/headless"
 )
 
 func main() {
@@ -27,6 +29,9 @@ func main() {
 		asJSON  = flag.Bool("json", true, "print a single JSON line with the listening port")
 		managed = flag.String("managed-by", "core", "who started this process (app, cli, core)")
 		parent  = flag.Int("parent-pid", 0, "exit when this process is gone (desktop app)")
+		// Headless machines have no session for the Flutter window, so the core
+		// decodes and plays audio itself. CLI, MCP and HTTP stay identical.
+		headlessMode = flag.Bool("headless", false, "play audio in the core instead of the desktop app")
 	)
 	flag.Parse()
 
@@ -53,6 +58,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("start service: %v", err)
 	}
+	service.Headless = *headlessMode
 	listener, err := service.Start(*addr)
 	if err != nil {
 		log.Fatalf("listen: %v", err)
@@ -86,6 +92,27 @@ func main() {
 
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+
+	if *headlessMode {
+		engineCtx, stopEngine := context.WithCancel(context.Background())
+		audio, audioErr := headless.NewAudioDevice(dir)
+		if audioErr != nil {
+			// Search, downloads and the API stay useful without a sound card, so
+			// this is a warning; every play command reports the reason instead.
+			log.Printf("headless audio output unavailable: %v", audioErr)
+			audio = headless.Unavailable(audioErr)
+		}
+		engine := headless.New(service.Player, service, audio, func(snapshot api.PlayerSnapshot) {
+			service.ApplyPlayerState(snapshot)
+		})
+		go engine.Run(engineCtx)
+		log.Printf("headless playback enabled: the core owns the queue and audio")
+		<-sig
+		stopEngine()
+		_ = listener.Close()
+		return
+	}
+
 	// The desktop app starts the core with --parent-pid. Windows terminates
 	// the Flutter process without running Dart cleanup, so the core has to
 	// notice its parent is gone and shut down on its own.

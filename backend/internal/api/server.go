@@ -38,6 +38,10 @@ type Service struct {
 	Loudness         *LoudnessAnalyzer
 	startedAt        time.Time
 
+	// Headless is set when the core owns audio playback itself (--headless)
+	// instead of relaying commands to the desktop app.
+	Headless bool
+
 	downloadEvents *downloadEventPublisher
 }
 
@@ -996,6 +1000,7 @@ func (s *Service) Start(addr string) (net.Listener, error) {
 		defer ticker.Stop()
 		for range ticker.C {
 			s.Streams.Cleanup()
+			s.CleanupPlaybackCache(time.Hour)
 		}
 	}()
 	return listener, nil

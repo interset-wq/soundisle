@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/failure_text.dart';
 import '../widgets/pills.dart';
+import '../widgets/media_cards.dart';
 import '../widgets/song_tile.dart';
 
 /// How the online half of the page is browsed. myMusic splits 推荐 and 分类 into

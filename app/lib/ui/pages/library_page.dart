@@ -18,6 +18,7 @@ import '../widgets/m3u_import.dart';
 import '../widgets/pills.dart';
 import '../widgets/download_tile.dart';
 import '../widgets/song_table.dart';
+import '../widgets/media_cards.dart';
 import '../widgets/song_tile.dart';
 import 'collection_page.dart';
 import 'duplicates_page.dart';

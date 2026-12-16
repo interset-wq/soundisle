@@ -93,7 +93,7 @@ jobs:
           ARCHIVE="$(ls dist/soundisle-*-linux-x64.tar.gz)"
           sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
           cat "$ARCHIVE.sha256"
-          ./scripts/publish_prerelease.sh "$ARCHIVE" "$ARCHIVE.sha256"
+          ./scripts/publish_release.sh "$ARCHIVE" "$ARCHIVE.sha256"
 
       - name: Upload Linux package to summary
         if: success()

@@ -106,7 +106,7 @@ jobs:
           
           # Publish through the shared script. It runs under Git Bash, so pass
           # repository-relative paths instead of Windows absolute paths.
-          bash scripts/publish_prerelease.sh "dist/$($archive.Name)" "dist/$($archive.Name).sha256"
+          bash scripts/publish_release.sh "dist/$($archive.Name)" "dist/$($archive.Name).sha256"
         shell: pwsh
 
       - name: Upload Windows package to summary

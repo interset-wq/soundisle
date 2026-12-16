@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Publish or update the shared prerelease for a build.
+# Publish or update the release for a build.
 #
-#   ./scripts/publish_prerelease.sh <asset> [<asset> ...]
+#   ./scripts/publish_release.sh <asset> [<asset> ...]
 #
 # Both the Android and Linux workflows call this with their own assets. The
 # tag is derived the same way in each job so the assets land in one release:
 #
-#   - tag push:        use the pushed tag, for example v1.0.13
-#   - workflow_dispatch: v<version>-preview.<short-sha>, for example
-#                        v1.0.13-preview.2d9d7fa
+#   - tag push:        use the pushed tag, which must be v<version>-<build>
+#   - workflow_dispatch: v<version>-<build>, read from app/pubspec.yaml
 #
-# The release is created by whichever job finishes first; the other uploads
-# into it with --clobber. Concurrent creates are handled by falling back to an
-# upload when gh reports that the tag already exists.
+# Every release is tagged and named `v<version>-<build>`, for example
+# `v1.0.14-15`; the project does not publish prereleases. The release is
+# created by whichever job finishes first; the other uploads into it with
+# --clobber. Concurrent creates are handled by falling back to an upload when gh
+# reports that the tag already exists.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -43,14 +44,20 @@ fi
 
 REF_TYPE="${GITHUB_REF_TYPE:-}"
 EVENT_NAME="${GITHUB_EVENT_NAME:-}"
+EXPECTED_TAG="v${VERSION}-${VERSION_CODE}"
 if [[ "$REF_TYPE" == "tag" ]]; then
   TAG="${GITHUB_REF_NAME:?GITHUB_REF_NAME is required for tag builds}"
   CREATE_TARGET_ARGS=(--verify-tag)
+  if [[ "$TAG" != "$EXPECTED_TAG" ]]; then
+    echo "tag $TAG does not match v<version>-<build>: expected $EXPECTED_TAG" >&2
+    echo "bump app/pubspec.yaml or re-tag, for example: git tag $EXPECTED_TAG" >&2
+    exit 1
+  fi
 elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-  TAG="v${VERSION}-preview.${GITHUB_SHA:0:7}"
+  TAG="$EXPECTED_TAG"
   CREATE_TARGET_ARGS=(--target "${GITHUB_SHA:?GITHUB_SHA is required}")
 else
-  echo "publish_prerelease.sh only runs for tags or workflow_dispatch" >&2
+  echo "publish_release.sh only runs for tags or workflow_dispatch" >&2
   exit 1
 fi
 
@@ -59,9 +66,10 @@ NOTES="$(mktemp)"
 trap 'rm -f "$NOTES"' EXIT
 
 cat > "$NOTES" <<EOF
-声屿 Soundisle $TAG 预发布包，用于验收本轮桌面与移动端功能。
+声屿 Soundisle $TAG 发布包：桌面端与移动端共用这一份 Release 资产。
 
 - 版本：$VERSION
+- 构建号：$VERSION_CODE
 - 提交：\`${GITHUB_SHA:-unknown}\`
 - 平台：Android（arm64-v8a）、Linux x64、Windows x64
 
@@ -89,7 +97,7 @@ Linux 需要系统安装 \`libmpv\`（Debian/Ubuntu：\`sudo apt install libmpv2
 
 Windows 解压 \`soundisle-$VERSION-windows-x64.zip\` 后双击 \`soundisle.exe\`；音频库与 DLL 已随包分发，无需额外安装。
 
-这是预发布版本，正式 Release 仍待整体验收后发布。
+安装包由 CI 从同一提交构建；升级时覆盖旧目录即可，数据目录不受影响。
 EOF
 
 upload() {
@@ -102,9 +110,7 @@ else
   if ! gh release create "$TAG" "$@" \
     "${CREATE_TARGET_ARGS[@]}" \
     --title "$TITLE" \
-    --notes-file "$NOTES" \
-    --prerelease \
-    --latest=false; then
+    --notes-file "$NOTES"; then
     # Another job may have created the release between the view and create
     # calls. GitHub can take a moment to expose it, so retry briefly before
     # giving up.
@@ -128,9 +134,7 @@ fi
 # platform-specific information.
 gh release edit "$TAG" \
   --title "$TITLE" \
-  --notes-file "$NOTES" \
-  --prerelease \
-  --latest=false
+  --notes-file "$NOTES"
 
 # Attach the machine-readable manifest the in-app updater reads. Each job only
 # sees its own artifacts, so merge with whatever the other job already wrote and

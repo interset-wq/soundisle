@@ -164,6 +164,13 @@ The event type whitelist in `events.go` must match what core publishes
 - Do not commit build artifacts (`app/build/`, `dist/`, `backend/bin/`, AARs) or
   generated plugin registrants unless the change is intentional.
 
+## Release convention
+
+- Releases are tagged and named `v<version>-<build>` from `app/pubspec.yaml`,
+  for example `v1.0.14-15`.
+- Do not publish prereleases. Every released tag is a normal Release with the
+  platform assets CI builds from that tag (`scripts/publish_release.sh`).
+
 ## License
 
 AGPL-3.0. Bundled `music-lib` is also AGPL-3.0; distribution, including network

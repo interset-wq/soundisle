@@ -106,7 +106,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./scripts/publish_prerelease.sh soundisle-android.apk apk-certs.txt
+        run: ./scripts/publish_release.sh soundisle-android.apk apk-certs.txt
 
       - name: Upload release APK to summary
         if: success()

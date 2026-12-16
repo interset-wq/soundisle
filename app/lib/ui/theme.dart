@@ -114,20 +114,28 @@ class AppColors {
 /// subtle fills. These helpers keep the same contrast in the light theme
 /// without sprinkling `Brightness` checks through every page.
 extension AppThemeColors on BuildContext {
-  /// White-ish in the dark theme, near-black in the light theme.
+  /// Theme-aware greys, modelled on the solid grey steps used by 网易云音乐/
+  /// QQ音乐 instead of translucent white.
   ///
-  /// In the dark theme dim alphas (secondary text, icons) are lifted toward
-  /// full opacity: translucent white on a dark background reads as washed-out
-  /// grey below WCAG contrast. The floor keeps the dimmest text legible; fills
-  /// and hairlines stay subtle by keeping alphas at or below 0.15 out of the
-  /// remap.
+  /// Translucent white was the original sin here: every dim alpha composites
+  /// with whatever surface it lands on, so the result is grey soup that never
+  /// quite clears WCAG. Music apps solve this with three fixed, opaque grey
+  /// steps — main text near-white, secondary #CCCCCC, tertiary #999999 — so we
+  /// snap to the same ramp. Dark mode: 0.15 and below stay translucent (those
+  /// are fills and hairlines, not text); light mode mirrors with #333/#666/#999.
   Color neutral(double alpha) {
     final scheme = Theme.of(this).colorScheme;
-    if (Theme.of(this).brightness == Brightness.dark && alpha > 0.15) {
-      final t = (alpha.clamp(0.0, 1.0) - 0.15) / 0.85;
-      alpha = 0.65 + t * 0.33;
+    final dark = Theme.of(this).brightness == Brightness.dark;
+    if (dark) {
+      if (alpha <= 0.15) return scheme.onSurface.withValues(alpha: alpha);
+      if (alpha >= 0.7) return const Color(0xFFF2F2F2);
+      if (alpha >= 0.4) return const Color(0xFFCCCCCC);
+      return const Color(0xFF999999);
     }
-    return scheme.onSurface.withValues(alpha: alpha);
+    if (alpha <= 0.15) return scheme.onSurface.withValues(alpha: alpha);
+    if (alpha >= 0.7) return const Color(0xFF333333);
+    if (alpha >= 0.4) return const Color(0xFF666666);
+    return const Color(0xFF999999);
   }
 
   /// Background for inverted pills (play-all buttons, the main play button).

@@ -247,8 +247,6 @@ class _RankRow extends StatelessWidget {
     required this.index,
     this.selected = false,
     this.playing = false,
-    this.showCover = true,
-    this.coverSize = 36,
   });
 
   final Song song;
@@ -257,8 +255,6 @@ class _RankRow extends StatelessWidget {
   final int index;
   final bool selected;
   final bool playing;
-  final bool showCover;
-  final double coverSize;
 
   @override
   Widget build(BuildContext context) {
@@ -291,15 +287,13 @@ class _RankRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              if (showCover) ...[
-                CoverArt(
-                  url: app.api.coverUrl(song.cover, source: song.source),
-                  size: coverSize,
-                  radius: 7,
-                  seed: song.name,
-                ),
-                const SizedBox(width: 10),
-              ],
+              CoverArt(
+                url: app.api.coverUrl(song.cover, source: song.source),
+                size: 36,
+                radius: 7,
+                seed: song.name,
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -907,16 +901,12 @@ class _HotSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget row(int index) {
-      final song = songs[index];
-      return _RankRow(
-        song: song,
+      return _HotSongRow(
+        song: songs[index],
         rank: index + 1,
         queue: songs,
         index: index,
-        showCover: true,
-        coverSize: twoColumn ? 36 : 44,
-        selected: player.current?.key == song.key,
-        playing: player.playing && player.current?.key == song.key,
+        player: player,
       );
     }
 
@@ -924,8 +914,8 @@ class _HotSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Head(
-          title: '平台热歌',
-          subtitle: '$sourceName · ${songs.length} 首',
+          title: '热门歌曲',
+          subtitle: sourceName,
           action: '播放全部',
           onAction: onPlayAll,
         ),
@@ -943,6 +933,132 @@ class _HotSection extends StatelessWidget {
               ],
             ),
       ],
+    );
+  }
+}
+
+/// 热门歌曲行：序号 + 封面 + 标题/歌手·专辑 两行 + 时长 + 更多。
+/// 刻意不使用 accent：榜单区保持中性灰阶（网易云式），青蓝色只留给
+/// 播放器状态等真正的操作反馈。
+class _HotSongRow extends StatelessWidget {
+  const _HotSongRow({
+    required this.song,
+    required this.rank,
+    required this.queue,
+    required this.index,
+    required this.player,
+  });
+
+  final Song song;
+  final int rank;
+  final List<Song> queue;
+  final int index;
+  final PlayerController player;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final active = player.current?.key == song.key;
+    final playing = player.playing && active;
+    final albumLine = [song.artist, if (song.album.isNotEmpty) song.album]
+        .join(' · ');
+    return Material(
+      color: active ? context.neutral(0.07) : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(10),
+        hoverColor: context.neutral(0.05),
+        onTap: () => playSongList(context, queue, index),
+        onSecondaryTap: () => showSongActions(context, song),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 30,
+                child: Text(
+                  '$rank',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: context.neutral(0.45),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              CoverArt(
+                url: app.api.coverUrl(song.cover, source: song.source),
+                size: 44,
+                radius: 8,
+                seed: song.name,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (playing) ...[
+                          Icon(
+                            Icons.graphic_eq_rounded,
+                            size: 13,
+                            color: context.neutral(0.92),
+                          ),
+                          const SizedBox(width: 5),
+                        ],
+                        Flexible(
+                          child: Text(
+                            song.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: active ? context.neutral(0.92) : null,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      albumLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: context.neutral(0.45)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (song.duration > 0)
+                Text(
+                  song.durationText,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: context.neutral(0.45),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: '更多',
+                onPressed: () => showSongActions(context, song),
+                icon: Icon(
+                  Icons.more_horiz_rounded,
+                  size: 18,
+                  color: context.neutral(0.45),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

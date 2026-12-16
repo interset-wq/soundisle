@@ -125,7 +125,7 @@ extension AppThemeColors on BuildContext {
     final scheme = Theme.of(this).colorScheme;
     if (Theme.of(this).brightness == Brightness.dark && alpha > 0.15) {
       final t = (alpha.clamp(0.0, 1.0) - 0.15) / 0.85;
-      alpha = 0.55 + t * 0.43;
+      alpha = 0.65 + t * 0.33;
     }
     return scheme.onSurface.withValues(alpha: alpha);
   }

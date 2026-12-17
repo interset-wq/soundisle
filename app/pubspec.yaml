@@ -59,6 +59,11 @@ dependencies:
   # Linux desktop media integration (MPRIS over the session bus).
   # Pinned: 0.7.15 pulls xml 7 / newer Dart, which CI's Flutter 3.47.9 lacks.
   dbus: 0.7.14
+  smtc_windows: ^1.1.0
+  system_tray: ^0.1.1
+  launch_at_startup: ^0.6.0
+  window_manager: ^0.7.2
+  desktop_multi_window: ^0.3.1
 
 dev_dependencies:
   flutter_test:
@@ -89,6 +94,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/app_icon_512.png
+    - assets/tray_icon.ico
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

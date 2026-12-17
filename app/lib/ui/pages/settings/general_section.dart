@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/app_state.dart';
+import '../../../core/auto_launch.dart';
+import '../../../core/desktop_lyrics.dart';
 import '../../theme.dart';
 import '../../widgets/desktop_shortcuts.dart';
 import 'about_section.dart';
@@ -79,6 +81,17 @@ class GeneralSection extends StatelessWidget {
         const SettingsNote(
           '列表密度、侧栏默认宽度还在设计，会随界面改版逐项加入，不加没有实际作用的开关。',
         ),
+        if (Platform.isWindows) ...[
+          const SizedBox(height: 24),
+          SettingsSectionCard(
+            title: '桌面',
+            subtitle: 'Windows 桌面集成',
+            children: [
+              const _AutoLaunchSwitch(),
+              const _DesktopLyricsSwitch(),
+            ],
+          ),
+        ],
         if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) ...[
           const SizedBox(height: 24),
           SettingsSectionCard(
@@ -98,6 +111,67 @@ class GeneralSection extends StatelessWidget {
         const AboutSection(),
         const SizedBox(height: 24),
       ],
+    );
+  }
+}
+
+/// 桌面歌词开关：开启时创建独立悬浮窗，关闭时销毁。
+class _DesktopLyricsSwitch extends StatefulWidget {
+  const _DesktopLyricsSwitch();
+
+  @override
+  State<_DesktopLyricsSwitch> createState() => _DesktopLyricsSwitchState();
+}
+
+class _DesktopLyricsSwitchState extends State<_DesktopLyricsSwitch> {
+  bool _enabled = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsSwitchRow(
+      title: '桌面歌词',
+      subtitle: '屏幕底部悬浮显示当前歌词行，可拖动，置顶显示',
+      value: _enabled,
+      onChanged: (value) async {
+        await DesktopLyricsController.instance.setEnabled(value);
+        if (mounted) setState(() => _enabled = value);
+      },
+    );
+  }
+}
+
+/// 开机自启开关：状态来自注册表 Run 键，启动时异步读取一次。
+class _AutoLaunchSwitch extends StatefulWidget {
+  const _AutoLaunchSwitch();
+
+  @override
+  State<_AutoLaunchSwitch> createState() => _AutoLaunchSwitchState();
+}
+
+class _AutoLaunchSwitchState extends State<_AutoLaunchSwitch> {
+  bool? _enabled;
+
+  @override
+  void initState() {
+    super.initState();
+    AutoLaunch.isEnabled().then((value) {
+      if (mounted) setState(() => _enabled = value);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = _enabled;
+    return SettingsSwitchRow(
+      title: '开机自动启动',
+      subtitle: '登录 Windows 后在后台自动运行，托盘里能看到播放状态',
+      value: value ?? false,
+      onChanged: value == null
+          ? null
+          : (enabled) async {
+              final ok = await AutoLaunch.setEnabled(enabled);
+              if (ok && mounted) setState(() => _enabled = enabled);
+            },
     );
   }
 }

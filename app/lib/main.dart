@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
@@ -12,12 +13,16 @@ import 'core/api_client.dart';
 import 'core/app_state.dart';
 import 'core/audio_handler.dart';
 import 'core/backend.dart';
+import 'core/desktop_lyrics.dart';
+import 'core/desktop_tray_service.dart';
 import 'core/media_session.dart';
 import 'core/mpris_service.dart';
 import 'core/permissions.dart';
 import 'core/player_bridge.dart';
 import 'core/player_controller.dart';
+import 'core/smtc_service.dart';
 import 'ui/theme.dart';
+import 'ui/desktop_lyrics_overlay.dart';
 import 'ui/widgets/brand_mark.dart';
 
 /// Registers the CJK fallback bundled with the Linux desktop build.
@@ -45,8 +50,23 @@ Future<void> _loadBundledCjkFont() async {
   }
 }
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // The desktop-lyrics overlay runs in its own engine, spawned by
+  // desktop_multi_window from this same entrypoint. Detect that engine by its
+  // window arguments; every other engine (including the main window) boots the
+  // full app below.
+  try {
+    final engine = await WindowController.fromCurrentEngine();
+    if (engine.arguments == 'desktop_lyrics') {
+      await configureDesktopLyricsWindow();
+      runApp(DesktopLyricsOverlay(controller: engine));
+      return;
+    }
+  } catch (_) {
+    // The main window is not managed by desktop_multi_window; fall through.
+  }
 
   await _loadBundledCjkFont();
 
@@ -71,6 +91,8 @@ Future<void> main() async {
   if (Platform.isLinux || Platform.isWindows) {
     JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
   }
+  // Tray icon + close-to-tray residency on Windows; a no-op elsewhere.
+  unawaited(DesktopTrayService.instance.init());
 
   runApp(BootstrapApp(audioHandler: audioHandler));
 }
@@ -91,6 +113,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
   PlayerController? _player;
   PlayerBridge? _bridge;
   MprisService? _mpris;
+  SmtcService? _smtc;
   bool _loading = true;
   String? _error;
 
@@ -119,6 +142,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
     WidgetsBinding.instance.removeObserver(this);
     _bridge?.dispose();
     _mpris?.dispose();
+    _smtc?.dispose();
     _player?.dispose();
     _appState?.dispose();
     _api?.close();
@@ -162,11 +186,18 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       player.refreshQueueMetadata(appState.localSongs);
       final bridge = PlayerBridge(api, player);
       unawaited(bridge.start());
+      // Desktop lyrics overlay (Windows): reopens when the user left it on.
+      unawaited(DesktopLyricsController.instance.restore(player));
       // Linux desktop shells look for the player over MPRIS. It is a no-op on
       // every other platform, so phones are unaffected.
       final mpris = MprisService(api, player);
       unawaited(mpris.start());
+      // Windows taskbar flyout, lock screen and hardware media keys go through
+      // SMTC; a no-op on every other platform.
+      final smtc = SmtcService(api, player);
+      unawaited(smtc.start());
       if (!mounted) {
+        smtc.dispose();
         mpris.dispose();
         bridge.dispose();
         player.dispose();
@@ -179,6 +210,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
         _player = player;
         _bridge = bridge;
         _mpris = mpris;
+        _smtc = smtc;
         _loading = false;
       });
     } catch (error) {

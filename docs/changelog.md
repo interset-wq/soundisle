@@ -29,9 +29,10 @@
 
 1. 后端持久化迁移到 SQLite：设置、Cookie、歌单、下载记录与索引、播放历史、
    评分、本地元数据覆盖与响度缓存统一存入数据目录下的 `soundisle.db`
-   （纯 Go 驱动 `modernc.org/sqlite`，不引入 cgo）。首次启动自动导入旧版
-   JSON 文件并把原文件改名为 `*.json.bak`；单个歌单/下载/历史变更只写入
-   对应行，不再整体重写 JSON 文档。
+   （桌面端用纯 Go 驱动 `modernc.org/sqlite`，Android 用 cgo 驱动
+   `mattn/go-sqlite3` 避开 seccomp 对旧式 stat 系统调用的拦截）。首次启动
+   自动导入旧版 JSON 文件并把原文件改名为 `*.json.bak`；单个歌单/下载/历史
+   变更只写入对应行，不再整体重写 JSON 文档。
 
 ### 1.0.13
 

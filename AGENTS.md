@@ -103,10 +103,12 @@ CI (`.github/workflows/`) runs `go test ./...`, `flutter analyze`,
   `app/lib/core/player_controller.dart`; change both together.
 - State (settings, collections, cookies, download records and index, play
   history, ratings, local metadata overrides, loudness cache) lives in one
-  SQLite database (`soundisle.db`) in the app data directory, using the
-  pure-Go `modernc.org/sqlite` driver. `backend/internal/api/db.go` owns the
-  schema; legacy JSON sidecars are imported once on first open and renamed to
-  `*.json.bak`.
+  SQLite database (`soundisle.db`) in the app data directory.
+  `backend/internal/api/db.go` owns the schema; legacy JSON sidecars are
+  imported once on first open and renamed to `*.json.bak`. Desktop uses the
+  pure-Go `modernc.org/sqlite` driver; Android uses cgo `mattn/go-sqlite3`
+  because modernc's transpiled musl libc issues legacy stat syscalls that
+  Android's seccomp filter rejects on x86_64.
 - `packages/just_audio_media_kit` is a vendored fork, not a pub.dev dependency.
   See its `FORK.md` before changing or updating it.
 

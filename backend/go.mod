@@ -8,6 +8,7 @@ require (
 	github.com/guohuiyuan/music-lib v1.1.2-0.20261109063824-af5e6d8e0479
 	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/jfreymuth/oggvorbis v1.0.6
+	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/mewkiz/flac v1.0.14
 	golang.org/x/text v0.39.0
 	modernc.org/sqlite v1.64.0

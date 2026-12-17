@@ -251,8 +251,9 @@ Windows `%APPDATA%\soundisle\core.json`），包含 `baseUrl`、`token`、`pid`�
 试听源会被明确标记并在严格下载模式中拒绝。
 
 数据（设置、收藏、歌单、Cookie、下载记录、播放历史、评分、本地元数据与响度缓存）
-保存在应用数据目录下的 SQLite 数据库 `soundisle.db`（纯 Go 驱动
-`modernc.org/sqlite`，不依赖 cgo）；旧版 JSON 文件在首次启动时自动导入并把原文件
+保存在应用数据目录下的 SQLite 数据库 `soundisle.db`（桌面端用纯 Go 驱动
+`modernc.org/sqlite`，Android 用 cgo 驱动 `mattn/go-sqlite3` 避开 Android seccomp
+对旧式 stat 系统调用的拦截）；旧版 JSON 文件在首次启动时自动导入并把原文件
 改名为 `*.json.bak`。Windows 数据目录为 `%APPDATA%\app.soundisle\Soundisle\soundisle`，默认下载
 目录为 `%USERPROFILE%\Music\声屿`。
 

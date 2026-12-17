@@ -10,13 +10,13 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
-
-	_ "modernc.org/sqlite"
 )
 
 // The core keeps all durable state in one SQLite database next to the asset
-// cache. The driver is modernc.org/sqlite (pure Go), so desktop builds stay
-// cgo-free and Android gomobile builds need no extra C toolchain.
+// cache. Desktop platforms use the pure-Go modernc.org/sqlite driver; Android
+// uses mattn/go-sqlite3 because modernc's transpiled musl libc issues legacy
+// stat syscalls that Android's seccomp filter rejects on x86_64 (see
+// db_driver_android.go).
 //
 // Each operation opens a short-lived connection: state changes are rare
 // compared to reads, WAL handles concurrent writers, and no file handle stays
@@ -134,7 +134,7 @@ func openDatabase(dataDir string) (*dbHandle, error) {
 }
 
 func (h *dbHandle) open() (*sql.DB, error) {
-	db, err := sql.Open("sqlite", h.path)
+	db, err := sql.Open(sqliteDriverName, h.path)
 	if err != nil {
 		return nil, err
 	}

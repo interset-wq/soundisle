@@ -178,8 +178,10 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       MediaSession.onStopped = player.handleExternalStop;
       // Bring back the last queue and track, paused where the user left off.
       await player.restoreSnapshot();
-      // Equaliser chain needs to exist before the first track loads.
+      // Equaliser chain and crossfade window need to exist before the first
+      // track loads.
       unawaited(player.restoreEq());
+      unawaited(player.restoreCrossfade());
       // The queue is persisted, so local entries may still carry metadata from
       // before a tag fix. Refresh them from the freshly scanned library.
       appState.onLocalSongsChanged = () {

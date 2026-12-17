@@ -91,6 +91,8 @@ class _PlaybackSectionState extends State<PlaybackSection> {
           const SizedBox(height: 18),
           const _EqCard(),
           const SizedBox(height: 18),
+          const _CrossfadeCard(),
+          const SizedBox(height: 18),
           const _SleepTimerCard(),
         ],
         const SizedBox(height: 24),
@@ -133,6 +135,39 @@ class _EqCard extends StatelessWidget {
             ],
             value: _labels.containsKey(preset) ? preset : 'off',
             onChanged: (value) => player.setEqPreset(value),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 交叉淡入淡出：曲尾提前在第二个引擎上预加载下一首，两台引擎音量交叉。
+/// 关闭时保持原来的直接切换。
+class _CrossfadeCard extends StatelessWidget {
+  const _CrossfadeCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    final seconds = player.crossfadeSeconds;
+    return SettingsSectionCard(
+      title: '交叉淡入淡出',
+      subtitle: '歌曲自然播完前提前让下一首淡入，衔接更顺滑；手动切歌与暂停不受影响',
+      children: [
+        SettingsRow(
+          title: '重叠时长',
+          subtitle: seconds == 0 ? '关闭：播完瞬间直接切换' : '曲尾最后 $seconds 秒两首歌重叠播放',
+          trailing: SettingsSegmented<String>(
+            segments: const [
+              SettingsSegment('0', '关闭'),
+              SettingsSegment('3', '3秒'),
+              SettingsSegment('6', '6秒'),
+              SettingsSegment('9', '9秒'),
+            ],
+            value: '$seconds',
+            onChanged: (key) =>
+                player.setCrossfadeSeconds(int.tryParse(key) ?? 0),
           ),
         ),
       ],

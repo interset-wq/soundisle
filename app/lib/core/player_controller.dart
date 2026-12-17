@@ -38,55 +38,66 @@ class PlayerController extends ChangeNotifier {
       previous: previous,
       stop: stop,
     );
-    _stateSub = player.playerStateStream.listen((state) {
-      if (state.processingState == ProcessingState.completed) {
-        _handleCompleted();
-      }
-      // libmpv enters idle both on an external stop (notification, Android
-      // only) and spontaneously at the end of a track. Decide from the
-      // current position and the watched media session instead of assuming
-      // every idle is a stop, which used to clear the queue mid-playback.
-      if (state.processingState == ProcessingState.idle) {
-        switch (engineIdleAction(
-          hasCurrent: current != null,
-          sessionStarted: _sessionStarted,
-          stopping: _stopping,
-          handlingCompletion: _handlingCompletion,
-          loading: loading,
-          mediaSessionWatched: _sessionWatched,
-          position: player.position,
-          duration: player.duration,
-        )) {
-          case EngineIdleAction.complete:
-            unawaited(_handleCompleted());
-          case EngineIdleAction.externalStop:
-            unawaited(handleExternalStop());
-          case EngineIdleAction.ignore:
-            break;
-        }
-      }
-      // Only keep the periodic writer alive while audio is actually playing;
-      // pause/stop save once and then let the CPU idle.
-      if (state.playing) {
-        _ensurePersistTimer();
-      } else if (_persistTimer != null) {
-        _persistTimer?.cancel();
-        _persistTimer = null;
-        _schedulePersist();
-      }
-      notifyListeners();
-    });
-    _errorSub = player.playbackEventStream.listen(
-      (_) => _ensureSessionWatch(),
-      onError: (Object error, StackTrace stack) {
-        errorText = '$error';
-        notifyListeners();
-      },
-    );
+    _subscribePlayer();
     unawaited(_configureAudioSession());
     unawaited(_updateMpvAf());
     // Never open at full blast; a cold start on headphones should not hurt.
     unawaited(_applyStartupVolume());
+  }
+
+  /// Binds the state/event listeners to the active engine. Called again after
+  /// a crossfade adoption swaps [player] to the preloaded instance.
+  void _subscribePlayer() {
+    _stateSub = player.playerStateStream.listen(_onPlayerState);
+    _errorSub = player.playbackEventStream.listen(
+      (_) => _ensureSessionWatch(),
+      onError: _onPlayerError,
+    );
+  }
+
+  void _onPlayerState(PlayerState state) {
+    if (state.processingState == ProcessingState.completed) {
+      _handleCompleted();
+    }
+    // libmpv enters idle both on an external stop (notification, Android
+    // only) and spontaneously at the end of a track. Decide from the
+    // current position and the watched media session instead of assuming
+    // every idle is a stop, which used to clear the queue mid-playback.
+    if (state.processingState == ProcessingState.idle) {
+      switch (
+          engineIdleAction(
+        hasCurrent: current != null,
+        sessionStarted: _sessionStarted,
+        stopping: _stopping,
+        handlingCompletion: _handlingCompletion,
+        loading: loading,
+        mediaSessionWatched: _sessionWatched,
+        position: player.position,
+        duration: player.duration,
+      )) {
+        case EngineIdleAction.complete:
+          unawaited(_handleCompleted());
+        case EngineIdleAction.externalStop:
+          unawaited(handleExternalStop());
+        case EngineIdleAction.ignore:
+          break;
+      }
+    }
+    // Only keep the periodic writer alive while audio is actually playing;
+    // pause/stop save once and then let the CPU idle.
+    if (state.playing) {
+      _ensurePersistTimer();
+    } else if (_persistTimer != null) {
+      _persistTimer?.cancel();
+      _persistTimer = null;
+      _schedulePersist();
+    }
+    notifyListeners();
+  }
+
+  void _onPlayerError(Object error, StackTrace stack) {
+    errorText = '$error';
+    notifyListeners();
   }
 
   /// Pushes [defaultVolume] into the engine once. Wrapped in a catch because
@@ -96,7 +107,10 @@ class PlayerController extends ChangeNotifier {
   }
 
   final ApiClient api;
-  final AudioPlayer player;
+  /// The active engine. Swapped by the crossfade adoption path, which is why
+  /// it is not final: the preloaded instance takes over at the end of the
+  /// current track.
+  AudioPlayer player;
   final Random _random;
   final SoundisleAudioHandler? audioHandler;
 
@@ -186,6 +200,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Starts a sleep timer, or clears it when [duration] is null.
   void setSleepTimer(Duration? duration) {
+    unawaited(_cancelCrossfade());
     _sleepTimer?.cancel();
     _sleepTimer = null;
     _sleepTicker?.cancel();
@@ -291,6 +306,7 @@ class PlayerController extends ChangeNotifier {
   /// Pauses when the current track ends instead of advancing. Cancels any
   /// countdown timer so only one sleep rule is active.
   void setSleepAfterCurrent(bool value) {
+    unawaited(_cancelCrossfade());
     _sleepTimer?.cancel();
     _sleepTimer = null;
     _sleepTicker?.cancel();
@@ -628,6 +644,7 @@ class PlayerController extends ChangeNotifier {
     // Ask for the notification permission in the context of an actual play
     // action; a request at cold start is easy to miss (and some ROMs deny it).
     unawaited(AppPermissions.requestNotificationPermission());
+    await _cancelCrossfade();
     final generation = ++_loadGeneration;
     try {
       final info = await _playInfoFor(song);
@@ -664,6 +681,7 @@ class PlayerController extends ChangeNotifier {
       _ensureSessionWatch();
       _ensurePersistTimer();
       _schedulePersist();
+      _armCrossfadeWatcher();
       unawaited(loadLyrics(song));
     } catch (error) {
       if (generation != _loadGeneration || current?.key != song.key) return;
@@ -754,6 +772,7 @@ class PlayerController extends ChangeNotifier {
     if (!hasSong) return;
     if (player.playing) {
       // Fade out before pausing so the stop is not abrupt.
+      await _cancelCrossfade();
       await _fadeOut();
       await player.pause();
       await _rampFade(0.0, 1.0, Duration.zero);
@@ -781,6 +800,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> pause() async {
+    await _cancelCrossfade();
     await _fadeOut();
     await player.pause();
     await _rampFade(0.0, 1.0, Duration.zero);
@@ -834,6 +854,7 @@ class PlayerController extends ChangeNotifier {
   /// Ends the session and removes the ongoing media notification.
   Future<void> stop() async {
     _stopping = true;
+    await _cancelCrossfade();
     try {
       try {
         await player.stop();
@@ -1113,10 +1134,179 @@ class PlayerController extends ChangeNotifier {
     await _rampFade(from, 1.0, duration);
   }
 
+  /// Crossfade window in seconds; 0 disables the overlap entirely. Persisted
+  /// with the volume/eq family of client-only playback preferences.
+  static const _crossfadeKey = 'player.crossfade_seconds';
+  int _crossfadeSeconds = 0;
+  int get crossfadeSeconds => _crossfadeSeconds;
+
+  Future<void> setCrossfadeSeconds(int seconds) async {
+    final next = seconds.clamp(0, 15);
+    if (next == _crossfadeSeconds) return;
+    _crossfadeSeconds = next;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_crossfadeKey, next);
+    } catch (_) {}
+  }
+
+  /// Restores the persisted crossfade window at boot.
+  Future<void> restoreCrossfade() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _crossfadeSeconds = (prefs.getInt(_crossfadeKey) ?? 0).clamp(0, 15);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  AudioPlayer? _overlapPlayer;
+  Timer? _crossfadeTimer;
+  Timer? _crossfadeRampTimer;
+  bool _crossfading = false;
+
+  /// Arms the per-second check that fires the crossfade near the end of the
+  /// current track. Cheap to run: every tick returns early unless a crossfade
+  /// can actually start.
+  void _armCrossfadeWatcher() {
+    _crossfadeTimer?.cancel();
+    _crossfadeTimer = null;
+    if (_crossfadeSeconds <= 0) return;
+    _crossfadeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      unawaited(_crossfadeTick());
+    });
+  }
+
+  Future<void> _crossfadeTick() async {
+    if (_crossfading || !playing || loading || _handlingCompletion) return;
+    if (_crossfadeSeconds <= 0 || sleepAfterCurrent || sleepAt != null) return;
+    if (repeatMode == PlaybackRepeatMode.one) return;
+    final nextIndex = index + 1;
+    if (nextIndex >= queue.length) return;
+    final duration = player.duration;
+    if (duration == null || duration <= Duration.zero) return;
+    final remaining = duration - player.position;
+    if (remaining > Duration(seconds: _crossfadeSeconds)) return;
+    await _startCrossfade(queue[nextIndex]);
+  }
+
+  /// Starts the next track on a second engine while the current one keeps
+  /// playing, then cross-fades the two volumes over the configured window.
+  /// When the current engine completes, [_handleCompleted] adopts the second
+  /// engine instead of loading the track again.
+  Future<void> _startCrossfade(Song nextSong) async {
+    if (_crossfading) return;
+    _crossfading = true;
+    try {
+      final info = await _playInfoFor(nextSong);
+      if (!_crossfading || _disposed) return;
+      final overlap = AudioPlayer();
+      _overlapPlayer = overlap;
+      await overlap.setVolume(0);
+      await overlap.setAudioSource(AudioSource.uri(Uri.parse(info.url)));
+      if (speed != 1.0) await overlap.setSpeed(speed);
+      await overlap.play();
+
+      // Cross-fade the two engines over the window. The main engine usually
+      // completes during the ramp; its completion adopts the overlap.
+      _crossfadeRampTimer?.cancel();
+      const stepMs = 200;
+      final steps = (_crossfadeSeconds * 1000 / stepMs).round();
+      final target = effectiveVolume(_volume, _loudnessGainDb);
+      var step = 0;
+      _crossfadeRampTimer = Timer.periodic(
+        const Duration(milliseconds: stepMs),
+        (timer) async {
+          step += 1;
+          final t = (step / steps).clamp(0.0, 1.0);
+          try {
+            await player.setVolume(effectiveVolume(_volume, _loudnessGainDb) * (1 - t));
+            await overlap.setVolume(target * t);
+          } catch (_) {
+            timer.cancel();
+          }
+          if (step >= steps) timer.cancel();
+        },
+      );
+    } catch (error) {
+      // No overlap possible (offline next track, engine failure): the normal
+      // completion path still switches tracks, just without a cross-fade.
+      debugPrint('crossfade: start failed: $error');
+      _crossfading = false;
+      _overlapPlayer?.dispose();
+      _overlapPlayer = null;
+    }
+  }
+
+  /// Swaps the preloaded overlap engine in as the active one and finishes the
+  /// bookkeeping the regular play path would have done.
+  Future<void> _adoptOverlap() async {
+    final overlap = _overlapPlayer;
+    final nextSong = index + 1 < queue.length ? queue[index + 1] : null;
+    _crossfading = false;
+    _crossfadeRampTimer?.cancel();
+    _crossfadeRampTimer = null;
+    _overlapPlayer = null;
+    if (overlap == null || nextSong == null) {
+      await overlap?.dispose();
+      return;
+    }
+    _stateSub.cancel();
+    _errorSub.cancel();
+    final old = player;
+    player = overlap;
+    _subscribePlayer();
+    unawaited(old.dispose());
+    audioHandler?.attach(
+      player: player,
+      toggle: toggle,
+      next: next,
+      previous: previous,
+      stop: stop,
+    );
+    index += 1;
+    current = nextSong;
+    loading = false;
+    errorText = null;
+    playInfo = null;
+    _applyPlayerVolume();
+    _publishMedia(nextSong);
+    onSongStarted?.call(nextSong);
+    _schedulePersist();
+    _armCrossfadeWatcher();
+    unawaited(loadLyrics(nextSong));
+    notifyListeners();
+  }
+
+  /// Tears down any in-flight crossfade. Called whenever the user takes an
+  /// action that invalidates it (new song, pause, stop, manual skip).
+  Future<void> _cancelCrossfade() async {
+    _crossfading = false;
+    _crossfadeRampTimer?.cancel();
+    _crossfadeRampTimer = null;
+    _crossfadeTimer?.cancel();
+    _crossfadeTimer = null;
+    final overlap = _overlapPlayer;
+    _overlapPlayer = null;
+    if (overlap != null) {
+      try {
+        await overlap.stop();
+        await overlap.dispose();
+      } catch (_) {}
+      await _applyPlayerVolume();
+    }
+  }
+
   /// Called when a track reaches its natural end (not when the user taps
   /// "next"). Applies the sleep timer and repeat mode before auto-advancing.
   Future<void> _handleCompleted() async {
     if (_stopping || _handlingCompletion || queue.isEmpty) return;
+    // A running crossfade already started the next track on a second engine;
+    // adopt it instead of loading the track again (which would restart it).
+    if (_crossfading) {
+      await _adoptOverlap();
+      return;
+    }
     _handlingCompletion = true;
     try {
       final action = playbackEndAction(
@@ -1208,6 +1398,7 @@ class PlayerController extends ChangeNotifier {
     }
     // Pass the position explicitly: looking the song up by key would always
     // find the first copy, so duplicate entries in a queue got stuck.
+    await _cancelCrossfade();
     await _fadeOut(duration: _skipFade);
     await playSong(
       queue[index],
@@ -1243,6 +1434,7 @@ class PlayerController extends ChangeNotifier {
     }
     index = index <= 0 ? queue.length - 1 : index - 1;
     // See [next]: an explicit index keeps duplicate queue entries distinct.
+    await _cancelCrossfade();
     await _fadeOut(duration: _skipFade);
     await playSong(
       queue[index],
@@ -1558,9 +1750,12 @@ class PlayerController extends ChangeNotifier {
     _volumePersist?.cancel();
     _sleepTimer?.cancel();
     _sleepTicker?.cancel();
+    _crossfadeTimer?.cancel();
+    _crossfadeRampTimer?.cancel();
     _stateSub.cancel();
     _errorSub.cancel();
     _noisySub?.cancel();
+    _overlapPlayer?.dispose();
     player.dispose();
     super.dispose();
   }

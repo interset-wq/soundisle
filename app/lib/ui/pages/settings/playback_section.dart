@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/app_state.dart';
+import '../../../core/player_controller.dart';
 import '../../widgets/common.dart';
 import 'settings_widgets.dart';
 
-/// 播放：响度归一化。桌面核心负责实时补偿，移动端暂不支持。
+/// 播放：响度归一化、均衡器与定时关闭。桌面核心负责实时补偿，移动端暂不支持。
 class PlaybackSection extends StatefulWidget {
   const PlaybackSection({super.key});
 
@@ -87,8 +88,121 @@ class _PlaybackSectionState extends State<PlaybackSection> {
               ),
             ],
           ),
+          const SizedBox(height: 18),
+          const _EqCard(),
+          const SizedBox(height: 18),
+          const _SleepTimerCard(),
         ],
         const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+/// 均衡器：mpv af 链上的预设（与响度归一化共存）。
+class _EqCard extends StatelessWidget {
+  const _EqCard();
+
+  static const _labels = <String, String>{
+    'off': '关闭',
+    'pop': '流行',
+    'rock': '摇滚',
+    'classical': '古典',
+    'jazz': '爵士',
+    'bass': '低音增强',
+    'vocal': '人声',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    final preset = player.eqPreset;
+    return SettingsSectionCard(
+      title: '均衡器',
+      subtitle: '十段预设，播放时实时生效；与响度归一化可以同时开启',
+      children: [
+        SettingsRow(
+          title: '音效预设',
+          subtitle: preset == PlayerController.eqOff
+              ? '原声输出，不改频率响应'
+              : '当前：${_labels[preset] ?? preset}',
+          trailing: SettingsSegmented<String>(
+            segments: [
+              for (final entry in _labels.entries)
+                SettingsSegment(entry.key, entry.value),
+            ],
+            value: _labels.containsKey(preset) ? preset : 'off',
+            onChanged: (value) => player.setEqPreset(value),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 定时关闭：倒计时或播完当前曲后暂停，倒计时到点先淡出再暂停。
+class _SleepTimerCard extends StatelessWidget {
+  const _SleepTimerCard();
+
+  static const _choices = [
+    Duration(minutes: 15),
+    Duration(minutes: 30),
+    Duration(minutes: 60),
+    Duration(minutes: 90),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    String value;
+    String subtitle;
+    if (player.sleepAfterCurrent) {
+      value = 'track';
+      subtitle = '当前曲目播完后暂停';
+    } else if (player.sleepRemaining != null) {
+      final left = player.sleepRemaining!;
+      final minutes = left.inMinutes;
+      value = 'countdown';
+      subtitle = left.inSeconds > 0
+          ? '还剩 ${minutes > 0 ? '$minutes 分钟' : '${left.inSeconds} 秒'}后淡出并暂停'
+          : '即将暂停';
+    } else {
+      value = 'off';
+      subtitle = '到点后先淡出音量再暂停';
+    }
+    return SettingsSectionCard(
+      title: '定时关闭',
+      subtitle: '睡前听歌不用管它',
+      children: [
+        SettingsRow(
+          title: '停止播放',
+          subtitle: subtitle,
+          trailing: SettingsSegmented<String>(
+            segments: const [
+              SettingsSegment('off', '关闭'),
+              SettingsSegment('15', '15分'),
+              SettingsSegment('30', '30分'),
+              SettingsSegment('60', '60分'),
+              SettingsSegment('track', '本曲后'),
+            ],
+            value: value,
+            onChanged: (key) {
+              switch (key) {
+                case 'off':
+                  player.setSleepTimer(null);
+                  player.setSleepAfterCurrent(false);
+                case 'track':
+                  player.setSleepTimer(null);
+                  player.setSleepAfterCurrent(true);
+                default:
+                  player.setSleepAfterCurrent(false);
+                  player.setSleepTimer(
+                    _choices.firstWhere((d) => d.inMinutes.toString() == key),
+                  );
+              }
+            },
+          ),
+        ),
       ],
     );
   }

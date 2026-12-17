@@ -84,7 +84,7 @@ class PlayerController extends ChangeNotifier {
       },
     );
     unawaited(_configureAudioSession());
-    unawaited(_updateMpvLoudnorm());
+    unawaited(_updateMpvAf());
     // Never open at full blast; a cold start on headphones should not hurt.
     unawaited(_applyStartupVolume());
   }
@@ -206,7 +206,10 @@ class PlayerController extends ChangeNotifier {
       _sleepTicker = null;
       sleepAt = null;
       try {
+        // Fade out so a bedtime countdown does not end in an abrupt stop.
+        if (player.playing) await _fadeOut();
         await player.pause();
+        await _rampFade(0.0, 1.0, Duration.zero);
       } catch (_) {}
       notifyListeners();
     });
@@ -750,7 +753,10 @@ class PlayerController extends ChangeNotifier {
   Future<void> toggle() async {
     if (!hasSong) return;
     if (player.playing) {
+      // Fade out before pausing so the stop is not abrupt.
+      await _fadeOut();
       await player.pause();
+      await _rampFade(0.0, 1.0, Duration.zero);
       _schedulePersist();
     } else {
       if (player.audioSource == null) {
@@ -769,12 +775,15 @@ class PlayerController extends ChangeNotifier {
       }
       // Same as playSong: never let a pending play() future block the caller.
       unawaited(player.play());
+      unawaited(_fadeIn());
       _schedulePersist();
     }
   }
 
   Future<void> pause() async {
+    await _fadeOut();
     await player.pause();
+    await _rampFade(0.0, 1.0, Duration.zero);
     _schedulePersist();
   }
 
@@ -917,7 +926,7 @@ class PlayerController extends ChangeNotifier {
     _loudnessMode = mode;
     _loudnessTarget = targetLufs;
     if (!changed) return;
-    await _updateMpvLoudnorm();
+    await _updateMpvAf();
     await _refreshLoudnessGain(current);
   }
 
@@ -927,15 +936,21 @@ class PlayerController extends ChangeNotifier {
   /// engines have no mpv and keep the attenuate-only path.
   bool _loudnormActive = false;
 
-  Future<void> _updateMpvLoudnorm() async {
-    String? af;
+  /// Rebuilds the mpv `af` chain from the loudness and equaliser preferences.
+  /// Both filters live on one chain, so every change re-sends the whole thing.
+  Future<void> _updateMpvAf() async {
+    final parts = <String>[];
     if (_loudnessMode != 'off') {
-      af = 'loudnorm=I=${_loudnessTarget.toStringAsFixed(0)}:TP=-1.5:LRA=11';
+      parts.add('loudnorm=I=${_loudnessTarget.toStringAsFixed(0)}:TP=-1.5:LRA=11');
     }
-    _loudnormActive = false;
+    final eq = _eqPreset;
+    final eqAf = eq == eqOff ? null : eqPresetToMpvAf(eq);
+    if (eqAf != null) {
+      parts.add(eqAf);
+    }
+    _loudnormActive = parts.isNotEmpty;
     try {
-      await JustAudioMediaKit.setMpvProperty('af', af);
-      _loudnormActive = af != null;
+      await JustAudioMediaKit.setMpvProperty('af', parts.join(','));
     } catch (_) {
       // Engine without the mpv backend (mobile); attenuate-only path stays.
     }
@@ -943,6 +958,70 @@ class PlayerController extends ChangeNotifier {
       _loudnessGainDb = 0;
       await _applyPlayerVolume();
     }
+  }
+
+  /// Equaliser preset. The chain is one peaking `equalizer` filter per band —
+  /// plain syntax with nothing to quote, unlike firequalizer's gain entries.
+  static const eqOff = 'off';
+  static const _eqPresetKey = 'player.eq_preset';
+  static const _eqFrequencies = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+
+  String _eqPreset = eqOff;
+  String get eqPreset => _eqPreset;
+
+  /// Named band-gain tables (dB per band, low → high). Values follow the
+  /// classic player presets; subtle on purpose, boosts stay within ±4 dB so
+  /// clipping stays away without a pre-amp.
+  static const eqPresets = <String, List<double>>{
+    'pop': [-1, 0, 1, 2, 2, 1, 0, -1, -1, -1],
+    'rock': [3, 2, 0, -1, -1, 0, 2, 3, 3, 2],
+    'classical': [2, 1, 0, 0, 0, 0, -1, -1, 1, 2],
+    'jazz': [2, 1, 1, 0, 0, 0, 1, 1, 2, 1],
+    'bass': [4, 3, 2, 1, 0, 0, 0, 0, 0, 0],
+    'vocal': [-1, -1, 0, 1, 2, 2, 1, 0, -1, -1],
+  };
+
+  /// Builds the mpv `af` fragment for [preset], or null when off/unknown.
+  @visibleForTesting
+  static String? eqPresetToMpvAf(String preset) {
+    final gains = eqPresets[preset];
+    if (gains == null || gains.length != _eqFrequencies.length) return null;
+    final filters = <String>[];
+    for (var i = 0; i < gains.length; i++) {
+      final gain = gains[i];
+      if (gain == 0) continue;
+      final freq = _eqFrequencies[i];
+      filters.add('equalizer=f=$freq:w=0.7:g=${gain.toStringAsFixed(1)}');
+    }
+    return filters.isEmpty ? null : filters.join(',');
+  }
+
+  /// Applies an equaliser preset and remembers it. Persists even when the
+  /// engine has no mpv (mobile), so the choice survives a platform switch.
+  Future<void> setEqPreset(String preset) async {
+    if (preset != eqOff && !eqPresets.containsKey(preset)) return;
+    if (preset == _eqPreset) return;
+    _eqPreset = preset;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_eqPresetKey, preset);
+    } catch (_) {}
+    await _updateMpvAf();
+  }
+
+  /// Restores the persisted equaliser choice at boot, before the first track
+  /// loads, so the first song already plays through the chain.
+  Future<void> restoreEq() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final preset = prefs.getString(_eqPresetKey);
+      if (preset != null && (preset == eqOff || eqPresets.containsKey(preset))) {
+        _eqPreset = preset;
+        await _updateMpvAf();
+        notifyListeners();
+      }
+    } catch (_) {}
   }
 
   /// Fetches the measured gain for [song] and folds it into the volume. The
@@ -979,14 +1058,59 @@ class PlayerController extends ChangeNotifier {
   }
 
   /// Maps the slider value to the engine value, applying the normalisation
-  /// gain. The slider keeps showing what the user picked.
+  /// gain and any active volume fade. The slider keeps showing what the user
+  /// picked.
   Future<void> _applyPlayerVolume() async {
-    final effective = effectiveVolume(_volume, _loudnessGainDb);
+    final effective = effectiveVolume(_volume, _loudnessGainDb) * _fadeFactor;
     try {
       await player.setVolume(effective);
     } catch (_) {
       // No engine available; the value still drives the UI slider.
     }
+  }
+
+  /// Volume fade factor (0..1) used by the sleep timer and play/pause fades.
+  double _fadeFactor = 1.0;
+  Timer? _fadeTimer;
+
+  /// Short fade for manual skips: keeps the switch smooth without feeling
+  /// laggy. Longer than that reads as "broken", shorter does nothing.
+  static const _skipFade = Duration(milliseconds: 300);
+
+  /// Ramps [_fadeFactor] from [from] to [to] over [duration], then settles the
+  /// factor at [to]. Cancels any running fade first.
+  Future<void> _rampFade(double from, double to, Duration duration) async {
+    _fadeTimer?.cancel();
+    _fadeTimer = null;
+    const stepMs = 50;
+    final steps = (duration.inMilliseconds / stepMs).round();
+    if (steps <= 1) {
+      _fadeFactor = to;
+      await _applyPlayerVolume();
+      return;
+    }
+    for (var i = 1; i <= steps; i++) {
+      _fadeFactor = from + (to - from) * (i / steps);
+      await _applyPlayerVolume();
+      if (i < steps) {
+        await Future<void>.delayed(const Duration(milliseconds: stepMs));
+      }
+    }
+    _fadeFactor = to;
+  }
+
+  /// Fades the engine volume down to silence. No-op when already silent.
+  Future<void> _fadeOut({Duration duration = const Duration(milliseconds: 700)}) async {
+    if (_fadeFactor <= 0.001) return;
+    final from = _fadeFactor;
+    await _rampFade(from, 0.0, duration);
+  }
+
+  /// Fades the engine volume back up after a fade-out.
+  Future<void> _fadeIn({Duration duration = const Duration(milliseconds: 500)}) async {
+    if (_fadeFactor >= 0.999) return;
+    final from = _fadeFactor;
+    await _rampFade(from, 1.0, duration);
   }
 
   /// Called when a track reaches its natural end (not when the user taps
@@ -1084,12 +1208,14 @@ class PlayerController extends ChangeNotifier {
     }
     // Pass the position explicitly: looking the song up by key would always
     // find the first copy, so duplicate entries in a queue got stuck.
+    await _fadeOut(duration: _skipFade);
     await playSong(
       queue[index],
       queue: queue,
       startIndex: index,
       shuffleRest: false,
     );
+    unawaited(_fadeIn(duration: _skipFade));
   }
 
   /// Pauses when headphones are unplugged or a Bluetooth headset disconnects,
@@ -1117,12 +1243,14 @@ class PlayerController extends ChangeNotifier {
     }
     index = index <= 0 ? queue.length - 1 : index - 1;
     // See [next]: an explicit index keeps duplicate queue entries distinct.
+    await _fadeOut(duration: _skipFade);
     await playSong(
       queue[index],
       queue: queue,
       startIndex: index,
       shuffleRest: false,
     );
+    unawaited(_fadeIn(duration: _skipFade));
   }
 
   void playNext(Song song) {

@@ -17,20 +17,21 @@ List<String> get bundledFontFallback =>
     Platform.isLinux ? const [bundledCjkFontFamily] : const [];
 
 class AppColors {
-  /// The product accent: a cold teal. It reads as a playhead rather than a
-  /// "brand purple", and cover-derived washes sit next to it without fighting.
+  /// The product accent: an indigo violet, restored from the v1.0.12 palette.
+  /// It reads as a playhead rather than a "brand purple", and cover-derived
+  /// washes sit next to it without fighting.
   ///
   /// When "跟随封面着色" is on, [setAccent] replaces it at runtime with a colour
   /// pulled from the playing artwork. Everything reads [accent] / [accentAlt] /
   /// [onAccent] as getters so the swap needs no per-widget plumbing.
-  static const defaultAccent = Color(0xFF3ED6BE);
+  static const defaultAccent = Color(0xFF7B6CFF);
 
   /// Secondary used only in the two- or three-stop gradients (rank cards,
   /// empty states). Deliberately close to [accent] so cards stay monochrome.
-  static const defaultAccentAlt = Color(0xFF5AC8E8);
+  static const defaultAccentAlt = Color(0xFFFF6B9A);
 
-  /// Ink on top of [accent] fills; the teal is light enough to need dark text.
-  static const defaultOnAccent = Color(0xFF03221D);
+  /// Ink on top of [accent] fills; the indigo is dark enough to need white.
+  static const defaultOnAccent = Color(0xFFFFFFFF);
 
   static Color _accent = defaultAccent;
   static Color _accentAlt = defaultAccentAlt;
@@ -40,8 +41,8 @@ class AppColors {
   static Color get accentAlt => _accentAlt;
   static Color get onAccent => _onAccent;
 
-  /// Replaces the accent with a cover-derived colour, or restores the teal when
-  /// `null`.
+  /// Replaces the accent with a cover-derived colour, or restores the indigo
+  /// when `null`.
   ///
   /// A raw dominant pixel is unusable as a UI accent: album art is full of
   /// near-black and muddy greys. The colour is therefore pushed into a
@@ -61,7 +62,7 @@ class AppColors {
     final dark = brightness == Brightness.dark;
     // Grey artwork (black-and-white photos, muddy live shots) has no usable
     // hue. Forcing saturation on it turns the UI olive or brown, which reads as
-    // a bug rather than as "the cover's colour", so keep the brand teal.
+    // a bug rather than as "the cover's colour", so keep the brand indigo.
     if (hsl.saturation < 0.22) {
       _accent = defaultAccent;
       _accentAlt = defaultAccentAlt;
@@ -86,14 +87,14 @@ class AppColors {
   /// Current accent, or [defaultAccent] when nothing has been derived yet.
   static bool get accentIsDerived => _accent != defaultAccent;
 
-  static const darkBackground = Color(0xFF0A0D10);
-  static const darkSurface = Color(0xFF0F1318);
+  static const darkBackground = Color(0xFF0A0A11);
+  static const darkSurface = Color(0xFF14141E);
 
   /// Cards and raised rows.
-  static const darkRaised = Color(0xFF151A21);
+  static const darkRaised = Color(0xFF1B1B27);
 
   /// A second step up, for controls sitting on a raised surface.
-  static const darkRaised2 = Color(0xFF1B212A);
+  static const darkRaised2 = Color(0xFF22222F);
 
   /// Kept as an alias: pages that predate the token split still reference it.
   static const darkCard = darkRaised;
@@ -101,8 +102,8 @@ class AppColors {
   static const lightBackground = Color(0xFFF6F7F9);
   static const lightSurface = Color(0xFFFFFFFF);
 
-  /// Light theme needs a darker teal: #3ED6BE on white is unreadable at 12px.
-  static const lightAccent = Color(0xFF0E8C7A);
+  /// Light theme needs a darker indigo: #7B6CFF on white is unreadable at 12px.
+  static const lightAccent = Color(0xFF6B5CE6);
   static const lightCard = Color(0xFFFFFFFF);
   static const lightBorder = Color(0x14000000);
 }

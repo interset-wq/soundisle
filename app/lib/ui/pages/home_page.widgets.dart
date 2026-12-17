@@ -798,6 +798,8 @@ class _ToplistSkeletonState extends State<_ToplistSkeleton>
           // 与真实布局同构：宽屏（>=560，同 _HotSection 的 twoColumn 阈值）
           // 热歌行成对双列，窄屏保持单列。
           final twoColumn = constraints.maxWidth >= 560;
+          // >=1040 与真实 twoPane 阈值一致：左主推榜单 + 右 320px 更多榜单。
+          final twoPane = constraints.maxWidth >= 1040;
           Widget hotRow(int i) => Row(
             children: [
               Container(
@@ -864,6 +866,140 @@ class _ToplistSkeletonState extends State<_ToplistSkeleton>
             );
           }
 
+          if (twoPane) {
+            // 桌面双栏：左主推榜单（标题条 + 聚光卡 + 排名行 + 按钮行），
+            // 右固定 320px 的“更多榜单”2×2 封面卡；无横滑卡带。
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 180,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                color: context.neutral(0.16),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              height: 84,
+                              decoration: BoxDecoration(
+                                color: context.neutral(0.14),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            for (var i = 0; i < 4; i++) ...[
+                              hotRow(i),
+                              const SizedBox(height: 10),
+                            ],
+                            Row(
+                              children: [
+                                Container(
+                                  width: 110,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: context.neutral(0.16),
+                                    borderRadius: BorderRadius.circular(15),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  width: 120,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: context.neutral(0.10),
+                                    borderRadius: BorderRadius.circular(15),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 26),
+                      SizedBox(
+                        width: 320,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 96,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                color: context.neutral(0.16),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            for (var r = 0; r < 2; r++) ...[
+                              Row(
+                                children: [
+                                  for (var c = 0; c < 2; c++) ...[
+                                    if (c > 0) const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          AspectRatio(
+                                            aspectRatio: 1,
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                color: context.neutral(0.12),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Container(
+                                            width: 100,
+                                            height: 10,
+                                            decoration: BoxDecoration(
+                                              color: context.neutral(0.14),
+                                              borderRadius:
+                                                  BorderRadius.circular(5),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Container(
+                                            width: 64,
+                                            height: 8,
+                                            decoration: BoxDecoration(
+                                              color: context.neutral(0.10),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              if (r == 0) const SizedBox(height: 14),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 26),
+                  hotSection(),
+                ],
+              ),
+            );
+          }
           return Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
             child: Column(

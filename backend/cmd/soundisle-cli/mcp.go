@@ -273,6 +273,8 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 		return s.exportM3UTool(ctx, args)
 	case "import_m3u":
 		return s.importM3UTool(ctx, args)
+	case "import_list":
+		return s.importListTool(ctx, args)
 	case "doctor":
 		report := doctorReport{
 			OK:        true,
@@ -909,6 +911,68 @@ func (s *mcpServer) importM3UTool(ctx context.Context, args map[string]any) (any
 	}, nil
 }
 
+// importListTool implements the paste-a-text-list variant of playlist import:
+// one song per line ("artist - title" or a bare title), one online search per
+// line, first result wins. Like import_m3u it is a dry run unless create is
+// passed, so an agent can show the match report before writing anything.
+func (s *mcpServer) importListTool(ctx context.Context, args map[string]any) (any, error) {
+	text := stringArg(args, "text")
+	if strings.TrimSpace(text) == "" {
+		return nil, errors.New("text is required")
+	}
+	create := stringArg(args, "create")
+	limit := intArg(args, "limit", 3)
+
+	type lineResult struct {
+		Line   string      `json:"line"`
+		Song   *model.Song `json:"song,omitempty"`
+		Failed bool        `json:"failed"`
+	}
+	lines := strings.Split(text, "\n")
+	results := make([]lineResult, 0, len(lines))
+	matched := make([]model.Song, 0, len(lines))
+	missing := make([]string, 0)
+	for _, raw := range lines {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "//") {
+			continue
+		}
+		resp, err := s.api.Search(ctx, line, nil, "song", limit, "")
+		if err != nil || len(resp.Results) == 0 {
+			results = append(results, lineResult{Line: line, Failed: true})
+			missing = append(missing, line)
+			continue
+		}
+		song := resp.Results[0]
+		matched = append(matched, song)
+		results = append(results, lineResult{Line: line, Song: &song})
+	}
+
+	created := any(nil)
+	if create != "" {
+		if len(matched) == 0 {
+			return nil, errors.New("no songs matched; nothing was created")
+		}
+		collection, err := s.api.CreateCollection(ctx, create)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := s.api.AddCollectionSongs(ctx, collection.ID, matched); err != nil {
+			return nil, err
+		}
+		created = map[string]any{
+			"id": collection.ID, "name": create, "songs": len(matched),
+		}
+	}
+	return map[string]any{
+		"total":    len(lines),
+		"matched":  matched,
+		"missing":  missing,
+		"results":  results,
+		"playlist": created,
+	}, nil
+}
+
 // exportM3UTool requires exactly one song source so a typo cannot silently fall
 // back to "the queue" and overwrite a playlist the user already had.
 func (s *mcpServer) exportM3UTool(ctx context.Context, args map[string]any) (any, error) {
@@ -1198,6 +1262,15 @@ func mcpTools() []mcpTool {
 			InputSchema: objectSchema(map[string]any{
 				"path":   stringProp("Absolute path of the playlist file on the core machine"),
 				"create": stringProp("Name of a new playlist to save the matched songs into; omit for a dry run"),
+			}),
+		},
+		{
+			Name:        "import_list",
+			Description: "Import a pasted text list of songs into a new playlist: one song per line as 'artist - title' or a bare title. Each line is searched online and the first result wins, so keep lines specific. The default is a dry run returning the per-line match report; pass create to save the matched songs into a new playlist.",
+			InputSchema: objectSchema(map[string]any{
+				"text":   stringProp("The list content, one song per line; '#' or '//' lines are ignored"),
+				"create": stringProp("Name of a new playlist to save the matched songs into; omit for a dry run"),
+				"limit":  numberProp("Search candidates considered per line (default 3)"),
 			}),
 		},
 		{

@@ -793,91 +793,125 @@ class _ToplistSkeletonState extends State<_ToplistSkeleton>
       opacity: Tween<double>(begin: 0.55, end: 1).animate(
         CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 英雄区
-            Container(
-              height: 210,
-              decoration: BoxDecoration(
-                color: context.neutral(0.14),
-                borderRadius: BorderRadius.circular(18),
-              ),
-            ),
-            const SizedBox(height: 24),
-            // “更多榜单”标题条
-            Container(
-              width: 96,
-              height: 14,
-              decoration: BoxDecoration(
-                color: context.neutral(0.16),
-                borderRadius: BorderRadius.circular(7),
-              ),
-            ),
-            const SizedBox(height: 12),
-            // 横滑卡带
-            SizedBox(
-              height: 130,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: 4,
-                separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (_, _) => Container(
-                  width: 96,
-                  decoration: BoxDecoration(
-                    color: context.neutral(0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 与真实布局同构：宽屏（>=560，同 _HotSection 的 twoColumn 阈值）
+          // 热歌行成对双列，窄屏保持单列。
+          final twoColumn = constraints.maxWidth >= 560;
+          Widget hotRow(int i) => Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: context.neutral(0.14),
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            // 热歌行 × 6
-            for (var i = 0; i < 6; i++) ...[
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: context.neutral(0.14),
-                      borderRadius: BorderRadius.circular(8),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 150 + (i % 3) * 30,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: context.neutral(0.16),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 150 + (i % 3) * 30,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: context.neutral(0.16),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          width: 90,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: context.neutral(0.10),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 8),
+                    Container(
+                      width: 90,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: context.neutral(0.10),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 14),
             ],
-          ],
-        ),
+          );
+          Widget hotSection() {
+            final rows = <Widget>[];
+            if (!twoColumn) {
+              for (var i = 0; i < 6; i++) {
+                rows.add(hotRow(i));
+                rows.add(const SizedBox(height: 14));
+              }
+            } else {
+              for (var i = 0; i < 6; i += 2) {
+                rows.add(
+                  Row(
+                    children: [
+                      Expanded(child: hotRow(i)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: i + 1 < 6 ? hotRow(i + 1) : const SizedBox(),
+                      ),
+                    ],
+                  ),
+                );
+                rows.add(const SizedBox(height: 14));
+              }
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: rows,
+            );
+          }
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 英雄区
+                Container(
+                  height: 210,
+                  decoration: BoxDecoration(
+                    color: context.neutral(0.14),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                // “更多榜单”标题条
+                Container(
+                  width: 96,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: context.neutral(0.16),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // 横滑卡带
+                SizedBox(
+                  height: 130,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: 4,
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
+                    itemBuilder: (_, _) => Container(
+                      width: 96,
+                      decoration: BoxDecoration(
+                        color: context.neutral(0.12),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                // 热歌行 × 6（宽屏双列）
+                hotSection(),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

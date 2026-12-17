@@ -571,6 +571,7 @@ class AppSettings {
     this.loudnessMode = 'off',
     this.loudnessTarget = -14,
     this.preferredQuality = 'best',
+    this.musicDirs = const [],
   });
 
   final String downloadDir;
@@ -607,6 +608,11 @@ class AppSettings {
   /// resolved by the source itself, so this only steers downloads.
   final String preferredQuality;
 
+  /// Extra folders the local library scans besides the system Music folder.
+  /// Desktop users keep their library anywhere; each entry must exist at scan
+  /// time and pass the backend's root validation.
+  final List<String> musicDirs;
+
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
         downloadDir: '${json['downloadDir'] ?? ''}',
         filenameTemplate: '${json['filenameTemplate'] ?? '{artist} - {name}'}',
@@ -619,6 +625,7 @@ class AppSettings {
         preferredQuality: parsePreferredQuality(json['preferredQuality']),
         loudnessMode: parseLoudnessMode(json['loudnessMode']),
         loudnessTarget: ((json['loudnessTargetLufs'] as num?)?.toDouble() ?? -14).clamp(-18.0, -12.0).toDouble(),
+        musicDirs: (json['musicDirs'] as List? ?? const []).map((e) => '$e').toList(),
       );
 }
 

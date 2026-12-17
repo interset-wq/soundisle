@@ -107,7 +107,7 @@ class _LibrarySectionState extends State<LibrarySection> {
         ),
         SettingsSectionCard(
           title: '本地音乐库',
-          subtitle: '来自下载目录与手动添加的文件夹',
+          subtitle: '来自下载目录、系统音乐文件夹与手动添加的目录',
           children: [
             SettingsRow(
               title: '已收录',
@@ -117,9 +117,37 @@ class _LibrarySectionState extends State<LibrarySection> {
                 style: TextStyle(fontSize: 11.5, color: context.neutral(0.5)),
               ),
             ),
+            for (final dir in settings.musicDirs)
+              SettingsRow(
+                title: dir,
+                subtitle: '自定义扫描目录',
+                trailing: IconButton(
+                  tooltip: '移除此目录',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  onPressed: () async {
+                    final next = List<String>.of(settings.musicDirs)..remove(dir);
+                    await _updateSettings(app, musicDirs: next);
+                  },
+                ),
+              ),
+            SettingsRow(
+              title: '添加扫描目录',
+              subtitle: '曲库存放在其他位置时添加到这里',
+              trailing: const SettingsValue(text: '添加'),
+              onTap: () async {
+                final value = await _chooseMusicDir(context, app);
+                if (value == null || value.trim().isEmpty) return;
+                final next = List<String>.of(settings.musicDirs)
+                  ..add(value.trim());
+                await _updateSettings(app, musicDirs: next);
+                if (context.mounted) showAppSnack(context, '已添加，开始重新扫描');
+                if (context.mounted) await app.rescanLibrary();
+              },
+            ),
             SettingsRow(
               title: '重新扫描',
-              subtitle: '扫描下载目录，新增与删除的文件会同步到列表',
+              subtitle: '扫描所有已配置目录，新增与删除的文件会同步到列表',
               trailing: _scanning
                   ? const SizedBox(
                       width: 15,
@@ -171,7 +199,31 @@ class _LibrarySectionState extends State<LibrarySection> {
     );
   }
 
-  Future<void> _updateSettings(AppState app, {String? downloadDir}) async {
+  Future<String?> _chooseMusicDir(BuildContext context, AppState app) async {
+    if (canOpenDirectories) {
+      try {
+        return await getDirectoryPath(
+          initialDirectory: null,
+          confirmButtonText: '选择此文件夹',
+        );
+      } catch (_) {
+        // Fall back to typing the path when the native dialog is unavailable.
+      }
+    }
+    if (!context.mounted) return null;
+    return _askText(
+      context,
+      '添加扫描目录',
+      '',
+      description: '这个目录会加入本地音乐库的扫描范围。',
+    );
+  }
+
+  Future<void> _updateSettings(
+    AppState app, {
+    String? downloadDir,
+    List<String>? musicDirs,
+  }) async {
     final api = context.read<ApiClient>();
     try {
       await api.updateSettings({
@@ -185,6 +237,7 @@ class _LibrarySectionState extends State<LibrarySection> {
         'defaultSearchSources': app.defaultSources,
         'preferredQuality': 'best',
         'themeMode': app.settings.themeMode,
+        'musicDirs': musicDirs ?? app.settings.musicDirs,
       });
       await app.initialize();
       if (mounted) showAppSnack(context, '已保存');

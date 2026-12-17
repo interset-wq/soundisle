@@ -69,6 +69,10 @@ func defaultDownloadDir(dataDir string) string {
 // never visits the same file twice.
 func localRoots(settings Settings, dataDir string) []string {
 	candidates := []string{settings.DownloadDir}
+	// User-configured library folders come first in priority: the dedupe
+	// below keeps the shortest path, so a custom root wins over the system
+	// Music folder when both would cover the same files.
+	candidates = append(candidates, settings.MusicDirs...)
 	if music := publicMusicDir(); music != "" {
 		candidates = append(candidates, music)
 	}

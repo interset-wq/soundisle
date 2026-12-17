@@ -44,6 +44,11 @@ type Settings struct {
 	// is clamped to the -18..-12 range the UI exposes.
 	LoudnessMode   string  `json:"loudnessMode"`
 	LoudnessTarget float64 `json:"loudnessTargetLufs"`
+
+	// MusicDirs lists extra folders the local library scans besides the
+	// system Music folder. Directories must exist at scan time; missing or
+	// invalid entries are skipped silently instead of failing the scan.
+	MusicDirs []string `json:"musicDirs"`
 }
 
 // Collection is a user-created playlist or the built-in favorites list.
@@ -360,6 +365,29 @@ func (s *Store) UpdateSettings(next Settings) (Settings, error) {
 	if err := validateMusicRoot(next.DownloadDir); err != nil {
 		return Settings{}, err
 	}
+	// Trim and validate every custom library folder; an invalid entry fails the
+	// whole update so the UI can surface it instead of silently skipping.
+	cleanedDirs := make([]string, 0, len(next.MusicDirs))
+	seen := make(map[string]bool, len(next.MusicDirs))
+	for _, dir := range next.MusicDirs {
+		dir = strings.TrimSpace(dir)
+		if dir == "" {
+			continue
+		}
+		if abs, err := filepath.Abs(dir); err == nil {
+			dir = abs
+		}
+		dir = filepath.Clean(dir)
+		if seen[dir] {
+			continue
+		}
+		if err := validateMusicRoot(dir); err != nil {
+			return Settings{}, err
+		}
+		seen[dir] = true
+		cleanedDirs = append(cleanedDirs, dir)
+	}
+	next.MusicDirs = cleanedDirs
 	if len(next.DefaultSearch) == 0 {
 		next.DefaultSearch = append([]string(nil), defaultSearchSources...)
 	}

@@ -345,8 +345,10 @@ class _PlaylistGridSkeletonState extends State<_PlaylistGridSkeleton>
             const spacing = 14.0;
             final width = constraints.maxWidth;
             // 与真实 _PlaylistGrid 的 minCardWidth（phone ? 130 : 168）一致，
-            // 否则 PC 上骨架的列数和卡片宽度与加载后的内容对不上。
-            var columns = (width / (width >= 560 ? 168 : 130)).floor();
+            // 否则 PC 上骨架的列数和卡片宽度与加载后的内容对不上。phone 的
+            // 判定必须与真实页面同源（MediaQuery 窗口宽度）。
+            final phone = MediaQuery.sizeOf(context).width < 560;
+            var columns = (width / (phone ? 130 : 168)).floor();
             if (columns < 2) columns = 2;
             if (columns > 7) columns = 7;
             final cardWidth = (width - spacing * (columns - 1)) / columns;

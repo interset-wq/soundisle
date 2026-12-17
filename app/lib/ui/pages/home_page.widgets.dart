@@ -795,11 +795,14 @@ class _ToplistSkeletonState extends State<_ToplistSkeleton>
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // 与真实布局同构：宽屏（>=560，同 _HotSection 的 twoColumn 阈值）
-          // 热歌行成对双列，窄屏保持单列。
-          final twoColumn = constraints.maxWidth >= 560;
-          // >=1040 与真实 twoPane 阈值一致：左主推榜单 + 右 320px 更多榜单。
-          final twoPane = constraints.maxWidth >= 1040;
+          // 断点必须与真实页面同源：home_page 用 MediaQuery 窗口宽度判定
+          // twoPane/phone，而不是这里的内容宽度（窗口宽 − 页边距）。用
+          // constraints 会在断点附近（如窗口 1040~1100）与真实布局错开。
+          final windowWidth = MediaQuery.sizeOf(context).width;
+          // >=560 同 _HotSection 的 twoColumn 阈值：热歌行成对双列。
+          final twoColumn = windowWidth >= 560;
+          // >=1040 同真实 twoPane 阈值：左主推榜单 + 右 320px 更多榜单。
+          final twoPane = windowWidth >= 1040;
           Widget hotRow(int i) => Row(
             children: [
               Container(

@@ -70,11 +70,6 @@ class _AboutSectionState extends State<AboutSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SettingsPaneHeader(
-          title: '关于与更新',
-          subtitle: '版本、更新、通知与诊断信息。',
-        ),
-        const SizedBox(height: 18),
         _versionCard(context),
         SettingsSectionCard(
           title: '更新',

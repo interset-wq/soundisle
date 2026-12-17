@@ -1,10 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
 import '../../widgets/common.dart';
-import 'about_section.dart';
 import 'general_section.dart';
 import 'library_section.dart';
 import 'playback_section.dart';
@@ -140,7 +137,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ? ListView(
                   padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
                   children: [
-                    for (final entry in _visibleGroups.entries) ...[
+                    for (final entry in kSettingsGroups.entries) ...[
                       SettingsNavGroupLabel(entry.key),
                       for (final section in entry.value)
                         SettingsNavItem(
@@ -197,7 +194,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return null;
     return [
-      for (final entry in _visibleGroups.entries)
+      for (final entry in kSettingsGroups.entries)
         for (final section in entry.value)
           if (section.label.toLowerCase().contains(q) ||
               (kSettingsSectionKeywords[section] ?? const []).any(
@@ -258,24 +255,11 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// 桌面 category is meaningless on phones, where there is no hardware
-  /// keyboard or window chrome.
-  bool get _showsDesktop =>
-      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
-
-  Map<String, List<SettingsSection>> get _visibleGroups {
-    if (_showsDesktop) return kSettingsGroups;
-    return {
-      for (final entry in kSettingsGroups.entries)
-        entry.key: entry.value.where((e) => e != SettingsSection.desktop).toList(),
-    };
-  }
-
   Widget _tabStrip() {
     // Chips follow the search box on narrow layouts, so the same query filters
     // here instead of only in the nav column.
     final sections = _hits ?? [
-      for (final entry in _visibleGroups.entries) ...entry.value,
+      for (final entry in kSettingsGroups.entries) ...entry.value,
     ];
     if (sections.isEmpty) {
       return Padding(
@@ -346,16 +330,11 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _buildSection() {
-    if (!_showsDesktop && _section == SettingsSection.desktop) {
-      return const GeneralSection();
-    }
     return switch (_section) {
       SettingsSection.general => const GeneralSection(),
       SettingsSection.playback => const PlaybackSection(),
       SettingsSection.sources => const SourcesSection(),
       SettingsSection.library => const LibrarySection(),
-      SettingsSection.desktop => const DesktopSection(),
-      SettingsSection.about => const AboutSection(),
     };
   }
 }

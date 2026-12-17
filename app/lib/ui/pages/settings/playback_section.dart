@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 
 import '../../../core/app_state.dart';
 import '../../widgets/common.dart';
-import '../../widgets/desktop_shortcuts.dart';
 import 'settings_widgets.dart';
 
 /// 播放：响度归一化。桌面核心负责实时补偿，移动端暂不支持。
@@ -96,34 +95,3 @@ class _PlaybackSectionState extends State<PlaybackSection> {
 }
 
 /// 桌面：键盘与窗口相关的入口。只在桌面平台出现。
-class DesktopSection extends StatelessWidget {
-  const DesktopSection({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SettingsPaneHeader(
-          title: '桌面',
-          subtitle: '键盘操作与快捷方式。',
-        ),
-        const SizedBox(height: 18),
-        SettingsSectionCard(
-          title: '键盘',
-          subtitle: '任意页面都能用，不会打断正在播放的音乐',
-          children: [
-            SettingsRow(
-              title: '键盘快捷键',
-              subtitle: '按 ? 或 F1 查看全部，F11 全屏，Ctrl+F 搜索',
-              trailing: const SettingsValue(text: '查看'),
-              onTap: () => showDesktopShortcutHelp(context),
-            ),
-          ],
-        ),
-        const SettingsNote('窗口置顶、最小化到托盘、开机自启会在 v1.x 跟随桌面端完善一起加入。'),
-        const SizedBox(height: 24),
-      ],
-    );
-  }
-}

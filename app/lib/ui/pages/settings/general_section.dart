@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/app_state.dart';
 import '../../theme.dart';
+import '../../widgets/desktop_shortcuts.dart';
+import 'about_section.dart';
 import 'settings_widgets.dart';
 
 /// 通用：主题与点击行为。
@@ -75,6 +79,23 @@ class GeneralSection extends StatelessWidget {
         const SettingsNote(
           '列表密度、侧栏默认宽度还在设计，会随界面改版逐项加入，不加没有实际作用的开关。',
         ),
+        if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) ...[
+          const SizedBox(height: 24),
+          SettingsSectionCard(
+            title: '键盘',
+            subtitle: '任意页面都能用，不会打断正在播放的音乐',
+            children: [
+              SettingsRow(
+                title: '键盘快捷键',
+                subtitle: '按 ? 或 F1 查看全部，F11 全屏，Ctrl+F 搜索',
+                trailing: const SettingsValue(text: '查看'),
+                onTap: () => showDesktopShortcutHelp(context),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 24),
+        const AboutSection(),
         const SizedBox(height: 24),
       ],
     );

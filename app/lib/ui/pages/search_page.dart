@@ -807,7 +807,10 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
                       crossAxisCount: columns,
                       crossAxisSpacing: spacing,
                       mainAxisSpacing: 18,
-                      childAspectRatio: tileWidth / (tileWidth + 52),
+                      // 文本区预算必须 ≥ PlaylistCard 的实际高度：8 间距 +
+                      // 两行标题（13px×1.3×2≈34）+ 2 间距 + 一行创建者 ≈59，
+                      // 之前给 52 时两行标题的卡片稳定溢出 7px 左右。
+                      childAspectRatio: tileWidth / (tileWidth + 60),
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {

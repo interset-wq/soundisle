@@ -818,21 +818,29 @@ class _ToplistSkeletonState extends State<_ToplistSkeleton>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 150 + (i % 3) * 30,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: context.neutral(0.16),
-                        borderRadius: BorderRadius.circular(6),
+                    // 占位条宽度用占比而不是固定值：双列窄栏的 Expanded 只有
+                    // 一百多像素，固定 150~210px 会横向溢出。
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 0.62,
+                      child: Container(
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: context.neutral(0.16),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Container(
-                      width: 90,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: context.neutral(0.10),
-                        borderRadius: BorderRadius.circular(6),
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 0.4,
+                      child: Container(
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: context.neutral(0.10),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
                       ),
                     ),
                   ],
@@ -907,21 +915,27 @@ class _ToplistSkeletonState extends State<_ToplistSkeleton>
                             ],
                             Row(
                               children: [
-                                Container(
-                                  width: 110,
-                                  height: 30,
-                                  decoration: BoxDecoration(
-                                    color: context.neutral(0.16),
-                                    borderRadius: BorderRadius.circular(15),
+                                // 按钮占位用弹性宽度：110/120 固定值在双列
+                                // 窄栏（~234px）会超出 3~27px。
+                                Expanded(
+                                  flex: 1,
+                                  child: Container(
+                                    height: 30,
+                                    decoration: BoxDecoration(
+                                      color: context.neutral(0.16),
+                                      borderRadius: BorderRadius.circular(15),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Container(
-                                  width: 120,
-                                  height: 30,
-                                  decoration: BoxDecoration(
-                                    color: context.neutral(0.10),
-                                    borderRadius: BorderRadius.circular(15),
+                                Expanded(
+                                  flex: 2,
+                                  child: Container(
+                                    height: 30,
+                                    decoration: BoxDecoration(
+                                      color: context.neutral(0.10),
+                                      borderRadius: BorderRadius.circular(15),
+                                    ),
                                   ),
                                 ),
                               ],

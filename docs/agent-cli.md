@@ -540,6 +540,7 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `history` | 最近播放（`recent`）与播放次数统计（`stats`） |
 | `export_m3u` | 把歌单（`collection` 传 id 或唯一名字）、当前队列（`queue`）或直接给的歌曲 JSON（`songs` / `songsFile`）写成 `.m3u8`，落到核心数据目录 `exports/` 下，返回绝对 `path`；四者只能选一个 |
 | `import_m3u` | 读一个 `.m3u`/`.m3u8`（`path` 指向核心所在机器上的文件），按路径对照本地曲库匹配，返回匹配到的歌曲与找不到的条目；在线链接单独计数并跳过。默认只报告，传 `create` 才新建歌单并放入匹配到的歌 |
+| `import_list` | 导入粘贴的文本列表到新歌单：每行一条「歌手 - 歌名」或纯歌名，逐行在线搜索取第一个结果，`text` 传列表内容；默认只返回逐行匹配报告，传 `create` 才新建歌单。CLI 对应 `import list <文件>` |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
 | `status` | core 版本、base URL、数据目录、pid |
 | `doctor` | 自检 health、discovery、目录写入、App 连接、音源与登录 cookie；warning 不终止检查 |

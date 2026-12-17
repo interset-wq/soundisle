@@ -81,6 +81,10 @@ dev_dependencies:
 # release that CI can resolve.
 dependency_overrides:
   petitparser: 7.1.0
+  # smtc_windows 1.1.0 ships Dart codegen generated with frb 2.11.1, but its
+  # `^2.11.1` constraint resolves to 2.13.0 and the runtime version check then
+  # rejects the mismatch (SMTC never registers). Pin the exact codegen version.
+  flutter_rust_bridge: 2.11.1
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

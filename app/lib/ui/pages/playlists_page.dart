@@ -7,7 +7,6 @@ import '../../core/models.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/cover_art.dart';
 import '../widgets/failure_text.dart';
 import '../widgets/pills.dart';
 import '../widgets/media_cards.dart';
@@ -55,7 +54,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   bool _recLoading = false;
   String? _recError;
   int _recToken = 0;
-  int _recOffset = 0;
 
   // Category browser for a single source.
   List<PlaylistCategory> _categories = const [];
@@ -201,7 +199,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       // 不保留旧音源的内容。
       _rec = const [];
       _recError = null;
-      _recOffset = 0;
       _categories = const [];
       _group = '全部';
       _catsExpanded = false;
@@ -251,7 +248,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       _recLoading = true;
       _recError = null;
       _rec = const [];
-      _recOffset = 0;
     });
     try {
       final items = await api.recommend(_source);
@@ -271,20 +267,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         _recError = friendlyFailure(error);
       });
     }
-  }
-
-  /// One banner plus a grid, sliced from the loaded list so 换一批 is instant.
-  List<Playlist> get _recWindow {
-    final all = _rec;
-    if (all.isEmpty) return const [];
-    final start = _recOffset % all.length;
-    final count = all.length < 25 ? all.length : 25;
-    return [for (var i = 0; i < count; i++) all[(start + i) % all.length]];
-  }
-
-  void _shuffleRec() {
-    if (_rec.length < 2) return;
-    setState(() => _recOffset = (_recOffset + 25) % _rec.length);
   }
 
   // --------------------------------------------------------------- categories
@@ -672,7 +654,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_recLoading) {
       return [
         _block(
-          _PlaylistGridSkeleton(heroHeight: phone ? 172 : 208),
+          const _PlaylistGridSkeleton(rows: 3),
           horizontal,
           top: 20,
         ),
@@ -692,7 +674,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         ),
       ];
     }
-    final window = _recWindow;
+    final window = _rec;
     if (window.isEmpty) {
       return [
         _block(
@@ -710,41 +692,17 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         ),
       ];
     }
-    final lead = window.first;
-    final rest = window.skip(1).toList();
     return [
+      _block(const _Head(title: '为你推荐'), horizontal, top: 22),
       _block(
-        _Head(
-          title: '编辑推荐',
-          subtitle: '按播放热度挑选，换一批即可刷新',
-          icon: Icons.refresh_rounded,
-          action: '换一批',
-          onAction: _shuffleRec,
-        ),
-        horizontal,
-        top: 22,
-      ),
-      _block(
-        _FeaturePlaylist(
-          playlist: lead,
-          height: phone ? 172 : 208,
-          onTap: () => openPlaylist(context, lead),
+        _PlaylistGrid(
+          playlists: window,
+          minCardWidth: phone ? 130 : 168,
+          onOpen: (playlist) => openPlaylist(context, playlist),
         ),
         horizontal,
         top: 0,
       ),
-      if (rest.isNotEmpty) ...[
-        _block(const _Head(title: '为你推荐'), horizontal, top: 24),
-        _block(
-          _PlaylistGrid(
-            playlists: rest,
-            minCardWidth: phone ? 130 : 168,
-            onOpen: (playlist) => openPlaylist(context, playlist),
-          ),
-          horizontal,
-          top: 0,
-        ),
-      ],
     ];
   }
 

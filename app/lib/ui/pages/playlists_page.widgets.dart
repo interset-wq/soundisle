@@ -105,7 +105,6 @@ class _Head extends StatelessWidget {
     this.action,
     this.onAction,
     this.icon = Icons.add_rounded,
-    this.trailing,
   });
 
   final String title;
@@ -113,10 +112,6 @@ class _Head extends StatelessWidget {
   final String? action;
   final VoidCallback? onAction;
   final IconData icon;
-
-  /// Sits on the title line, right aligned (the 推荐/分类 switch). The subtitle
-  /// keeps the full width below it, so a switch never squeezes a sentence.
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +132,6 @@ class _Head extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing != null) trailing!,
               if (action != null)
                 TextButton.icon(
                   onPressed: onAction,
@@ -224,103 +218,6 @@ class _ChipTextAction extends StatelessWidget {
         ),
       ),
       child: Text(label, style: TextStyle(color: context.neutral(0.45))),
-    );
-  }
-}
-
-/// 编辑推荐: a full-width cover with the title pressed into a bottom scrim.
-class _FeaturePlaylist extends StatelessWidget {
-  const _FeaturePlaylist({
-    required this.playlist,
-    required this.height,
-    required this.onTap,
-  });
-
-  final Playlist playlist;
-  final double height;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    // A phone banner is 172px; a 21px two-line title plus the meta row would
-    // press against the bottom edge, so the type steps down with the height.
-    final compact = height < 190;
-    final meta = [
-      '编辑推荐',
-      if (playlist.playCount > 0) '${formatCount(playlist.playCount)}次播放',
-      if (playlist.creator.isNotEmpty) playlist.creator,
-    ].join(' · ');
-    return HoverLift(
-      scale: 1.005,
-      child: GestureDetector(
-        onTap: onTap,
-        child: SizedBox(
-          height: height,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CoverArt(
-                  url: playlist.cover,
-                  size: height,
-                  radius: 0,
-                  seed: playlist.name,
-                  fill: true,
-                  icon: Icons.queue_music_rounded,
-                ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0),
-                        Colors.black.withValues(alpha: 0.12),
-                        Colors.black.withValues(alpha: 0.68),
-                      ],
-                      stops: const [0.25, 0.55, 1],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: compact ? 12 : 16,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        meta,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: compact ? 11 : 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.72),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        playlist.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: compact ? 17.5 : 21,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                          height: 1.2,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -545,14 +442,11 @@ class _PlaylistGrid extends StatelessWidget {
 }
 
 /// 歌单网格的同构骨架：方封面块 + 两行文字块，形状与 [PlaylistCard] 一致，
-/// 带 900ms 呼吸脉冲（与榜单骨架一致），可选一个顶部大卡占位。
+/// 带 900ms 呼吸脉冲（与榜单骨架一致）。
 class _PlaylistGridSkeleton extends StatefulWidget {
-  const _PlaylistGridSkeleton({this.rows = 2, this.heroHeight});
+  const _PlaylistGridSkeleton({this.rows = 2});
 
   final int rows;
-
-  /// 非空时在网格上方先画一个整宽大卡（对应「编辑推荐」的 hero）。
-  final double? heroHeight;
 
   @override
   State<_PlaylistGridSkeleton> createState() => _PlaylistGridSkeletonState();
@@ -621,8 +515,6 @@ class _PlaylistGridSkeletonState extends State<_PlaylistGridSkeleton>
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (widget.heroHeight != null)
-                  block(width, widget.heroHeight!, radius: 14),
                 Wrap(
                   spacing: spacing,
                   runSpacing: 18,

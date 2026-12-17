@@ -965,7 +965,9 @@ class PlayerController extends ChangeNotifier {
       parts.add('loudnorm=I=${_loudnessTarget.toStringAsFixed(0)}:TP=-1.5:LRA=11');
     }
     final eq = _eqPreset;
-    final eqAf = eq == eqOff ? null : eqPresetToMpvAf(eq);
+    final eqAf = eq == eqOff
+        ? null
+        : eqPresetToMpvAf(eq, customGains: _eqCustomGains);
     if (eqAf != null) {
       parts.add(eqAf);
     }
@@ -984,11 +986,21 @@ class PlayerController extends ChangeNotifier {
   /// Equaliser preset. The chain is one peaking `equalizer` filter per band —
   /// plain syntax with nothing to quote, unlike firequalizer's gain entries.
   static const eqOff = 'off';
+  static const eqCustom = 'custom';
   static const _eqPresetKey = 'player.eq_preset';
+  static const _eqCustomKey = 'player.eq_custom';
   static const _eqFrequencies = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
   String _eqPreset = eqOff;
   String get eqPreset => _eqPreset;
+
+  /// Short labels for the ten custom-EQ sliders, low → high.
+  static const eqFrequencyLabels = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+
+  /// Per-band gains of the custom preset (dB, low → high). Edited by the
+  /// sliders when the user picks the custom mode.
+  List<double> _eqCustomGains = List.filled(_eqFrequencies.length, 0.0);
+  List<double> get eqCustomGains => List.unmodifiable(_eqCustomGains);
 
   /// Named band-gain tables (dB per band, low → high). Values follow the
   /// classic player presets; subtle on purpose, boosts stay within ±4 dB so
@@ -1002,10 +1014,11 @@ class PlayerController extends ChangeNotifier {
     'vocal': [-1, -1, 0, 1, 2, 2, 1, 0, -1, -1],
   };
 
-  /// Builds the mpv `af` fragment for [preset], or null when off/unknown.
+  /// Builds the mpv `af` fragment for [preset] with the given custom gains, or
+  /// null when off/unknown/no custom gains.
   @visibleForTesting
-  static String? eqPresetToMpvAf(String preset) {
-    final gains = eqPresets[preset];
+  static String? eqPresetToMpvAf(String preset, {List<double>? customGains}) {
+    final gains = preset == eqCustom ? customGains : eqPresets[preset];
     if (gains == null || gains.length != _eqFrequencies.length) return null;
     final filters = <String>[];
     for (var i = 0; i < gains.length; i++) {
@@ -1020,7 +1033,11 @@ class PlayerController extends ChangeNotifier {
   /// Applies an equaliser preset and remembers it. Persists even when the
   /// engine has no mpv (mobile), so the choice survives a platform switch.
   Future<void> setEqPreset(String preset) async {
-    if (preset != eqOff && !eqPresets.containsKey(preset)) return;
+    if (preset != eqOff &&
+        preset != eqCustom &&
+        !eqPresets.containsKey(preset)) {
+      return;
+    }
     if (preset == _eqPreset) return;
     _eqPreset = preset;
     notifyListeners();
@@ -1031,17 +1048,43 @@ class PlayerController extends ChangeNotifier {
     await _updateMpvAf();
   }
 
+  /// Applies custom 10-band gains and switches the preset to custom. Values
+  /// are clamped to ±12 dB so the slider range matches the mpv chain.
+  Future<void> setEqCustomGains(List<double> gains) async {
+    if (gains.length != _eqFrequencies.length) return;
+    final clamped = [for (final g in gains) g.clamp(-12.0, 12.0).toDouble()];
+    _eqCustomGains = clamped;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _eqCustomKey,
+        [for (final g in clamped) g.toStringAsFixed(2)],
+      );
+    } catch (_) {}
+    if (_eqPreset != eqCustom) {
+      _eqPreset = eqCustom;
+      notifyListeners();
+    }
+    await _updateMpvAf();
+  }
+
   /// Restores the persisted equaliser choice at boot, before the first track
   /// loads, so the first song already plays through the chain.
   Future<void> restoreEq() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final preset = prefs.getString(_eqPresetKey);
-      if (preset != null && (preset == eqOff || eqPresets.containsKey(preset))) {
+      if (preset != null && (preset == eqOff || eqPresets.containsKey(preset) || preset == eqCustom)) {
         _eqPreset = preset;
-        await _updateMpvAf();
-        notifyListeners();
       }
+      final custom = prefs.getStringList(_eqCustomKey);
+      if (custom != null && custom.length == _eqFrequencies.length) {
+        _eqCustomGains = [
+          for (final raw in custom) (double.tryParse(raw) ?? 0).clamp(-12.0, 12.0),
+        ];
+      }
+      await _updateMpvAf();
+      notifyListeners();
     } catch (_) {}
   }
 
@@ -1140,6 +1183,10 @@ class PlayerController extends ChangeNotifier {
   int _crossfadeSeconds = 0;
   int get crossfadeSeconds => _crossfadeSeconds;
 
+  /// How long before the track end the gapless preload starts. Only the
+  /// preload lead time — the swap itself is instant.
+  static const gaplessPreloadWindow = Duration(seconds: 8);
+
   Future<void> setCrossfadeSeconds(int seconds) async {
     final next = seconds.clamp(0, 15);
     if (next == _crossfadeSeconds) return;
@@ -1151,11 +1198,38 @@ class PlayerController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Restores the persisted crossfade window at boot.
+  /// Transition preference: `off`, `gapless` (preloaded next track starts the
+  /// instant the current one ends — no overlap, no silence) or a crossfade
+  /// window in seconds (3/6/9). Persisted as two keys; the seconds value is
+  /// kept for crossfade and reused as the gapless preload window fallback.
+  static const _gaplessKey = 'player.gapless';
+  bool _gapless = false;
+  bool get gapless => _gapless;
+
+  Future<void> setTransition({required bool gapless, int? crossfadeSeconds}) async {
+    _gapless = gapless;
+    if (crossfadeSeconds != null) {
+      _crossfadeSeconds = crossfadeSeconds.clamp(0, 15);
+    }
+    if (gapless && _crossfadeSeconds <= 0) {
+      // Keep a sane preload window for the next track when switching back to
+      // crossfade later.
+      _crossfadeSeconds = 6;
+    }
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_gaplessKey, _gapless);
+      await prefs.setInt(_crossfadeKey, _crossfadeSeconds);
+    } catch (_) {}
+  }
+
+  /// Restores the persisted transition preference at boot.
   Future<void> restoreCrossfade() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       _crossfadeSeconds = (prefs.getInt(_crossfadeKey) ?? 0).clamp(0, 15);
+      _gapless = prefs.getBool(_gaplessKey) ?? false;
       notifyListeners();
     } catch (_) {}
   }
@@ -1171,7 +1245,7 @@ class PlayerController extends ChangeNotifier {
   void _armCrossfadeWatcher() {
     _crossfadeTimer?.cancel();
     _crossfadeTimer = null;
-    if (_crossfadeSeconds <= 0) return;
+    if (_crossfadeSeconds <= 0 && !_gapless) return;
     _crossfadeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(_crossfadeTick());
     });
@@ -1179,14 +1253,20 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _crossfadeTick() async {
     if (_crossfading || !playing || loading || _handlingCompletion) return;
-    if (_crossfadeSeconds <= 0 || sleepAfterCurrent || sleepAt != null) return;
+    if (sleepAfterCurrent || sleepAt != null) return;
+    if (!_gapless && _crossfadeSeconds <= 0) return;
     if (repeatMode == PlaybackRepeatMode.one) return;
     final nextIndex = index + 1;
     if (nextIndex >= queue.length) return;
     final duration = player.duration;
     if (duration == null || duration <= Duration.zero) return;
     final remaining = duration - player.position;
-    if (remaining > Duration(seconds: _crossfadeSeconds)) return;
+    // Gapless preloads earlier than a crossfade would: the second engine must
+    // be loaded and waiting before the switch, but it stays silent.
+    final window = _gapless
+        ? gaplessPreloadWindow
+        : Duration(seconds: _crossfadeSeconds);
+    if (remaining > window) return;
     await _startCrossfade(queue[nextIndex]);
   }
 
@@ -1205,6 +1285,11 @@ class PlayerController extends ChangeNotifier {
       await overlap.setVolume(0);
       await overlap.setAudioSource(AudioSource.uri(Uri.parse(info.url)));
       if (speed != 1.0) await overlap.setSpeed(speed);
+      if (_gapless) {
+        // Gapless: the engine stays loaded but silent until the current track
+        // completes, then adoption starts it — zero silence, zero overlap.
+        return;
+      }
       await overlap.play();
 
       // Cross-fade the two engines over the window. The main engine usually
@@ -1270,6 +1355,10 @@ class PlayerController extends ChangeNotifier {
     errorText = null;
     playInfo = null;
     _applyPlayerVolume();
+    if (_gapless) {
+      // The preloaded engine waited silently; start it at the boundary.
+      unawaited(player.play().catchError((Object _) {}));
+    }
     _publishMedia(nextSong);
     onSongStarted?.call(nextSong);
     _schedulePersist();

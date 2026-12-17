@@ -574,17 +574,20 @@ class _PlaylistGridSkeletonState extends State<_PlaylistGridSkeleton>
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final fill = dark
-        ? Colors.white.withValues(alpha: 0.07)
-        : Colors.black.withValues(alpha: 0.05);
-    final line = dark
-        ? Colors.white.withValues(alpha: 0.13)
-        : Colors.black.withValues(alpha: 0.10);
+    final ink = dark ? Colors.white : Colors.black;
+    // Match the charts skeleton's contrast. The old 5% fill was nearly the
+    // page background, so on a phone the loading state read as a blank page;
+    // only the image shimmers that appear after content loads were visible.
+    final fillLow = ink.withValues(alpha: dark ? 0.08 : 0.07);
+    final fillHigh = ink.withValues(alpha: dark ? 0.16 : 0.15);
+    final lineLow = ink.withValues(alpha: dark ? 0.05 : 0.05);
+    final lineHigh = ink.withValues(alpha: dark ? 0.11 : 0.11);
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
         final t = Curves.easeInOut.transform(_controller.value);
-        final cardFill = Color.lerp(fill, line, t * 0.5)!;
+        final cardFill = Color.lerp(fillLow, fillHigh, t)!;
+        final lineFill = Color.lerp(lineLow, lineHigh, t)!;
         Widget block(double w, double h, {double radius = 6, Color? color}) =>
             Container(
               width: w,
@@ -609,9 +612,9 @@ class _PlaylistGridSkeletonState extends State<_PlaylistGridSkeleton>
                 children: [
                   block(cardWidth, cardWidth, radius: 10),
                   const SizedBox(height: 8),
-                  block(cardWidth * 0.8, 12),
+                  block(cardWidth * 0.8, 12, color: lineFill),
                   const SizedBox(height: 6),
-                  block(cardWidth * 0.55, 10),
+                  block(cardWidth * 0.55, 10, color: lineFill),
                 ],
               ),
             );

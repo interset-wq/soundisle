@@ -225,50 +225,6 @@ class AppState extends ChangeNotifier {
 
   Set<String> get favoriteKeys => favorites?.songs.map((e) => e.key).toSet() ?? <String>{};
 
-  /// `source\0id` -> 1–5 stars. Loaded once at startup so any row can show its
-  /// rating without a request; the backend file is the source of truth because
-  /// the CLI and MCP can rate a song too.
-  Map<String, int> ratings = const {};
-
-  int ratingOf(Song song) => ratings[song.downloadKey] ?? 0;
-
-  Future<void> loadRatings() async {
-    try {
-      ratings = await api.ratings();
-      notifyListeners();
-    } catch (_) {
-      // Ratings are decoration: a failed fetch must not block startup.
-    }
-  }
-
-  /// Sets [stars] on [song]; `0` clears the rating. Optimistic so the stars
-  /// respond to the click, rolled back if the core rejects the write.
-  Future<void> setRating(Song song, int stars) async {
-    final key = song.downloadKey;
-    final clamped = stars.clamp(0, 5);
-    final previous = Map<String, int>.from(ratings);
-    final next = Map<String, int>.from(ratings);
-    if (clamped == 0) {
-      next.remove(key);
-    } else {
-      next[key] = clamped;
-    }
-    ratings = next;
-    notifyListeners();
-    try {
-      await api.setRating(key, clamped);
-    } catch (_) {
-      ratings = previous;
-      notifyListeners();
-    }
-  }
-
-  /// Rated songs, best first — backs the library's "评分" filter.
-  List<Song> ratedSongs({int minStars = 1}) => localSongs
-      .where((song) => ratingOf(song) >= minStars)
-      .toList()
-    ..sort((a, b) => ratingOf(b).compareTo(ratingOf(a)));
-
   SourceInfo? sourceInfo(String id) {
     for (final source in sources) {
       if (source.id == id) return source;
@@ -309,7 +265,6 @@ class AppState extends ChangeNotifier {
   Future<void> initialize() async {
     unawaited(_loadUiPrefs());
     unawaited(_loadRecentSongs());
-    unawaited(loadRatings());
     // Cover URLs appear in MPRIS/media metadata, so fetch the read-only cover
     // credential before any player state can be published.
     await api.ensureCoverToken();

@@ -538,7 +538,6 @@ MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果
 | `library_cleanup` | 查找重复或隔离指定文件：`action=dedupe` 隔离为 `*.dup`，`action=trash` 把 `paths` 隔离为 `*.trash`；两者默认 dry run，`apply=true` 才执行 |
 | `library_edit` | 编辑单个本地曲目：`meta` 覆盖标题/歌手/专辑，`complete` 从在线匹配补封面与歌词 |
 | `history` | 最近播放（`recent`）与播放次数统计（`stats`） |
-| `rating` | 1–5 星评分：不带 `stars` 列出全部评分，带 `source`/`id`/`stars` 写入，`stars=0` 清除 |
 | `export_m3u` | 把歌单（`collection` 传 id 或唯一名字）、当前队列（`queue`）或直接给的歌曲 JSON（`songs` / `songsFile`）写成 `.m3u8`，落到核心数据目录 `exports/` 下，返回绝对 `path`；四者只能选一个 |
 | `import_m3u` | 读一个 `.m3u`/`.m3u8`（`path` 指向核心所在机器上的文件），按路径对照本地曲库匹配，返回匹配到的歌曲与找不到的条目；在线链接单独计数并跳过。默认只报告，传 `create` 才新建歌单并放入匹配到的歌 |
 | `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |

@@ -115,11 +115,22 @@ func TestLegacyJSONMigrationImportsAllDomains(t *testing.T) {
 		entry.Size != 1234 || entry.Mod != 5678 || entry.Integrated != -12.5 {
 		t.Fatalf("loudness cache not migrated: %+v ok=%v", entry, ok)
 	}
-	if got := service.Ratings.All()["qq\x00s1"]; got != 4 {
-		t.Fatalf("rating = %d, want 4", got)
-	}
-	if _, ok := service.Ratings.All()["invalid"]; ok {
-		t.Fatal("out-of-range legacy rating should not be imported")
+	// The rating feature was removed; legacy ratings.json rows must still be
+	// imported into the dormant ratings table.
+	if err := service.Store.db.with(func(db *sql.DB) error {
+		var rated int
+		if err := db.QueryRow(
+			`SELECT COUNT(*) FROM ratings WHERE key = ? AND value = 4`,
+			"qq\x00s1",
+		).Scan(&rated); err != nil {
+			return err
+		}
+		if rated != 1 {
+			t.Fatalf("legacy rating not migrated: count=%d", rated)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("ratings table check: %v", err)
 	}
 	history := service.History.List(0)
 	if len(history) != 1 || history[0].Song == nil || history[0].Song.Name != "Legacy Song" {
@@ -175,10 +186,6 @@ func TestLegacyCorruptJSONIsSkipped(t *testing.T) {
 	}
 	if got := store.db; got == nil {
 		t.Fatal("database handle missing")
-	}
-	ratings := NewRatingStore(dir)
-	if got := ratings.All()["qq\x00a"]; got != 2 {
-		t.Fatalf("ratings should still migrate: %v", ratings.All())
 	}
 	if _, err := os.Stat(filepath.Join(dir, "state.json.bak")); err != nil {
 		t.Fatalf("corrupt state backup missing: %v", err)

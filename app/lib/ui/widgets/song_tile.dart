@@ -13,7 +13,8 @@ import '../pages/playlist_page.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
-import 'star_rating.dart';
+
+
 import 'bilibili_meta_dialog.dart';
 import 'song_table.dart' show formatBytes;
 import 'local_assets_sheet.dart';
@@ -429,7 +430,6 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                       if (sheetContext.mounted) Navigator.pop(sheetContext);
                     },
                   ),
-                  SongRatingTile(song: song),
                   ListTile(
                     leading: const Icon(Icons.playlist_add_check_rounded),
                     title: const Text('添加到歌单'),

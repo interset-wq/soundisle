@@ -91,8 +91,6 @@ func run(args []string) int {
 		return cmdLibrary(ctx, opts, commandArgs)
 	case "history":
 		return cmdHistory(ctx, opts, commandArgs)
-	case "rating", "ratings":
-		return cmdRating(ctx, opts, commandArgs)
 	case "export":
 		return cmdExport(ctx, opts, commandArgs)
 	case "import":
@@ -823,7 +821,7 @@ Commands:
   discover [action]    Recommendations, charts, categories and hot songs
   library [action]     List or rescan local music; dedupe, trash, meta or complete
   history [mode]       Recent plays (recent) or play-count stats (stats)
-  rating [action]      List ratings, or set/clear one (set <source> <id> <1-5>)
+  export [action]      List exports, or write one (see "export help")
   export m3u           Write a collection, the queue or a songs JSON as .m3u8
   import m3u           Match an .m3u/.m3u8 against the library (--create saves)
   events               Stream download/playback events (--type, --since)

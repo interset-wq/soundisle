@@ -425,7 +425,9 @@ func migrateRatingsJSON(tx *sql.Tx, dataDir string) error {
 		return nil
 	}
 	for key, value := range ratings {
-		if key == "" || value < 1 || value > ratingMax {
+		// The rating feature itself was removed; this only keeps legacy
+		// ratings.json data dormant in the table. 5 was the old scale top.
+		if key == "" || value < 1 || value > 5 {
 			continue
 		}
 		if _, err := tx.Exec(

@@ -524,11 +524,7 @@ class _LocalTabState extends State<_LocalTab> {
         ),
       ];
     }
-    final groups = groupLocalSongs(
-      songs,
-      _groupMode,
-      ratings: context.read<AppState>().ratings,
-    );
+    final groups = groupLocalSongs(songs, _groupMode);
     final app = context.read<AppState>();
     final playingKey = player.current?.key;
     final rows = <Object>[];
@@ -581,7 +577,6 @@ class _LocalTabState extends State<_LocalTab> {
               selecting: _selecting,
               playing: !_selecting && player.playing && playingKey == song.key,
               showSize: true,
-              showRating: true,
               onTap: _selecting
                   ? () => _toggle(song)
                   : () => playSongList(context, songs, songs.indexOf(song)),
@@ -1038,7 +1033,6 @@ class _LocalTabState extends State<_LocalTab> {
         PillItem('artist', '歌手'),
         PillItem('album', '专辑'),
         PillItem('folder', '文件夹'),
-        PillItem('rating', '评分'),
       ],
       selected: _groupMode.name,
       onSelect: (id) => _setGroupMode(
@@ -1056,7 +1050,6 @@ class _LocalTabState extends State<_LocalTab> {
         SongTableHeader(
           selecting: _selecting,
           showSize: true,
-          showRating: true,
         ),
         Expanded(
           child: ListView.builder(
@@ -1084,7 +1077,6 @@ class _LocalTabState extends State<_LocalTab> {
                 onLongPress: _selecting ? null : () => _enterSelection(song),
                 onMore: () => showSongActions(context, song),
                 showSize: true,
-                showRating: true,
               );
             },
           ),
@@ -1097,11 +1089,7 @@ class _LocalTabState extends State<_LocalTab> {
   /// a grouped view looks exactly like the flat song list instead of switching
   /// to a different row widget.
   Widget _groupedList(List<Song> songs, PlayerController player) {
-    final groups = groupLocalSongs(
-      songs,
-      _groupMode,
-      ratings: context.read<AppState>().ratings,
-    );
+    final groups = groupLocalSongs(songs, _groupMode);
     final app = context.read<AppState>();
     final playingKey = player.current?.key;
     final rows = <Object>[];
@@ -1159,7 +1147,6 @@ class _LocalTabState extends State<_LocalTab> {
                 selecting: _selecting,
                 playing: !_selecting && player.playing && playingKey == song.key,
                 showSize: true,
-                showRating: true,
                 onTap: _selecting
                     ? () => _toggle(song)
                     : () => playSongList(context, songs, songs.indexOf(song)),

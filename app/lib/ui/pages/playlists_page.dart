@@ -224,6 +224,14 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   void _selectMode(_Browse mode) {
     if (mode == _mode) return;
     setState(() => _mode = mode);
+    if (mode == _Browse.recommend && _source == _allSources) {
+      // 推荐不提供全部音源：自动落到第一个提供推荐的平台。
+      final app = context.read<AppState>();
+      final first = _orderedSources(app, (s) => s.recommend).firstOrNull;
+      if (first == null) return;
+      _selectSource(first.id);
+      return;
+    }
     final ready = mode == _Browse.recommend
         ? _rec.isNotEmpty
         : _source == _allSources
@@ -621,9 +629,11 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   Widget _sourcePills(List<SourceInfo> sources) {
+    // 推荐没有「全部音源」可用（不聚合），只有分类浏览才提供。
+    final allowAll = _mode == _Browse.category;
     return PillRow(
       items: [
-        const PillItem(_allSources, '全部音源'),
+        if (allowAll) const PillItem(_allSources, '全部音源'),
         for (final s in sources) PillItem(s.id, s.name),
       ],
       selected: _source,
@@ -637,9 +647,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     required double horizontal,
   }) {
     if (_source == _allSources) {
-      return _mode == _Browse.recommend
-          ? _allSourceRecommendSlivers(app, phone: phone, horizontal: horizontal)
-          : _aggregateSlivers(app, phone: phone, horizontal: horizontal);
+      // 只有分类浏览保留聚合视图；推荐已不提供全部音源。
+      return _aggregateSlivers(app, phone: phone, horizontal: horizontal);
     }
     return _mode == _Browse.recommend
         ? _recommendSlivers(app, phone: phone, horizontal: horizontal)
@@ -900,32 +909,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   // ------------------------------------------------------------ all sources
-
-  List<Widget> _allSourceRecommendSlivers(
-    AppState app, {
-    required bool phone,
-    required double horizontal,
-  }) {
-    final sources = _orderedSources(app, (s) => s.recommend || s.category);
-    final first = sources.isEmpty ? null : sources.first;
-    return [
-      _block(
-        EmptyState(
-          icon: Icons.queue_music_rounded,
-          title: '推荐歌单按平台提供',
-          subtitle: '选一个平台看它的推荐；全部音源下可以按分类浏览。',
-          action: first == null
-              ? null
-              : FilledButton(
-                  onPressed: () => _selectSource(first.id),
-                  child: Text('选择${first.name}'),
-                ),
-        ),
-        horizontal,
-        top: 24,
-      ),
-    ];
-  }
 
   List<Widget> _aggregateSlivers(
     AppState app, {

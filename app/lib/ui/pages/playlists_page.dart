@@ -19,8 +19,6 @@ part 'playlists_page.widgets.dart';
 /// the other and the source chip row only has to be answered once.
 enum _Browse { recommend, category }
 
-/// Virtual source id: browse every platform's categories at once.
-const _allSources = 'all';
 const _pageSize = 30;
 
 /// 歌单：本地歌单 + 平台推荐 + 分类浏览。
@@ -68,16 +66,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   String? _catError;
   String? _moreError;
   int _catToken = 0;
-
-  // Category browser across every source.
-  bool _aggLoading = false;
-  String? _aggError;
-  Map<String, String> _aggSourceErrors = const {};
-  List<_AggCategory> _aggCats = const [];
-  String _aggGroup = '全部';
-  bool _aggExpanded = false;
-  String? _aggSelected;
-  final Map<String, _AggSource> _aggStates = {};
 
   bool _bootstrapped = false;
 
@@ -151,17 +139,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   void _onScroll() {
     if (!_scroll.hasClients) return;
     if (_mode != _Browse.category) return;
-    if (_source == _allSources) return;
     if (_scroll.position.extentAfter > 600) return;
     _loadMore();
   }
 
   Future<void> _loadCurrent() async {
     if (!mounted) return;
-    if (_source == _allSources) {
-      if (_mode == _Browse.category) await _loadAggregateCategories();
-      return;
-    }
     final app = context.read<AppState>();
     final info = app.sourceInfo(_source);
     if (info == null) return;
@@ -207,13 +190,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       _catError = null;
       _moreError = null;
       _hasMore = false;
-      _aggCats = const [];
-      _aggSelected = null;
-      _aggError = null;
-      _aggSourceErrors = const {};
-      _aggGroup = '全部';
-      _aggExpanded = false;
-      _aggStates.clear();
     });
     _loadCurrent();
   }
@@ -221,18 +197,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   void _selectMode(_Browse mode) {
     if (mode == _mode) return;
     setState(() => _mode = mode);
-    if (mode == _Browse.recommend && _source == _allSources) {
-      // 推荐不提供全部音源：自动落到第一个提供推荐的平台。
-      final app = context.read<AppState>();
-      final first = _orderedSources(app, (s) => s.recommend).firstOrNull;
-      if (first == null) return;
-      _selectSource(first.id);
-      return;
-    }
     final ready = mode == _Browse.recommend
         ? _rec.isNotEmpty
-        : _source == _allSources
-        ? _aggCats.isNotEmpty
         : _categories.isNotEmpty;
     if (!ready) _loadCurrent();
   }
@@ -240,7 +206,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   // ---------------------------------------------------------------- recommend
 
   Future<void> _loadRecommend() async {
-    if (_source.isEmpty || _source == _allSources) return;
+    if (_source.isEmpty) return;
     final api = context.read<ApiClient>();
     final token = ++_recToken;
     final clock = Stopwatch()..start();
@@ -272,7 +238,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   // --------------------------------------------------------------- categories
 
   Future<void> _loadCategories() async {
-    if (_source.isEmpty || _source == _allSources) return;
+    if (_source.isEmpty) return;
     final api = context.read<ApiClient>();
     final token = ++_catToken;
     final clock = Stopwatch()..start();
@@ -373,7 +339,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   Future<void> _loadMore() async {
-    if (_source == _allSources) return;
     if (_catLoading || _catLoadingMore || !_hasMore || _moreError != null) return;
     final api = context.read<ApiClient>();
     final token = _catToken;
@@ -403,148 +368,10 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     }
   }
 
-  // ---------------------------------------------------------- all sources
-
-  Future<void> _loadAggregateCategories() async {
-    final app = context.read<AppState>();
-    final sources = _orderedSources(app, (s) => s.category);
-    final clock = Stopwatch()..start();
-    setState(() {
-      _aggLoading = true;
-      _aggError = null;
-      _aggSourceErrors = const {};
-      _aggCats = const [];
-      _aggSelected = null;
-      _aggStates.clear();
-    });
-    final groups = <CategoryGroup>[];
-    final errors = <String, String>{};
-    await Future.wait(
-      sources.map((info) async {
-        try {
-          final result = await app.api.categories(sources: [info.id]);
-          final match = result.where((g) => g.source == info.id).toList();
-          final group = match.isEmpty
-              ? const CategoryGroup(source: '', name: '')
-              : match.first;
-          if (group.categories.isEmpty) {
-            if (group.error.isNotEmpty) errors[info.id] = group.error;
-            return;
-          }
-          groups.add(
-            CategoryGroup(
-              source: info.id,
-              name: info.name,
-              categories: group.categories,
-              error: group.error,
-            ),
-          );
-        } catch (error) {
-          errors[info.id] = friendlyFailure(error);
-        }
-      }),
-    );
-    if (!mounted) return;
-    await _holdSkeleton(clock);
-    if (!mounted) return;
-    setState(() {
-      _aggLoading = false;
-      _aggCats = _aggregateCategories(groups);
-      _aggSourceErrors = errors;
-      _aggGroup = '全部';
-      _aggExpanded = false;
-      _aggError = (_aggCats.isEmpty && errors.isEmpty) ? '这些音源都没有提供歌单分类' : null;
-    });
-  }
-
-  List<String> get _aggGroups => [
-    '全部',
-    ...{for (final c in _aggCats) c.group},
-  ];
-
-  List<_AggCategory> get _visibleAggCats => [
-    for (final c in _aggCats)
-      if (_aggGroup == '全部' || c.group == _aggGroup) c,
-  ];
-
-  _AggCategory? get _selectedAggCategory {
-    final key = _aggSelected;
-    if (key == null) return null;
-    for (final c in _aggCats) {
-      if (c.key == key) return c;
-    }
-    return null;
-  }
-
-  void _selectAggCategory(_AggCategory category) {
-    setState(() {
-      _aggSelected = category.key;
-      _aggStates.clear();
-    });
-    for (final branch in category.branches) {
-      _loadAggregateSource(category, branch);
-    }
-  }
-
-  Future<void> _loadAggregateSource(
-    _AggCategory category,
-    _AggBranch branch, {
-    bool more = false,
-  }) async {
-    final api = context.read<ApiClient>();
-    final current = _aggStates[branch.source] ?? const _AggSource();
-    if (current.loading) return;
-    final next = more ? current.page + 1 : 1;
-    setState(() {
-      _aggStates[branch.source] = _AggSource(
-        items: current.items,
-        page: current.page,
-        hasMore: current.hasMore,
-        loading: true,
-      );
-    });
-    try {
-      final items = await api.categoryPlaylists(
-        branch.source,
-        branch.categoryId,
-        page: next,
-        limit: _pageSize,
-      );
-      if (!mounted || _aggSelected != category.key) return;
-      final base = _aggStates[branch.source] ?? const _AggSource();
-      final seen = base.items.map((e) => e.key).toSet();
-      setState(() {
-        _aggStates[branch.source] = _AggSource(
-          items: [
-            ...base.items,
-            ...items.where((e) => !seen.contains(e.key)),
-          ],
-          page: next,
-          hasMore: items.length >= _pageSize,
-        );
-      });
-    } catch (error) {
-      if (!mounted || _aggSelected != category.key) return;
-      final base = _aggStates[branch.source] ?? const _AggSource();
-      setState(() {
-        _aggStates[branch.source] = _AggSource(
-          items: base.items,
-          page: base.page,
-          hasMore: base.hasMore,
-          error: friendlyFailure(error),
-        );
-      });
-    }
-  }
-
   // ------------------------------------------------------------------ actions
 
   Future<void> _refresh() async {
     if (_source.isEmpty) return;
-    if (_source == _allSources) {
-      await _loadAggregateCategories();
-      return;
-    }
     await _loadCurrent();
   }
 
@@ -611,13 +438,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   Widget _sourcePills(List<SourceInfo> sources) {
-    // 推荐没有「全部音源」可用（不聚合），只有分类浏览才提供。
-    final allowAll = _mode == _Browse.category;
     return PillRow(
-      items: [
-        if (allowAll) const PillItem(_allSources, '全部音源'),
-        for (final s in sources) PillItem(s.id, s.name),
-      ],
+      items: [for (final s in sources) PillItem(s.id, s.name)],
       selected: _source,
       onSelect: _selectSource,
     );
@@ -628,10 +450,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     required bool phone,
     required double horizontal,
   }) {
-    if (_source == _allSources) {
-      // 只有分类浏览保留聚合视图；推荐已不提供全部音源。
-      return _aggregateSlivers(app, phone: phone, horizontal: horizontal);
-    }
     return _mode == _Browse.recommend
         ? _recommendSlivers(app, phone: phone, horizontal: horizontal)
         : _categorySlivers(app, phone: phone, horizontal: horizontal);
@@ -866,207 +684,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     ];
   }
 
-  // ------------------------------------------------------------ all sources
-
-  List<Widget> _aggregateSlivers(
-    AppState app, {
-    required bool phone,
-    required double horizontal,
-  }) {
-    if (_aggLoading && _aggCats.isEmpty) {
-      return [
-        _block(
-          const _PlaylistGridSkeleton(rows: 3),
-          horizontal,
-          top: 20,
-        ),
-      ];
-    }
-    if (_aggCats.isEmpty) {
-      return [
-        _block(
-          _ErrorBlock(
-            title: _aggError ?? '暂时没有可浏览的分类',
-            message: _aggSourceErrors.isEmpty
-                ? '稍后刷新，或换一个音源。'
-                : _aggSourceErrors.entries
-                      .map((e) => '${app.sourceName(e.key)}：${e.value}')
-                      .join('\n'),
-            onRetry: _loadAggregateCategories,
-          ),
-          horizontal,
-          top: 20,
-        ),
-      ];
-    }
-
-    final groups = _aggGroups;
-    final visible = _visibleAggCats;
-    final limit = phone ? 12 : 28;
-    final shown = _aggExpanded ? visible : visible.take(limit).toList();
-    final hidden = visible.length - shown.length;
-    final selected = _selectedAggCategory;
-
-    final slivers = <Widget>[
-      if (groups.length > 1)
-        _block(
-          PillRow(
-            items: [for (final group in groups) PillItem(group, group)],
-            selected: _aggGroup,
-            onSelect: (group) {
-              if (group == _aggGroup) return;
-              setState(() {
-                _aggGroup = group;
-                _aggExpanded = false;
-              });
-            },
-          ),
-          horizontal,
-          top: 18,
-        ),
-      _block(
-        PillWrap(
-          items: [
-            for (final c in shown)
-              PillItem(
-                c.key,
-                c.branches.length > 1 ? '${c.name} · ${c.branches.length}' : c.name,
-              ),
-          ],
-          selected: _aggSelected ?? '',
-          onSelect: (key) {
-            for (final c in _aggCats) {
-              if (c.key == key) {
-                _selectAggCategory(c);
-                return;
-              }
-            }
-          },
-          trailing: hidden > 0 || _aggExpanded
-              ? _ChipTextAction(
-                  label: _aggExpanded ? '收起' : '更多 $hidden 个',
-                  onTap: () => setState(() => _aggExpanded = !_aggExpanded),
-                )
-              : null,
-        ),
-        horizontal,
-        top: 16,
-      ),
-      if (_aggSourceErrors.isNotEmpty)
-        _block(
-          _ErrorBlock(
-            title: '部分音源的分类没有加载出来',
-            message: _aggSourceErrors.entries
-                .map((e) => '${app.sourceName(e.key)}：${e.value}')
-                .join('\n'),
-            onRetry: _loadAggregateCategories,
-          ),
-          horizontal,
-          top: 14,
-        ),
-    ];
-
-    if (selected == null) {
-      slivers.add(
-        _block(
-          const EmptyState(
-            icon: Icons.category_rounded,
-            title: '选择一个分类',
-            subtitle: '点上方分类，按平台查看各自的原生歌单。',
-          ),
-          horizontal,
-          top: 22,
-        ),
-      );
-      return slivers;
-    }
-
-    slivers.add(
-      _block(
-        _Head(
-          title: selected.name,
-          subtitle: '各平台歌单',
-          action: '返回分类',
-          icon: Icons.arrow_back_rounded,
-          onAction: () => setState(() => _aggSelected = null),
-        ),
-        horizontal,
-        top: 22,
-      ),
-    );
-
-    for (final branch in selected.branches) {
-      final state = _aggStates[branch.source] ?? const _AggSource();
-      slivers.add(
-        _block(
-          _SourceSectionHead(
-            name: app.sourceName(branch.source),
-            count: branch.count,
-          ),
-          horizontal,
-          top: 12,
-        ),
-      );
-      if (state.error != null) {
-        slivers.add(
-          _block(
-            _ErrorBlock(
-              title: '${app.sourceName(branch.source)} 的歌单没有加载出来',
-              message: state.error,
-              onRetry: () => _loadAggregateSource(selected, branch),
-            ),
-            horizontal,
-            top: 6,
-          ),
-        );
-        continue;
-      }
-      if (state.items.isEmpty) {
-        slivers.add(
-          _block(
-            state.loading ? const _PlaylistGridSkeleton(rows: 1) : Text(
-                    '这个平台在这个分类下还没有歌单',
-                    style: TextStyle(fontSize: 12, color: context.neutral(0.4)),
-                  ),
-            horizontal,
-            top: 6,
-          ),
-        );
-        continue;
-      }
-      slivers.add(
-        _block(
-          _PlaylistGrid(
-            playlists: state.items,
-            minCardWidth: phone ? 130 : 168,
-            onOpen: (playlist) => openPlaylist(context, playlist),
-          ),
-          horizontal,
-          top: 0,
-        ),
-      );
-      if (state.hasMore || state.loading) {
-        slivers.add(
-          _block(
-            Center(
-              child: TextButton(
-                onPressed: state.loading
-                    ? null
-                    : () => _loadAggregateSource(selected, branch, more: true),
-                child: Text(
-                  state.loading ? '正在加载…' : '加载更多 ${app.sourceName(branch.source)} 歌单',
-                ),
-              ),
-            ),
-            horizontal,
-            top: 6,
-          ),
-        );
-      }
-    }
-    return slivers;
-  }
-
   /// "换成 QQ 音乐" — offered next to every error when another source exists.
   FilledButton? _otherSource(AppState app) {
     final sources = _orderedSources(app, (s) => s.recommend || s.category);
@@ -1078,9 +695,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     );
   }
 }
-
-// ---------------------------------------------------------------- aggregation
-
 
 /// Inline failure with a retry button and an optional second action.
 

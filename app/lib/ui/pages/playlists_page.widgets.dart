@@ -1,117 +1,13 @@
 part of 'playlists_page.dart';
 
-class _AggBranch {
-  const _AggBranch({
-    required this.source,
-    required this.categoryId,
-    required this.count,
-  });
-
-  final String source;
-  final String categoryId;
-  final int count;
-}
-
-class _AggCategory {
-  const _AggCategory({
-    required this.key,
-    required this.name,
-    required this.group,
-    required this.branches,
-  });
-
-  final String key;
-  final String name;
-  final String group;
-  final List<_AggBranch> branches;
-}
-
-class _AggSource {
-  const _AggSource({
-    this.items = const [],
-    this.page = 1,
-    this.hasMore = false,
-    this.loading = false,
-    this.error,
-  });
-
-  final List<Playlist> items;
-  final int page;
-  final bool hasMore;
-  final bool loading;
-  final String? error;
-}
-
-/// Platforms spell the same grouping differently; only these known aliases are
-/// merged. Anything else keeps its own group so 心情 and 场景 never mix.
-const _groupAliases = {
-  '风格': '曲风',
-  '音乐风格': '曲风',
-  '曲风流派': '曲风',
-  'genre': '曲风',
-  '语言': '语种',
-};
-
-String _normalizeGroup(String group) {
-  final trimmed = group.trim();
-  if (trimmed.isEmpty) return '其他';
-  return _groupAliases[trimmed.toLowerCase()] ?? trimmed;
-}
-
-/// Merge every platform's categories by group + exact name. Category ids stay
-/// per-platform: one merged entry keeps a branch per platform, and each branch
-/// is fetched, paged and retried on its own.
-List<_AggCategory> _aggregateCategories(List<CategoryGroup> groups) {
-  final merged = <String, List<_AggBranch>>{};
-  final names = <String, String>{};
-  final groupNames = <String, String>{};
-  for (final group in groups) {
-    for (final category in group.categories) {
-      final name = category.name.trim();
-      if (category.id.trim().isEmpty || name.isEmpty) continue;
-      final groupName = _normalizeGroup(category.group);
-      final key = '$groupName|${name.toLowerCase()}';
-      final branches = merged.putIfAbsent(key, () => []);
-      if (branches.any((b) => b.source == group.source)) continue;
-      names.putIfAbsent(key, () => name);
-      groupNames.putIfAbsent(key, () => groupName);
-      branches.add(
-        _AggBranch(
-          source: group.source,
-          categoryId: category.id,
-          count: category.count,
-        ),
-      );
-    }
-  }
-  return [
-    for (final entry in merged.entries)
-      _AggCategory(
-        key: entry.key,
-        name: names[entry.key]!,
-        group: groupNames[entry.key]!,
-        branches: entry.value,
-      ),
-  ];
-}
-
 // -------------------------------------------------------------------- widgets
 
-/// Section heading: 17px title, one line of context, one text action.
+/// Section heading: 17px title with one line of context.
 class _Head extends StatelessWidget {
-  const _Head({
-    required this.title,
-    this.subtitle,
-    this.action,
-    this.onAction,
-    this.icon = Icons.add_rounded,
-  });
+  const _Head({required this.title, this.subtitle});
 
   final String title;
   final String? subtitle;
-  final String? action;
-  final VoidCallback? onAction;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -120,32 +16,13 @@ class _Head extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-              if (action != null)
-                TextButton.icon(
-                  onPressed: onAction,
-                  icon: Icon(icon, size: 15),
-                  label: Text(action!),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-            ],
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+            ),
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 3),
@@ -218,34 +95,6 @@ class _ChipTextAction extends StatelessWidget {
         ),
       ),
       child: Text(label, style: TextStyle(color: context.neutral(0.45))),
-    );
-  }
-}
-
-/// Per-platform heading inside an aggregated category.
-class _SourceSectionHead extends StatelessWidget {
-  const _SourceSectionHead({required this.name, required this.count});
-
-  final String name;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Text(
-            name,
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            count > 0 ? '共 $count 个歌单' : '未提供数量',
-            style: TextStyle(fontSize: 11, color: context.neutral(0.36)),
-          ),
-        ],
-      ),
     );
   }
 }

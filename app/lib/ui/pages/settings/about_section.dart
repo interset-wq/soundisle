@@ -72,8 +72,8 @@ class _AboutSectionState extends State<AboutSection> {
       children: [
         _versionCard(context),
         SettingsSectionCard(
-          title: '更新',
-          subtitle: '在应用内下载并校验安装包，安装这一步交给系统确认',
+          title: '关于',
+          subtitle: '版本、更新与通知。',
           children: [
             _UpdateBlock(versionLabel: _versionLabel),
             SettingsSwitchRow(
@@ -82,19 +82,7 @@ class _AboutSectionState extends State<AboutSection> {
               value: context.watch<AppState>().autoCheckUpdates,
               onChanged: context.read<AppState>().setAutoCheckUpdates,
             ),
-            SettingsRow(
-              title: '版本发布',
-              subtitle: '查看更新日志与历史版本',
-              trailing: const SettingsValue(text: 'GitHub'),
-              onTap: () => _openUrl(_releasesUrl),
-            ),
-          ],
-        ),
-        if (_notificationStatus != null)
-          SettingsSectionCard(
-            title: '通知',
-            subtitle: '播放控制通知与权限状态',
-            children: [
+            if (_notificationStatus != null)
               SettingsRow(
                 title: '播放通知',
                 subtitle: _notificationStatus!.label,
@@ -117,18 +105,13 @@ class _AboutSectionState extends State<AboutSection> {
                 ),
                 onTap: AppPermissions.openChannelSettings,
               ),
+            if (_notificationStatus != null)
               SettingsRow(
                 title: '发送测试通知',
                 subtitle: '不播放音乐，只验证权限与渠道是否正常',
                 trailing: const SettingsValue(text: '发送'),
                 onTap: _sendTestNotification,
               ),
-            ],
-          ),
-        SettingsSectionCard(
-          title: '诊断',
-          subtitle: '反馈问题时用得上',
-          children: [
             SettingsRow(
               title: '本地音乐核心',
               subtitle: context.read<ApiClient>().baseUrl,
@@ -147,14 +130,10 @@ class _AboutSectionState extends State<AboutSection> {
                 await _copy(context, dir, '数据目录已复制');
               },
             ),
-            SettingsRow(
-              title: '第三方许可',
-              subtitle: 'Flutter · just_audio · music-lib 等',
-              trailing: const SettingsValue(text: '查看'),
-              onTap: _showLicenses,
-            ),
           ],
         ),
+        const SizedBox(height: 10),
+        _starCard(context),
         SettingsSectionCard(
           title: '开源与反馈',
           subtitle: '声屿以 AGPL-3.0 开源，欢迎参与改进',
@@ -172,15 +151,25 @@ class _AboutSectionState extends State<AboutSection> {
               onTap: () => _openUrl(_issuesUrl),
             ),
             SettingsRow(
+              title: '版本发布',
+              subtitle: '查看更新日志与历史版本',
+              trailing: const SettingsValue(text: 'GitHub'),
+              onTap: () => _openUrl(_releasesUrl),
+            ),
+            SettingsRow(
               title: '开源许可',
               subtitle: 'AGPL-3.0',
               trailing: const SettingsValue(text: '查看'),
               onTap: () => _openUrl(_licenseUrl),
             ),
+            SettingsRow(
+              title: '第三方许可',
+              subtitle: 'Flutter · just_audio · music-lib 等',
+              trailing: const SettingsValue(text: '查看'),
+              onTap: _showLicenses,
+            ),
           ],
         ),
-        const SizedBox(height: 10),
-        _starCard(context),
         const SizedBox(height: 24),
       ],
     );

@@ -136,54 +136,67 @@ class _LyricsPageState extends State<LyricsPage> {
   ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: '返回播放页',
-            onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+      child: SizedBox(
+        height: 44,
+        child: Stack(
+          children: [
+            // 歌名/歌手居中显示，左右按钮浮在两侧，互不挤压。
+            Positioned.fill(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      song.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${song.artist} · ${app.sourceName(song.source)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: context.neutral(0.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Row(
               children: [
-                Text(
-                  song.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                IconButton(
+                  tooltip: '返回播放页',
+                  onPressed: () => Navigator.maybePop(context),
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: '歌词校正',
+                  onPressed: () => _showOffsetSheet(context, player),
+                  icon: Badge(
+                    isLabelVisible: player.lyricOffset != 0,
+                    label: Text('${player.lyricOffset.toStringAsFixed(1)}s'),
+                    backgroundColor: AppColors.accent,
+                    textColor: AppColors.onAccent,
+                    textStyle: const TextStyle(fontSize: 9),
+                    child: Icon(Icons.tune_rounded, size: 20),
                   ),
                 ),
-                Text(
-                  '${song.artist} · ${app.sourceName(song.source)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
+                IconButton(
+                  tooltip: '更多操作',
+                  onPressed: () => showSongActions(context, song),
+                  icon: const Icon(Icons.more_horiz_rounded, size: 22),
                 ),
               ],
             ),
-          ),
-          IconButton(
-            tooltip: '歌词校正',
-            onPressed: () => _showOffsetSheet(context, player),
-            icon: Badge(
-              isLabelVisible: player.lyricOffset != 0,
-              label: Text('${player.lyricOffset.toStringAsFixed(1)}s'),
-              backgroundColor: AppColors.accent,
-              textColor: AppColors.onAccent,
-              textStyle: const TextStyle(fontSize: 9),
-              child: Icon(Icons.tune_rounded, size: 20),
-            ),
-          ),
-          IconButton(
-            tooltip: '更多操作',
-            onPressed: () => showSongActions(context, song),
-            icon: const Icon(Icons.more_horiz_rounded, size: 22),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -476,82 +476,103 @@ class _PlayerPageState extends State<PlayerPage> {
     AppState app,
     PlayerController player,
   ) {
+    final fallbackText = player.playInfo?.fallback == true
+        ? (player.fallbackVersionDiffers
+              ? '已自动切换到 ${app.sourceName(displayed.source)}：'
+                    '${displayed.artist} - ${displayed.name}'
+              : '已自动切换到 ${app.sourceName(displayed.source)}')
+        : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: _desktopHint(context, '返回（Esc）'),
-            onPressed: _close,
-            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
-          ),
-          const SizedBox(width: 2),
-          Tooltip(
-            message: '切换音源与音质',
-            child: InkWell(
-              onTap: () => showSourceQualitySheet(context, displayed),
-              borderRadius: BorderRadius.circular(6),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SourceBadge(name: app.sourceName(displayed.source)),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.unfold_more_rounded,
-                      size: 13,
-                      color: context.neutral(0.38),
-                    ),
-                  ],
-                ),
+      child: SizedBox(
+        height: 40,
+        child: Stack(
+          children: [
+            // 音源/音质 pill 居中显示；fallback 提示占用同一位置，两者互斥，
+            // 避免长文案和 pill 叠在一起。
+            Positioned.fill(
+              child: Center(
+                child: fallbackText == null
+                    ? Tooltip(
+                        message: '切换音源与音质',
+                        child: InkWell(
+                          onTap: () =>
+                              showSourceQualitySheet(context, displayed),
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.neutral(0.08),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SourceBadge(
+                                  name: app.sourceName(displayed.source),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.unfold_more_rounded,
+                                  size: 13,
+                                  color: context.neutral(0.38),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : Text(
+                        fallbackText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
               ),
             ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: player.playInfo?.fallback == true
-                  ? Text(
-                      player.fallbackVersionDiffers
-                          ? '已自动切换到 ${app.sourceName(displayed.source)}：'
-                                '${displayed.artist} - ${displayed.name}'
-                          : '已自动切换到 ${app.sourceName(displayed.source)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: _desktopHint(context, '返回（Esc）'),
+                  onPressed: _close,
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+                ),
+                const Spacer(),
+                if (widget.inShell) _queueButton(context, app, player),
+                if (supportsFullscreen)
+                  IconButton(
+                    tooltip: '全屏（F11）',
+                    onPressed: () => toggleFullscreen(),
+                    icon: const Icon(Icons.fullscreen_rounded, size: 24),
+                  ),
+                IconButton(
+                  tooltip: '更多操作',
+                  onPressed: () {
+                    if (player.errorText != null) {
+                      _notice(player.errorText!);
+                    } else {
+                      showSongActions(context, song);
+                    }
+                  },
+                  icon: Icon(
+                    player.errorText == null
+                        ? Icons.more_horiz_rounded
+                        : Icons.error_outline_rounded,
+                    size: 24,
+                    color: player.errorText == null ? null : Colors.redAccent,
+                  ),
+                ),
+              ],
             ),
-          ),
-          if (widget.inShell) _queueButton(context, app, player),
-          if (supportsFullscreen)
-            IconButton(
-              tooltip: '全屏（F11）',
-              onPressed: () => toggleFullscreen(),
-              icon: const Icon(Icons.fullscreen_rounded, size: 24),
-            ),
-          IconButton(
-            tooltip: '更多操作',
-            onPressed: () {
-              if (player.errorText != null) {
-                _notice(player.errorText!);
-              } else {
-                showSongActions(context, song);
-              }
-            },
-            icon: Icon(
-              player.errorText == null
-                  ? Icons.more_horiz_rounded
-                  : Icons.error_outline_rounded,
-              size: 24,
-              color: player.errorText == null ? null : Colors.redAccent,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

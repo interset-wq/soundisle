@@ -11,7 +11,10 @@ import 'player_controller.dart';
 /// and pushes the current lyric line into it whenever playback advances.
 /// Windows-only; every other platform is a no-op. The overlay window itself
 /// lives in `ui/desktop_lyrics_overlay.dart` and runs its own Flutter engine.
-class DesktopLyricsController {
+///
+/// Notifies listeners when [enabled] flips, including when the overlay was
+/// closed from its own close button instead of the settings toggle.
+class DesktopLyricsController extends ChangeNotifier {
   DesktopLyricsController._();
 
   static final DesktopLyricsController instance = DesktopLyricsController._();
@@ -46,6 +49,7 @@ class DesktopLyricsController {
   Future<void> setEnabled(bool value) async {
     if (!Platform.isWindows || _enabled == value) return;
     _enabled = value;
+    notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_prefKey, value);
@@ -56,6 +60,24 @@ class DesktopLyricsController {
     } else {
       await _closeOverlay();
     }
+  }
+
+  /// Marks the overlay as gone after the user closed it from its own close
+  /// button. The settings toggle follows without a rebuild race.
+  Future<void> _markClosed() async {
+    if (!_enabled && _overlay == null) return;
+    _enabled = false;
+    _overlay = null;
+    _lastSent = '';
+    if (_listening) {
+      _listening = false;
+      _player?.removeListener(_pushLyric);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefKey, false);
+    } catch (_) {}
+    notifyListeners();
   }
 
   Future<void> _openOverlay() async {
@@ -111,7 +133,12 @@ class DesktopLyricsController {
             'text': text,
             'song': player.current?.name ?? '',
           })
-          .catchError((Object _) {}),
+          .then((_) {})
+          .catchError((Object _) async {
+            // The overlay engine is gone (its close button destroys the
+            // window). Sync the settings state so the toggle flips off.
+            await _markClosed();
+          }),
     );
   }
 }

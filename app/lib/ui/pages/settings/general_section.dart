@@ -115,26 +115,23 @@ class GeneralSection extends StatelessWidget {
   }
 }
 
-/// 桌面歌词开关：开启时创建独立悬浮窗，关闭时销毁。
-class _DesktopLyricsSwitch extends StatefulWidget {
+/// 桌面歌词开关：监听控制器状态，悬浮窗自身被关闭时开关自动弹回。
+class _DesktopLyricsSwitch extends StatelessWidget {
   const _DesktopLyricsSwitch();
 
   @override
-  State<_DesktopLyricsSwitch> createState() => _DesktopLyricsSwitchState();
-}
-
-class _DesktopLyricsSwitchState extends State<_DesktopLyricsSwitch> {
-  bool _enabled = false;
-
-  @override
   Widget build(BuildContext context) {
-    return SettingsSwitchRow(
-      title: '桌面歌词',
-      subtitle: '屏幕底部悬浮显示当前歌词行，可拖动，置顶显示',
-      value: _enabled,
-      onChanged: (value) async {
-        await DesktopLyricsController.instance.setEnabled(value);
-        if (mounted) setState(() => _enabled = value);
+    final controller = DesktopLyricsController.instance;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        return SettingsSwitchRow(
+          title: '桌面歌词',
+          subtitle: '屏幕底部悬浮显示当前歌词行，可拖动，置顶显示',
+          value: controller.enabled,
+          onChanged: (value) =>
+              DesktopLyricsController.instance.setEnabled(value),
+        );
       },
     );
   }

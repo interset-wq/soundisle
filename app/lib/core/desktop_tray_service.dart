@@ -8,6 +8,8 @@ import 'package:system_tray/system_tray.dart';
 // API has no close interception yet, so the tray residency uses the legacy one.
 import 'package:window_manager/legacy.dart';
 
+import 'player_controller.dart';
+
 /// Windows tray integration: a notification-area icon with a small menu and
 /// "close minimises to the tray" background residency, the behaviour users
 /// expect from a desktop music player. Call [init] once at startup. A no-op
@@ -68,6 +70,22 @@ class DesktopTrayService with WindowListener {
   Future<void> showMainWindow() async {
     await windowManager.show();
     await windowManager.focus();
+  }
+
+  /// Keeps the hover tooltip in sync with the current track ("声屿 · 歌名").
+  /// Attaches a guarded listener: the player notifies on every position tick,
+  /// but only track changes reach the platform channel.
+  void attach(PlayerController player) {
+    if (!Platform.isWindows) return;
+    var last = '';
+    player.addListener(() {
+      final name = player.current?.name ?? '';
+      if (name == last) return;
+      last = name;
+      if (_trayReady) {
+        _tray.setToolTip(name.isEmpty ? '声屿' : '声屿 · $name');
+      }
+    });
   }
 
   /// Exits the app for real from the tray menu. Turning the prevent-close

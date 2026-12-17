@@ -55,15 +55,50 @@ class _DesktopLyricsOverlayState extends State<DesktopLyricsOverlay> {
         backgroundColor: Colors.transparent,
         body: Center(
           child: DragToMoveArea(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-              constraints: const BoxConstraints(maxWidth: 720),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.78),
-                borderRadius: BorderRadius.circular(16),
-              ),
+            child: _HoverBar(label: label, onClose: _close),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The close button destroys this engine's window; the main window detects
+  /// the dead channel on its next lyric push and flips the settings toggle.
+  Future<void> _close() => windowManager.destroy();
+}
+
+/// Lyrics bar whose close button only appears while the mouse hovers it.
+class _HoverBar extends StatefulWidget {
+  const _HoverBar({required this.label, required this.onClose});
+
+  final String label;
+  final VoidCallback onClose;
+
+  @override
+  State<_HoverBar> createState() => _HoverBarState();
+}
+
+class _HoverBarState extends State<_HoverBar> {
+  bool _hovering = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+        constraints: const BoxConstraints(maxWidth: 720),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: _hovering ? 0.9 : 0.78),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Expanded(
               child: Text(
-                label,
+                widget.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
@@ -75,9 +110,35 @@ class _DesktopLyricsOverlayState extends State<DesktopLyricsOverlay> {
                 ),
               ),
             ),
-          ),
+            // Fixed-width slot keeps the text centered whether or not the
+            // button is showing.
+            SizedBox(
+              width: 26,
+              child: _hovering
+                  ? _CloseButton(onTap: widget.onClose)
+                  : const SizedBox.shrink(),
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _CloseButton extends StatelessWidget {
+  const _CloseButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: '关闭桌面歌词',
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+      icon: const Icon(Icons.close_rounded, size: 16, color: Colors.white70),
+      onPressed: onTap,
     );
   }
 }

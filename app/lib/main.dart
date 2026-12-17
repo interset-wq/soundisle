@@ -188,6 +188,8 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       unawaited(bridge.start());
       // Desktop lyrics overlay (Windows): reopens when the user left it on.
       unawaited(DesktopLyricsController.instance.restore(player));
+      // Tray hover tooltip follows the current track.
+      DesktopTrayService.instance.attach(player);
       // Linux desktop shells look for the player over MPRIS. It is a no-op on
       // every other platform, so phones are unaffected.
       final mpris = MprisService(api, player);

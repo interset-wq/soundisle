@@ -225,6 +225,11 @@ class _HomePageState extends State<HomePage> {
               : app.sourceName(_source),
           actions: [
             IconButton(
+              tooltip: '搜索',
+              onPressed: widget.onOpenSearch,
+              icon: const Icon(Icons.search_rounded, size: 21),
+            ),
+            IconButton(
               tooltip: '随机播放',
               onPressed: _loading
                   ? null

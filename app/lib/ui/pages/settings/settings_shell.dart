@@ -18,7 +18,10 @@ import 'sources_section.dart';
 /// horizontal strip. The sections themselves only render content, so the same
 /// widget works in both layouts.
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.onOpenSearch});
+
+  /// Opens the search page; null hides the top-right search icon.
+  final VoidCallback? onOpenSearch;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -98,7 +101,18 @@ class _SettingsPageState extends State<SettingsPage> {
                       parent: BouncingScrollPhysics(),
                     ),
                     slivers: [
-                      const LargeTitleBar(title: '设置'),
+                      LargeTitleBar(
+                        title: '设置',
+                        actions: [
+                          if (widget.onOpenSearch != null)
+                            IconButton(
+                              tooltip: '搜索',
+                              onPressed: widget.onOpenSearch,
+                              icon: const Icon(Icons.search_rounded, size: 21),
+                            ),
+                          const SizedBox(width: 4),
+                        ],
+                      ),
                       SliverToBoxAdapter(child: _searchField()),
                       SliverPersistentHeader(
                         pinned: true,

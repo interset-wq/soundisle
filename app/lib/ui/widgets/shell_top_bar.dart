@@ -9,9 +9,8 @@ import 'brand_mark.dart';
 /// area gets a small centred title with the window actions pinned right, and
 /// nothing else competes for attention.
 ///
-/// There is deliberately no search field. Search is a destination (rail item,
-/// Ctrl F), not a permanent widget: a text box in the header competed with the
-/// page's own input on the search tab and stole width from every other page.
+/// Search is an icon action, not a permanent text field: a text box in the
+/// header competed with the page's own input and stole width from every page.
 /// Height of the shell header. The queue dock matches it so the two top
 /// rows line up.
 const double kShellTopBarHeight = 48;
@@ -22,6 +21,7 @@ class ShellTopBar extends StatelessWidget {
     required this.title,
     required this.sidebarCollapsed,
     required this.onToggleSidebar,
+    required this.onSearch,
     required this.onShortcuts,
     required this.themeMode,
     required this.accentFromCover,
@@ -34,6 +34,7 @@ class ShellTopBar extends StatelessWidget {
 
   /// Null while the window is too narrow to expand the rail anyway.
   final VoidCallback? onToggleSidebar;
+  final VoidCallback onSearch;
   final VoidCallback onShortcuts;
 
   /// `system`, `light` or `dark`, as stored in the settings.
@@ -77,6 +78,11 @@ class ShellTopBar extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+          _IconAction(
+            icon: Icons.search_rounded,
+            tooltip: '搜索 (Ctrl F)',
+            onTap: onSearch,
           ),
           _IconAction(
             icon: Icons.keyboard_rounded,

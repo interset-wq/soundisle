@@ -29,13 +29,16 @@ const _pageSize = 30;
 /// platform's categories by group + name, then shows each platform's own
 /// playlists in its own section with its own paging.
 class PlaylistsPage extends StatefulWidget {
-  const PlaylistsPage({super.key, this.active = true});
+  const PlaylistsPage({super.key, this.active = true, this.onOpenSearch});
 
   /// Shell keeps every tab mounted in an [IndexedStack], so the page is built
   /// at startup while sitting offscreen. Loading only starts once the tab is
   /// actually shown for the first time, or the skeleton would flash invisibly
   /// at launch and the user would never see it.
   final bool active;
+
+  /// Opens the search page; null hides the top-right search icon.
+  final VoidCallback? onOpenSearch;
 
   @override
   State<PlaylistsPage> createState() => _PlaylistsPageState();
@@ -396,6 +399,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         LargeTitleBar(
           title: '歌单',
           actions: [
+            if (widget.onOpenSearch != null)
+              IconButton(
+                tooltip: '搜索',
+                onPressed: widget.onOpenSearch,
+                icon: const Icon(Icons.search_rounded, size: 21),
+              ),
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: toggle,

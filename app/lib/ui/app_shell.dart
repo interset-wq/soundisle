@@ -31,13 +31,12 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
-  /// Phone bottom bar order, as indices into [_pages]: 榜单 · 歌单 · 曲库 ·
-  /// 搜索 · 设置。曲库已覆盖「我的」的歌单/收藏入口，设置取而代之。
-  /// Kept as a mapping instead of reordering [_pages] so the desktop rail and
-  /// every `_select(n)` call site keep their meaning.
-  static const List<int> _phoneTabs = [0, 4, 2, 1, 3];
+  /// Phone bottom bar order, as indices into [_pages]: 榜单 · 歌单 · 我的 ·
+  /// 设置。Kept as a mapping instead of reordering [_pages] so the desktop
+  /// rail and every `_select(n)` call site keep their meaning.
+  static const List<int> _phoneTabs = [0, 3, 1, 2];
 
-  static const _titles = ['榜单', '搜索', '我的', '设置', '歌单'];
+  static const _titles = ['榜单', '我的', '设置', '歌单'];
 
   final GlobalKey<SearchPageState> _searchKey = GlobalKey<SearchPageState>();
   final GlobalKey<NavigatorState> _contentNavigatorKey =
@@ -45,10 +44,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final ValueNotifier<int> _index = ValueNotifier<int>(0);
 
   late final List<Widget> _pages = <Widget>[
-    HomePage(onOpenSearch: _openSearch, onOpenLibrary: () => _select(2)),
-    SearchPage(key: _searchKey, showBack: false),
+    HomePage(onOpenSearch: _openSearch, onOpenLibrary: () => _select(1)),
     LibraryPage(onOpenSearch: _openSearch),
-    const SettingsPage(),
+    SettingsPage(onOpenSearch: _openSearch),
   ];
 
   @override
@@ -97,7 +95,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   void _openSearch() {
-    _select(1);
+    // Search is no longer a tab: it pushes over the shell, from any tab's
+    // top-right icon or the desktop Ctrl F shortcut.
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SearchPage(key: _searchKey, showBack: true),
+      ),
+    );
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _searchKey.currentState?.focusSearch(),
     );
@@ -162,7 +166,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             ..._pages,
             // 歌单页懒加载：等首次切到这个 tab 才发起请求，骨架屏
             // 才有被看见的机会（其余页保持常驻）。
-            PlaylistsPage(active: index == _pages.length),
+            PlaylistsPage(
+              active: index == _pages.length,
+              onOpenSearch: _openSearch,
+            ),
           ],
         );
       },
@@ -213,6 +220,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     onToggleSidebar: canExpandSidebar
                         ? () => app.setSidebarCollapsed(!sidebarCollapsed)
                         : null,
+                    onSearch: _openSearch,
                     onShortcuts: () => showDesktopShortcutHelp(context),
                     themeMode: app.settings.themeMode,
                     accentFromCover: app.accentFromCover,
@@ -320,7 +328,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               mainAxisSize: MainAxisSize.min,
               children: [
                 NavigationBar(
-                  selectedIndex: _phoneTabs.indexOf(index).clamp(0, 4),
+                  selectedIndex: _phoneTabs.indexOf(index).clamp(0, 3),
                   onDestinationSelected: (slot) => _select(_phoneTabs[slot]),
                   destinations: const [
                     NavigationDestination(
@@ -337,11 +345,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       icon: Icon(Icons.library_music_outlined),
                       selectedIcon: Icon(Icons.library_music_rounded),
                       label: '我的',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.search_rounded),
-                      selectedIcon: Icon(Icons.search_rounded),
-                      label: '搜索',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.settings_outlined),

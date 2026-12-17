@@ -71,16 +71,34 @@ class _HistoryPageState extends State<HistoryPage> {
     return songs;
   }
 
+  /// 最常听 ranked songs that still carry a full song object; entries recorded
+  /// before the field existed cannot be queued and are skipped.
+  List<Song> get _topSongs {
+    final songs = <Song>[];
+    for (final stat in _stats.top) {
+      final song = stat.song;
+      if (song != null) songs.add(song);
+    }
+    return songs;
+  }
+
   @override
   Widget build(BuildContext context) {
     final subtitle = _loading
         ? '正在读取播放记录'
         : '${_stats.totalPlays} 次播放 · ${_stats.uniqueSongs} 首曲目';
+    final queue = _tab == 0 ? _queue : _topSongs;
 
     return PageScaffold(
       title: '收听记录',
       subtitle: subtitle,
       actions: [
+        if (!_loading && queue.isNotEmpty)
+          HeadAction(
+            icon: Icons.play_circle_fill_rounded,
+            tooltip: '播放全部',
+            onTap: () => playSongList(context, queue, 0),
+          ),
         HeadAction(
           icon: Icons.refresh_rounded,
           tooltip: '刷新',
@@ -242,6 +260,11 @@ class _HistoryPageState extends State<HistoryPage> {
               rank: i + 1,
               stat: top[i],
               fraction: top[i].playCount / maxCount,
+              onTap: () {
+                final songs = _topSongs;
+                if (songs.isEmpty) return;
+                playSongList(context, songs, i.clamp(0, songs.length - 1));
+              },
             ),
         ],
         const SizedBox(height: 18),
@@ -470,18 +493,23 @@ class _StatRow extends StatelessWidget {
     required this.rank,
     required this.stat,
     required this.fraction,
+    this.onTap,
   });
 
   final int rank;
   final HistoryStat stat;
   final double fraction;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: 44,
       margin: const EdgeInsets.only(bottom: 2),
-      child: Stack(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Stack(
         children: [
           Positioned.fill(
             child: FractionallySizedBox(
@@ -544,6 +572,7 @@ class _StatRow extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

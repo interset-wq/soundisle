@@ -32,6 +32,10 @@ type HistoryStat struct {
 	Source       string    `json:"source,omitempty"`
 	PlayCount    int       `json:"playCount"`
 	LastPlayedAt time.Time `json:"lastPlayedAt"`
+	// Song carries the full song object of the most recent play, so clients
+	// can queue the ranked list directly instead of guessing the metadata
+	// back from name/artist strings.
+	Song *model.Song `json:"song,omitempty"`
 }
 
 // HistoryStore remembers which songs the desktop player actually played.
@@ -138,6 +142,9 @@ func (h *HistoryStore) Stats() map[string]any {
 		st.PlayCount++
 		if e.PlayedAt.After(st.LastPlayedAt) {
 			st.LastPlayedAt = e.PlayedAt
+			// Keep the newest song object: the fresher metadata wins, so a
+			// renamed or re-tagged track queues with its current identity.
+			st.Song = e.Song
 		}
 	}
 	stats := make([]HistoryStat, 0, len(index))

@@ -669,6 +669,7 @@ class HistoryStat {
     this.source = "",
     this.playCount = 0,
     required this.lastPlayedAt,
+    this.song,
   });
 
   final String name;
@@ -676,6 +677,10 @@ class HistoryStat {
   final String source;
   final int playCount;
   final DateTime lastPlayedAt;
+
+  /// Full song object of the most recent play; lets the ranked list be queued
+  /// directly. Null on histories recorded before this field existed.
+  final Song? song;
 
   String get key => "$source:$name:$artist";
 
@@ -687,6 +692,9 @@ class HistoryStat {
         lastPlayedAt:
             DateTime.tryParse("${json["lastPlayedAt"] ?? ""}")?.toLocal() ??
                 DateTime.fromMillisecondsSinceEpoch(0),
+        song: json["song"] is Map
+            ? Song.fromJson((json["song"] as Map).cast<String, dynamic>())
+            : null,
       );
 }
 

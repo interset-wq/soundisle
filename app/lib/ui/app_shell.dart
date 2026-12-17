@@ -37,7 +37,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// every `_select(n)` call site keep their meaning.
   static const List<int> _phoneTabs = [0, 4, 2, 1, 3];
 
-  static const _titles = ['榜单', '搜索', '曲库', '设置', '歌单'];
+  static const _titles = ['榜单', '搜索', '我的', '设置', '歌单'];
 
   final GlobalKey<SearchPageState> _searchKey = GlobalKey<SearchPageState>();
   final GlobalKey<NavigatorState> _contentNavigatorKey =
@@ -336,7 +336,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     NavigationDestination(
                       icon: Icon(Icons.library_music_outlined),
                       selectedIcon: Icon(Icons.library_music_rounded),
-                      label: '曲库',
+                      label: '我的',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.search_rounded),

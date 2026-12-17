@@ -86,7 +86,7 @@ class _LibraryPageState extends State<LibraryPage>
               // 否则内层吃掉滚动手势，大标题永远收不起来。
               headerSliverBuilder: (context, innerBoxIsScrolled) => [
                 LargeTitleBar(
-                  title: '曲库',
+                  title: '我的',
                   actions: [
                     IconButton(
                       tooltip: '收听记录',
@@ -146,7 +146,7 @@ class _LibraryPageState extends State<LibraryPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      '曲库',
+                      '我的',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,

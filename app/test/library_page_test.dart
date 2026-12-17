@@ -40,7 +40,7 @@ void main() {
     await tester.pump();
 
     // One heading, not an AppBar title stacked under the shell's own bar.
-    expect(find.text('音乐库'), findsOneWidget);
+    expect(find.text('曲库'), findsOneWidget);
     expect(find.byType(AppBar), findsNothing);
 
     // Segmented tabs live in the page.

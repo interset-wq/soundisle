@@ -33,9 +33,12 @@ class CollectionPage extends StatelessWidget {
     final player = context.watch<PlayerController>();
     final collection = _find(app);
     if (collection == null) {
+      // 集合列表还在加载时不判定“不存在”，用骨架屏占位避免闪现误导空态。
       return Scaffold(
         appBar: AppBar(title: const Text('歌单')),
-        body: const EmptyState(icon: Icons.queue_music_rounded, title: '歌单不存在'),
+        body: app.ready
+            ? const EmptyState(icon: Icons.queue_music_rounded, title: '歌单不存在')
+            : const LoadingList(count: 6),
       );
     }
     final songs = collection.songs;

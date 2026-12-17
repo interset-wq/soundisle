@@ -60,10 +60,15 @@ class PageScaffold extends StatelessWidget {
                 children: [
                   const SizedBox(width: 8),
                   if (Navigator.of(context).canPop())
-                    _HeadButton(
+                    IconButton(
                       tooltip: '返回',
-                      icon: Icons.arrow_back_rounded,
-                      onTap: () => Navigator.of(context).maybePop(),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.arrow_back_rounded,
+                        size: 18,
+                        color: context.neutral(0.6),
+                      ),
                     ),
                   const Spacer(),
                   for (final action in actions) ...[
@@ -132,7 +137,8 @@ class PageScaffold extends StatelessWidget {
   }
 }
 
-/// A quiet 30px icon button for the head row.
+/// A quiet 30px icon button for the head row. Thin wrapper over the built-in
+/// [IconButton] so hover/press/focus states come from Material.
 class HeadAction extends StatelessWidget {
   const HeadAction({
     super.key,
@@ -146,43 +152,21 @@ class HeadAction extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => _HeadButton(
-    tooltip: tooltip,
-    icon: icon,
-    onTap: onTap,
-  );
-}
-
-class _HeadButton extends StatelessWidget {
-  const _HeadButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkResponse(
-        radius: 18,
-        onTap: onTap,
-        child: SizedBox(
-          width: 30,
-          height: 30,
-          child: Icon(icon, size: 18, color: context.neutral(0.6)),
-        ),
-      ),
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, size: 18, color: context.neutral(0.6)),
     );
   }
 }
 
 /// A 30px pill used by the pages' filter rows, so downloads, playlists and
 /// charts stop using three different chip heights.
+///
+/// Built on the built-in [ChoiceChip]: hover, press and focus states come from
+/// Material instead of being hand-drawn here.
 class PagePill extends StatelessWidget {
   const PagePill({
     super.key,
@@ -200,48 +184,45 @@ class PagePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accent;
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? accent.withValues(alpha: 0.1) : context.neutral(0.04),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected
-                ? accent.withValues(alpha: 0.32)
-                : Colors.transparent,
+    return ChoiceChip(
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? accent : context.neutral(0.58),
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+          if (count != null) ...[
+            const SizedBox(width: 6),
             Text(
-              label,
+              '$count',
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? accent : context.neutral(0.58),
+                fontSize: 11,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: selected
+                    ? accent.withValues(alpha: 0.75)
+                    : context.neutral(0.32),
               ),
             ),
-            if (count != null) ...[
-              const SizedBox(width: 6),
-              Text(
-                '$count',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: selected
-                      ? accent.withValues(alpha: 0.75)
-                      : context.neutral(0.32),
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      side: BorderSide(
+        color: selected ? accent.withValues(alpha: 0.32) : Colors.transparent,
+      ),
+      selectedColor: accent.withValues(alpha: 0.1),
+      backgroundColor: context.neutral(0.04),
     );
   }
 }

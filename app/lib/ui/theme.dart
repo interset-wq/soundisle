@@ -114,19 +114,28 @@ class AppColors {
 /// subtle fills. These helpers keep the same contrast in the light theme
 /// without sprinkling `Brightness` checks through every page.
 extension AppThemeColors on BuildContext {
-  /// White-ish in the dark theme, near-black in the light theme.
+  /// Theme-aware greys, modelled on the solid grey steps used by 网易云音乐/
+  /// QQ音乐 instead of translucent white.
   ///
-  /// In the dark theme dim alphas (secondary text, icons) are lifted toward
-  /// full opacity: translucent white on a dark background reads as washed-out
-  /// grey below WCAG contrast. Fills and hairlines stay subtle by keeping
-  /// alphas at or below 0.15 out of the remap.
+  /// Translucent white was the original sin here: every dim alpha composites
+  /// with whatever surface it lands on, so the result is grey soup that never
+  /// quite clears WCAG. Music apps solve this with three fixed, opaque grey
+  /// steps — main text near-white, secondary #CCCCCC, tertiary #999999 — so we
+  /// snap to the same ramp. Dark mode: 0.15 and below stay translucent (those
+  /// are fills and hairlines, not text); light mode mirrors with #333/#666/#999.
   Color neutral(double alpha) {
     final scheme = Theme.of(this).colorScheme;
-    if (Theme.of(this).brightness == Brightness.dark && alpha > 0.15) {
-      final t = (alpha.clamp(0.0, 1.0) - 0.15) / 0.85;
-      alpha = 0.35 + t * 0.6;
+    final dark = Theme.of(this).brightness == Brightness.dark;
+    if (dark) {
+      if (alpha <= 0.15) return scheme.onSurface.withValues(alpha: alpha);
+      if (alpha >= 0.7) return const Color(0xFFF2F2F2);
+      if (alpha >= 0.4) return const Color(0xFFCCCCCC);
+      return const Color(0xFF999999);
     }
-    return scheme.onSurface.withValues(alpha: alpha);
+    if (alpha <= 0.15) return scheme.onSurface.withValues(alpha: alpha);
+    if (alpha >= 0.7) return const Color(0xFF333333);
+    if (alpha >= 0.4) return const Color(0xFF666666);
+    return const Color(0xFF999999);
   }
 
   /// Background for inverted pills (play-all buttons, the main play button).
@@ -142,7 +151,7 @@ extension AppThemeColors on BuildContext {
 
   /// Hairline border between cards and the page background.
   Color get subtleBorder => neutral(
-    Theme.of(this).brightness == Brightness.dark ? 0.05 : 0.08,
+    Theme.of(this).brightness == Brightness.dark ? 0.08 : 0.08,
   );
 }
 
@@ -214,7 +223,7 @@ class AppTheme {
       sliderTheme: SliderThemeData(
         trackHeight: 3,
         activeTrackColor: AppColors.accent,
-        inactiveTrackColor: Colors.white.withValues(alpha: 0.16),
+        inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
         thumbColor: Colors.white,
         overlayColor: AppColors.accent.withValues(alpha: 0.14),
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
@@ -247,7 +256,7 @@ class AppTheme {
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.06),
         hintStyle: TextStyle(
-          color: Colors.white.withValues(alpha: 0.42),
+          color: Colors.white.withValues(alpha: 0.62),
           fontFamilyFallback: bundledFontFallback,
         ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide.none),
@@ -266,7 +275,7 @@ class AppTheme {
       filledButtonTheme: _filledButtonTheme(),
       textButtonTheme: _textButtonTheme(),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
-      dividerTheme: DividerThemeData(color: Colors.white.withValues(alpha: 0.06), thickness: 1),
+      dividerTheme: DividerThemeData(color: Colors.white.withValues(alpha: 0.10), thickness: 1),
       pageTransitionsTheme: _pageTransitions,
       scrollbarTheme: _scrollbarTheme(Colors.white),
       focusColor: AppColors.accent.withValues(alpha: 0.16),
@@ -371,7 +380,7 @@ class AppTheme {
         filled: true,
         fillColor: Colors.black.withValues(alpha: 0.04),
         hintStyle: TextStyle(
-          color: scheme.onSurface.withValues(alpha: 0.42),
+          color: scheme.onSurface.withValues(alpha: 0.52),
           fontFamilyFallback: bundledFontFallback,
         ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide.none),

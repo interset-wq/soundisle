@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
+import '../../widgets/common.dart';
 import 'about_section.dart';
 import 'general_section.dart';
 import 'library_section.dart';
@@ -26,6 +27,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   SettingsSection _section = SettingsSection.general;
   final ScrollController _scroll = ScrollController();
+  final ScrollController _pageScroll = ScrollController();
   final TextEditingController _search = TextEditingController();
   String _query = '';
 
@@ -39,6 +41,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void dispose() {
     SettingsNavigation.request.removeListener(_handleExternalRequest);
     _scroll.dispose();
+    _pageScroll.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -60,7 +63,7 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() => _query = '');
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.jumpTo(0);
+      if (_pageScroll.hasClients) _pageScroll.jumpTo(0);
     });
   }
 
@@ -72,14 +75,6 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= kSettingsNavBreakpoint;
         return Scaffold(
-          appBar: wide
-              ? null
-              : AppBar(
-                  title: const Text(
-                    '设置',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
           body: SafeArea(
             top: wide,
             child: wide
@@ -95,11 +90,23 @@ class _SettingsPageState extends State<SettingsPage> {
                       Expanded(child: _content(wide: true)),
                     ],
                   )
-                : Column(
-                    children: [
-                      _searchField(),
-                      _tabStrip(),
-                      Expanded(child: _content(wide: false)),
+                // 窄屏和榜单/歌单/曲库一致：LargeTitleBar 大标题 + 钉住的
+                // 分类条，全部内容收进一个滚动流，不再套 AppBar + 内层滚动。
+                : CustomScrollView(
+                    controller: _pageScroll,
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    slivers: [
+                      const LargeTitleBar(title: '设置'),
+                      SliverToBoxAdapter(child: _searchField()),
+                      SliverPersistentHeader(
+                        pinned: true,
+                        delegate: _SettingsChipStripDelegate(
+                          child: _tabStrip(),
+                        ),
+                      ),
+                      SliverToBoxAdapter(child: _content(wide: false)),
                     ],
                   ),
           ),
@@ -265,57 +272,62 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       );
     }
-    return SizedBox(
-      height: 46,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-        children: [
-          for (final section in sections)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: SettingsChip(
-                label: section.label,
-                selected: section == _section,
-                onTap: () => _select(section),
-              ),
+    return ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+      children: [
+        for (final section in sections)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: SettingsChip(
+              label: section.label,
+              selected: section == _section,
+              onTap: () => _select(section),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 
   Widget _content({required bool wide}) {
-    return SingleChildScrollView(
-      controller: _scroll,
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(wide ? 26 : 16, wide ? 20 : 12, wide ? 26 : 16, 120),
-      child: Align(
-        // Centre the capped column: with the queue dock closed a wide window
-        // leaves ~600px of empty space on the right when this sticks left.
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: kSettingsMaxContent),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (wide)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Text(
-                    '设置 · ${_section.label}',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      letterSpacing: 0.3,
-                      color: context.neutral(0.38),
-                    ),
+    final body = Align(
+      // Centre the capped column: with the queue dock closed a wide window
+      // leaves ~600px of empty space on the right when this sticks left.
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kSettingsMaxContent),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (wide)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Text(
+                  '设置 · ${_section.label}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    letterSpacing: 0.3,
+                    color: context.neutral(0.38),
                   ),
                 ),
-              _buildSection(),
-            ],
-          ),
+              ),
+            _buildSection(),
+          ],
         ),
       ),
+    );
+    if (wide) {
+      return SingleChildScrollView(
+        controller: _scroll,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(26, 20, 26, 120),
+        child: body,
+      );
+    }
+    // 窄屏内容已并入外层 CustomScrollView，不再自带滚动体。
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+      child: body,
     );
   }
 
@@ -332,4 +344,37 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsSection.about => const AboutSection(),
     };
   }
+}
+
+/// 设置页窄屏的分类条：钉在 LargeTitleBar 下方的固定高度 sliver。
+class _SettingsChipStripDelegate extends SliverPersistentHeaderDelegate {
+  const _SettingsChipStripDelegate({required this.child});
+
+  final Widget child;
+
+  @override
+  double get minExtent => 46;
+
+  @override
+  double get maxExtent => 46;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return SizedBox(
+      height: 46,
+      width: double.infinity,
+      child: ColoredBox(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: child,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _SettingsChipStripDelegate oldDelegate) =>
+      child != oldDelegate.child;
 }

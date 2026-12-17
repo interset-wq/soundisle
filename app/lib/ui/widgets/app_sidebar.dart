@@ -43,9 +43,9 @@ class AppSidebar extends StatelessWidget {
   /// from the page order without a second mapping table.
   static const _destinations = <(IconData, String, int)>[
     (Icons.leaderboard_rounded, '榜单', 0),
-    (Icons.queue_music_rounded, '歌单', 5),
+    (Icons.queue_music_rounded, '歌单', 4),
     (Icons.search_rounded, '搜索', 1),
-    (Icons.library_music_rounded, '音乐库', 2),
+    (Icons.library_music_rounded, '曲库', 2),
   ];
 
   @override

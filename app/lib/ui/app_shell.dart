@@ -8,7 +8,6 @@ import '../core/platform_actions.dart';
 import '../core/update_service.dart';
 import 'pages/home_page.dart';
 import 'pages/library_page.dart';
-import 'pages/me_page.dart';
 import 'pages/player_page.dart';
 import 'pages/playlists_page.dart';
 import 'pages/search_page.dart';
@@ -32,13 +31,13 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
-  /// Phone bottom bar order, as indices into [_pages]: 首页 · 歌单 · 曲库 ·
-  /// 搜索 · 我的，设置退到「我的」。
+  /// Phone bottom bar order, as indices into [_pages]: 榜单 · 歌单 · 曲库 ·
+  /// 搜索 · 设置。曲库已覆盖「我的」的歌单/收藏入口，设置取而代之。
   /// Kept as a mapping instead of reordering [_pages] so the desktop rail and
   /// every `_select(n)` call site keep their meaning.
-  static const List<int> _phoneTabs = [0, 5, 2, 1, 4];
+  static const List<int> _phoneTabs = [0, 4, 2, 1, 3];
 
-  static const _titles = ['榜单', '搜索', '音乐库', '设置', '我的', '歌单'];
+  static const _titles = ['榜单', '搜索', '曲库', '设置', '歌单'];
 
   final GlobalKey<SearchPageState> _searchKey = GlobalKey<SearchPageState>();
   final GlobalKey<NavigatorState> _contentNavigatorKey =
@@ -50,13 +49,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     SearchPage(key: _searchKey, showBack: false),
     LibraryPage(onOpenSearch: _openSearch),
     const SettingsPage(),
-    // Phone-only: the bottom bar would otherwise spend a tab on 设置, which is
-    // a low-frequency entry next to the library.
-    MePage(
-      onOpenLibrary: () => _select(2),
-      onOpenPlaylists: () => _select(5),
-    ),
-    const PlaylistsPage(),
   ];
 
   @override
@@ -164,7 +156,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     return ValueListenableBuilder<int>(
       valueListenable: _index,
       builder: (context, index, _) {
-        return IndexedStack(index: index, children: _pages);
+        return IndexedStack(
+          index: index,
+          children: [
+            ..._pages,
+            // 歌单页懒加载：等首次切到这个 tab 才发起请求，骨架屏
+            // 才有被看见的机会（其余页保持常驻）。
+            PlaylistsPage(active: index == _pages.length),
+          ],
+        );
       },
     );
   }
@@ -306,7 +306,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 Positioned.fill(
                   top: topInset,
                   // Pages that already reserve the status bar themselves (the
-                  // search field, the 我的 list, the library's app bar) must not
+                  // search field, the settings list, the library's app bar) must not
                   // reserve it twice.
                   child: MediaQuery.removePadding(
                     context: context,
@@ -344,9 +344,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       label: '搜索',
                     ),
                     NavigationDestination(
-                      icon: Icon(Icons.person_outline_rounded),
-                      selectedIcon: Icon(Icons.person_rounded),
-                      label: '我的',
+                      icon: Icon(Icons.settings_outlined),
+                      selectedIcon: Icon(Icons.settings_rounded),
+                      label: '设置',
                     ),
                   ],
                 ),

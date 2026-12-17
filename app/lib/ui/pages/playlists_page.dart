@@ -10,7 +10,10 @@ import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/failure_text.dart';
 import '../widgets/pills.dart';
+import '../widgets/media_cards.dart';
 import '../widgets/song_tile.dart';
+
+part 'playlists_page.widgets.dart';
 
 /// How the online half of the page is browsed. myMusic splits 推荐 and 分类 into
 /// two modes of one page instead of stacking them, so neither section buries
@@ -29,7 +32,13 @@ const _pageSize = 30;
 /// platform's categories by group + name, then shows each platform's own
 /// playlists in its own section with its own paging.
 class PlaylistsPage extends StatefulWidget {
-  const PlaylistsPage({super.key});
+  const PlaylistsPage({super.key, this.active = true});
+
+  /// Shell keeps every tab mounted in an [IndexedStack], so the page is built
+  /// at startup while sitting offscreen. Loading only starts once the tab is
+  /// actually shown for the first time, or the skeleton would flash invisibly
+  /// at launch and the user would never see it.
+  final bool active;
 
   @override
   State<PlaylistsPage> createState() => _PlaylistsPageState();
@@ -74,6 +83,15 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
 
   bool _bootstrapped = false;
 
+  /// 骨架屏最短展示时长：本地核心响应太快，骨架会一闪而过甚至完全
+  /// 看不见，所以把每次加载的骨架至少拉到这个节奏。
+  static const _skeletonMin = Duration(milliseconds: 700);
+
+  Future<void> _holdSkeleton(Stopwatch clock) async {
+    final left = _skeletonMin - clock.elapsed;
+    if (left > Duration.zero) await Future<void>.delayed(left);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -93,8 +111,15 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     _ensureBootstrapped();
   }
 
+  @override
+  void didUpdateWidget(covariant PlaylistsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 首次切到本 tab 时 shell 才把 active 置真，这里补上第一次加载。
+    _ensureBootstrapped();
+  }
+
   void _ensureBootstrapped() {
-    if (_bootstrapped) return;
+    if (_bootstrapped || !widget.active) return;
     final app = context.read<AppState>();
     final sources = _orderedSources(app, (s) => s.recommend || s.category);
     if (sources.isEmpty) return;
@@ -172,6 +197,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (id == _source) return;
     setState(() {
       _source = id;
+      // 清空内容列表，立即显示骨架屏（各加载器会置自己的 loading 标志），
+      // 不保留旧音源的内容。
       _rec = const [];
       _recError = null;
       _recOffset = 0;
@@ -197,6 +224,14 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   void _selectMode(_Browse mode) {
     if (mode == _mode) return;
     setState(() => _mode = mode);
+    if (mode == _Browse.recommend && _source == _allSources) {
+      // 推荐不提供全部音源：自动落到第一个提供推荐的平台。
+      final app = context.read<AppState>();
+      final first = _orderedSources(app, (s) => s.recommend).firstOrNull;
+      if (first == null) return;
+      _selectSource(first.id);
+      return;
+    }
     final ready = mode == _Browse.recommend
         ? _rec.isNotEmpty
         : _source == _allSources
@@ -211,6 +246,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_source.isEmpty || _source == _allSources) return;
     final api = context.read<ApiClient>();
     final token = ++_recToken;
+    final clock = Stopwatch()..start();
     setState(() {
       _recLoading = true;
       _recError = null;
@@ -220,11 +256,15 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     try {
       final items = await api.recommend(_source);
       if (!mounted || token != _recToken) return;
+      await _holdSkeleton(clock);
+      if (!mounted || token != _recToken) return;
       setState(() {
         _rec = items;
         _recLoading = false;
       });
     } catch (error) {
+      if (!mounted || token != _recToken) return;
+      await _holdSkeleton(clock);
       if (!mounted || token != _recToken) return;
       setState(() {
         _recLoading = false;
@@ -253,6 +293,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_source.isEmpty || _source == _allSources) return;
     final api = context.read<ApiClient>();
     final token = ++_catToken;
+    final clock = Stopwatch()..start();
     setState(() {
       _categories = const [];
       _catItems = const [];
@@ -272,6 +313,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         orElse: () => const CategoryGroup(source: '', name: ''),
       );
       final first = group.categories.isEmpty ? '' : group.categories.first.id;
+      await _holdSkeleton(clock);
+      if (!mounted || token != _catToken) return;
       setState(() {
         _categories = group.categories;
         _categoryId = first;
@@ -282,6 +325,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       });
       if (group.categories.isNotEmpty) await _loadCategoryItems();
     } catch (error) {
+      if (!mounted || token != _catToken) return;
+      await _holdSkeleton(clock);
       if (!mounted || token != _catToken) return;
       setState(() {
         _catLoading = false;
@@ -310,6 +355,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final source = _source;
     final categoryId = _categoryId;
     final token = ++_catToken;
+    final clock = Stopwatch()..start();
     setState(() {
       _catLoading = true;
       _catError = null;
@@ -325,6 +371,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         limit: _pageSize,
       );
       if (!mounted || token != _catToken) return;
+      await _holdSkeleton(clock);
+      if (!mounted || token != _catToken) return;
       setState(() {
         _catItems = items;
         _catPage = 1;
@@ -332,6 +380,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         _catLoading = false;
       });
     } catch (error) {
+      if (!mounted || token != _catToken) return;
+      await _holdSkeleton(clock);
       if (!mounted || token != _catToken) return;
       setState(() {
         _catLoading = false;
@@ -376,6 +426,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   Future<void> _loadAggregateCategories() async {
     final app = context.read<AppState>();
     final sources = _orderedSources(app, (s) => s.category);
+    final clock = Stopwatch()..start();
     setState(() {
       _aggLoading = true;
       _aggError = null;
@@ -411,6 +462,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         }
       }),
     );
+    if (!mounted) return;
+    await _holdSkeleton(clock);
     if (!mounted) return;
     setState(() {
       _aggLoading = false;
@@ -576,9 +629,11 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   Widget _sourcePills(List<SourceInfo> sources) {
+    // 推荐没有「全部音源」可用（不聚合），只有分类浏览才提供。
+    final allowAll = _mode == _Browse.category;
     return PillRow(
       items: [
-        const PillItem(_allSources, '全部音源'),
+        if (allowAll) const PillItem(_allSources, '全部音源'),
         for (final s in sources) PillItem(s.id, s.name),
       ],
       selected: _source,
@@ -592,9 +647,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     required double horizontal,
   }) {
     if (_source == _allSources) {
-      return _mode == _Browse.recommend
-          ? _allSourceRecommendSlivers(app, phone: phone, horizontal: horizontal)
-          : _aggregateSlivers(app, phone: phone, horizontal: horizontal);
+      // 只有分类浏览保留聚合视图；推荐已不提供全部音源。
+      return _aggregateSlivers(app, phone: phone, horizontal: horizontal);
     }
     return _mode == _Browse.recommend
         ? _recommendSlivers(app, phone: phone, horizontal: horizontal)
@@ -618,7 +672,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_recLoading) {
       return [
         _block(
-          const SizedBox(height: 220, child: LoadingList(count: 4)),
+          _PlaylistGridSkeleton(heroHeight: phone ? 172 : 208),
           horizontal,
           top: 20,
         ),
@@ -705,7 +759,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_catLoading && _categories.isEmpty) {
       return [
         _block(
-          const SizedBox(height: 240, child: LoadingList(count: 4)),
+          const _PlaylistGridSkeleton(rows: 3),
           horizontal,
           top: 20,
         ),
@@ -805,7 +859,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       ),
       if (_catLoading)
         _block(
-          const SizedBox(height: 220, child: LoadingList(count: 4)),
+          const _PlaylistGridSkeleton(rows: 2),
           horizontal,
           top: 0,
         )
@@ -856,32 +910,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
 
   // ------------------------------------------------------------ all sources
 
-  List<Widget> _allSourceRecommendSlivers(
-    AppState app, {
-    required bool phone,
-    required double horizontal,
-  }) {
-    final sources = _orderedSources(app, (s) => s.recommend || s.category);
-    final first = sources.isEmpty ? null : sources.first;
-    return [
-      _block(
-        EmptyState(
-          icon: Icons.queue_music_rounded,
-          title: '推荐歌单按平台提供',
-          subtitle: '选一个平台看它的推荐；全部音源下可以按分类浏览。',
-          action: first == null
-              ? null
-              : FilledButton(
-                  onPressed: () => _selectSource(first.id),
-                  child: Text('选择${first.name}'),
-                ),
-        ),
-        horizontal,
-        top: 24,
-      ),
-    ];
-  }
-
   List<Widget> _aggregateSlivers(
     AppState app, {
     required bool phone,
@@ -890,7 +918,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     if (_aggLoading && _aggCats.isEmpty) {
       return [
         _block(
-          const SizedBox(height: 240, child: LoadingList(count: 4)),
+          const _PlaylistGridSkeleton(rows: 3),
           horizontal,
           top: 20,
         ),
@@ -1038,9 +1066,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       if (state.items.isEmpty) {
         slivers.add(
           _block(
-            state.loading
-                ? const SizedBox(height: 160, child: LoadingList(count: 3))
-                : Text(
+            state.loading ? const _PlaylistGridSkeleton(rows: 1) : Text(
                     '这个平台在这个分类下还没有歌单',
                     style: TextStyle(fontSize: 12, color: context.neutral(0.4)),
                   ),
@@ -1097,587 +1123,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
 
 // ---------------------------------------------------------------- aggregation
 
-class _AggBranch {
-  const _AggBranch({
-    required this.source,
-    required this.categoryId,
-    required this.count,
-  });
-
-  final String source;
-  final String categoryId;
-  final int count;
-}
-
-class _AggCategory {
-  const _AggCategory({
-    required this.key,
-    required this.name,
-    required this.group,
-    required this.branches,
-  });
-
-  final String key;
-  final String name;
-  final String group;
-  final List<_AggBranch> branches;
-}
-
-class _AggSource {
-  const _AggSource({
-    this.items = const [],
-    this.page = 1,
-    this.hasMore = false,
-    this.loading = false,
-    this.error,
-  });
-
-  final List<Playlist> items;
-  final int page;
-  final bool hasMore;
-  final bool loading;
-  final String? error;
-}
-
-/// Platforms spell the same grouping differently; only these known aliases are
-/// merged. Anything else keeps its own group so 心情 and 场景 never mix.
-const _groupAliases = {
-  '风格': '曲风',
-  '音乐风格': '曲风',
-  '曲风流派': '曲风',
-  'genre': '曲风',
-  '语言': '语种',
-};
-
-String _normalizeGroup(String group) {
-  final trimmed = group.trim();
-  if (trimmed.isEmpty) return '其他';
-  return _groupAliases[trimmed.toLowerCase()] ?? trimmed;
-}
-
-/// Merge every platform's categories by group + exact name. Category ids stay
-/// per-platform: one merged entry keeps a branch per platform, and each branch
-/// is fetched, paged and retried on its own.
-List<_AggCategory> _aggregateCategories(List<CategoryGroup> groups) {
-  final merged = <String, List<_AggBranch>>{};
-  final names = <String, String>{};
-  final groupNames = <String, String>{};
-  for (final group in groups) {
-    for (final category in group.categories) {
-      final name = category.name.trim();
-      if (category.id.trim().isEmpty || name.isEmpty) continue;
-      final groupName = _normalizeGroup(category.group);
-      final key = '$groupName|${name.toLowerCase()}';
-      final branches = merged.putIfAbsent(key, () => []);
-      if (branches.any((b) => b.source == group.source)) continue;
-      names.putIfAbsent(key, () => name);
-      groupNames.putIfAbsent(key, () => groupName);
-      branches.add(
-        _AggBranch(
-          source: group.source,
-          categoryId: category.id,
-          count: category.count,
-        ),
-      );
-    }
-  }
-  return [
-    for (final entry in merged.entries)
-      _AggCategory(
-        key: entry.key,
-        name: names[entry.key]!,
-        group: groupNames[entry.key]!,
-        branches: entry.value,
-      ),
-  ];
-}
-
-// -------------------------------------------------------------------- widgets
-
-/// Section heading: 17px title, one line of context, one text action.
-class _Head extends StatelessWidget {
-  const _Head({
-    required this.title,
-    this.subtitle,
-    this.action,
-    this.onAction,
-    this.icon = Icons.add_rounded,
-    this.trailing,
-  });
-
-  final String title;
-  final String? subtitle;
-  final String? action;
-  final VoidCallback? onAction;
-  final IconData icon;
-
-  /// Sits on the title line, right aligned (the 推荐/分类 switch). The subtitle
-  /// keeps the full width below it, so a switch never squeezes a sentence.
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-              if (trailing != null) trailing!,
-              if (action != null)
-                TextButton.icon(
-                  onPressed: onAction,
-                  icon: Icon(icon, size: 15),
-                  label: Text(action!),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 3),
-            Text(
-              subtitle!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// 推荐 / 分类 segmented switch.
-class _ModeToggle extends StatelessWidget {
-  const _ModeToggle({required this.mode, required this.onSelect});
-
-  final _Browse mode;
-  final ValueChanged<_Browse> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget option(_Browse value, String label, IconData icon) {
-      final active = mode == value;
-      final chip = ClickCursor(
-        child: GestureDetector(
-          onTap: () => onSelect(value),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            decoration: BoxDecoration(
-              color: active ? AppColors.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 14,
-                  color: active ? AppColors.onAccent : context.neutral(0.5),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: active ? AppColors.onAccent : context.neutral(0.55),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      return chip;
-    }
-
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: context.subtleFill,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: context.subtleBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          option(_Browse.recommend, '推荐', Icons.auto_awesome_rounded),
-          const SizedBox(width: 2),
-          option(_Browse.category, '分类', Icons.category_rounded),
-        ],
-      ),
-    );
-  }
-}
-
-/// "更多 N 个" / "收起" — sized like a pill so it sits inside a [PillWrap].
-class _ChipTextAction extends StatelessWidget {
-  const _ChipTextAction({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClickCursor(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: context.neutral(0.45),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 编辑推荐: a full-width cover with the title pressed into a bottom scrim.
-class _FeaturePlaylist extends StatelessWidget {
-  const _FeaturePlaylist({
-    required this.playlist,
-    required this.height,
-    required this.onTap,
-  });
-
-  final Playlist playlist;
-  final double height;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    // A phone banner is 172px; a 21px two-line title plus the meta row would
-    // press against the bottom edge, so the type steps down with the height.
-    final compact = height < 190;
-    final meta = [
-      '编辑推荐',
-      if (playlist.playCount > 0) '${formatCount(playlist.playCount)}次播放',
-      if (playlist.creator.isNotEmpty) playlist.creator,
-    ].join(' · ');
-    return HoverLift(
-      scale: 1.005,
-      child: GestureDetector(
-        onTap: onTap,
-        child: SizedBox(
-          height: height,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CoverArt(
-                  url: playlist.cover,
-                  size: height,
-                  radius: 0,
-                  seed: playlist.name,
-                  fill: true,
-                  icon: Icons.queue_music_rounded,
-                ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0),
-                        Colors.black.withValues(alpha: 0.12),
-                        Colors.black.withValues(alpha: 0.68),
-                      ],
-                      stops: const [0.25, 0.55, 1],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: compact ? 12 : 16,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        meta,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: compact ? 11 : 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.72),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        playlist.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: compact ? 17.5 : 21,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                          height: 1.2,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Per-platform heading inside an aggregated category.
-class _SourceSectionHead extends StatelessWidget {
-  const _SourceSectionHead({required this.name, required this.count});
-
-  final String name;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Text(
-            name,
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            count > 0 ? '共 $count 个歌单' : '未提供数量',
-            style: TextStyle(fontSize: 11, color: context.neutral(0.36)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Loading / failed / no-more line under a paged grid.
-class _PagingFooter extends StatelessWidget {
-  const _PagingFooter({
-    required this.loading,
-    required this.loadingLabel,
-    required this.error,
-    required this.onRetry,
-    required this.end,
-  });
-
-  final bool loading;
-  final String loadingLabel;
-  final String? error;
-  final VoidCallback onRetry;
-  final bool end;
-
-  @override
-  Widget build(BuildContext context) {
-    if (error != null) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            '下一页没有加载出来',
-            style: TextStyle(fontSize: 11.5, color: context.neutral(0.45)),
-          ),
-          TextButton(
-            onPressed: onRetry,
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            child: const Text('重试'),
-          ),
-        ],
-      );
-    }
-    if (loading) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 12,
-            height: 12,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: context.neutral(0.45),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            loadingLabel,
-            style: TextStyle(fontSize: 11.5, color: context.neutral(0.42)),
-          ),
-        ],
-      );
-    }
-    if (!end) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          TextButton(
-            onPressed: onRetry,
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            child: const Text('加载更多'),
-          ),
-        ],
-      );
-    }
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text(
-          '没有更多了',
-          style: TextStyle(fontSize: 11.5, color: context.neutral(0.32)),
-        ),
-      ),
-    );
-  }
-}
 
 /// Inline failure with a retry button and an optional second action.
-class _ErrorBlock extends StatelessWidget {
-  const _ErrorBlock({
-    required this.title,
-    this.message,
-    this.onRetry,
-    this.action,
-  });
 
-  final String title;
-  final String? message;
-  final VoidCallback? onRetry;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: context.subtleFill,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.subtleBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.cloud_off_rounded, size: 16, color: context.neutral(0.45)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          if (message != null && message!.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              message!,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, height: 1.45, color: context.neutral(0.42)),
-            ),
-          ],
-          if (onRetry != null || action != null) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (onRetry != null)
-                  OutlinedButton(
-                    onPressed: onRetry,
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      side: BorderSide(color: context.subtleBorder),
-                      foregroundColor: context.neutral(0.7),
-                    ),
-                    child: const Text('重试'),
-                  ),
-                if (onRetry != null && action != null) const SizedBox(width: 8),
-                if (action != null) action!,
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// A responsive cover grid for online playlists. Card width drives the column
-/// count, so the same widget works in a 300dp phone column and a 1200dp window.
-class _PlaylistGrid extends StatelessWidget {
-  const _PlaylistGrid({
-    required this.playlists,
-    required this.minCardWidth,
-    required this.onOpen,
-  });
-
-  final List<Playlist> playlists;
-  final double minCardWidth;
-  final ValueChanged<Playlist> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const spacing = 14.0;
-        final width = constraints.maxWidth;
-        var columns = (width / minCardWidth).floor();
-        if (columns < 2) columns = 2;
-        if (columns > 7) columns = 7;
-        final cardWidth = (width - spacing * (columns - 1)) / columns;
-        return Wrap(
-          spacing: spacing,
-          runSpacing: 18,
-          children: [
-            for (final playlist in playlists)
-              PlaylistCard(
-                playlist: playlist,
-                width: cardWidth,
-                onTap: () => onOpen(playlist),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}

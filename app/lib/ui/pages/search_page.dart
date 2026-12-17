@@ -12,6 +12,7 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/song_table.dart';
+import '../widgets/media_cards.dart';
 import '../widgets/song_tile.dart';
 import 'playlist_page.dart';
 
@@ -339,10 +340,12 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
         MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
     final sourceChips = [
       for (final source in searchable)
-        _SourceChip(
-          name: source.name,
+        FilterChip(
+          label: Text(source.name),
           selected: _selectedSources.contains(source.id),
-          onTap: () => _toggleSource(source.id),
+          onSelected: (_) => _toggleSource(source.id),
+          visualDensity: VisualDensity.compact,
+          showCheckmark: false,
         ),
     ];
     return Scaffold(
@@ -929,74 +932,4 @@ class _HotRowState extends State<_HotRow> {
   }
 }
 
-class _SourceChip extends StatefulWidget {
-  const _SourceChip({
-    required this.name,
-    required this.selected,
-    required this.onTap,
-  });
 
-  final String name;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  State<_SourceChip> createState() => _SourceChipState();
-}
-
-class _SourceChipState extends State<_SourceChip> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final selected = widget.selected;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 11),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.accent.withValues(alpha: 0.12)
-                : context.neutral(_hover ? 0.07 : 0.04),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: selected
-                  ? AppColors.accent.withValues(alpha: 0.35)
-                  : context.neutral(0.06),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? AppColors.accent
-                      : context.neutral(_hover ? 0.4 : 0.28),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Text(
-                widget.name,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? AppColors.accent : context.neutral(0.55),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

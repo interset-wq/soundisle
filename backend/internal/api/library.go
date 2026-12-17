@@ -1,6 +1,7 @@
 package api
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -113,8 +114,7 @@ type Library struct {
 	// Manual edits live next to the library instead of inside the audio tags:
 	// rewriting tags of arbitrary formats is risky and would change the file
 	// the user may have exported. The override map is keyed by absolute path.
-	metaPath string
-	meta     map[string]localMeta
+	meta map[string]localMeta
 }
 
 // localMeta is the user-editable part of a local track. Empty fields fall back
@@ -128,8 +128,7 @@ type localMeta struct {
 func NewLibrary(dataDir string, store *Store) *Library {
 	lib := &Library{
 		store: store, entries: map[string]*localEntry{}, dataDir: dataDir,
-		metaPath: filepath.Join(dataDir, "local_meta.json"),
-		meta:     map[string]localMeta{},
+		meta: map[string]localMeta{},
 	}
 	lib.loadMeta()
 	return lib
@@ -145,30 +144,57 @@ func (l *Library) assetRoot() string {
 }
 
 func (l *Library) loadMeta() {
-	if l.metaPath == "" {
+	if l.store == nil || l.store.db == nil {
 		return
 	}
-	raw, err := os.ReadFile(l.metaPath)
-	if err != nil || len(raw) == 0 {
-		return
-	}
-	var stored map[string]localMeta
-	if err := json.Unmarshal(raw, &stored); err != nil {
-		return
-	}
+	stored := map[string]localMeta{}
+	_ = l.store.db.with(func(db *sql.DB) error {
+		rows, err := db.Query(`SELECT path, data FROM local_meta`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var path, raw string
+			if err := rows.Scan(&path, &raw); err != nil {
+				return err
+			}
+			var meta localMeta
+			if json.Unmarshal([]byte(raw), &meta) == nil {
+				stored[path] = meta
+			}
+		}
+		return rows.Err()
+	})
 	l.mu.Lock()
 	l.meta = stored
 	l.mu.Unlock()
 }
 
-func (l *Library) saveMeta() error {
-	l.mu.RLock()
-	raw, err := json.MarshalIndent(l.meta, "", "  ")
-	l.mu.RUnlock()
+// saveMetaEntry writes or deletes the override for one path. A nil meta
+// removes the row, which restores the values read from the file itself.
+func (l *Library) saveMetaEntry(path string, meta *localMeta) error {
+	if l.store == nil || l.store.db == nil {
+		return nil
+	}
+	if meta == nil {
+		return l.store.db.with(func(db *sql.DB) error {
+			_, err := db.Exec(`DELETE FROM local_meta WHERE path = ?`, path)
+			return err
+		})
+	}
+	raw, err := json.Marshal(*meta)
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(l.metaPath, raw)
+	return l.store.db.with(func(db *sql.DB) error {
+		_, err := db.Exec(
+			`INSERT INTO local_meta(path, data) VALUES(?, ?)
+			 ON CONFLICT(path) DO UPDATE SET data = excluded.data`,
+			path, string(raw),
+		)
+		return err
+	})
 }
 
 func (l *Library) metaFor(path string) (localMeta, bool) {
@@ -512,13 +538,15 @@ func (l *Library) UpdateMeta(path, name, artist, album string) (model.Song, erro
 	}
 	l.mu.Lock()
 	previous, hadPrevious := l.meta[path]
+	var stored *localMeta
 	if override.Name == "" && override.Artist == "" && override.Album == "" {
 		delete(l.meta, path)
 	} else {
 		l.meta[path] = override
+		stored = &override
 	}
 	l.mu.Unlock()
-	if err := l.saveMeta(); err != nil {
+	if err := l.saveMetaEntry(path, stored); err != nil {
 		l.mu.Lock()
 		if hadPrevious {
 			l.meta[path] = previous
@@ -546,7 +574,7 @@ func (l *Library) Delete(path string) error {
 	delete(l.meta, path)
 	l.mu.Unlock()
 	if hadMeta {
-		_ = l.saveMeta()
+		_ = l.saveMetaEntry(path, nil)
 	}
 	return nil
 }

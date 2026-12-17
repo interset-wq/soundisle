@@ -291,7 +291,7 @@ adb shell dumpsys package app.soundisle.music | grep -i version
 | B-10  | 歌曲菜单→添加到歌单          | 选择歌单后提示成功，歌单内可见该歌曲                   |
 | B-11  | 歌单详情移除歌曲             | 移除成功，剩余数量正确                                 |
 | B-12  | 重命名 / 删除歌单            | 操作成功，列表同步                                     |
-| B-13  | 重启 App 后查看歌单          | 数据仍在（JSON 持久化）                                |
+| B-13  | 重启 App 后查看歌单          | 数据仍在（SQLite 持久化）                              |
 
 #### 下载
 
@@ -558,7 +558,7 @@ adb shell getprop > soundisle-props.txt
 设置 → 关于：
 
 - 「本地音乐核心」：`http://127.0.0.1:<端口>`，说明核心已启动。
-- 「数据目录」：App 私有数据路径，下载文件与 `state.json` 所在位置。
+- 「数据目录」：App 私有数据路径，下载文件与 `soundisle.db` 所在位置。
 
 截图这两项有助于判断是「核心没起来」还是「网络/上游失败」。
 
@@ -648,7 +648,7 @@ adb shell getprop > soundisle-props.txt
 | 包名             | `app.soundisle.music`                                           |
 | 私有数据目录     | `/data/user/0/app.soundisle.music/files/soundisle`              |
 | 私有下载目录     | `…/files/soundisle/downloads`                                   |
-| 设置/歌单/Cookie | `…/files/soundisle/state.json`                                  |
+| 设置/歌单/Cookie | `…/files/soundisle/soundisle.db`                                |
 | 导出目录         | `/sdcard/Music/声屿`（MediaStore：`Music/声屿`）                |
 | 通知渠道         | `app.soundisle.channel.audio`（音乐播放）                       |
 | MethodChannel    | `app.soundisle/backend`、`app.soundisle/storage`、`app.soundisle/permissions` |

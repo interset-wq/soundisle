@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/binary"
 	"encoding/json"
 	"io"
@@ -179,16 +180,17 @@ func TestLoudnessCachesAndInvalidates(t *testing.T) {
 		t.Fatal("first measurement failed")
 	}
 
-	raw, err := os.ReadFile(filepath.Join(dir, "loudness.json"))
-	if err != nil {
-		t.Fatalf("cache file missing: %v", err)
+	var cachedSize int64
+	var cachedIntegrated float64
+	if err := analyzer.db.with(func(db *sql.DB) error {
+		return db.QueryRow(
+			`SELECT size, integrated FROM loudness WHERE path = ?`, path,
+		).Scan(&cachedSize, &cachedIntegrated)
+	}); err != nil {
+		t.Fatalf("cache row missing: %v", err)
 	}
-	var cache loudnessCache
-	if err := json.Unmarshal(raw, &cache); err != nil {
-		t.Fatalf("cache is not valid JSON: %v", err)
-	}
-	if _, ok := cache.Tracks[path]; !ok {
-		t.Fatalf("cache does not contain %q", path)
+	if cachedSize == 0 || cachedIntegrated == 0 {
+		t.Fatalf("cache row incomplete: size=%d integrated=%v", cachedSize, cachedIntegrated)
 	}
 
 	// Replaying uses the cache; a fresh analyzer must produce the same numbers.

@@ -503,7 +503,7 @@ class ApiClient {
   }
 
   /// Stores user-edited title/artist/album for a local track. The audio file
-  /// is not modified; the backend keeps the overrides in `local_meta.json`.
+  /// is not modified; the backend keeps the overrides in its SQLite database.
   Future<Song> updateLocalMeta(
     Song song, {
     required String name,

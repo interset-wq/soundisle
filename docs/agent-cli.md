@@ -463,7 +463,7 @@ soundisle-cli library trash "local:/music/周杰伦 - 七里香.mp3" --apply
 soundisle-cli library trash path1 path2 --json                     # 批量，机器可读
 ```
 
-安全边界：只接受音乐根目录内、扩展名受支持的文件；目录外的路径、`state.json` 等
+安全边界：只接受音乐根目录内、扩展名受支持的文件；目录外的路径、`soundisle.db` 等
 非音频文件、不存在的文件都会进入 `skipped`。目标名已存在时自动改用 `*.trash2`，
 不会覆盖旧隔离文件。
 
@@ -476,7 +476,7 @@ POST /api/library/trash    {paths, apply}  默认 dry run；apply=true 改名隔
 ### library meta / complete
 
 `library` 还可以修正单个本地文件的显示元数据，或从在线匹配补全缺失的封面与歌词。
-两者都不改写音频本身：元数据保存在 `local_meta.json`，封面/歌词写成同名 sidecar。
+两者都不改写音频本身：元数据保存在数据目录的 `soundisle.db` 中，封面/歌词写成同名 sidecar。
 
 ```bash
 soundisle-cli library meta "/music/周杰伦 - 七里香.mp3" --artist 周杰伦 --album 七里香

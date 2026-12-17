@@ -101,8 +101,12 @@ CI (`.github/workflows/`) runs `go test ./...`, `flutter analyze`,
   beep, and shells out to `ffmpeg` for m4a/aac. The app's `PUT /api/player`
   reports are rejected with 409 while headless. `engine.go` mirrors
   `app/lib/core/player_controller.dart`; change both together.
-- State (settings, collections, cookies, download records) is stored as JSON
-  files in the app data directory; there is no SQLite.
+- State (settings, collections, cookies, download records and index, play
+  history, ratings, local metadata overrides, loudness cache) lives in one
+  SQLite database (`soundisle.db`) in the app data directory, using the
+  pure-Go `modernc.org/sqlite` driver. `backend/internal/api/db.go` owns the
+  schema; legacy JSON sidecars are imported once on first open and renamed to
+  `*.json.bak`.
 - `packages/just_audio_media_kit` is a vendored fork, not a pub.dev dependency.
   See its `FORK.md` before changing or updating it.
 

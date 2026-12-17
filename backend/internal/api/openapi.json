@@ -2731,7 +2731,7 @@
     "/api/v1/library/meta": {
       "patch": {
         "summary": "Override display metadata for one local track",
-        "description": "Stores the override in local_meta.json; the audio file is not rewritten.",
+        "description": "Stores the override in the app database; the audio file is not rewritten.",
         "requestBody": {
           "required": true,
           "content": {

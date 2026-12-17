@@ -2,6 +2,7 @@ package api
 
 import (
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -62,19 +63,22 @@ type persistedState struct {
 	Collections []Collection      `json:"collections"`
 }
 
-// Store is a small JSON-backed persistence layer. It intentionally avoids
-// SQLite/cgo so the exact same code can run on Android, iOS and desktop.
+// Store is the SQLite-backed persistence layer for settings, cookies and
+// playlists. Mutations touch only the affected rows instead of rewriting a
+// whole JSON document.
 type Store struct {
-	mu    sync.RWMutex
-	path  string
-	state persistedState
+	mu      sync.RWMutex
+	dataDir string
+	db      *dbHandle
+	state   persistedState
 }
 
 func OpenStore(dataDir string) (*Store, error) {
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+	db, err := openDatabase(dataDir)
+	if err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dataDir, "state.json")}
+	s := &Store{dataDir: dataDir, db: db}
 	s.state = persistedState{
 		Cookies: map[string]string{},
 		Settings: Settings{
@@ -90,11 +94,7 @@ func OpenStore(dataDir string) (*Store, error) {
 			LoudnessTarget:   -14,
 		},
 	}
-	if raw, err := os.ReadFile(s.path); err == nil && len(raw) > 0 {
-		if err := json.Unmarshal(raw, &s.state); err != nil {
-			return nil, err
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
+	if err := s.loadState(); err != nil {
 		return nil, err
 	}
 	if s.state.Cookies == nil {
@@ -143,7 +143,7 @@ func OpenStore(dataDir string) (*Store, error) {
 		changed = true
 	}
 	if changed {
-		if err := s.saveLocked(); err != nil {
+		if err := s.saveSettingsLocked(); err != nil {
 			return nil, err
 		}
 	}
@@ -156,27 +156,119 @@ func OpenStore(dataDir string) (*Store, error) {
 	return s, nil
 }
 
-// DataDir is the app-private directory holding state.json and the asset cache.
-func (s *Store) DataDir() string {
-	return filepath.Dir(s.path)
+// loadState reads settings, cookies and collections from SQLite.
+func (s *Store) loadState() error {
+	return s.db.with(func(db *sql.DB) error {
+		var raw string
+		err := db.QueryRow(`SELECT data FROM settings WHERE id = 1`).Scan(&raw)
+		if err == nil {
+			if err := json.Unmarshal([]byte(raw), &s.state.Settings); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+
+		cookieRows, err := db.Query(`SELECT source, value FROM cookies`)
+		if err != nil {
+			return err
+		}
+		for cookieRows.Next() {
+			var source, value string
+			if err := cookieRows.Scan(&source, &value); err != nil {
+				cookieRows.Close()
+				return err
+			}
+			s.state.Cookies[source] = value
+		}
+		if err := cookieRows.Err(); err != nil {
+			cookieRows.Close()
+			return err
+		}
+		cookieRows.Close()
+
+		collectionRows, err := db.Query(
+			`SELECT id, name, cover, is_favorites, created_at, updated_at FROM collections ORDER BY rowid`,
+		)
+		if err != nil {
+			return err
+		}
+		var collections []Collection
+		for collectionRows.Next() {
+			var c Collection
+			var isFav int
+			var created, updated int64
+			if err := collectionRows.Scan(&c.ID, &c.Name, &c.Cover, &isFav, &created, &updated); err != nil {
+				collectionRows.Close()
+				return err
+			}
+			c.IsFav = isFav != 0
+			c.CreatedAt = nanosToTime(created)
+			c.UpdatedAt = nanosToTime(updated)
+			collections = append(collections, c)
+		}
+		if err := collectionRows.Err(); err != nil {
+			collectionRows.Close()
+			return err
+		}
+		collectionRows.Close()
+
+		for i := range collections {
+			songRows, err := db.Query(
+				`SELECT song FROM collection_songs WHERE collection_id = ? ORDER BY position, id`,
+				collections[i].ID,
+			)
+			if err != nil {
+				return err
+			}
+			for songRows.Next() {
+				var rawSong string
+				if err := songRows.Scan(&rawSong); err != nil {
+					songRows.Close()
+					return err
+				}
+				var song model.Song
+				if json.Unmarshal([]byte(rawSong), &song) == nil {
+					collections[i].Songs = append(collections[i].Songs, song)
+				}
+			}
+			if err := songRows.Err(); err != nil {
+				songRows.Close()
+				return err
+			}
+			songRows.Close()
+		}
+		s.state.Collections = collections
+		return nil
+	})
 }
 
-func (s *Store) saveLocked() error {
-	raw, err := json.MarshalIndent(s.state, "", "  ")
+// DataDir is the app-private directory holding soundisle.db and the asset cache.
+func (s *Store) DataDir() string {
+	return s.dataDir
+}
+
+func (s *Store) saveSettingsLocked() error {
+	raw, err := json.Marshal(s.state.Settings)
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+	return s.db.with(func(db *sql.DB) error {
+		_, err := db.Exec(
+			`INSERT INTO settings(id, data) VALUES(1, ?)
+			 ON CONFLICT(id) DO UPDATE SET data = excluded.data`,
+			string(raw),
+		)
 		return err
-	}
-	return os.Rename(tmp, s.path)
+	})
 }
 
+// Save persists the settings. Cookies and collections are written one row at a
+// time by their own methods, so there is no full-document rewrite any more.
 func (s *Store) Save() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.saveLocked()
+	return s.saveSettingsLocked()
 }
 
 func (s *Store) Cookie(source string) string {
@@ -203,12 +295,36 @@ func (s *Store) SetCookie(source, value string) error {
 		return errors.New("source is required")
 	}
 	value = strings.TrimSpace(value)
+	previous, had := s.state.Cookies[source]
 	if value == "" {
 		delete(s.state.Cookies, source)
 	} else {
 		s.state.Cookies[source] = value
 	}
-	return s.saveLocked()
+	var err error
+	if value == "" {
+		err = s.db.with(func(db *sql.DB) error {
+			_, err := db.Exec(`DELETE FROM cookies WHERE source = ?`, source)
+			return err
+		})
+	} else {
+		err = s.db.with(func(db *sql.DB) error {
+			_, err := db.Exec(
+				`INSERT INTO cookies(source, value) VALUES(?, ?)
+				 ON CONFLICT(source) DO UPDATE SET value = excluded.value`,
+				source, value,
+			)
+			return err
+		})
+	}
+	if err != nil {
+		if had {
+			s.state.Cookies[source] = previous
+		} else {
+			delete(s.state.Cookies, source)
+		}
+	}
+	return err
 }
 
 func (s *Store) Settings() Settings {
@@ -279,8 +395,10 @@ func (s *Store) UpdateSettings(next Settings) (Settings, error) {
 	if err := os.MkdirAll(next.AssetCacheDir, 0o755); err != nil {
 		return Settings{}, err
 	}
+	previous := s.state.Settings
 	s.state.Settings = next
-	if err := s.saveLocked(); err != nil {
+	if err := s.saveSettingsLocked(); err != nil {
+		s.state.Settings = previous
 		return Settings{}, err
 	}
 	return next, nil
@@ -321,16 +439,27 @@ func (s *Store) Collection(id string) (Collection, bool) {
 	return Collection{}, false
 }
 
-func (s *Store) ensureFavoritesLocked() *Collection {
+func (s *Store) ensureFavoritesLocked() (*Collection, error) {
 	for i := range s.state.Collections {
 		if s.state.Collections[i].ID == "favorites" {
-			return &s.state.Collections[i]
+			return &s.state.Collections[i], nil
 		}
 	}
 	now := time.Now()
 	c := Collection{ID: "favorites", Name: "我喜欢的音乐", IsFav: true, CreatedAt: now, UpdatedAt: now}
+	err := s.db.with(func(db *sql.DB) error {
+		_, err := db.Exec(
+			`INSERT INTO collections(id, name, cover, is_favorites, created_at, updated_at)
+			 VALUES(?, ?, ?, ?, ?, ?)`,
+			c.ID, c.Name, c.Cover, 1, timeToNanos(c.CreatedAt), timeToNanos(c.UpdatedAt),
+		)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
 	s.state.Collections = append([]Collection{c}, s.state.Collections...)
-	return &s.state.Collections[0]
+	return &s.state.Collections[0], nil
 }
 
 func (s *Store) CreateCollection(name string) (Collection, error) {
@@ -342,10 +471,18 @@ func (s *Store) CreateCollection(name string) (Collection, error) {
 	}
 	now := time.Now()
 	c := Collection{ID: newID("pl"), Name: name, CreatedAt: now, UpdatedAt: now}
-	s.state.Collections = append(s.state.Collections, c)
-	if err := s.saveLocked(); err != nil {
+	err := s.db.with(func(db *sql.DB) error {
+		_, err := db.Exec(
+			`INSERT INTO collections(id, name, cover, is_favorites, created_at, updated_at)
+			 VALUES(?, ?, ?, 0, ?, ?)`,
+			c.ID, c.Name, c.Cover, timeToNanos(c.CreatedAt), timeToNanos(c.UpdatedAt),
+		)
+		return err
+	})
+	if err != nil {
 		return Collection{}, err
 	}
+	s.state.Collections = append(s.state.Collections, c)
 	return cloneCollection(c), nil
 }
 
@@ -357,11 +494,20 @@ func (s *Store) RenameCollection(id, name string) (Collection, error) {
 	}
 	for i := range s.state.Collections {
 		if s.state.Collections[i].ID == id {
-			s.state.Collections[i].Name = strings.TrimSpace(name)
-			s.state.Collections[i].UpdatedAt = time.Now()
-			if err := s.saveLocked(); err != nil {
+			newName := strings.TrimSpace(name)
+			updatedAt := time.Now()
+			err := s.db.with(func(db *sql.DB) error {
+				_, err := db.Exec(
+					`UPDATE collections SET name = ?, updated_at = ? WHERE id = ?`,
+					newName, timeToNanos(updatedAt), id,
+				)
+				return err
+			})
+			if err != nil {
 				return Collection{}, err
 			}
+			s.state.Collections[i].Name = newName
+			s.state.Collections[i].UpdatedAt = updatedAt
 			return cloneCollection(s.state.Collections[i]), nil
 		}
 	}
@@ -376,8 +522,18 @@ func (s *Store) DeleteCollection(id string) error {
 	}
 	for i := range s.state.Collections {
 		if s.state.Collections[i].ID == id {
+			err := s.db.tx(func(tx *sql.Tx) error {
+				if _, err := tx.Exec(`DELETE FROM collection_songs WHERE collection_id = ?`, id); err != nil {
+					return err
+				}
+				_, err := tx.Exec(`DELETE FROM collections WHERE id = ?`, id)
+				return err
+			})
+			if err != nil {
+				return err
+			}
 			s.state.Collections = append(s.state.Collections[:i], s.state.Collections[i+1:]...)
-			return s.saveLocked()
+			return nil
 		}
 	}
 	return errors.New("collection not found")
@@ -393,26 +549,79 @@ func sameSong(a, b model.Song) bool {
 func (s *Store) ReplaceSong(song model.Song) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	changed := false
+	type songReplace struct {
+		collectionID string
+		index        int
+		song         model.Song
+	}
+	var replaces []songReplace
 	for i := range s.state.Collections {
 		for j := range s.state.Collections[i].Songs {
 			if sameSong(s.state.Collections[i].Songs[j], song) {
 				s.state.Collections[i].Songs[j] = song
-				changed = true
+				replaces = append(replaces, songReplace{
+					collectionID: s.state.Collections[i].ID, index: j, song: song,
+				})
 			}
 		}
 	}
-	if changed {
-		_ = s.saveLocked()
+	if len(replaces) == 0 {
+		return
 	}
+	raw, err := json.Marshal(song)
+	if err != nil {
+		return
+	}
+	_ = s.db.tx(func(tx *sql.Tx) error {
+		idsByCollection := map[string][]int64{}
+		for _, r := range replaces {
+			ids, ok := idsByCollection[r.collectionID]
+			if !ok {
+				ids = collectionSongRowIDs(tx, r.collectionID)
+				idsByCollection[r.collectionID] = ids
+			}
+			if r.index < 0 || r.index >= len(ids) {
+				continue
+			}
+			if _, err := tx.Exec(`UPDATE collection_songs SET song = ? WHERE id = ?`, string(raw), ids[r.index]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// collectionSongRowIDs returns the row ids of one playlist's songs in display
+// order, so mutations can address single rows even when positions have gaps.
+func collectionSongRowIDs(tx *sql.Tx, collectionID string) []int64 {
+	rows, err := tx.Query(
+		`SELECT id FROM collection_songs WHERE collection_id = ? ORDER BY position, id`,
+		collectionID,
+	)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 func (s *Store) AddSongs(id string, songs []model.Song) (Collection, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var target *Collection
+	var err error
 	if id == "favorites" {
-		target = s.ensureFavoritesLocked()
+		target, err = s.ensureFavoritesLocked()
+		if err != nil {
+			return Collection{}, err
+		}
 	} else {
 		for i := range s.state.Collections {
 			if s.state.Collections[i].ID == id {
@@ -424,6 +633,7 @@ func (s *Store) AddSongs(id string, songs []model.Song) (Collection, error) {
 	if target == nil {
 		return Collection{}, errors.New("collection not found")
 	}
+	var added []model.Song
 	for _, song := range songs {
 		if strings.TrimSpace(song.ID) == "" || strings.TrimSpace(song.Source) == "" {
 			continue
@@ -441,17 +651,58 @@ func (s *Store) AddSongs(id string, songs []model.Song) (Collection, error) {
 				break
 			}
 		}
+		for _, existing := range added {
+			if sameSong(existing, song) {
+				exists = true
+				break
+			}
+		}
 		if !exists {
-			target.Songs = append(target.Songs, song)
+			added = append(added, song)
 		}
 	}
-	target.UpdatedAt = time.Now()
-	if target.Cover == "" && len(target.Songs) > 0 {
-		target.Cover = target.Songs[0].Cover
+	merged := append(append([]model.Song(nil), target.Songs...), added...)
+	updatedAt := time.Now()
+	cover := target.Cover
+	if cover == "" && len(merged) > 0 {
+		cover = merged[0].Cover
 	}
-	if err := s.saveLocked(); err != nil {
+	err = s.db.tx(func(tx *sql.Tx) error {
+		var maxPos sql.NullInt64
+		if err := tx.QueryRow(
+			`SELECT MAX(position) FROM collection_songs WHERE collection_id = ?`, target.ID,
+		).Scan(&maxPos); err != nil {
+			return err
+		}
+		position := int64(-1)
+		if maxPos.Valid {
+			position = maxPos.Int64
+		}
+		for _, song := range added {
+			raw, err := json.Marshal(song)
+			if err != nil {
+				return err
+			}
+			position++
+			if _, err := tx.Exec(
+				`INSERT INTO collection_songs(collection_id, position, song) VALUES(?, ?, ?)`,
+				target.ID, position, string(raw),
+			); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(
+			`UPDATE collections SET cover = ?, updated_at = ? WHERE id = ?`,
+			cover, timeToNanos(updatedAt), target.ID,
+		)
+		return err
+	})
+	if err != nil {
 		return Collection{}, err
 	}
+	target.Songs = merged
+	target.UpdatedAt = updatedAt
+	target.Cover = cover
 	return cloneCollection(*target), nil
 }
 
@@ -459,8 +710,12 @@ func (s *Store) RemoveSong(id, source, songID string) (Collection, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var target *Collection
+	var err error
 	if id == "favorites" {
-		target = s.ensureFavoritesLocked()
+		target, err = s.ensureFavoritesLocked()
+		if err != nil {
+			return Collection{}, err
+		}
 	} else {
 		for i := range s.state.Collections {
 			if s.state.Collections[i].ID == id {
@@ -472,18 +727,47 @@ func (s *Store) RemoveSong(id, source, songID string) (Collection, error) {
 	if target == nil {
 		return Collection{}, errors.New("collection not found")
 	}
-	out := target.Songs[:0]
-	for _, song := range target.Songs {
+	var removeIdx []int
+	kept := make([]model.Song, 0, len(target.Songs))
+	for idx, song := range target.Songs {
 		if song.Source == source && song.ID == songID {
+			removeIdx = append(removeIdx, idx)
 			continue
 		}
-		out = append(out, song)
+		kept = append(kept, song)
 	}
-	target.Songs = out
-	target.UpdatedAt = time.Now()
-	if err := s.saveLocked(); err != nil {
+	updatedAt := time.Now()
+	if len(removeIdx) > 0 {
+		err = s.db.tx(func(tx *sql.Tx) error {
+			ids := collectionSongRowIDs(tx, target.ID)
+			for _, idx := range removeIdx {
+				if idx < 0 || idx >= len(ids) {
+					continue
+				}
+				if _, err := tx.Exec(`DELETE FROM collection_songs WHERE id = ?`, ids[idx]); err != nil {
+					return err
+				}
+			}
+			_, err := tx.Exec(
+				`UPDATE collections SET updated_at = ? WHERE id = ?`,
+				timeToNanos(updatedAt), target.ID,
+			)
+			return err
+		})
+	} else {
+		err = s.db.with(func(db *sql.DB) error {
+			_, err := db.Exec(
+				`UPDATE collections SET updated_at = ? WHERE id = ?`,
+				timeToNanos(updatedAt), target.ID,
+			)
+			return err
+		})
+	}
+	if err != nil {
 		return Collection{}, err
 	}
+	target.Songs = kept
+	target.UpdatedAt = updatedAt
 	return cloneCollection(*target), nil
 }
 

@@ -35,8 +35,8 @@ type Service struct {
 	History    *HistoryStore
 	Ratings    *RatingStore
 	Events     *EventHub
-	Loudness         *LoudnessAnalyzer
-	startedAt        time.Time
+	Loudness   *LoudnessAnalyzer
+	startedAt  time.Time
 
 	// Headless is set when the core owns audio playback itself (--headless)
 	// instead of relaying commands to the desktop app.
@@ -56,7 +56,7 @@ func NewService(dataDir, authToken string) (*Service, error) {
 		DataDir: dataDir, Token: authToken, CoverToken: token(), Store: store, Streams: streams, Library: library,
 		Downloads: NewDownloadManager(store, streams), Player: NewPlayerBroker(),
 		History: NewHistoryStore(dataDir), Ratings: NewRatingStore(dataDir), Events: NewEventHub(eventBufferLimit),
-		Loudness: NewLoudnessAnalyzer(dataDir),
+		Loudness:  NewLoudnessAnalyzer(dataDir),
 		startedAt: time.Now(),
 	}
 	s.downloadEvents = newDownloadEventPublisher(s.Events)
@@ -650,7 +650,7 @@ func (s *Service) handleLibraryDeleteMany(w http.ResponseWriter, r *http.Request
 }
 
 // handleLibraryMeta edits the display metadata of a local track. The audio
-// file is left untouched; overrides are stored in `local_meta.json`.
+// file is left untouched; overrides are stored in the app database.
 func (s *Service) handleLibraryMeta(w http.ResponseWriter, r *http.Request) {
 	var payload struct {
 		Path   string `json:"path"`

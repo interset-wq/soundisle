@@ -190,12 +190,13 @@ func (l *Library) Dedupe(apply bool) DedupeResult {
 			result.Moved = append(result.Moved, target)
 			l.mu.Lock()
 			delete(l.entries, path)
+			_, hadMeta := l.meta[path]
 			delete(l.meta, path)
 			l.mu.Unlock()
+			if hadMeta {
+				_ = l.saveMetaEntry(path, nil)
+			}
 		}
-	}
-	if len(result.Moved) > 0 {
-		_ = l.saveMeta()
 	}
 	return result
 }
@@ -305,7 +306,7 @@ func (l *Library) Trash(paths []string, apply bool) TrashResult {
 		delete(l.meta, path)
 		l.mu.Unlock()
 		if hadMeta {
-			_ = l.saveMeta()
+			_ = l.saveMetaEntry(path, nil)
 		}
 	}
 	return result

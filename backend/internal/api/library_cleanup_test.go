@@ -300,7 +300,7 @@ func TestLibraryTrashRejectsOutsideAndNonAudio(t *testing.T) {
 	}
 	outside := filepath.Join(t.TempDir(), "outside.mp3")
 	writeFakeAudio(t, outside, 8)
-	state := filepath.Join(dir, "state.json")
+	state := filepath.Join(dir, "soundisle.db")
 	writeFakeAudio(t, state, 8)
 
 	result := lib.Trash([]string{outside, state, filepath.Join(dir, "missing.mp3")}, true)

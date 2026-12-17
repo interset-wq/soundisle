@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -73,24 +74,24 @@ type DownloadTask struct {
 }
 
 type DownloadManager struct {
-	mu        sync.RWMutex
-	tasks     map[string]*DownloadTask
-	order     []string
-	queue     chan string
-	store     *Store
-	streams   *StreamManager
+	mu      sync.RWMutex
+	tasks   map[string]*DownloadTask
+	order   []string
+	queue   chan string
+	store   *Store
+	streams *StreamManager
 
 	// Downloads used to live only in memory, so killing the app wiped the
-	// history. Records are now mirrored to downloads.json and reloaded on
+	// history. Records are mirrored in the downloads table and reloaded on
 	// startup; interrupted tasks are surfaced as failed with a clear reason.
-	persistPath string
-	dirty       bool
+	db         *dbHandle
+	dirtyIDs   map[string]bool
+	deletedIDs map[string]bool
 
 	// index maps a song identity (platform + id) to the file that was already
 	// downloaded, independently of the task history. Clearing the download
 	// list must not allow a second copy of the same track to be fetched.
-	indexPath string
-	index     map[string]string
+	index map[string]string
 
 	// Repairing old downloads can trigger several platform searches per track.
 	// A small gate keeps a "repair everything" tap from flooding the network.
@@ -114,15 +115,16 @@ const downloadHistoryLimit = 300
 
 func NewDownloadManager(store *Store, streams *StreamManager) *DownloadManager {
 	m := &DownloadManager{
-		tasks:     map[string]*DownloadTask{},
-		queue:     make(chan string, 1024),
-		store:     store,
-		streams:   streams,
-		index:     map[string]string{},
+		tasks:      map[string]*DownloadTask{},
+		queue:      make(chan string, 1024),
+		store:      store,
+		streams:    streams,
+		index:      map[string]string{},
+		dirtyIDs:   map[string]bool{},
+		deletedIDs: map[string]bool{},
 	}
-	if store != nil && store.path != "" {
-		m.persistPath = filepath.Join(filepath.Dir(store.path), "downloads.json")
-		m.indexPath = filepath.Join(filepath.Dir(store.path), "download_index.json")
+	if store != nil && store.db != nil {
+		m.db = store.db
 	}
 	m.load()
 	m.loadIndex()
@@ -132,15 +134,29 @@ func NewDownloadManager(store *Store, streams *StreamManager) *DownloadManager {
 }
 
 func (m *DownloadManager) load() {
-	if m.persistPath == "" {
-		return
-	}
-	raw, err := os.ReadFile(m.persistPath)
-	if err != nil || len(raw) == 0 {
+	if m.db == nil {
 		return
 	}
 	var records []DownloadTask
-	if err := json.Unmarshal(raw, &records); err != nil {
+	_ = m.db.with(func(db *sql.DB) error {
+		rows, err := db.Query(`SELECT data FROM downloads ORDER BY position, id`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var raw string
+			if err := rows.Scan(&raw); err != nil {
+				return err
+			}
+			var task DownloadTask
+			if json.Unmarshal([]byte(raw), &task) == nil {
+				records = append(records, task)
+			}
+		}
+		return rows.Err()
+	})
+	if len(records) == 0 {
 		return
 	}
 	sort.SliceStable(records, func(i, j int) bool {
@@ -204,9 +220,26 @@ func (m *DownloadManager) load() {
 	for _, task := range loaded {
 		m.tasks[task.ID] = task
 		m.order = append(m.order, task.ID)
+		m.markDirtyLocked(task.ID)
 	}
 	m.mu.Unlock()
 	m.flush()
+}
+
+// markDirtyLocked queues one task so the next flush only rewrites that row.
+func (m *DownloadManager) markDirtyLocked(id string) {
+	if m.dirtyIDs == nil {
+		m.dirtyIDs = map[string]bool{}
+	}
+	m.dirtyIDs[id] = true
+}
+
+func (m *DownloadManager) markDeletedLocked(id string) {
+	if m.deletedIDs == nil {
+		m.deletedIDs = map[string]bool{}
+	}
+	m.deletedIDs[id] = true
+	delete(m.dirtyIDs, id)
 }
 
 // loadIndex restores the identity -> file mapping. Entries whose file was
@@ -218,21 +251,28 @@ func (m *DownloadManager) loadIndex() {
 		m.index = map[string]string{}
 	}
 	m.mu.Unlock()
-	if m.indexPath != "" {
-		if raw, err := os.ReadFile(m.indexPath); err == nil && len(raw) > 0 {
-			var stored map[string]string
-			if json.Unmarshal(raw, &stored) == nil {
-				m.mu.Lock()
-				for key, path := range stored {
-					if key != "" && path != "" && fileExists(path) {
-						m.index[key] = path
-					}
-				}
-				m.mu.Unlock()
+	if m.db != nil {
+		_ = m.db.with(func(db *sql.DB) error {
+			rows, err := db.Query(`SELECT key, path FROM download_index`)
+			if err != nil {
+				return err
 			}
-		}
+			defer rows.Close()
+			for rows.Next() {
+				var key, path string
+				if err := rows.Scan(&key, &path); err != nil {
+					return err
+				}
+				if key != "" && path != "" && fileExists(path) {
+					m.mu.Lock()
+					m.index[key] = path
+					m.mu.Unlock()
+				}
+			}
+			return rows.Err()
+		})
 	}
-	added := false
+	added := map[string]string{}
 	m.mu.Lock()
 	for _, task := range m.tasks {
 		if task.Status != "done" || task.Path == "" || !fileExists(task.Path) {
@@ -244,30 +284,49 @@ func (m *DownloadManager) loadIndex() {
 		}
 		if _, ok := m.index[key]; !ok {
 			m.index[key] = task.Path
-			added = true
+			added[key] = task.Path
 		}
 	}
 	m.mu.Unlock()
-	if added {
-		m.saveIndex()
+	if len(added) > 0 {
+		m.putIndexEntries(added)
 	}
 }
 
-func (m *DownloadManager) saveIndex() {
-	if m.indexPath == "" {
+func (m *DownloadManager) putIndexEntries(entries map[string]string) {
+	if m.db == nil || len(entries) == 0 {
 		return
 	}
-	m.mu.RLock()
-	raw, err := json.Marshal(m.index)
-	m.mu.RUnlock()
-	if err != nil {
+	_ = m.db.tx(func(tx *sql.Tx) error {
+		for key, path := range entries {
+			if _, err := tx.Exec(
+				`INSERT INTO download_index(key, path) VALUES(?, ?)
+				 ON CONFLICT(key) DO UPDATE SET path = excluded.path`,
+				key, path,
+			); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (m *DownloadManager) putIndexEntry(key, path string) {
+	m.putIndexEntries(map[string]string{key: path})
+}
+
+func (m *DownloadManager) deleteIndexEntries(keys []string) {
+	if m.db == nil || len(keys) == 0 {
 		return
 	}
-	tmp := m.indexPath + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
-		return
-	}
-	_ = os.Rename(tmp, m.indexPath)
+	_ = m.db.tx(func(tx *sql.Tx) error {
+		for _, key := range keys {
+			if _, err := tx.Exec(`DELETE FROM download_index WHERE key = ?`, key); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // DownloadedKeys lists identities whose file is still on disk. The UI uses it
@@ -293,33 +352,68 @@ func (m *DownloadManager) saveLoop() {
 	}
 }
 
-// flush writes the current history to disk at most once per dirty period, so
-// per-chunk progress updates stay cheap.
+// flush writes dirty task rows and deletions, batched into one transaction.
+// Progress updates only mark their own task, so a busy download never forces
+// the whole history to be rewritten.
 func (m *DownloadManager) flush() {
 	m.mu.Lock()
-	if !m.dirty || m.persistPath == "" {
+	if m.db == nil || (len(m.dirtyIDs) == 0 && len(m.deletedIDs) == 0) {
 		m.mu.Unlock()
 		return
 	}
-	m.dirty = false
-	path := m.persistPath
-	snapshot := make([]DownloadTask, 0, len(m.order))
-	for _, id := range m.order {
-		if task, ok := m.tasks[id]; ok {
-			snapshot = append(snapshot, *task)
+	dirty := m.dirtyIDs
+	deleted := m.deletedIDs
+	m.dirtyIDs = map[string]bool{}
+	m.deletedIDs = map[string]bool{}
+
+	positions := make(map[string]int, len(m.order))
+	for i, id := range m.order {
+		positions[id] = i
+	}
+	type downloadRow struct {
+		id       string
+		position int
+		data     string
+	}
+	var rows []downloadRow
+	for id := range dirty {
+		task, ok := m.tasks[id]
+		if !ok {
+			if deleted == nil {
+				deleted = map[string]bool{}
+			}
+			deleted[id] = true
+			continue
 		}
+		raw, err := json.Marshal(*task)
+		if err != nil {
+			continue
+		}
+		rows = append(rows, downloadRow{id: id, position: positions[id], data: string(raw)})
+	}
+	if len(rows) == 0 && len(deleted) == 0 {
+		m.mu.Unlock()
+		return
 	}
 	m.mu.Unlock()
 
-	raw, err := json.Marshal(snapshot)
-	if err != nil {
-		return
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
-		return
-	}
-	_ = os.Rename(tmp, path)
+	_ = m.db.tx(func(tx *sql.Tx) error {
+		for id := range deleted {
+			if _, err := tx.Exec(`DELETE FROM downloads WHERE id = ?`, id); err != nil {
+				return err
+			}
+		}
+		for _, row := range rows {
+			if _, err := tx.Exec(
+				`INSERT INTO downloads(id, position, data) VALUES(?, ?, ?)
+				 ON CONFLICT(id) DO UPDATE SET position = excluded.position, data = excluded.data`,
+				row.id, row.position, row.data,
+			); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // songIdentity keys a song by platform and id. It is used to keep repeated
@@ -443,10 +537,12 @@ func (m *DownloadManager) EnqueueWithOptions(songs []model.Song, opts QualityOpt
 		m.index = map[string]string{}
 	}
 	indexDirty := false
+	var removedIndexKeys []string
 	present := make(map[string]bool, len(m.tasks)+len(m.index))
 	for key, path := range m.index {
 		if key == "" {
 			delete(m.index, key)
+			removedIndexKeys = append(removedIndexKeys, key)
 			indexDirty = true
 			continue
 		}
@@ -454,6 +550,7 @@ func (m *DownloadManager) EnqueueWithOptions(songs []model.Song, opts QualityOpt
 			present[key] = true
 		} else {
 			delete(m.index, key)
+			removedIndexKeys = append(removedIndexKeys, key)
 			indexDirty = true
 		}
 	}
@@ -487,19 +584,20 @@ func (m *DownloadManager) EnqueueWithOptions(songs []model.Song, opts QualityOpt
 		}
 		m.tasks[id] = task
 		m.order = append(m.order, id)
+		m.markDirtyLocked(id)
 		out = append(out, *task)
 	}
 	if len(m.order) > downloadHistoryLimit {
 		drop := len(m.order) - downloadHistoryLimit
 		for _, id := range m.order[:drop] {
 			delete(m.tasks, id)
+			m.markDeletedLocked(id)
 		}
 		m.order = append([]string(nil), m.order[drop:]...)
 	}
-	m.dirty = true
 	m.mu.Unlock()
 	if indexDirty {
-		m.saveIndex()
+		m.deleteIndexEntries(removedIndexKeys)
 	}
 	for i := range out {
 		m.notify(DownloadChange{After: out[i], Kind: "queued"})
@@ -532,7 +630,7 @@ func (m *DownloadManager) Update(id string, fn func(*DownloadTask)) {
 	before := *task
 	fn(task)
 	task.UpdatedAt = time.Now()
-	m.dirty = true
+	m.markDirtyLocked(id)
 	after := *task
 	notify := m.onChange
 	m.mu.Unlock()
@@ -587,7 +685,9 @@ func (m *DownloadManager) Remove(id string) {
 			break
 		}
 	}
-	m.dirty = true
+	if existed {
+		m.markDeletedLocked(id)
+	}
 	m.mu.Unlock()
 	if existed {
 		m.notify(DownloadChange{Before: removed, After: removed, Kind: "removed"})
@@ -622,7 +722,7 @@ func (m *DownloadManager) Retry(id string) (DownloadTask, error) {
 	task.canceled = false
 	task.UpdatedAt = time.Now()
 	snapshot := *task
-	m.dirty = true
+	m.markDirtyLocked(id)
 	m.mu.Unlock()
 
 	m.notify(DownloadChange{After: snapshot, Kind: "queued"})
@@ -1006,7 +1106,7 @@ func (m *DownloadManager) process(id string) {
 		}
 		m.index[key] = target
 		m.mu.Unlock()
-		m.saveIndex()
+		m.putIndexEntry(key, target)
 	}
 }
 

@@ -2,8 +2,8 @@ package api
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -62,45 +62,67 @@ type loudnessCache struct {
 // LoudnessAnalyzer owns the measurement cache. Decoding is CPU bound, so a
 // single mutex serialises work; repeat plays hit the cache and return at once.
 type LoudnessAnalyzer struct {
-	path string
+	db *dbHandle
 
 	mu    sync.Mutex
 	cache loudnessCache
 }
 
+type pendingLoudness struct {
+	path  string
+	entry loudnessTrack
+}
+
 func NewLoudnessAnalyzer(dataDir string) *LoudnessAnalyzer {
-	a := &LoudnessAnalyzer{path: filepath.Join(dataDir, "loudness.json")}
-	a.load()
+	a := &LoudnessAnalyzer{cache: loudnessCache{Version: 1, Tracks: map[string]loudnessTrack{}}}
+	if db, err := openDatabase(dataDir); err == nil {
+		a.db = db
+		a.load()
+	}
 	return a
 }
 
 func (a *LoudnessAnalyzer) load() {
 	a.cache = loudnessCache{Version: 1, Tracks: map[string]loudnessTrack{}}
-	raw, err := os.ReadFile(a.path)
-	if err != nil {
+	if a.db == nil {
 		return
 	}
-	var cache loudnessCache
-	if err := json.Unmarshal(raw, &cache); err != nil {
-		return
-	}
-	if cache.Tracks == nil {
-		cache.Tracks = map[string]loudnessTrack{}
-	}
-	cache.Version = 1
-	a.cache = cache
+	_ = a.db.with(func(db *sql.DB) error {
+		rows, err := db.Query(`SELECT path, size, mod, integrated, peak FROM loudness`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var path string
+			var entry loudnessTrack
+			if err := rows.Scan(&path, &entry.Size, &entry.Mod, &entry.Integrated, &entry.Peak); err != nil {
+				return err
+			}
+			a.cache.Tracks[path] = entry
+		}
+		return rows.Err()
+	})
 }
 
-func (a *LoudnessAnalyzer) save() {
-	raw, err := json.Marshal(a.cache)
-	if err != nil {
+func (a *LoudnessAnalyzer) save(fresh []pendingLoudness) {
+	if a.db == nil || len(fresh) == 0 {
 		return
 	}
-	tmp := a.path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
-		return
-	}
-	_ = os.Rename(tmp, a.path)
+	_ = a.db.tx(func(tx *sql.Tx) error {
+		for _, item := range fresh {
+			if _, err := tx.Exec(
+				`INSERT INTO loudness(path, size, mod, integrated, peak) VALUES(?, ?, ?, ?, ?)
+				 ON CONFLICT(path) DO UPDATE SET
+					size = excluded.size, mod = excluded.mod,
+					integrated = excluded.integrated, peak = excluded.peak`,
+				item.path, item.entry.Size, item.entry.Mod, item.entry.Integrated, item.entry.Peak,
+			); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // Report returns the gain for one file. `mode` is "track" (default) or
@@ -110,17 +132,11 @@ func (a *LoudnessAnalyzer) save() {
 func (a *LoudnessAnalyzer) Report(path, mode string, targetLUFS float64) (LoudnessReport, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	changed := false
-	defer func() {
-		if changed {
-			a.save()
-		}
-	}()
-
+	var fresh []pendingLoudness
 	var integrated, peak float64
 	if mode == "album" {
 		var ok bool
-		integrated, peak, changed, ok = a.albumLocked(filepath.Dir(path))
+		integrated, peak, fresh, ok = a.albumLocked(filepath.Dir(path))
 		if !ok {
 			return LoudnessReport{}, false
 		}
@@ -129,8 +145,13 @@ func (a *LoudnessAnalyzer) Report(path, mode string, targetLUFS float64) (Loudne
 		if !ok {
 			return LoudnessReport{}, false
 		}
-		changed = track.fresh || changed
+		if track.fresh {
+			fresh = append(fresh, pendingLoudness{path: path, entry: track.value})
+		}
 		integrated, peak = track.value.Integrated, track.value.Peak
+	}
+	if len(fresh) > 0 {
+		a.save(fresh)
 	}
 	return LoudnessReport{
 		Integrated: round1(integrated),
@@ -165,10 +186,10 @@ func (a *LoudnessAnalyzer) trackLocked(path string) (measuredTrack, bool) {
 	return measuredTrack{value: entry, fresh: true}, true
 }
 
-func (a *LoudnessAnalyzer) albumLocked(dir string) (float64, float64, bool, bool) {
+func (a *LoudnessAnalyzer) albumLocked(dir string) (float64, float64, []pendingLoudness, bool) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return 0, 0, false, false
+		return 0, 0, nil, false
 	}
 	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
@@ -188,9 +209,10 @@ func (a *LoudnessAnalyzer) albumLocked(dir string) (float64, float64, bool, bool
 	var energy float64
 	var count int
 	var peak float64
-	var fresh bool
+	var fresh []pendingLoudness
 	for _, name := range names {
-		track, ok := a.trackLocked(filepath.Join(dir, name))
+		path := filepath.Join(dir, name)
+		track, ok := a.trackLocked(path)
 		if !ok {
 			continue
 		}
@@ -199,7 +221,9 @@ func (a *LoudnessAnalyzer) albumLocked(dir string) (float64, float64, bool, bool
 			peak = track.value.Peak
 		}
 		count++
-		fresh = fresh || track.fresh
+		if track.fresh {
+			fresh = append(fresh, pendingLoudness{path: path, entry: track.value})
+		}
 	}
 	if count == 0 {
 		return 0, 0, fresh, false

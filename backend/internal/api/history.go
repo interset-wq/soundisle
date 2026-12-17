@@ -1,10 +1,9 @@
 package api
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"sync"
@@ -37,20 +36,50 @@ type HistoryStat struct {
 
 // HistoryStore remembers which songs the desktop player actually played.
 // It derives entirely from player state reports, so the app needs no changes;
-// the record survives core restarts via a small JSON sidecar.
+// the record survives core restarts in SQLite.
 type HistoryStore struct {
 	mu      sync.Mutex
-	path    string
+	db      *dbHandle
 	entries []HistoryEntry
 }
 
-// NewHistoryStore loads the history sidecar from the data directory.
+// NewHistoryStore loads the play history from the database.
 func NewHistoryStore(dataDir string) *HistoryStore {
-	h := &HistoryStore{path: filepath.Join(dataDir, "history.json")}
-	if raw, err := os.ReadFile(h.path); err == nil && len(raw) > 0 {
-		_ = json.Unmarshal(raw, &h.entries)
+	h := &HistoryStore{}
+	if db, err := openDatabase(dataDir); err == nil {
+		h.db = db
+		h.load()
 	}
 	return h
+}
+
+func (h *HistoryStore) load() {
+	_ = h.db.with(func(db *sql.DB) error {
+		rows, err := db.Query(`SELECT played_at, song FROM history ORDER BY id`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var playedAt int64
+			var raw string
+			if err := rows.Scan(&playedAt, &raw); err != nil {
+				return err
+			}
+			var song model.Song
+			if json.Unmarshal([]byte(raw), &song) != nil {
+				continue
+			}
+			h.entries = append(h.entries, HistoryEntry{Song: &song, PlayedAt: nanosToTime(playedAt)})
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if len(h.entries) > historyMaxEntries {
+			h.entries = h.entries[len(h.entries)-historyMaxEntries:]
+		}
+		return nil
+	})
 }
 
 // Record appends one play. Songs identical to the last entry (a state report
@@ -74,7 +103,7 @@ func (h *HistoryStore) Record(song *model.Song, at time.Time) {
 	if len(h.entries) > historyMaxEntries {
 		h.entries = h.entries[len(h.entries)-historyMaxEntries:]
 	}
-	h.persistLocked()
+	h.persistLocked(song, at.UTC())
 }
 
 // List returns the most recent entries, newest first.
@@ -125,22 +154,34 @@ func (h *HistoryStore) Stats() map[string]any {
 		stats = stats[:historyMaxTop]
 	}
 	return map[string]any{
-		"totalPlays": len(h.entries),
+		"totalPlays":  len(h.entries),
 		"uniqueSongs": len(index),
-		"top":        stats,
+		"top":         stats,
 	}
 }
 
-func (h *HistoryStore) persistLocked() {
-	raw, err := json.MarshalIndent(h.entries, "", "  ")
+func (h *HistoryStore) persistLocked(song *model.Song, at time.Time) {
+	if h.db == nil {
+		return
+	}
+	raw, err := json.Marshal(song)
 	if err != nil {
 		return
 	}
-	tmp := h.path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return
-	}
-	_ = os.Rename(tmp, h.path)
+	_ = h.db.tx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(
+			`INSERT INTO history(played_at, song) VALUES(?, ?)`,
+			timeToNanos(at), string(raw),
+		); err != nil {
+			return err
+		}
+		// Trim beyond the ring-buffer cap without scanning the whole table.
+		_, err := tx.Exec(
+			`DELETE FROM history WHERE id < (SELECT id FROM history ORDER BY id DESC LIMIT 1 OFFSET ?)`,
+			historyMaxEntries-1,
+		)
+		return err
+	})
 }
 
 // historySongKey identifies a song for history purposes.

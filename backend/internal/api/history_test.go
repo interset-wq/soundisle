@@ -72,7 +72,7 @@ func TestHistoryStatsAndPersistence(t *testing.T) {
 		t.Fatalf("unexpected top stats: %+v", top)
 	}
 
-	// 重启后历史仍在（history.json 持久化）
+	// 重启后历史仍在（SQLite 持久化）
 	reopened := NewHistoryStore(dir)
 	entries := reopened.List(0)
 	if len(entries) != 3 {

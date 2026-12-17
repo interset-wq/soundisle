@@ -2,7 +2,7 @@ package api
 
 import (
 	"context"
-	"encoding/json"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,14 +18,19 @@ import (
 // goroutines, so persistence can be exercised deterministically.
 func newTestDownloadManager(t *testing.T, dir string, store *Store) *DownloadManager {
 	t.Helper()
+	db, err := openDatabase(dir)
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
 	return &DownloadManager{
-		tasks:       map[string]*DownloadTask{},
-		queue:       make(chan string, 16),
-		store:       store,
-		streams:     NewStreamManager(dir, store),
-		persistPath: filepath.Join(dir, "downloads.json"),
-		indexPath:   filepath.Join(dir, "download_index.json"),
-		index:       map[string]string{},
+		tasks:      map[string]*DownloadTask{},
+		queue:      make(chan string, 16),
+		store:      store,
+		streams:    NewStreamManager(dir, store),
+		db:         db,
+		index:      map[string]string{},
+		dirtyIDs:   map[string]bool{},
+		deletedIDs: map[string]bool{},
 	}
 }
 
@@ -48,12 +53,15 @@ func TestDownloadHistorySurvivesRestart(t *testing.T) {
 		Song:      model.Song{ID: "2", Source: "netease", Name: "Interrupted"},
 	}
 	m.order = []string{"dl-done", "dl-busy"}
-	m.dirty = true
+	m.dirtyIDs["dl-done"] = true
+	m.dirtyIDs["dl-busy"] = true
 	m.flush()
 
-	data, err := os.ReadFile(m.persistPath)
-	if err != nil || len(data) == 0 {
-		t.Fatalf("downloads.json not written: %v", err)
+	var stored int
+	if err := m.db.with(func(db *sql.DB) error {
+		return db.QueryRow(`SELECT COUNT(*) FROM downloads`).Scan(&stored)
+	}); err != nil || stored != 2 {
+		t.Fatalf("downloads table rows = %d, err = %v, want 2", stored, err)
 	}
 
 	reloaded := newTestDownloadManager(t, dir, store)
@@ -254,7 +262,7 @@ func TestLoadBackfillsSidecarsForDoneTasks(t *testing.T) {
 		Song: model.Song{ID: "1", Source: "netease", Name: "Song"},
 	}
 	m.order = []string{"dl-1"}
-	m.dirty = true
+	m.dirtyIDs["dl-1"] = true
 	m.flush()
 
 	reloaded := newTestDownloadManager(t, dir, store)
@@ -446,7 +454,7 @@ func TestDownloadIndexSurvivesClearedHistory(t *testing.T) {
 	}
 	song := model.Song{ID: "42", Source: "netease", Name: "Kept", Artist: "Artist"}
 	m.index[songIdentity(song)] = audio
-	m.saveIndex()
+	m.putIndexEntry(songIdentity(song), audio)
 
 	// The user clears the finished list; the file stays on disk.
 	reloaded := newTestDownloadManager(t, dir, store)
@@ -489,13 +497,13 @@ func TestDownloadIndexBackfillsFromFinishedTasks(t *testing.T) {
 	if keys := m.DownloadedKeys(); len(keys) != 1 || keys[0] != songIdentity(song) {
 		t.Fatalf("downloaded keys = %v, want the finished task", keys)
 	}
-	if raw, err := os.ReadFile(m.indexPath); err != nil {
-		t.Fatalf("read index: %v", err)
-	} else {
-		var stored map[string]string
-		if json.Unmarshal(raw, &stored) != nil || stored[songIdentity(song)] != audio {
-			t.Fatalf("index was not persisted: %s", raw)
-		}
+	var storedPath string
+	if err := m.db.with(func(db *sql.DB) error {
+		return db.QueryRow(
+			`SELECT path FROM download_index WHERE key = ?`, songIdentity(song),
+		).Scan(&storedPath)
+	}); err != nil || storedPath != audio {
+		t.Fatalf("index was not persisted: path=%q err=%v", storedPath, err)
 	}
 }
 

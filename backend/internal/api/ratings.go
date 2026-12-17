@@ -1,10 +1,9 @@
 package api
 
 import (
-	"encoding/json"
+	"database/sql"
 	"net/http"
 	"os"
-	"path/filepath"
 	"sync"
 )
 
@@ -18,27 +17,39 @@ const ratingMax = 5
 // moving it inside the music folder keeps the rating, a new file gets a new id.
 type RatingStore struct {
 	mu     sync.Mutex
-	path   string
+	db     *dbHandle
 	values map[string]int
 }
 
-// NewRatingStore loads ratings.json from the data directory.
+// NewRatingStore loads ratings from the database.
 func NewRatingStore(dataDir string) *RatingStore {
-	r := &RatingStore{
-		path:   filepath.Join(dataDir, "ratings.json"),
-		values: map[string]int{},
-	}
-	if raw, err := os.ReadFile(r.path); err == nil && len(raw) > 0 {
-		loaded := map[string]int{}
-		if err := json.Unmarshal(raw, &loaded); err == nil {
-			for key, value := range loaded {
-				if value >= 1 && value <= ratingMax {
-					r.values[key] = value
-				}
-			}
-		}
+	r := &RatingStore{values: map[string]int{}}
+	if db, err := openDatabase(dataDir); err == nil {
+		r.db = db
+		r.load()
 	}
 	return r
+}
+
+func (r *RatingStore) load() {
+	_ = r.db.with(func(db *sql.DB) error {
+		rows, err := db.Query(`SELECT key, value FROM ratings`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var key string
+			var value int
+			if err := rows.Scan(&key, &value); err != nil {
+				return err
+			}
+			if value >= 1 && value <= ratingMax {
+				r.values[key] = value
+			}
+		}
+		return rows.Err()
+	})
 }
 
 // All returns a copy of every stored rating so a client can decorate rows
@@ -67,30 +78,45 @@ func (r *RatingStore) Set(key string, value int) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	previous, had := r.values[key]
 	if value == 0 {
-		if _, ok := r.values[key]; !ok {
+		if !had {
 			return nil
 		}
 		delete(r.values, key)
 	} else {
-		if r.values[key] == value {
+		if previous == value {
 			return nil
 		}
 		r.values[key] = value
 	}
-	return r.persistLocked()
+	if err := r.persistLocked(key, value); err != nil {
+		if had {
+			r.values[key] = previous
+		} else {
+			delete(r.values, key)
+		}
+		return err
+	}
+	return nil
 }
 
-func (r *RatingStore) persistLocked() error {
-	raw, err := json.MarshalIndent(r.values, "", "  ")
-	if err != nil {
-		return err
+func (r *RatingStore) persistLocked(key string, value int) error {
+	if r.db == nil {
+		return nil
 	}
-	tmp := r.path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+	return r.db.with(func(db *sql.DB) error {
+		if value == 0 {
+			_, err := db.Exec(`DELETE FROM ratings WHERE key = ?`, key)
+			return err
+		}
+		_, err := db.Exec(
+			`INSERT INTO ratings(key, value) VALUES(?, ?)
+			 ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+			key, value,
+		)
 		return err
-	}
-	return os.Rename(tmp, r.path)
+	})
 }
 
 // handleRatings lists every rating: GET /api/ratings

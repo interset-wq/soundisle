@@ -1,6 +1,7 @@
 package api
 
 import (
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -168,8 +169,11 @@ func TestUpdateMetaOverridesAndPersists(t *testing.T) {
 	if song.Name != "新的标题" || song.Artist != "新的歌手" || song.Album != "新的专辑" {
 		t.Fatalf("song after edit = %+v", song)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "..", "local_meta.json")); err != nil {
-		t.Fatalf("meta file missing: %v", err)
+	var storedMeta int
+	if err := lib.store.db.with(func(db *sql.DB) error {
+		return db.QueryRow(`SELECT COUNT(*) FROM local_meta WHERE path = ?`, path).Scan(&storedMeta)
+	}); err != nil || storedMeta != 1 {
+		t.Fatalf("meta override not stored: count=%d err=%v", storedMeta, err)
 	}
 
 	// A fresh library (app restart) must apply the stored overrides.

@@ -38,7 +38,7 @@ class CollectionPage extends StatelessWidget {
         appBar: AppBar(title: const Text('歌单')),
         body: app.ready
             ? const EmptyState(icon: Icons.queue_music_rounded, title: '歌单不存在')
-            : const LoadingList(count: 6),
+            : const LoadingList(count: 6, columns: 1),
       );
     }
     final songs = collection.songs;

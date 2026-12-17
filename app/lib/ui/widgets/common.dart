@@ -246,9 +246,14 @@ class EmptyState extends StatelessWidget {
 }
 
 class LoadingList extends StatefulWidget {
-  const LoadingList({super.key, this.count = 8});
+  const LoadingList({super.key, this.count = 8, this.columns});
 
   final int count;
+
+  /// Skeleton column count. Defaults to [songListColumns] so the skeleton
+  /// mirrors the real layout; pass 1 to force the phone-style list (e.g. the
+  /// desktop collection page keeps a single full-width column).
+  final int? columns;
 
   @override
   State<LoadingList> createState() => _LoadingListState();
@@ -273,49 +278,81 @@ class _LoadingListState extends State<LoadingList> with SingleTickerProviderStat
       opacity: Tween<double>(begin: 0.55, end: 1).animate(
         CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
       ),
-      child: ListView.separated(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        itemCount: widget.count,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (_, index) => Row(
-          children: [
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                color: context.neutral(0.14),
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 150 + (index % 3) * 30,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: context.neutral(0.16),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  Container(
-                    width: 90,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: context.neutral(0.10),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      child: (widget.columns ?? songListColumns(context)) > 1
+          ? _buildGrid(context)
+          : _buildList(),
+    );
+  }
+
+  Widget _buildList() {
+    return ListView.separated(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: widget.count,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, index) => _SkeletonRow(index: index),
+    );
+  }
+
+  Widget _buildGrid(BuildContext context) {
+    return GridView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisExtent: 54,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 12,
       ),
+      itemCount: widget.count,
+      itemBuilder: (_, index) => _SkeletonRow(index: index),
+    );
+  }
+}
+
+class _SkeletonRow extends StatelessWidget {
+  const _SkeletonRow({required this.index});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 54,
+          height: 54,
+          decoration: BoxDecoration(
+            color: context.neutral(0.14),
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 150 + (index % 3) * 30,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: context.neutral(0.16),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+              const SizedBox(height: 9),
+              Container(
+                width: 90,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: context.neutral(0.10),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

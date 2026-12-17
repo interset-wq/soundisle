@@ -160,11 +160,19 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       _error = null;
     });
     try {
+      final bootStopwatch = Stopwatch()..start();
+      void bootCheckpoint(String label) {
+        debugPrint('boot: $label at ${bootStopwatch.elapsedMilliseconds} ms');
+      }
+
+      bootCheckpoint('start');
       final handle = await BackendService.instance.start();
+      bootCheckpoint('core ready');
       unawaited(AppPermissions.requestStartupPermissions());
       final api = ApiClient(baseUrl: handle.baseUrl, token: handle.token);
       final appState = AppState(api);
       await appState.initialize();
+      bootCheckpoint('app state ready');
       final player = PlayerController(api, audioHandler: widget.audioHandler);
       player.onSongStarted = appState.recordPlayed;
       // Loudness normalisation lives in the shared backend settings so the CLI
@@ -190,6 +198,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       player.refreshQueueMetadata(appState.localSongs);
       final bridge = PlayerBridge(api, player);
       unawaited(bridge.start());
+      bootCheckpoint('services started');
       // Desktop lyrics overlay (Windows): reopens when the user left it on.
       unawaited(DesktopLyricsController.instance.restore(player));
       // Tray hover tooltip follows the current track.
@@ -210,6 +219,7 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
         api.close();
         return;
       }
+      bootCheckpoint('first frame ready');
       setState(() {
         _api = api;
         _appState = appState;

@@ -262,31 +262,50 @@ class AppState extends ChangeNotifier {
 
   String sourceName(String id) => sourceInfo(id)?.name ?? id;
 
+  /// Two-phase boot so the first screen is not blocked by heavy payloads:
+  /// settings and sources resolve first (the shell needs both), playlists and
+  /// the local library fill in afterwards while pages show their skeletons.
+  /// [ready] still means "everything loaded" and flips when phase 2 finishes.
   Future<void> initialize() async {
     unawaited(_loadUiPrefs());
     unawaited(_loadRecentSongs());
-    // Cover URLs appear in MPRIS/media metadata, so fetch the read-only cover
-    // credential before any player state can be published.
-    await api.ensureCoverToken();
     final results = await Future.wait([
+      // Cover URLs appear in MPRIS/media metadata, so fetch the read-only cover
+      // credential before any player state can be published.
+      api.ensureCoverToken(),
       api.fetchSources(),
       api.fetchSettings(),
-      api.collections(),
-      api.library(),
     ]);
-    final sourceResult = results[0] as ({List<SourceInfo> sources, List<String> defaults});
+    final sourceResult = results[1] as ({List<SourceInfo> sources, List<String> defaults});
     sources = sourceResult.sources;
     defaultSources = sourceResult.defaults;
-    settings = results[1] as AppSettings;
-    collections = results[2] as List<Collection>;
-    localSongs = results[3] as List<Song>;
-    onLocalSongsChanged?.call();
+    settings = results[2] as AppSettings;
     if (settings.defaultSearch.isNotEmpty) defaultSources = settings.defaultSearch;
     syncDefaultSources();
-    ready = true;
-    notifyListeners();
+    unawaited(_loadLibraryData());
     unawaited(refreshDownloads());
     _startEventSync();
+  }
+
+  /// Phase 2 of [initialize]: the two heaviest payloads (playlists, local
+  /// library) load on their own; [ready] flips once they land, whatever the
+  /// outcome, so pages never wait on a skeleton forever.
+  Future<void> _loadLibraryData() async {
+    try {
+      final results = await Future.wait([api.collections(), api.library()]);
+      if (_disposed) return;
+      collections = results[0] as List<Collection>;
+      localSongs = results[1] as List<Song>;
+      onLocalSongsChanged?.call();
+    } catch (_) {
+      // The pages keep their own error/empty handling; a failed payload must
+      // not leave the app stuck on skeletons.
+    } finally {
+      if (!_disposed) {
+        ready = true;
+        notifyListeners();
+      }
+    }
   }
 
   /// Keeps app-side state in step with changes made outside the app (CLI, MCP,

@@ -16,19 +16,17 @@ String formatBytes(int bytes) {
 
 /// Column layout shared by every desktop song table: `#` 38 / title flex 5 /
 /// artist flex 3 / album flex 3 / duration 58 / size 66 / format 74 /
-/// source 70 / more 34. The size column is opt-in because a stream result has
-/// nothing to report there.
+/// more 34. The size column is opt-in because a stream result has nothing to
+/// report there.
 class SongTableHeader extends StatelessWidget {
   const SongTableHeader({
     super.key,
     this.selecting = false,
-    this.trailingLabel = '来源',
     this.leadingLabel = '#',
     this.showSize = false,
   });
 
   final bool selecting;
-  final String trailingLabel;
   final String leadingLabel;
   final bool showSize;
 
@@ -66,14 +64,6 @@ class SongTableHeader extends StatelessWidget {
           SizedBox(
             width: 74,
             child: Text('格式', style: style, textAlign: TextAlign.center),
-          ),
-          SizedBox(
-            width: 70,
-            child: Text(
-              trailingLabel,
-              style: style,
-              textAlign: TextAlign.center,
-            ),
           ),
           const SizedBox(width: 34),
         ],
@@ -133,7 +123,6 @@ class _SongTableRowState extends State<SongTableRow> {
             ? '${(widget.song.bitrate / 1000).toStringAsFixed(0)}k'
             : '${widget.song.bitrate}',
     ].where((part) => part.isNotEmpty).join(' ');
-    final local = widget.song.source == 'local';
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -264,37 +253,6 @@ class _SongTableRowState extends State<SongTableRow> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 11, color: context.neutral(0.4)),
-                ),
-              ),
-              SizedBox(
-                width: 70,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: local
-                          ? accent.withValues(alpha: 0.1)
-                          : context.neutral(0.06),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      local
-                          ? '本地'
-                          : (widget.song.source.isEmpty
-                                ? '在线'
-                                : widget.song.source),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        color: local ? accent : context.neutral(0.5),
-                      ),
-                    ),
-                  ),
                 ),
               ),
               SizedBox(

@@ -10,7 +10,7 @@
 ## 1. 环境要求
 
 - Windows 10/11 x64
-- 构建：Flutter 3.47+、Go 1.26+、Visual Studio 2022（含「使用 C++ 的桌面开发」）
+- 构建：Flutter 3.50+、Go 1.26+、Visual Studio 2022（含「使用 C++ 的桌面开发」）
 - 运行：无额外依赖（音频由随包 `libmpv-2.dll` 提供）
 
 ## 2. 构建

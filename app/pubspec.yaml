@@ -19,7 +19,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.13+14
 
 environment:
-  sdk: ^3.13.7
+  sdk: ^3.14.0
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -57,7 +57,7 @@ dependencies:
   url_launcher: ^6.3.3
   file_selector: ^1.1.0
   # Linux desktop media integration (MPRIS over the session bus).
-  # Pinned: 0.7.15 pulls xml 7 / newer Dart, which CI's Flutter 3.47.9 lacks.
+  # Pinned: 0.7.15 pulls xml 7 / newer Dart; keep 0.7.14 until the dependency set is upgraded.
   dbus: 0.7.14
   smtc_windows: ^1.1.0
   system_tray: ^0.1.1
@@ -76,9 +76,8 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
 
-# dbus -> xml 6.6.1 allows petitparser 7.2, which requires Dart 3.14 while CI
-# still builds with Flutter 3.47.9 (Dart 3.13). Keep the parser on the last
-# release that CI can resolve.
+# dbus -> xml 6.6.1 allows petitparser 7.2, which requires a newer Dart than
+# the current dependency set targets. Keep the parser on 7.1.0.
 dependency_overrides:
   petitparser: 7.1.0
   # smtc_windows 1.1.0 ships Dart codegen generated with frb 2.11.1, but its

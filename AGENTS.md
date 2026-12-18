@@ -48,7 +48,7 @@ Read `README.md` first. `docs/README.md` is the documentation index.
 
 ## Build and verify
 
-Prerequisites: Go 1.26+, Flutter 3.47+, and the platform toolchains.
+Prerequisites: Go 1.26+, Flutter 3.50+, and the platform toolchains.
 
 ```bash
 # Go core

@@ -53,7 +53,7 @@ docs/                路线图、变更记录、平台验收与排障手册
 
 ### Android APK
 
-前置条件：Flutter 3.47+、Go 1.26+、Android SDK（含 NDK）、JDK 17+。
+前置条件：Flutter 3.50+、Go 1.26+、Android SDK（含 NDK）、JDK 17+。
 
 ```bash
 # 1. gomobile（只需一次）

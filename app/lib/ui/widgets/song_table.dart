@@ -129,7 +129,7 @@ class _SongTableRowState extends State<SongTableRow> {
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,
         child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 1),
+          margin: const EdgeInsets.symmetric(vertical: 4),
           decoration: BoxDecoration(
             color: selected
                 ? accent.withValues(alpha: 0.07)

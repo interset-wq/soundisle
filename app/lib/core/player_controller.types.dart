@@ -127,16 +127,17 @@ EngineIdleAction engineIdleAction({
 /// Puts [current] first and shuffles the rest. Used when shuffle is enabled so
 /// the song the user picked keeps playing while the upcoming order becomes
 /// random.
-List<Song> shuffledQueue(
-  List<Song> songs,
-  int currentIndex, {
-  Random? random,
-}) {
-  if (songs.length <= 1) return List<Song>.of(songs);
-  final safe = currentIndex.clamp(0, songs.length - 1);
-  final rest = List<Song>.of(songs)..removeAt(safe);
-  rest.shuffle(random);
-  return [songs[safe], ...rest];
+/// Pure helper for mainstream shuffle: the queue keeps its list order and a
+/// hidden play order decides what comes next — the current track first, the
+/// rest in random order. Returns queue indices into a list of [length].
+List<int> shuffledOrder(int length, int currentIndex, {Random? random}) {
+  if (length <= 0) return const [];
+  final current = currentIndex.clamp(0, length - 1);
+  final rest = [
+    for (var i = 0; i < length; i++)
+      if (i != current) i,
+  ]..shuffle(random);
+  return [current, ...rest];
 }
 
 /// Pure picker for radio (无限电台) mode: the first candidate that is

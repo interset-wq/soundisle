@@ -177,7 +177,7 @@ void main() {
     expect(controller.current?.key, songs[0].key);
   });
 
-  test('starting a list with shuffle on keeps the picked song first', () async {
+  test('starting a list with shuffle on keeps the queue order', () async {
     SharedPreferences.setMockInitialValues({});
     final controller = PlayerController(
       _FakeApi(),
@@ -195,21 +195,10 @@ void main() {
         .playSong(songs[5], queue: songs, startIndex: 5)
         .timeout(const Duration(seconds: 2));
 
-    expect(controller.index, 0);
-    expect(controller.queue.first.key, songs[5].key);
-    expect(controller.queue, hasLength(songs.length));
-    expect(
-      controller.queue.map((e) => e.key).toSet(),
-      songs.map((e) => e.key).toSet(),
-    );
-    final originalRest = [
-      ...songs.take(5),
-      ...songs.skip(6),
-    ].map((e) => e.key).toList();
-    expect(
-      controller.queue.skip(1).map((e) => e.key).toList(),
-      isNot(equals(originalRest)),
-    );
+    // 主流语义：随机不重排队列，队列保持原序，从选中曲目继续。
+    expect(controller.index, 5);
+    expect(controller.queue.map((e) => e.key).toList(),
+        songs.map((e) => e.key).toList());
   });
 
   test('an explicit queue can skip shuffling', () async {
@@ -235,7 +224,7 @@ void main() {
         songs.map((e) => e.key).toList());
   });
 
-  test('turning shuffle off restores the list order', () async {
+  test('turning shuffle off keeps the list order and position', () async {
     SharedPreferences.setMockInitialValues({});
     final controller = PlayerController(
       _FakeApi(),
@@ -252,7 +241,9 @@ void main() {
     await controller
         .playSong(songs[3], queue: songs, startIndex: 3)
         .timeout(const Duration(seconds: 2));
-    expect(controller.queue.first.key, songs[3].key);
+    expect(controller.queue.map((e) => e.key).toList(),
+        songs.map((e) => e.key).toList());
+    expect(controller.index, 3);
 
     controller.toggleShuffle();
 
@@ -281,8 +272,9 @@ void main() {
 
     controller.toggleShuffle();
     expect(controller.shuffle, isTrue);
-    expect(controller.queue.first.key, songs[2].key);
-    expect(controller.index, 0);
+    expect(controller.queue.map((e) => e.key).toList(),
+        songs.map((e) => e.key).toList());
+    expect(controller.index, 2);
 
     controller.toggleShuffle();
     expect(controller.shuffle, isFalse);

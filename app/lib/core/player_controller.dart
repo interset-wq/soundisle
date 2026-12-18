@@ -259,16 +259,17 @@ class PlayerController extends ChangeNotifier {
     if (mode == playMode) return;
     if (shuffle && mode != PlaybackMode.shuffle) {
       shuffle = false;
-      _restoreQueueOrder();
+      _shuffleOrder = null;
     }
     if (mode == PlaybackMode.shuffle) {
       shuffle = true;
-      if (queue.length > 1) {
-        // Remember the pre-shuffle order so leaving shuffle can restore it.
-        _originalQueue = List<Song>.of(queue);
-        queue = shuffledQueue(queue, index < 0 ? 0 : index, random: _random);
-        index = 0;
-      }
+      // 主流平台的随机：队列保持原序，只生成隐藏播放顺序（当前曲目在最
+      // 前，其余随机）。关闭随机时清空该顺序即可无缝回到原序。
+      _shuffleOrder = shuffledOrder(
+        queue.length,
+        index < 0 ? 0 : index,
+        random: _random,
+      );
       repeatMode = PlaybackRepeatMode.all;
     } else {
       repeatMode = switch (mode) {
@@ -320,25 +321,74 @@ class PlayerController extends ChangeNotifier {
     setPlayMode(shuffle ? PlaybackMode.sequential : PlaybackMode.shuffle);
   }
 
-  /// Puts the queue back into its pre-shuffle order, keeping the current song
-  /// as the playing item. Songs added while shuffle was on stay at the end.
-  void _restoreQueueOrder() {
-    final original = _originalQueue;
-    _originalQueue = null;
-    if (original == null || original.isEmpty) return;
-    final currentSong = current;
-    final remaining = List<Song>.of(queue);
-    final restored = <Song>[];
-    for (final song in original) {
-      final at = remaining.indexOf(song);
-      if (at >= 0) restored.add(remaining.removeAt(at));
+  /// Next queue index in the active play order: the shuffled order when
+  /// shuffle is on (the queue itself keeps its original order), otherwise
+  /// plain index+1. Both wrap so manual controls never feel dead.
+  int _nextPlayIndex() {
+    final order = _shuffleOrder;
+    if (order != null && order.isNotEmpty) {
+      final at = order.indexOf(index);
+      if (at >= 0) {
+        return at + 1 >= order.length ? order.first : order[at + 1];
+      }
     }
-    restored.addAll(remaining);
-    queue = restored;
-    if (currentSong != null) {
-      final at = queue.indexWhere((e) => e.key == currentSong.key);
-      if (at >= 0) index = at;
+    if (index + 1 >= queue.length) return 0;
+    return index + 1;
+  }
+
+  int _previousPlayIndex() {
+    final order = _shuffleOrder;
+    if (order != null && order.isNotEmpty) {
+      final at = order.indexOf(index);
+      if (at >= 0) {
+        return at == 0 ? order.last : order[at - 1];
+      }
     }
+    if (index <= 0) return queue.length - 1;
+    return index - 1;
+  }
+
+  /// Whether the active play order still has a track after the current one.
+  /// [_handleCompleted] consults this instead of peeking at index+1, because
+  /// with shuffle on the play order is not the queue order.
+  bool get _hasNextInPlayOrder {
+    final order = _shuffleOrder;
+    if (order != null && order.isNotEmpty) {
+      final at = order.indexOf(index);
+      return at >= 0 && at + 1 < order.length;
+    }
+    return index + 1 < queue.length;
+  }
+
+  /// Reflects an insertion of [count] entries at queue position [position]
+  /// into the shuffle play order: existing entries shift, and the new ones
+  /// slot in right after the current track so "next" picks them up first.
+  void _insertShuffleOrder(int position, int count, int currentIndexAfter) {
+    final order = _shuffleOrder;
+    if (order == null) return;
+    final shifted = [
+      for (final i in order)
+        if (i >= position) i + count else i,
+    ];
+    final currentAt = shifted.indexOf(currentIndexAfter);
+    final insertAt = currentAt < 0 ? shifted.length : currentAt + 1;
+    shifted.insertAll(
+      insertAt,
+      [for (var i = 0; i < count; i++) position + i],
+    );
+    _shuffleOrder = shifted;
+  }
+
+  /// Reflects removals of queue positions into the shuffle play order: the
+  /// removed entries drop out and everything after them re-indexes.
+  void _removeFromShuffleOrder(Set<int> removed) {
+    final order = _shuffleOrder;
+    if (order == null) return;
+    _shuffleOrder = [
+      for (final i in order)
+        if (!removed.contains(i))
+          i - removed.where((r) => r < i).length,
+    ];
   }
 
   bool get hasSong => current != null;
@@ -437,7 +487,14 @@ class PlayerController extends ChangeNotifier {
       index = snapshot.index;
       current = snapshot.songs[snapshot.index];
       shuffle = snapshot.shuffle;
-      _originalQueue = null;
+      if (shuffle) {
+        // 快照里的队列就是原序；随机顺序（当前曲目在最前）重新生成即可。
+        _shuffleOrder = shuffledOrder(
+          queue.length,
+          index < 0 ? 0 : index,
+          random: _random,
+        );
+      }
       repeatMode = snapshot.repeat;
       speed = snapshot.speed;
       if (snapshot.position > Duration.zero) {
@@ -612,25 +669,19 @@ class PlayerController extends ChangeNotifier {
         source.insert(0, song);
         start = 0;
       }
-      // Starting a new list while shuffle is on used to keep the provider's
-      // order, so "next" played the list top-to-bottom despite the highlighted
-      // shuffle icon. Keep the chosen track first and randomise the rest.
-      if (shuffle && shuffleRest) {
-        _originalQueue = List<Song>.of(source);
-      } else if (!shuffle) {
-        _originalQueue = null;
-      }
+      // 随机播放保持列表原序（与主流平台一致）：新列表进来时生成一份
+      // 隐藏播放顺序（当前曲目在最前），队列本身不再被重排。
       if (shuffle && shuffleRest && source.length > 1) {
-        this.queue = shuffledQueue(source, start, random: _random);
-        index = 0;
-      } else {
-        this.queue = source;
-        index = start;
+        _shuffleOrder = shuffledOrder(source.length, start, random: _random);
+      } else if (!shuffle) {
+        _shuffleOrder = null;
       }
+      this.queue = source;
+      index = start;
     } else if (!oldQueue.any((e) => e.key == song.key)) {
       this.queue = [song];
       index = 0;
-      _originalQueue = null;
+      _shuffleOrder = null;
     } else {
       this.queue = oldQueue;
       index = oldQueue.indexWhere((e) => e.key == song.key);
@@ -752,12 +803,6 @@ class PlayerController extends ChangeNotifier {
         changed = true;
       }
     }
-    final original = _originalQueue;
-    if (original != null) {
-      for (var i = 0; i < original.length; i++) {
-        if (original[i].key == song.key) original[i] = song;
-      }
-    }
     if (current?.key == song.key) {
       current = song;
       _publishMedia(song);
@@ -820,7 +865,10 @@ class PlayerController extends ChangeNotifier {
   /// Queue order from before shuffle was enabled, used to restore the list
   /// when the user turns shuffle off. Cleared on stop and cold-start restore
   /// (the saved queue is already in playback order).
-  List<Song>? _originalQueue;
+  /// 随机播放的隐藏播放顺序（队列下标的排列）。与主流平台一致：[queue]
+  /// 始终保持原序，[_shuffleOrder] 决定"下一首"的走向；关闭随机（置空）即
+  /// 回到原序并从当前曲目继续。
+  List<int>? _shuffleOrder;
 
   /// Position to apply after restoring a cold-start session. Kept until the
   /// stream is loaded so the snapshot stays accurate if loading fails.
@@ -906,7 +954,7 @@ class PlayerController extends ChangeNotifier {
     wordLyrics = [];
     queue = [];
     index = -1;
-    _originalQueue = null;
+    _shuffleOrder = null;
     audioHandler?.clear();
     unawaited(_clearSnapshot());
     notifyListeners();
@@ -1401,7 +1449,7 @@ class PlayerController extends ChangeNotifier {
       final action = playbackEndAction(
         sleepAfterCurrent: sleepAfterCurrent,
         repeat: repeatMode,
-        hasNext: index + 1 < queue.length,
+        hasNext: _hasNextInPlayOrder,
       );
       switch (action) {
         case PlaybackEndAction.pauseAtStart:
@@ -1478,13 +1526,9 @@ class PlayerController extends ChangeNotifier {
   Future<void> next() async {
     if (queue.isEmpty) return;
     if (index < 0) index = 0;
-    if (index + 1 >= queue.length) {
-      // Manual "next" always wraps so the control never feels dead; automatic
-      // end-of-queue handling happens in [_handleCompleted].
-      index = 0;
-    } else {
-      index += 1;
-    }
+    // Manual "next" always wraps so the control never feels dead; automatic
+    // end-of-queue handling happens in [_handleCompleted].
+    index = _nextPlayIndex();
     // Pass the position explicitly: looking the song up by key would always
     // find the first copy, so duplicate entries in a queue got stuck.
     await _cancelCrossfade();
@@ -1521,7 +1565,7 @@ class PlayerController extends ChangeNotifier {
       await player.seek(Duration.zero);
       return;
     }
-    index = index <= 0 ? queue.length - 1 : index - 1;
+    index = _previousPlayIndex();
     // See [next]: an explicit index keeps duplicate queue entries distinct.
     await _cancelCrossfade();
     await _fadeOut(duration: _skipFade);
@@ -1541,13 +1585,16 @@ class PlayerController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    queue.insert(index < 0 ? 0 : index + 1, song);
+    final at = index < 0 ? 0 : index + 1;
+    queue.insert(at, song);
+    _insertShuffleOrder(at, 1, index);
     _schedulePersist();
     notifyListeners();
   }
 
   void addToQueue(Song song) {
     queue.add(song);
+    _shuffleOrder?.add(queue.length - 1);
     _schedulePersist();
     notifyListeners();
   }
@@ -1568,6 +1615,10 @@ class PlayerController extends ChangeNotifier {
       startIndex: start,
       shuffleRest: false,
     );
+    // 整队替换是新的列表：随机开着时按新列表重新生成播放顺序。
+    _shuffleOrder = shuffle && queue.length > 1
+        ? shuffledOrder(queue.length, index, random: _random)
+        : null;
   }
 
   /// Appends songs to the end of the queue without changing playback.
@@ -1575,6 +1626,8 @@ class PlayerController extends ChangeNotifier {
     final valid = songs.where((song) => song.id.isNotEmpty).toList(growable: false);
     if (valid.isEmpty) return;
     queue.addAll(valid);
+    _shuffleOrder
+        ?.addAll([for (var i = 0; i < valid.length; i++) queue.length - valid.length + i]);
     _schedulePersist();
     notifyListeners();
   }
@@ -1586,6 +1639,7 @@ class PlayerController extends ChangeNotifier {
     final position = (at ?? (index < 0 ? 0 : index + 1)).clamp(0, queue.length);
     queue.insertAll(position, valid);
     if (index >= position) index += valid.length;
+    _insertShuffleOrder(position, valid.length, index);
     _schedulePersist();
     notifyListeners();
   }
@@ -1621,6 +1675,7 @@ class PlayerController extends ChangeNotifier {
       keep.removeAt(at);
     }
     queue = keep;
+    _removeFromShuffleOrder(targets.toSet());
     if (queue.isEmpty) {
       if (removingCurrent) {
         unawaited(stop());
@@ -1682,6 +1737,7 @@ class PlayerController extends ChangeNotifier {
     final song = current;
     queue = song == null ? <Song>[] : <Song>[song];
     index = queue.isEmpty ? -1 : 0;
+    _shuffleOrder = shuffle && index >= 0 ? <int>[index] : null;
     _schedulePersist();
     notifyListeners();
   }
@@ -1719,39 +1775,15 @@ class PlayerController extends ChangeNotifier {
     final nextQueue = merge(queue);
     final nextCurrent = current == null ? null : updated(current!);
     final nextStopped = _stoppedQueue.isEmpty ? null : merge(_stoppedQueue);
-    final nextOriginal = _originalQueue == null ? null : merge(_originalQueue!);
     if (!changed) return;
     queue = nextQueue;
     if (nextCurrent != null) current = nextCurrent;
     if (nextStopped != null) _stoppedQueue = nextStopped;
-    if (nextOriginal != null) _originalQueue = nextOriginal;
     _schedulePersist();
     notifyListeners();
   }
 
-  void removeFromQueue(int at) {
-    if (at < 0 || at >= queue.length) return;
-    final removingCurrent = at == index;
-    queue.removeAt(at);
-    if (at < index) index -= 1;
-    if (queue.isEmpty) {
-      if (removingCurrent) {
-        unawaited(stop());
-        return;
-      }
-      index = -1;
-    } else if (removingCurrent) {
-      index = index.clamp(0, queue.length - 1);
-      unawaited(playSong(
-        queue[index],
-        queue: queue,
-        startIndex: index,
-        shuffleRest: false,
-      ));
-    }
-    _schedulePersist();
-    notifyListeners();
-  }
+  void removeFromQueue(int at) => removeManyFromQueue([at]);
 
   /// Moves an entry inside the queue, keeping the playing index correct.
   void moveQueueItem(int from, int to) {
@@ -1766,6 +1798,16 @@ class PlayerController extends ChangeNotifier {
       index -= 1;
     } else if (from > index && to <= index) {
       index += 1;
+    }
+    final order = _shuffleOrder;
+    if (order != null) {
+      int mapped(int i) {
+        if (i == from) return to;
+        if (from < i && i <= to) return i - 1;
+        if (to <= i && i < from) return i + 1;
+        return i;
+      }
+      _shuffleOrder = [for (final i in order) mapped(i)];
     }
     _schedulePersist();
     notifyListeners();

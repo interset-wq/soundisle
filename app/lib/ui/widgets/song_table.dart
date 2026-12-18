@@ -178,8 +178,8 @@ class _SongTableRowState extends State<SongTableRow> {
                   children: [
                     CoverArt(
                       url: widget.coverUrl,
-                      size: 38,
-                      radius: 6,
+                      size: 44,
+                      radius: 8,
                       seed: widget.song.name,
                     ),
                     const SizedBox(width: 10),

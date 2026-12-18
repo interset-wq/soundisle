@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soundisle/core/update_checker.dart';
 import 'package:soundisle/core/update_mirrors.dart';
@@ -120,18 +122,36 @@ void main() {
             'browser_download_url': 'https://example.com/app-windows.zip',
             'size': 29183741,
           },
+          {
+            'name': 'soundisle-1.0.14-linux-x64.tar.gz',
+            'browser_download_url': 'https://example.com/app-linux.tar.gz',
+            'size': 30123456,
+            'digest': 'sha256:def456',
+          },
         ],
       });
-      // The test runs on the host, so only the Windows bundle is picked here.
-      if (release.windowsUrl != null) {
-        expect(release.assetName, 'soundisle-1.0.14-windows-x64.zip');
-        expect(release.assetSize, 29183741);
-        expect(release.assetDigest, isNull);
-        expect(
-          release.platformAssetName,
-          'soundisle-1.0.14-windows-x64.zip',
-        );
+      final String expectedName;
+      final int expectedSize;
+      final String? expectedDigest;
+      if (Platform.isAndroid) {
+        expectedName = 'soundisle-1.0.14-android-arm64.apk';
+        expectedSize = 40274944;
+        expectedDigest = 'sha256:abc123';
+      } else if (Platform.isWindows) {
+        expectedName = 'soundisle-1.0.14-windows-x64.zip';
+        expectedSize = 29183741;
+        expectedDigest = null;
+      } else if (Platform.isLinux) {
+        expectedName = 'soundisle-1.0.14-linux-x64.tar.gz';
+        expectedSize = 30123456;
+        expectedDigest = 'sha256:def456';
+      } else {
+        return;
       }
+      expect(release.assetName, expectedName);
+      expect(release.assetSize, expectedSize);
+      expect(release.assetDigest, expectedDigest);
+      expect(release.platformAssetName, expectedName);
     });
 
     test('derives a file name when the release omits one', () {

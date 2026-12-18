@@ -58,6 +58,10 @@ class _LibraryPageState extends State<LibraryPage>
     final wide = usesDesktopShell(context);
     final tabs = _tabs(app, favoriteCount, desktop: desktop, segmented: wide);
     return Scaffold(
+      // The app shell's Scaffold already resizes for the keyboard; letting
+      // this nested Scaffold apply viewInsets again shrinks the body a second
+      // time and leaves a blank area covering the content.
+      resizeToAvoidBottomInset: false,
       // The wide shell already prints the destination in its top bar, so the
       // library draws its own heading instead of a second AppBar. The phone
       // shell gets the same large-title collapsing header as the other tabs.

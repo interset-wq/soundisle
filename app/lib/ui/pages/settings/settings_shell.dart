@@ -75,6 +75,8 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= kSettingsNavBreakpoint;
         return Scaffold(
+          // Keyboard insets are handled by the outer app shell Scaffold.
+          resizeToAvoidBottomInset: false,
           body: SafeArea(
             top: wide,
             child: wide

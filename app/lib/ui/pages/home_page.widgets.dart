@@ -1,37 +1,20 @@
 part of 'home_page.dart';
 
-/// The only chrome left above the charts: 随机播放 and a refresh, right aligned.
+/// The only chrome left above the charts: a refresh, right aligned.
 class _ChartBar extends StatelessWidget {
   const _ChartBar({
     required this.enabled,
-    required this.onShuffle,
     required this.onRefresh,
   });
 
   final bool enabled;
-  final VoidCallback onShuffle;
   final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    final phone = MediaQuery.sizeOf(context).width < 560;
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        OutlinedButton.icon(
-          onPressed: onShuffle,
-          icon: const Icon(Icons.shuffle_rounded, size: 15),
-          label: Text(phone ? '随机' : '随机播放'),
-          style: OutlinedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            minimumSize: const Size(0, 30),
-            padding: EdgeInsets.symmetric(horizontal: phone ? 10 : 13),
-            side: BorderSide(color: context.subtleBorder),
-            foregroundColor: context.neutral(0.75),
-            textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-          ),
-        ),
-        const SizedBox(width: 2),
         IconButton(
           visualDensity: VisualDensity.compact,
           tooltip: '刷新榜单',
@@ -801,8 +784,13 @@ class _ToplistSkeletonState extends State<_ToplistSkeleton>
           final windowWidth = MediaQuery.sizeOf(context).width;
           // >=560 同 _HotSection 的 twoColumn 阈值：热歌行成对双列。
           final twoColumn = windowWidth >= 560;
-          // >=1040 同真实 twoPane 阈值：左主推榜单 + 右 320px 更多榜单。
-          final twoPane = windowWidth >= 1040;
+          // 同真实主推块的回退逻辑同步（home_page.dart _featuredBlock 外层）：
+          // 真实块先按窗口宽过 twoPane 门槛，再用其 LayoutBuilder 的内容列宽
+          // 判定"内容列 - 346 >= 420"，内容列被队列面板压窄时会回退 Hero。
+          // 骨架没有真实块外层的 SliverPadding（左右各 24），换算后为
+          // constraints - 48 >= 766。
+          final twoPane =
+              windowWidth >= 1040 && constraints.maxWidth - 48 >= 766;
           Widget hotRow(int i) => Row(
             children: [
               Container(

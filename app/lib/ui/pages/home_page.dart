@@ -196,7 +196,6 @@ class _HomePageState extends State<HomePage> {
 
     final bar = _ChartBar(
       enabled: !_loading,
-      onShuffle: () => _shufflePlay(context, app, player),
       onRefresh: () => _load(source: _source),
     );
     final chips = PillRow(
@@ -228,13 +227,6 @@ class _HomePageState extends State<HomePage> {
               tooltip: '搜索',
               onPressed: widget.onOpenSearch,
               icon: const Icon(Icons.search_rounded, size: 21),
-            ),
-            IconButton(
-              tooltip: '随机播放',
-              onPressed: _loading
-                  ? null
-                  : () => _shufflePlay(context, app, player),
-              icon: const Icon(Icons.shuffle_rounded, size: 20),
             ),
             IconButton(
               tooltip: '刷新榜单',
@@ -485,21 +477,6 @@ class _HomePageState extends State<HomePage> {
       add(info);
     }
     return ordered;
-  }
-
-  Future<void> _shufflePlay(
-    BuildContext context,
-    AppState app,
-    PlayerController player,
-  ) async {
-    final pool = app.localSongs.length >= 3 ? app.localSongs : app.recentSongs;
-    if (pool.isEmpty) {
-      widget.onOpenLibrary();
-      return;
-    }
-    final shuffled = List<Song>.of(pool)..shuffle();
-    if (!player.shuffle) player.toggleShuffle();
-    await playSongList(context, shuffled, 0, openPlayer: false);
   }
 }
 

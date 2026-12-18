@@ -57,8 +57,8 @@ void main() {
     await tester.pump();
 
     // No greeting, shortcut cards or 上次听到 strip: the page is the chart list
-    // plus a shuffle / refresh bar, so the playing song must not be echoed here.
-    expect(find.text('随机播放'), findsOneWidget);
+    // plus a refresh bar, so the playing song must not be echoed here.
+    expect(find.text('随机播放'), findsNothing);
     expect(find.text('每日推荐'), findsNothing);
     expect(find.text('收听记录'), findsNothing);
     expect(find.textContaining('上次听到'), findsNothing);
@@ -91,12 +91,10 @@ void main() {
     await tester.pumpWidget(host(app, player));
     await tester.pump();
 
-    // No greeting and no shortcut cards: the header says 榜单, and the shuffle /
-    // refresh actions live in the large title's action row as icons.
+    // No greeting and no shortcut cards: the header says 榜单, and the refresh
+    // action lives in the large title's action row as an icon.
     expect(find.text('榜单'), findsWidgets);
-    expect(find.byTooltip('随机播放'), findsOneWidget);
-    expect(find.text('随机'), findsNothing);
-    expect(find.text('随机播放'), findsNothing);
+    expect(find.byTooltip('随机播放'), findsNothing);
     expect(find.text('每日推荐'), findsNothing);
     expect(find.text('收听记录'), findsNothing);
     expect(find.textContaining('晚上好'), findsNothing);

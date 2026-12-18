@@ -73,7 +73,7 @@ storeFile=/home/<you>/.soundisle-signing/soundisle-release.jks
 
 ```bash
 cd app
-flutter build apk --release --target-platform android-arm64,android-arm,android-x64
+flutter build apk --release --target-platform android-arm64
 ```
 
 校验签名：
@@ -87,21 +87,25 @@ $ANDROID_HOME/build-tools/<版本>/apksigner verify --print-certs \
 
 ## 4. 架构策略
 
-Android 构建单个通用 APK，包含三种架构：
+Android 默认只构建 **arm64-v8a** 一种架构：
 
-- `arm64-v8a`：现代 Android 手机；
-- `armeabi-v7a`：32 位老设备；
-- `x86_64`：模拟器。
+- 覆盖目前几乎所有在用的 Android 手机；
+- Go 核心（gomobile AAR）同样只包含 arm64；
+- APK 体积更小，CI 构建更快；
+- 需要 32 位设备或 x86_64 模拟器时可手动扩展：
+  `./scripts/build_mobile_core.sh android armeabi-v7a x86_64`，并在构建 Flutter 时传
+  `-PsoundisleExtraAbis=armeabi-v7a,x86_64` 与对应 `--target-platform`。
 
 对应配置：
 
-- `.github/workflows/android.yml`：`--target-platform android-arm64,android-arm,android-x64`
-- `scripts/build_mobile_core.sh`：`gomobile bind -target=android/arm64,android/amd64,android/arm`
-- `app/android/app/build.gradle.kts`：`ndk { abiFilters.add(...) }` 同时保留三种 ABI
+- `.github/workflows/android.yml`：`--target-platform android-arm64`
+- `scripts/build_mobile_core.sh`：默认 `gomobile bind -target=android/arm64`
+- `app/android/app/build.gradle.kts`：默认 `abiFilters.add("arm64-v8a")`，可用
+  `-PsoundisleExtraAbis` 追加。
 
 `--target-platform` 只约束 Flutter 自身的 `libflutter.so` / `libapp.so`，插件 AAR
-（media_kit、jni 等）仍会打包全部 ABI；Gradle 的 `abiFilters` 负责只保留需要的
-架构并与 Go 核心 AAR 对齐。
+（media_kit、jni 等）仍会打包全部 ABI；Gradle 的 `abiFilters` 负责把其余架构
+真正剥离。
 
 ## 5. 更换签名的后果
 

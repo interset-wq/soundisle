@@ -82,14 +82,11 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter test
 
-      # Universal APK: arm64-v8a phones, armeabi-v7a legacy devices and
-      # x86_64 emulators.
+      # Ship arm64-v8a only by default to keep the APK small.
       - name: Build APK
         working-directory: app
         run: |
-          flutter build apk --release --target-platform android-arm64,android-arm,android-x64
-          unzip -l build/app/outputs/flutter-apk/app-release.apk | \
-            grep -E "lib/(arm64-v8a|armeabi-v7a|x86_64)/libapp.so"
+          flutter build apk --release --target-platform android-arm64
           cp build/app/outputs/flutter-apk/app-release.apk \
              "$GITHUB_WORKSPACE/soundisle-android.apk"
 

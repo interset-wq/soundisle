@@ -1,6 +1,6 @@
 # Build the embedded Go music core for mobile platforms with gomobile.
 #
-#   .\scripts\build_mobile_core.ps1 android   # -> app/android/app/libs/musiccore.aar (all ABIs)
+#   .\scripts\build_mobile_core.ps1 android   # -> app/android/app/libs/musiccore.aar (arm64-v8a)
 #   .\scripts\build_mobile_core.ps1 android x86_64
 #   .\scripts\build_mobile_core.ps1 ios       # not supported on Windows
 #
@@ -41,7 +41,7 @@ switch ($Target) {
         }
         $Abis = @($args | Select-Object -Skip 1)
         if ($Abis.Count -eq 0) {
-            $Abis = @('arm64-v8a', 'armeabi-v7a', 'x86_64')
+            $Abis = @('arm64-v8a')
         }
         $Goarches = @()
         foreach ($Abi in $Abis) {

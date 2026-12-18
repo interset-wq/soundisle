@@ -1,6 +1,6 @@
 # Android 验收清单
 
-产物：`app/build/app/outputs/flutter-apk/app-release.apk`（arm64-v8a / armeabi-v7a / x86_64，稳定 release 签名）。
+产物：`app/build/app/outputs/flutter-apk/app-release.apk`（arm64-v8a，稳定 release 签名）。
 
 完整测试用例、排障决策树与日志采集方法见 [`testing-guide.md`](testing-guide.md)；
 逐版本改动见 [`changelog.md`](changelog.md)。遇到问题可运行
@@ -95,6 +95,7 @@ adb install -r app/build/app/outputs/flutter-apk/app-release.apk
 
 ## 3. 已知限制
 
+- 默认只构建 arm64-v8a；如需 32 位设备或 x86_64 模拟器，需手动构建对应 ABI；
 - 1.0.2 起使用稳定 release 签名，1.0.1 及更早版本需卸载后升级；
 - 歌词/封面取决于音源是否提供；默认写入应用缓存，`Music/声屿` 只有音频，
   需要侧车文件时在设置里开启「同时导出到音乐目录」；

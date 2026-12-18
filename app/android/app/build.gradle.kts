@@ -43,15 +43,22 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
-        // Ship one universal APK covering modern phones (arm64-v8a), legacy
-        // 32-bit devices (armeabi-v7a) and x86_64 emulators. Flutter's
-        // --target-platform limits libflutter/libapp; plugins may bundle extra
-        // ABIs, so filter here to match the Go core AAR.
+        // Ship arm64-v8a only by default. Flutter's --target-platform limits
+        // libflutter and libapp, but plugin AARs (media_kit, jni) bundle every
+        // ABI, so strip the rest here to keep a single-architecture APK.
+        // 模拟器调试可传 -PsoundisleExtraAbis=armeabi-v7a,x86_64 追加架构（需先用
+        // scripts/build_mobile_core.sh android armeabi-v7a x86_64 构建对应 core）。
         ndk {
             abiFilters.clear()
             abiFilters.add("arm64-v8a")
-            abiFilters.add("armeabi-v7a")
-            abiFilters.add("x86_64")
+            val extraAbis = (findProperty("soundisleExtraAbis") as String?)
+                ?.split(',')
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                .orEmpty()
+            for (abi in extraAbis) {
+                abiFilters.add(abi)
+            }
         }
     }
 

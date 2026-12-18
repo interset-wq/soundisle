@@ -1,7 +1,7 @@
 # 声屿 Android 测试与排障手册
 
 适用版本：**1.0.12 及之后的 Android 包**
-适用平台：Android 手机（arm64-v8a / armeabi-v7a）与 x86_64 模拟器
+适用平台：Android 手机（默认 arm64-v8a）
 
 > 本手册按「安装 → 冒烟 → 分模块回归 → 排障 → 取证 → 反馈」顺序编写。
 > 用例编号可直接写进反馈，例如「P-03 失败」。
@@ -34,7 +34,7 @@
 | 应用名       | 声屿                                                      |
 | 包名         | `app.soundisle.music`                                     |
 | APK 文件名   | `soundisle-android.apk`                                   |
-| 支持架构     | `arm64-v8a` / `armeabi-v7a` / `x86_64`（通用 APK）        |
+| 支持架构     | `arm64-v8a`（默认；其他 ABI 需手动构建）                  |
 | 签名         | 稳定 release 签名（1.0.2 起统一，可覆盖升级）             |
 | 版本号       | `1.0.12`（versionCode `13`）                              |
 | Release 页   | GitHub → Releases → `v1.0.12`                             |
@@ -407,7 +407,7 @@ adb shell dumpsys package app.soundisle.music | grep -i version
 2. 杀掉 App 重开一次。
 3. 仍失败：看错误页完整文本并截图。
 4. 检查手机剩余存储是否充足（至少几百 MB）。
-5. x86_64 模拟器确认使用的是包含 `x86_64` 架构的通用 APK；勾选模拟器的 Google Play/兼容镜像。
+5. x86_64 模拟器需手动构建包含 `x86_64` 架构的 APK（默认发布包只含 arm64-v8a）。
 6. 收集日志（第 7 节），重点看 `core_error`、`GoLog`、`AndroidRuntime`。
 7. 若是覆盖安装后出现：卸载重装再试（会丢 App 内数据）。
 
@@ -590,7 +590,7 @@ adb shell getprop > soundisle-props.txt
 
 ## 9. 已知限制（不是缺陷）
 
-1. **多架构通用 APK**：单包包含 arm64-v8a、armeabi-v7a 与 x86_64，因此体积比单架构包大。
+1. **默认仅支持 arm64 真机**：发布 APK 只含 arm64-v8a；32 位设备与 x86_64 模拟器需手动构建对应 ABI。
 2. **稳定签名**：1.0.2 起所有包使用同一 release keystore，可覆盖升级；首次从旧版迁移需卸载。
 3. **会员/版权歌曲**：部分歌曲只能试听或完全不可播；换源仍失败时属上游限制。
 4. **部分音源需要登录**：网易云、QQ、酷狗、汽水等会员/高音质能力依赖 Cookie。

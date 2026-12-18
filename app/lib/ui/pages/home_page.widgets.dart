@@ -521,15 +521,15 @@ class _HeroBlock extends StatelessWidget {
       if (chart.updateFrequency.isNotEmpty) chart.updateFrequency,
     ].join(' · ');
 
+    // 只返回裸 CoverArt：外层调用处（Row/Column）已经包了 Expanded，
+    // 这里再包一层会形成嵌套 Expanded，触发 ParentDataWidget 竞争报错。
     Widget coverTile(Song? song) {
-      return Expanded(
-        child: CoverArt(
-          url: song == null ? '' : app.api.coverUrl(song.cover, source: song.source),
-          size: double.infinity,
-          radius: 0,
-          seed: song?.name ?? chart.name,
-          icon: Icons.leaderboard_rounded,
-        ),
+      return CoverArt(
+        url: song == null ? '' : app.api.coverUrl(song.cover, source: song.source),
+        size: double.infinity,
+        radius: 0,
+        seed: song?.name ?? chart.name,
+        icon: Icons.leaderboard_rounded,
       );
     }
 

@@ -287,31 +287,43 @@ class _HomePageState extends State<HomePage> {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(horizontal, 18, horizontal, 0),
             sliver: SliverToBoxAdapter(
-              child: twoPane
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _featuredBlock(context, player, featured)),
-                        const SizedBox(width: 26),
-                        SizedBox(
-                          width: 320,
-                          child: _MoreCharts(
-                            charts: more,
-                            sourceName: app.sourceName(_source),
-                            onOpen: (chart) => _openChart(context, chart),
-                            columns: 2,
-                            limit: 4,
-                            onAll: () => _openAllCharts(context),
-                          ),
-                        ),
-                      ],
-                    )
-                  : _HeroBlock(
-                      chart: featured,
-                      songs: _featured,
-                      onPlay: () => _playChart(context, featured),
-                      onOpen: () => _openChart(context, featured),
-                    ),
+              // 形态切换必须看内容列的实际宽度：队列面板等会压缩内容列，
+              // 只按窗口宽度判定时，双列列表形态会在窄列里溢出。
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // 主推列实际可用宽 = 内容列 - 320(更多榜单) - 26(间距)；
+                  // 低于 ~420px 时列表形态放不下，回退到 Hero 卡片。
+                  final twoPaneNow =
+                      twoPane && constraints.maxWidth - 346 >= 420;
+                  return twoPaneNow
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _featuredBlock(context, player, featured),
+                            ),
+                            const SizedBox(width: 26),
+                            SizedBox(
+                              width: 320,
+                              child: _MoreCharts(
+                                charts: more,
+                                sourceName: app.sourceName(_source),
+                                onOpen: (chart) => _openChart(context, chart),
+                                columns: 2,
+                                limit: 4,
+                                onAll: () => _openAllCharts(context),
+                              ),
+                            ),
+                          ],
+                        )
+                      : _HeroBlock(
+                          chart: featured,
+                          songs: _featured,
+                          onPlay: () => _playChart(context, featured),
+                          onOpen: () => _openChart(context, featured),
+                        );
+                },
+              ),
             ),
           ),
         if (!twoPane && more.isNotEmpty)
@@ -372,70 +384,79 @@ class _HomePageState extends State<HomePage> {
       if (_updatedAt != null) '${_clock(_updatedAt!)} 读取',
       if (chart.updateFrequency.isNotEmpty) chart.updateFrequency,
     ].join(' · ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _Head(
-          title: chart.name.isEmpty ? '主推榜单' : chart.name,
-          subtitle: meta,
-        ),
-        if (_featured.isNotEmpty) ...[
-          _ChartSpotlight(
-            song: _featured.first,
-            playing: player.current?.key == _featured.first.key,
-            onPlay: () => _playChart(context, chart),
-          ),
-          for (var i = 1; i < _featured.length; i++)
-            _RankRow(
-              song: _featured[i],
-              rank: i + 1,
-              queue: _featured,
-              index: i,
-              selected: player.current?.key == _featured[i].key,
-              playing: player.playing && player.current?.key == _featured[i].key,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 双列模式下主推列可能被压到两三百像素：这时从"列表"形态降级为
+        // 紧凑卡片（标题 + 聚光卡 + 少量排名），整行按钮换成可换行布局。
+        final compact = constraints.maxWidth < 360;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Head(
+              title: chart.name.isEmpty ? '主推榜单' : chart.name,
+              subtitle: meta,
             ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              FilledButton.icon(
-                onPressed: () => _playChart(context, chart),
-                icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                label: const Text('播放全部'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: AppColors.onAccent,
-                  visualDensity: VisualDensity.compact,
-                  textStyle: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+            if (_featured.isNotEmpty) ...[
+              _ChartSpotlight(
+                song: _featured.first,
+                playing: player.current?.key == _featured.first.key,
+                onPlay: () => _playChart(context, chart),
+              ),
+              // 紧凑卡片只展示前两名排名行，其余交给"查看完整榜单"。
+              for (var i = 1; i < (compact ? 3 : _featured.length); i++)
+                _RankRow(
+                  song: _featured[i],
+                  rank: i + 1,
+                  queue: _featured,
+                  index: i,
+                  selected: player.current?.key == _featured[i].key,
+                  playing: player.playing && player.current?.key == _featured[i].key,
+                ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _playChart(context, chart),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                    label: const Text('播放全部'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      foregroundColor: AppColors.onAccent,
+                      visualDensity: VisualDensity.compact,
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
+                  OutlinedButton(
+                    onPressed: () => _openChart(context, chart),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      side: BorderSide(color: context.subtleBorder),
+                      foregroundColor: context.neutral(0.72),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    child: const Text('查看完整榜单'),
+                  ),
+                ],
+              ),
+            ] else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Text(
+                  '这个榜单暂时没有取到歌曲',
+                  style: TextStyle(fontSize: 12.5, color: context.neutral(0.4)),
                 ),
               ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: () => _openChart(context, chart),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  side: BorderSide(color: context.subtleBorder),
-                  foregroundColor: context.neutral(0.72),
-                  textStyle: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                child: const Text('查看完整榜单'),
-              ),
-            ],
-          ),
-        ] else
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            child: Text(
-              '这个榜单暂时没有取到歌曲',
-              style: TextStyle(fontSize: 12.5, color: context.neutral(0.4)),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 

@@ -32,13 +32,15 @@ class SongTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(fontSize: 10.5, color: context.neutral(0.32));
+    final style = TextStyle(
+      fontSize: 10.5,
+      letterSpacing: 0.3,
+      color: context.neutral(0.3),
+    );
+    // 表头无边框：行本身用圆角悬浮样式，通栏分隔线反而显乱。
     return Container(
       height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: context.neutral(0.05))),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         children: [
           SizedBox(
@@ -50,20 +52,14 @@ class SongTableHeader extends StatelessWidget {
             ),
           ),
           Expanded(flex: 5, child: Text('标题', style: style)),
-          Expanded(flex: 3, child: Text('艺术家', style: style)),
           Expanded(flex: 3, child: Text('专辑', style: style)),
           SizedBox(
             width: 58,
             child: Text('时长', style: style, textAlign: TextAlign.right),
           ),
-          if (showSize)
-            SizedBox(
-              width: 66,
-              child: Text('大小', style: style, textAlign: TextAlign.right),
-            ),
           SizedBox(
-            width: 74,
-            child: Text('格式', style: style, textAlign: TextAlign.center),
+            width: 110,
+            child: Text('文件', style: style, textAlign: TextAlign.right),
           ),
           const SizedBox(width: 34),
         ],
@@ -133,13 +129,14 @@ class _SongTableRowState extends State<SongTableRow> {
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,
         child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 1),
           decoration: BoxDecoration(
             color: selected
-                ? accent.withValues(alpha: 0.06)
-                : (_hover ? context.neutral(0.03) : Colors.transparent),
-            border: Border(bottom: BorderSide(color: context.neutral(0.03))),
+                ? accent.withValues(alpha: 0.07)
+                : (_hover ? context.neutral(0.04) : Colors.transparent),
+            borderRadius: BorderRadius.circular(10),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(
             children: [
               SizedBox(
@@ -181,34 +178,42 @@ class _SongTableRowState extends State<SongTableRow> {
                   children: [
                     CoverArt(
                       url: widget.coverUrl,
-                      size: 34,
+                      size: 38,
                       radius: 6,
                       seed: widget.song.name,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        widget.song.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: selected && widget.playing ? accent : null,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            widget.song.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: widget.playing ? accent : null,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            widget.song.artist.isEmpty
+                                ? '未知艺术家'
+                                : widget.song.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: context.neutral(0.45),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 8),
                   ],
-                ),
-              ),
-              Expanded(
-                flex: 3,
-                child: Text(
-                  widget.song.artist.isEmpty ? '未知艺术家' : widget.song.artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: context.neutral(0.55)),
                 ),
               ),
               Expanded(
@@ -217,7 +222,7 @@ class _SongTableRowState extends State<SongTableRow> {
                   widget.song.album.isEmpty ? '—' : widget.song.album,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: context.neutral(0.42)),
+                  style: TextStyle(fontSize: 12, color: context.neutral(0.38)),
                 ),
               ),
               SizedBox(
@@ -232,27 +237,32 @@ class _SongTableRowState extends State<SongTableRow> {
                   ),
                 ),
               ),
-              if (widget.showSize)
-                SizedBox(
-                  width: 66,
-                  child: Text(
-                    formatBytes(widget.song.size),
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: context.neutral(0.34),
-                    ),
-                  ),
-                ),
               SizedBox(
-                width: 74,
-                child: Text(
-                  format.isEmpty ? '—' : format,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: context.neutral(0.4)),
+                width: 110,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      format.isEmpty ? '—' : format,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
+                    ),
+                    if (widget.showSize) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        formatBytes(widget.song.size),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: context.neutral(0.32),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               SizedBox(

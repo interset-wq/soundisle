@@ -42,10 +42,10 @@ class _PlaybackSectionState extends State<PlaybackSection> {
           title: '响度归一化',
           subtitle: '只影响播放，不改文件',
           children: [
-            SettingsRow(
+            SettingsControlRow(
               title: '归一化模式',
               subtitle: '按专辑会让同一张专辑内的曲目保持相对音量',
-              trailing: SettingsSegmented<String>(
+              control: SettingsSegmented<String>(
                 segments: const [
                   SettingsSegment('off', '关闭'),
                   SettingsSegment('track', '按曲目'),
@@ -141,12 +141,12 @@ class _EqCardState extends State<_EqCard> {
           ? '十段预设按系统均衡器频段近似映射，播放时实时生效；与响度归一化可以同时开启'
           : '十段预设，播放时实时生效；与响度归一化可以同时开启',
       children: [
-        SettingsRow(
+        SettingsControlRow(
           title: '音效预设',
           subtitle: preset == PlayerController.eqOff
               ? '原声输出，不改频率响应'
               : '当前：${_EqCard._labels[preset] ?? preset}',
-          trailing: SettingsSegmented<String>(
+          control: SettingsSegmented<String>(
             segments: [
               for (final entry in _EqCard._labels.entries)
                 SettingsSegment(entry.key, entry.value),
@@ -195,14 +195,14 @@ class _CrossfadeCard extends StatelessWidget {
       title: '曲尾衔接',
       subtitle: '歌曲自然播完时如何接下一首；手动切歌与暂停不受影响',
       children: [
-        SettingsRow(
+        SettingsControlRow(
           title: '过渡方式',
           subtitle: switch (mode) {
             'gapless' => '无缝直切：下一首已预加载，播完瞬间零停顿换曲',
             '0' => '关闭：播完瞬间直接切换',
             _ => '曲尾最后 $seconds 秒两首歌重叠播放',
           },
-          trailing: SettingsSegmented<String>(
+          control: SettingsSegmented<String>(
             segments: const [
               SettingsSegment('0', '关闭'),
               SettingsSegment('gapless', '无缝'),
@@ -308,10 +308,10 @@ class _SleepTimerCard extends StatelessWidget {
       title: '定时关闭',
       subtitle: '睡前听歌不用管它',
       children: [
-        SettingsRow(
+        SettingsControlRow(
           title: '停止播放',
           subtitle: subtitle,
-          trailing: SettingsSegmented<String>(
+          control: SettingsSegmented<String>(
             segments: const [
               SettingsSegment('off', '关闭'),
               SettingsSegment('15', '15分'),

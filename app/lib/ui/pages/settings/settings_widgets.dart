@@ -434,6 +434,54 @@ class SettingsSegment<T> {
 
 /// Compact segmented control. 2-3 mutually exclusive options live at the end of
 /// a row; anything longer belongs in a chip set or a picker.
+/// 标题/副标题一行，控件独占下一行通栏：分段选择、按钮组这类横向控件
+/// 不必挤进 trailing，窄窗口时天然不会溢出。
+class SettingsControlRow extends StatelessWidget {
+  const SettingsControlRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.control,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget control;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 9, 12, 9),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle!,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.35,
+                color: context.neutral(0.45),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          control,
+        ],
+      ),
+    );
+  }
+}
+
 class SettingsSegmented<T> extends StatelessWidget {
   const SettingsSegmented({
     super.key,
@@ -456,32 +504,39 @@ class SettingsSegmented<T> extends StatelessWidget {
         border: Border.all(color: context.subtleBorder),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           for (final segment in segments)
-            GestureDetector(
-              onTap: onChanged == null || segment.value == value
-                  ? null
-                  : () => onChanged!(segment.value),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: segment.value == value
-                      ? AppColors.accent.withValues(alpha: 0.16)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  segment.label,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: segment.value == value
-                        ? FontWeight.w700
-                        : FontWeight.w500,
+            Expanded(
+              child: GestureDetector(
+                onTap: onChanged == null || segment.value == value
+                    ? null
+                    : () => onChanged!(segment.value),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
                     color: segment.value == value
-                        ? AppColors.accent
-                        : context.neutral(0.58),
+                        ? AppColors.accent.withValues(alpha: 0.16)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    segment.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: segment.value == value
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: segment.value == value
+                          ? AppColors.accent
+                          : context.neutral(0.58),
+                    ),
                   ),
                 ),
               ),

@@ -1,7 +1,6 @@
 part of 'library_page.dart';
 
-/// 曲库手机壳的 tab 条：独立于 LargeTitleBar 的 pinned sliver，高度固定。
-/// 不放进 app bar 的 bottom，是为了保住大标题的 28px 底部留白。
+/// 曲库手机壳的 tab 条：钉在 PageHeaderBar 下方的独立 pinned sliver，高度固定。
 class _TabStripDelegate extends SliverPersistentHeaderDelegate {
   const _TabStripDelegate(this.child);
 

@@ -92,7 +92,7 @@ void main() {
     await tester.pump();
 
     // No greeting and no shortcut cards: the header says 榜单, and the refresh
-    // action lives in the large title's action row as an icon.
+    // action lives in the header's action row as an icon.
     expect(find.text('榜单'), findsWidgets);
     expect(find.byTooltip('随机播放'), findsNothing);
     expect(find.text('每日推荐'), findsNothing);

@@ -212,12 +212,9 @@ class _HomePageState extends State<HomePage> {
 
     final slivers = <Widget>[
       // The desktop shell shows the destination title in its own top bar; the
-      // phone shell has none, so the page opens with a large left-aligned
-      // title that collapses into the pinned header while scrolling. 随机 and
-      // 刷新 live in the bar's action row: top right at rest, header right
-      // once collapsed.
+      // phone shell uses a standard pinned app bar instead.
       if (!usesDesktopShell(context))
-        LargeTitleBar(
+        PageHeaderBar(
           title: '榜单',
           subtitle: _source.isEmpty
               ? '综合'

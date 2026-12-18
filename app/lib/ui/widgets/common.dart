@@ -6,14 +6,13 @@ import '../../core/player_controller.dart';
 import '../responsive.dart';
 import '../theme.dart';
 
-/// iOS-style large-title page header, matching myMusic's 32sp bold title.
+/// Standard Material page header for phone-shell tabs.
 ///
-/// The destination title opens large at the top start and collapses into a
-/// pinned left-aligned title bar while scrolling. The expanded style is a
-/// local headlineMedium override so the collapse interpolation between the
-/// SDK's headlineMedium (expanded) and titleLarge (collapsed) is preserved.
-class LargeTitleBar extends StatelessWidget implements PreferredSizeWidget {
-  const LargeTitleBar({
+/// A pinned [SliverAppBar] with the destination title at normal toolbar size;
+/// `subtitle` sits compactly under the title (e.g. the active platform on the
+/// 榜单 page) instead of expanding into a tall iOS-style large title.
+class PageHeaderBar extends StatelessWidget implements PreferredSizeWidget {
+  const PageHeaderBar({
     super.key,
     required this.title,
     this.subtitle,
@@ -23,8 +22,7 @@ class LargeTitleBar extends StatelessWidget implements PreferredSizeWidget {
 
   final String title;
 
-  /// Small line under the expanded title (e.g. the active platform on the
-  /// 榜单 page). Only shown while the bar is expanded.
+  /// Small line under the title (e.g. the active platform on the 榜单 page).
   final String? subtitle;
 
   final List<Widget> actions;
@@ -34,58 +32,38 @@ class LargeTitleBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => Size.fromHeight(
-    152 + (bottom?.preferredSize.height ?? 0),
+    kToolbarHeight + (bottom?.preferredSize.height ?? 0),
   );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Theme(
-      data: theme.copyWith(
-        textTheme: theme.textTheme.copyWith(
-          headlineMedium: TextStyle(
-            fontSize: 32,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-            color: theme.colorScheme.onSurface,
-          ),
-        ),
-      ),
-      child: Builder(
-        builder: (context) {
-          // 展开态在标题下挂一行副标题；折叠后 SliverAppBar.large 只保留
-          // 主标题，所以这里用滚动位置感知的组件在收起时把它藏掉。
-          final expandedTitle = Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(title),
-              if (subtitle != null) ...[
-                const SizedBox(height: 2),
+    return SliverAppBar(
+      pinned: true,
+      centerTitle: false,
+      backgroundColor: theme.scaffoldBackgroundColor,
+      // No tint at rest; a subtle surface tint once content scrolls
+      // underneath keeps the header readable without a hard divider.
+      scrolledUnderElevation: 2,
+      title: subtitle == null
+          ? Text(title)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title),
                 Text(
                   subtitle!,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w500,
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
                 ),
               ],
-            ],
-          );
-          return SliverAppBar.large(
-            centerTitle: false,
-            backgroundColor: theme.scaffoldBackgroundColor,
-            // No tint at rest; a subtle surface tint once content scrolls
-            // underneath keeps the header readable without a hard divider.
-            scrolledUnderElevation: 2,
-            title: subtitle == null ? Text(title) : expandedTitle,
-            actions: actions,
-            bottom: bottom,
-          );
-        },
-      ),
+            ),
+      actions: actions,
+      bottom: bottom,
     );
   }
 }

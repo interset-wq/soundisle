@@ -86,7 +86,7 @@ class _LibraryPageState extends State<LibraryPage>
               // 子 tab 各有自己的滚动体，必须交给 NestedScrollView 统一协调，
               // 否则内层吃掉滚动手势，大标题永远收不起来。
               headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                LargeTitleBar(
+                PageHeaderBar(
                   title: '我的',
                   actions: [
                     IconButton(
@@ -103,9 +103,8 @@ class _LibraryPageState extends State<LibraryPage>
                     ),
                     const SizedBox(width: 6),
                   ],
-                  // tab 条不能放进 LargeTitleBar 的 bottom：SliverAppBar.large
-                  // 一旦收到 bottom 就把大标题的 28px 底部留白清零，标题会比
-                  // 榜单/歌单低一截。独立 pinned sliver 既保住留白又保持钉住。
+                  // Keep the tab strip as its own pinned sliver so it stays
+                  // fixed under the standard header while content scrolls.
                 ),
                 SliverPersistentHeader(
                   pinned: true,

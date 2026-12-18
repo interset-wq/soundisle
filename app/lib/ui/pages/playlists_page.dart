@@ -396,7 +396,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     // the header on the phone shell and the chip row on wide windows.
     final slivers = <Widget>[
       if (phoneShell)
-        LargeTitleBar(
+        PageHeaderBar(
           title: '歌单',
           actions: [
             if (widget.onOpenSearch != null)

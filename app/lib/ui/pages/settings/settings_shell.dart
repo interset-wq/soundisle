@@ -90,7 +90,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       Expanded(child: _content(wide: true)),
                     ],
                   )
-                // 窄屏和榜单/歌单/曲库一致：LargeTitleBar 大标题 + 钉住的
+                // 窄屏和榜单/歌单/曲库一致：普通 PageHeaderBar + 钉住的
                 // 分类条，全部内容收进一个滚动流，不再套 AppBar + 内层滚动。
                 : CustomScrollView(
                     controller: _pageScroll,
@@ -98,7 +98,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       parent: BouncingScrollPhysics(),
                     ),
                     slivers: [
-                      LargeTitleBar(
+                      PageHeaderBar(
                         title: '设置',
                         actions: [
                           if (widget.onOpenSearch != null)
@@ -339,7 +339,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
-/// 设置页窄屏的分类条：钉在 LargeTitleBar 下方的固定高度 sliver。
+/// 设置页窄屏的分类条：钉在 PageHeaderBar 下方的固定高度 sliver。
 class _SettingsChipStripDelegate extends SliverPersistentHeaderDelegate {
   const _SettingsChipStripDelegate({required this.child});
 

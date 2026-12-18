@@ -1,6 +1,6 @@
 # 声屿 Android 测试与排障手册
 
-适用版本：**1.0.12 及之后的 Android 包**
+适用版本：**1.0.14 及之后的 Android 包**
 适用平台：Android 手机（默认 arm64-v8a）
 
 > 本手册按「安装 → 冒烟 → 分模块回归 → 排障 → 取证 → 反馈」顺序编写。
@@ -36,8 +36,8 @@
 | APK 文件名   | `soundisle-android.apk`                                   |
 | 支持架构     | `arm64-v8a`（默认；其他 ABI 需手动构建）                  |
 | 签名         | 稳定 release 签名（1.0.2 起统一，可覆盖升级）             |
-| 版本号       | `1.0.12`（versionCode `13`）                              |
-| Release 页   | GitHub → Releases → `v1.0.12`                             |
+| 版本号       | `1.0.14`（versionCode `15`）                              |
+| Release 页   | GitHub → Releases → `v1.0.14-15`                          |
 
 ### 1.2 安装步骤
 
@@ -59,7 +59,7 @@ adb install -r soundisle-android.apk
 
 任选一种：
 
-1. 手机「设置 → 应用 → 声屿 → 应用信息」查看版本号，应为 **1.0.12**。
+1. 手机「设置 → 应用 → 声屿 → 应用信息」查看版本号，应为 **1.0.14**。
 2. 电脑执行：
 
 ```bash
@@ -492,7 +492,7 @@ adb shell dumpsys package app.soundisle.music | grep -i version
 
 | 项目         | 示例                                             |
 | ------------ | ------------------------------------------------ |
-| 版本         | 1.0.12 / `v1.0.12`                               |
+| 版本         | 1.0.14 / `v1.0.14-15`                            |
 | 机型 / 系统  | 小米 14 / Android 15；或 Pixel 6 / Android 14    |
 | 网络         | Wi-Fi / 5G / 弱网 / 飞行模式                     |
 | 页面与入口   | 首页→热门单曲→第 3 首                            |
@@ -614,7 +614,7 @@ adb shell getprop > soundisle-props.txt
 复制以下内容填写后发回：
 
 ```text
-【版本】1.0.12 / v1.0.12
+【版本】1.0.14 / v1.0.14-15
 【机型】品牌 型号
 【系统】Android __ / 厂商系统版本
 【网络】Wi-Fi / 5G / 弱网 / 飞行模式

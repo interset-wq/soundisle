@@ -10,8 +10,8 @@ Linux 已能构建运行，但暂停继续推进与发布。
 
 | 平台      | 状态                                                                                   |
 | --------- | -------------------------------------------------------------------------------------- |
-| Windows   | `1.0.13+14` 已作为正式 Release 发布（Windows x64 / Android / Linux 资产齐全）          |
-| Android   | `1.0.13` 已随正式 Release 出 APK（arm64-v8a），待真机回归                              |
+| Windows   | `1.0.14+15` 已作为正式 Release 发布（Windows x64 / Android / Linux 资产齐全）          |
+| Android   | `1.0.14` 已随正式 Release 出 APK（arm64-v8a），待真机回归                              |
 | Linux     | 可构建、可运行：三栏布局、CLI/MCP、MPRIS 均可用；暂停推进与作为 Release 资产发布        |
 | iOS/macOS | 未开始；暂无构建与验收文档                                                              |
 

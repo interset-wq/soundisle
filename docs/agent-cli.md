@@ -34,7 +34,7 @@ Windows: %APPDATA%\soundisle\core.json
 ```
 
 这里的 `version` 是 core/CLI 的版本（当前 `0.1.0`），与桌面 App 的
-`1.0.13+14` 分属不同组件，不要拿它判断 App 版本；App 版本看 `app/pubspec.yaml`
+`1.0.14+15` 分属不同组件，不要拿它判断 App 版本；App 版本看 `app/pubspec.yaml`
 或 `doctor` 的 App 信息。
 
 - POSIX 下文件权限为 `0600`，目录为 `0700`，因为里面包含 API token。

@@ -44,7 +44,6 @@ class _HomePageState extends State<HomePage> {
   List<Song> _hot = const [];
   bool _loading = true;
   String? _error;
-  DateTime? _updatedAt;
   /// Full song lists fetched for "播放全部" on charts other than the featured one.
   final Map<String, List<Song>> _chartSongs = {};
   bool _started = false;
@@ -135,7 +134,6 @@ class _HomePageState extends State<HomePage> {
       _featured = featured;
       _hot = hot;
       _loading = false;
-      _updatedAt = DateTime.now();
       if (charts.isEmpty && hot.isEmpty) {
         _error = friendlyFailure(error);
       }
@@ -322,7 +320,6 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox(height: 20),
                         _ChartStrip(
                           charts: more,
-                          sourceName: app.sourceName(_source),
                           onOpen: (chart) => _openChart(context, chart),
                           onAll: () => _openAllCharts(context),
                         ),
@@ -339,7 +336,6 @@ class _HomePageState extends State<HomePage> {
             sliver: SliverToBoxAdapter(
               child: _HotSection(
                 songs: _hot,
-                sourceName: app.sourceName(_source),
                 twoColumn: !phone,
                 player: player,
                 onPlayAll: () => playSongList(context, _hot, 0),
@@ -371,14 +367,6 @@ class _HomePageState extends State<HomePage> {
     PlayerController player,
     TopList chart,
   ) {
-    final sourceName = context.read<AppState>().sourceName(
-      chart.source.isEmpty ? _source : chart.source,
-    );
-    final meta = [
-      sourceName,
-      if (_updatedAt != null) '${_clock(_updatedAt!)} 读取',
-      if (chart.updateFrequency.isNotEmpty) chart.updateFrequency,
-    ].join(' · ');
     return LayoutBuilder(
       builder: (context, constraints) {
         // 双列模式下主推列可能被压到两三百像素：这时从"列表"形态降级为
@@ -387,10 +375,7 @@ class _HomePageState extends State<HomePage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Head(
-              title: chart.name.isEmpty ? '主推榜单' : chart.name,
-              subtitle: meta,
-            ),
+            _Head(title: chart.name.isEmpty ? '主推榜单' : chart.name),
             if (_featured.isNotEmpty) ...[
               _ChartSpotlight(
                 song: _featured.first,
@@ -472,10 +457,4 @@ class _HomePageState extends State<HomePage> {
     }
     return ordered;
   }
-}
-
-String _clock(DateTime time) {
-  final h = time.hour.toString().padLeft(2, '0');
-  final m = time.minute.toString().padLeft(2, '0');
-  return '$h:$m';
 }

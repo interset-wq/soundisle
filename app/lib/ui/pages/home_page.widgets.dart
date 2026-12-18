@@ -29,13 +29,11 @@ class _ChartBar extends StatelessWidget {
 class _Head extends StatelessWidget {
   const _Head({
     required this.title,
-    required this.subtitle,
     this.action,
     this.onAction,
   });
 
   final String title;
-  final String subtitle;
   final String? action;
   final VoidCallback? onAction;
 
@@ -47,29 +45,15 @@ class _Head extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                if (subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
-                  ),
-                ],
-              ],
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
+              ),
             ),
           ),
           if (action != null)
@@ -391,7 +375,6 @@ class _MoreCharts extends StatelessWidget {
       children: [
         _Head(
           title: '更多榜单',
-          subtitle: '$sourceName · ${charts.length} 个',
           action: onAll == null ? null : '全部榜单',
           onAction: onAll,
         ),
@@ -658,13 +641,11 @@ class _HeroBlock extends StatelessWidget {
 class _ChartStrip extends StatelessWidget {
   const _ChartStrip({
     required this.charts,
-    required this.sourceName,
     required this.onOpen,
     this.onAll,
   });
 
   final List<TopList> charts;
-  final String sourceName;
   final ValueChanged<TopList> onOpen;
   final VoidCallback? onAll;
 
@@ -677,7 +658,6 @@ class _ChartStrip extends StatelessWidget {
       children: [
         _Head(
           title: '更多榜单',
-          subtitle: '$sourceName · ${charts.length} 个',
           action: onAll == null ? null : '全部榜单',
           onAction: onAll,
         ),
@@ -1061,14 +1041,12 @@ class _ToplistSkeletonState extends State<_ToplistSkeleton>
 class _HotSection extends StatelessWidget {
   const _HotSection({
     required this.songs,
-    required this.sourceName,
     required this.twoColumn,
     required this.player,
     required this.onPlayAll,
   });
 
   final List<Song> songs;
-  final String sourceName;
   final bool twoColumn;
   final PlayerController player;
   final VoidCallback onPlayAll;
@@ -1090,7 +1068,6 @@ class _HotSection extends StatelessWidget {
       children: [
         _Head(
           title: '热门歌曲',
-          subtitle: sourceName,
           action: '播放全部',
           onAction: onPlayAll,
         ),

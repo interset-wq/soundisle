@@ -23,7 +23,7 @@ Three goals drive most decisions:
 | --- | --- |
 | Windows | Active; `1.0.13` released; portable x64 zip |
 | Android | Released at `1.0.13`; arm64-v8a only |
-| Linux | Builds and runs; release paused |
+| Linux | Builds and runs; release and CI paused |
 | iOS/macOS | Not started; gomobile entry points kept |
 
 Unless asked otherwise, assume Windows desktop is the active target.

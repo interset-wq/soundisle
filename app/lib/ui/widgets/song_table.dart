@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import 'cover_art.dart';
 
@@ -40,7 +41,7 @@ class SongTableHeader extends StatelessWidget {
     // 表头无边框：行本身用圆角悬浮样式，通栏分隔线反而显乱。
     return Container(
       height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
           SizedBox(
@@ -129,6 +130,7 @@ class _SongTableRowState extends State<SongTableRow> {
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,
         child: Container(
+          height: kSongRowExtent,
           margin: const EdgeInsets.symmetric(vertical: 4),
           decoration: BoxDecoration(
             color: selected
@@ -136,7 +138,7 @@ class _SongTableRowState extends State<SongTableRow> {
                 : (_hover ? context.neutral(0.04) : Colors.transparent),
             borderRadius: BorderRadius.circular(10),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
               SizedBox(
@@ -179,7 +181,7 @@ class _SongTableRowState extends State<SongTableRow> {
                     CoverArt(
                       url: widget.coverUrl,
                       size: 44,
-                      radius: 8,
+                      radius: 11,
                       seed: widget.song.name,
                     ),
                     const SizedBox(width: 10),
@@ -193,7 +195,7 @@ class _SongTableRowState extends State<SongTableRow> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                               color: widget.playing ? accent : null,
                             ),

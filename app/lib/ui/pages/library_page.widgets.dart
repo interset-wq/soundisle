@@ -298,6 +298,131 @@ class _ArtistGroupHeader extends StatelessWidget {
   }
 }
 
+/// 专辑分组行：方形封面缩略图 + 专辑名 + 歌手 · 歌曲数，右侧展开与播放。
+class _AlbumGroupHeader extends StatelessWidget {
+  const _AlbumGroupHeader({
+    required this.title,
+    required this.subtitle,
+    required this.count,
+    required this.coverUrl,
+    required this.selectedCount,
+    required this.expanded,
+    required this.selecting,
+    required this.onTap,
+    required this.onPlay,
+  });
+
+  final String title;
+  final String subtitle;
+  final int count;
+  final String coverUrl;
+  final int selectedCount;
+  final bool expanded;
+  final bool selecting;
+  final VoidCallback onTap;
+  final VoidCallback? onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: onTap,
+        child: Container(
+          height: 64,
+          padding: const EdgeInsets.only(left: 8, right: 6),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: context.neutral(0.04))),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 6),
+              CoverArt(
+                url: coverUrl,
+                size: 48,
+                radius: 8,
+                seed: title,
+                icon: Icons.album_rounded,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: selecting && selectedCount > 0
+                            ? AppColors.accent
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle.isEmpty ? '$count 首歌曲' : '$subtitle · $count 首歌曲',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.neutral(0.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (selecting)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Icon(
+                    selectedCount == 0
+                        ? Icons.radio_button_unchecked_rounded
+                        : (selectedCount == count
+                              ? Icons.check_circle_rounded
+                              : Icons.remove_circle_outline_rounded),
+                    size: 18,
+                    color: selectedCount == 0
+                        ? context.neutral(0.28)
+                        : AppColors.accent,
+                  ),
+                )
+              else ...[
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: expanded ? '收起' : '展开',
+                  onPressed: onTap,
+                  icon: Icon(
+                    expanded
+                        ? Icons.keyboard_arrow_down_rounded
+                        : Icons.keyboard_arrow_right_rounded,
+                    size: 17,
+                    color: context.neutral(0.35),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: '播放这组',
+                  onPressed: onPlay,
+                  icon: Icon(
+                    Icons.play_arrow_rounded,
+                    size: 20,
+                    color: AppColors.accent,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One song inside a group, carrying its position within that group.
 class _GroupedSong {
   const _GroupedSong(this.song, this.index);

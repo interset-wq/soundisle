@@ -12,6 +12,7 @@ import '../../core/player_controller.dart';
 import '../../core/storage_bridge.dart';
 import '../responsive.dart';
 import '../theme.dart';
+import '../widgets/cover_art.dart';
 import '../widgets/common.dart';
 import '../widgets/m3u_export.dart';
 import '../widgets/m3u_import.dart';
@@ -1153,11 +1154,32 @@ class _LocalTabState extends State<_LocalTab> {
                 final onPlay = _selecting
                     ? null
                     : () => playSongList(context, row.songs, 0);
-                // 歌手分组用主流的圆形首字头像行；专辑/文件夹沿用表格行。
+                // 歌手分组用主流的圆形首字头像行；专辑分组用封面缩略图行；
+                // 文件夹沿用表格行。
                 if (_groupMode == LocalGroupMode.artist) {
                   return _ArtistGroupHeader(
                     title: row.title,
                     count: row.songs.length,
+                    selectedCount: selectedCount,
+                    expanded: expanded,
+                    selecting: _selecting,
+                    onTap: onTap,
+                    onPlay: onPlay,
+                  );
+                }
+                if (_groupMode == LocalGroupMode.album) {
+                  final withCover = row.songs.firstWhere(
+                    (song) => song.cover.isNotEmpty,
+                    orElse: () => row.songs.first,
+                  );
+                  return _AlbumGroupHeader(
+                    title: row.title,
+                    subtitle: row.subtitle,
+                    count: row.songs.length,
+                    coverUrl: app.api.coverUrl(
+                      withCover.cover,
+                      source: withCover.source,
+                    ),
                     selectedCount: selectedCount,
                     expanded: expanded,
                     selecting: _selecting,

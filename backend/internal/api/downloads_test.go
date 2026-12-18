@@ -285,6 +285,12 @@ func TestRepairAssetsFetchesMissingCover(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
+	// The test covers artwork only; skip lyric lookups against real providers.
+	settings := store.Settings()
+	settings.EmbedLyrics = false
+	if _, err := store.UpdateSettings(settings); err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
 	cover := []byte("\xff\xd8\xffcover")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/jpeg")
@@ -342,6 +348,12 @@ func TestRepairMissingAssetsQueuesOldDownloads(t *testing.T) {
 	store, err := OpenStore(dir)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
+	}
+	// The test covers artwork only; skip lyric lookups against real providers.
+	settings := store.Settings()
+	settings.EmbedLyrics = false
+	if _, err := store.UpdateSettings(settings); err != nil {
+		t.Fatalf("update settings: %v", err)
 	}
 	cover := []byte("\xff\xd8\xffbulk-cover")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

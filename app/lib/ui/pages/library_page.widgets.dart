@@ -284,6 +284,7 @@ class _FavoritesTab extends StatelessWidget {
                   queue: songs,
                   index: index,
                   dense: true,
+                  showSource: false,
                   selected: player.current?.key == song.key,
                   playing:
                       player.playing && player.current?.key == song.key,

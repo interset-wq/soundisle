@@ -216,9 +216,6 @@ class _HomePageState extends State<HomePage> {
       if (!usesDesktopShell(context))
         PageHeaderBar(
           title: '榜单',
-          subtitle: _source.isEmpty
-              ? '综合'
-              : app.sourceName(_source),
           actions: [
             IconButton(
               tooltip: '搜索',

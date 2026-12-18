@@ -8,22 +8,17 @@ import '../theme.dart';
 
 /// Standard Material page header for phone-shell tabs.
 ///
-/// A pinned [SliverAppBar] with the destination title at normal toolbar size;
-/// `subtitle` sits compactly under the title (e.g. the active platform on the
-/// 榜单 page) instead of expanding into a tall iOS-style large title.
+/// A pinned [SliverAppBar] with the destination title at normal toolbar size
+/// instead of expanding into a tall iOS-style large title.
 class PageHeaderBar extends StatelessWidget implements PreferredSizeWidget {
   const PageHeaderBar({
     super.key,
     required this.title,
-    this.subtitle,
     this.actions = const [],
     this.bottom,
   });
 
   final String title;
-
-  /// Small line under the title (e.g. the active platform on the 榜单 page).
-  final String? subtitle;
 
   final List<Widget> actions;
 
@@ -45,23 +40,7 @@ class PageHeaderBar extends StatelessWidget implements PreferredSizeWidget {
       // No tint at rest; a subtle surface tint once content scrolls
       // underneath keeps the header readable without a hard divider.
       scrolledUnderElevation: 2,
-      title: subtitle == null
-          ? Text(title)
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title),
-                Text(
-                  subtitle!,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                ),
-              ],
-            ),
+      title: Text(title),
       actions: actions,
       bottom: bottom,
     );

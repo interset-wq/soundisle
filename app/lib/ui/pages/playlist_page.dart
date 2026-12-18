@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:ui';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,7 +13,7 @@ import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/m3u_export.dart';
-import '../widgets/mini_player.dart';
+import '../widgets/page_scaffold.dart';
 import '../widgets/song_list_locator.dart';
 import '../widgets/song_tile.dart';
 
@@ -96,15 +94,19 @@ class _PlaylistPageState extends State<PlaylistPage>
     final app = context.watch<AppState>();
     final player = context.watch<PlayerController>();
     final cover = app.api.coverUrl(widget.cover, source: widget.source);
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isWide = screenWidth > 900;
     final currentIndex = currentSongIndex(_songs, player);
     final songColumns = songListColumns(context);
     final sideInset = contentSideInset(context, kListMaxWidth);
     final fabInset = sideInset > 16 ? sideInset - 16 : 0.0;
+    final meta = [
+      if (widget.source.isNotEmpty) app.sourceName(widget.source),
+      if (widget.creator.isNotEmpty) widget.creator,
+      '${_songs.length} 首',
+    ].join(' · ');
+    final title = widget.type == 'album' ? '专辑' : '歌单';
 
-    return Scaffold(
-      bottomNavigationBar: const PageMiniPlayer(),
+    return PageScaffold(
+      title: widget.name,
       floatingActionButton: currentIndex < 0
           ? null
           : Padding(
@@ -118,237 +120,138 @@ class _PlaylistPageState extends State<PlaylistPage>
                 child: const Icon(Icons.gps_fixed_rounded, size: 20),
               ),
             ),
-      body: ContentFrame(
-        maxWidth: kListMaxWidth,
-        child: RefreshIndicator(
-          onRefresh: _load,
-          child: CustomScrollView(
-            controller: listController,
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
+      actions: [
+        HeadAction(
+          tooltip: '下载全部',
+          icon: Icons.download_rounded,
+          onTap: () => _downloadAll(context, app),
+        ),
+        HeadAction(
+          tooltip: '收藏歌单',
+          icon: Icons.playlist_add_rounded,
+          onTap: () => _showAddAll(context, app),
+        ),
+        HeadAction(
+          tooltip: '更多',
+          icon: Icons.more_horiz_rounded,
+          onTap: () => _showCollectionActions(context, app),
+        ),
+      ],
+      header: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          CoverArt(
+            url: cover,
+            size: 96,
+            radius: 10,
+            seed: widget.name,
+            icon: widget.type == 'album'
+                ? Icons.album_rounded
+                : Icons.queue_music_rounded,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.4,
+                    color: AppColors.accent,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  widget.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: context.neutral(0.42)),
+                ),
+              ],
             ),
-            slivers: [
-              SliverAppBar(
-                expandedHeight: isWide ? 330 : 300,
-                pinned: true,
-                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                leading: const CoverBackButton(),
-                actions: [
-                  IconButton(
-                    onPressed: () => _showCollectionActions(context, app),
-                    icon: const Icon(Icons.more_horiz_rounded),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                flexibleSpace: FlexibleSpaceBar(
-                  background: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (cover.isNotEmpty)
-                        ImageFiltered(
-                          imageFilter: ImageFilter.blur(sigmaX: 36, sigmaY: 36),
-                          child: Opacity(
-                            opacity:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? 0.5
-                                : 0.34,
-                            child: CachedNetworkImage(
-                              imageUrl: cover,
-                              fit: BoxFit.cover,
-                              memCacheWidth: 512,
-                              filterQuality: FilterQuality.low,
-                            ),
-                          ),
-                        ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Theme.of(context).scaffoldBackgroundColor
-                                  .withValues(alpha: 0.33),
-                              Theme.of(context).scaffoldBackgroundColor
-                                  .withValues(alpha: 0.8),
-                              Theme.of(context).scaffoldBackgroundColor,
-                            ],
-                            stops: const [0, 0.68, 1],
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 20,
-                        right: 20,
-                        bottom: 18,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            CoverArt(
-                              url: cover,
-                              size: isWide ? 170 : 118,
-                              radius: 20,
-                              seed: widget.name,
-                              icon: widget.type == 'album'
-                                  ? Icons.album_rounded
-                                  : Icons.queue_music_rounded,
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.type == 'album' ? '专辑' : '歌单',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      letterSpacing: 1.5,
-                                      color: context.neutral(0.5),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    widget.name,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: isWide ? 30 : 21,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.16,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      // Mixed lists (e.g. 每日推荐) carry no single
-                                      // source; skip the badge instead of showing
-                                      // an empty pill.
-                                      if (widget.source.isNotEmpty) ...[
-                                        SourceBadge(
-                                          name: app.sourceName(widget.source),
-                                        ),
-                                        const SizedBox(width: 8),
-                                      ],
-                                      Expanded(
-                                        child: Text(
-                                          widget.creator.isEmpty
-                                              ? '${_songs.length} 首歌曲'
-                                              : '${widget.creator} · ${_songs.length} 首',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: context.neutral(0.48),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (widget.description.trim().isNotEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                    child: _ExpandableText(text: widget.description),
-                  ),
-                ),
+          ),
+        ],
+      ),
+      toolbar: SizedBox(
+        height: 30,
+        child: FilledButton.icon(
+          onPressed: _songs.isEmpty
+              ? null
+              : () => playSongList(context, _songs, 0),
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            textStyle: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          icon: const Icon(Icons.play_arrow_rounded, size: 17),
+          label: Text('播放全部 ${_songs.length}'),
+        ),
+      ),
+      child: RefreshIndicator(
+        onRefresh: _load,
+        child: CustomScrollView(
+          controller: listController,
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          slivers: [
+            if (widget.description.trim().isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _songs.isEmpty
-                              ? null
-                              : () => playSongList(context, _songs, 0),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: context.invertedFill,
-                            foregroundColor: context.invertedInk,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: Text(
-                            '播放全部 (${_songs.length})',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      IconButton.filledTonal(
-                        onPressed: _songs.isEmpty
-                            ? null
-                            : () async {
-                                try {
-                                  final targets = await confirmBilibiliMetadata(
-                                    context,
-                                    _songs,
-                                  );
-                                  if (targets == null) return;
-                                  final result = await app.downloadSongs(targets);
-                                  if (context.mounted) {
-                                    showAppSnack(
-                                      context,
-                                      app.describeDownloadEnqueue(result),
-                                    );
-                                  }
-                                } catch (error) {
-                                  if (context.mounted) {
-                                    showAppSnack(context, '$error');
-                                  }
-                                }
-                              },
-                        icon: const Icon(Icons.download_rounded),
-                        tooltip: '下载全部',
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filledTonal(
-                        onPressed: _songs.isEmpty
-                            ? null
-                            : () => _showAddAll(context, app),
-                        icon: const Icon(Icons.playlist_add_rounded),
-                        tooltip: '收藏歌单',
-                      ),
-                    ],
-                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: _ExpandableText(text: widget.description),
                 ),
               ),
-              if (_loading)
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: 320, child: LoadingList(count: 6)),
-                )
-              else if (_error != null)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: EmptyState(
-                    icon: Icons.cloud_off_rounded,
-                    title: '加载失败',
-                    subtitle: _error,
-                    action: FilledButton(
-                      onPressed: _load,
-                      child: const Text('重试'),
-                    ),
+            if (_loading)
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 320, child: LoadingList(count: 8)),
+              )
+            else if (_error != null)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: Icons.cloud_off_rounded,
+                  title: '加载失败',
+                  subtitle: _error,
+                  action: FilledButton(
+                    onPressed: _load,
+                    child: const Text('重试'),
                   ),
-                )
-              else if (_songs.isEmpty)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                child: EmptyState(icon: Icons.music_off_rounded, title: '暂无歌曲'),
-                )
-              else
-                SliverGrid.builder(
+                ),
+              )
+            else if (_songs.isEmpty)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: Icons.music_off_rounded,
+                  title: '暂无歌曲',
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverGrid.builder(
                   key: sliverKey,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: songColumns,
@@ -358,25 +261,34 @@ class _PlaylistPageState extends State<PlaylistPage>
                   itemCount: _songs.length,
                   itemBuilder: (context, index) {
                     final song = _songs[index];
+                    final playing = player.current?.key == song.key;
                     return SongTile(
                       key: rowKeyAt(index, currentIndex),
                       song: song,
                       queue: _songs,
                       index: index,
-                      selected: player.current?.key == song.key,
-                    playing: player.playing && player.current?.key == song.key,
                       dense: true,
+                      selected: playing,
+                      playing: player.playing && playing,
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            '${index + 1}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: context.neutral(0.25),
+                          SizedBox(
+                            width: 24,
+                            child: Text(
+                              '${index + 1}',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: index < 3 ? 14 : 11,
+                                fontWeight: index < 3
+                                    ? FontWeight.w800
+                                    : FontWeight.w500,
+                                color: index < 3
+                                    ? AppColors.accent
+                                    : context.neutral(0.28),
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 4),
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             icon: Icon(
@@ -391,12 +303,26 @@ class _PlaylistPageState extends State<PlaylistPage>
                     );
                   },
                 ),
-              const SliverToBoxAdapter(child: SizedBox(height: 96)),
-            ],
-          ),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 96)),
+          ],
         ),
       ),
     );
+  }
+
+  Future<void> _downloadAll(BuildContext context, AppState app) async {
+    if (_songs.isEmpty) return;
+    try {
+      final targets = await confirmBilibiliMetadata(context, _songs);
+      if (targets == null) return;
+      final result = await app.downloadSongs(targets);
+      if (context.mounted) {
+        showAppSnack(context, app.describeDownloadEnqueue(result));
+      }
+    } catch (error) {
+      if (context.mounted) showAppSnack(context, '$error');
+    }
   }
 
   Future<void> _showCollectionActions(
@@ -424,14 +350,9 @@ class _PlaylistPageState extends State<PlaylistPage>
               ListTile(
                 leading: const Icon(Icons.download_rounded),
                 title: const Text('下载全部'),
-                onTap: () async {
+                onTap: () {
                   Navigator.pop(sheet);
-                  final targets = await confirmBilibiliMetadata(context, _songs);
-                  if (targets == null) return;
-                  final result = await app.downloadSongs(targets);
-                  if (context.mounted) {
-                    showAppSnack(context, app.describeDownloadEnqueue(result));
-                  }
+                  _downloadAll(context, app);
                 },
               ),
               if (_songs.isNotEmpty)

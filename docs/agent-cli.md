@@ -275,7 +275,7 @@ GET /api/v1/health         # 运行状态与 apiVersion，无需 token
 
 播放控制通过 core 中转，真正的音频仍由桌面 App 的播放器输出，所以队列、媒体键、
 音频焦点和通知都保持不变。用 `soundisle-core --headless` 启动时改由 core 自己解码
-出声（mp3/flac/wav/ogg 原生，其余容器走系统 `ffmpeg`），命令与状态字段完全一致；
+出声（详见下文「无头模式」），命令与状态字段完全一致；
 此时 App 不能再上报播放状态，`PUT /api/player` 会返回 409。
 
 ```bash
@@ -497,6 +497,29 @@ soundisle-cli library complete "/music/song.mp3" --song-json '<search 返回的�
 PATCH /api/library/meta      {path, name, artist, album}
 POST  /api/library/assets    {path, song}
 ```
+
+## 无头模式（headless）
+
+没有桌面会话的机器（NAS、迷你主机、只跑 agent 的服务器）可以让 core 自己解码出声，
+不需要打开 Flutter App：
+
+```bash
+soundisle-core --headless
+```
+
+- core 照常写入发现文件，CLI、MCP 与 HTTP 客户端无需任何改动；队列、循环、随机、
+  `lastCommandId` 与桌面 App 是同一套语义，`player_*` / `queue_*` 等工具照常使用。
+- mp3/flac/wav/ogg 由纯 Go 解码；m4a/aac/wma/ape/opus 等容器交给系统 `ffmpeg`
+  转成 PCM 再播放。未安装 ffmpeg 时该曲目会在 player 状态的 `error` 字段报告原因，
+  搜索、下载等其余功能不受影响。
+- 没有声卡时 core 仍会启动：搜索、下载、歌单、本地库照常可用，播放命令会返回错误原因。
+- 无头模式由 core 独占播放，桌面 App 上报播放状态会收到 `409`；要切回 UI，先停掉
+  `--headless` 的 core，再打开 App 或用普通方式启动 core。
+- 退出用 `Ctrl+C`（SIGINT/SIGTERM），core 会清理发现文件。
+- 用 `soundisle-cli status` 或 `soundisle-cli player --json` 确认播放器在线，并读取
+  `error` 字段排查解码或声卡问题。
+- Linux 的 ALSA 输出后端通过 cgo 编译，构建时需要 `libasound2-dev`；Windows 使用
+  系统默认输出设备。
 
 ## MCP server
 

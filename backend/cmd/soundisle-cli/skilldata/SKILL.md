@@ -101,6 +101,23 @@ soundisle-cli search "周杰伦" --json | soundisle-cli queue replace --songs-js
 
 `discover` 的 `recommend`/`toplists`/`category`/`hot`/`user` 返回的 song/playlist 对象可直接用于 `download`、`queue_control` 或 `playlists add`。需要登录的音源未登录时会明确报错，不要伪造结果。
 
+## 无头模式（没有桌面 App）
+
+`player_status` 报 `desktop app is not connected` 时说明没有播放器在跑。机器没有显示器
+（NAS、服务器）或用户只通过 agent 使用声屿时，让用户运行：
+
+```bash
+soundisle-core --headless
+```
+
+- core 自己解码播放，CLI/MCP 的 `player_*`、`queue_*` 与 HTTP 接口完全不变，启动后
+  会自动被发现，不要手读 `core.json` 或猜端口/token。
+- mp3/flac/wav/ogg 原生支持；m4a/aac/wma 等需要系统 `ffmpeg`，缺少时该曲目在
+  `player_status` 的 `error` 里报原因，其余工具照常可用。
+- 没有声卡也能启动：搜索、下载、歌单、曲库正常，播放命令返回错误原因。
+- 无头模式由 core 独占播放，桌面 App 上报状态会收到 409；要切回 UI 必须先停掉
+  `--headless` 的 core。
+
 ## B 站结果怎么读
 
 - `name` 是原始视频标题，`artist` 与 `extra.uploader` 是 UP 主，`extra.needs_metadata` 为 `"true"`。B 站标题风格因 UP 主而异，**不再尝试从标题解析歌曲名/歌手**，避免把错误信息当成真实元数据。

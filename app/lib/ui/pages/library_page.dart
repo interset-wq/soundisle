@@ -462,6 +462,10 @@ class _LocalTabState extends State<_LocalTab> {
           ]
         : <Widget>[
             if (_selecting) _selectionToolbar(songs, picked, allSelected),
+            // Keep the search field above the nested scroll view: placing it
+            // in an inner sliver let autofocus scroll it behind the pinned
+            // header/tab strip (and clip it when the keyboard opened).
+            if (!_selecting && _searching) _searchField(),
             Expanded(
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(
@@ -472,7 +476,6 @@ class _LocalTabState extends State<_LocalTab> {
                     SliverToBoxAdapter(child: _phoneToolbar(app, songs)),
                     SliverToBoxAdapter(child: _modeChips()),
                   ],
-                  if (_searching) SliverToBoxAdapter(child: _searchField()),
                   ..._contentSlivers(allSongs, songs, player),
                 ],
               ),
@@ -990,7 +993,7 @@ class _LocalTabState extends State<_LocalTab> {
 
   Widget _searchField() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
       child: TextField(
         controller: _searchController,
         autofocus: true,
@@ -1007,21 +1010,25 @@ class _LocalTabState extends State<_LocalTab> {
             color: context.neutral(0.38),
           ),
           prefixIconConstraints: const BoxConstraints(minWidth: 38),
-          suffixIcon: _query.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: '清除',
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 17,
-                    color: context.neutral(0.45),
-                  ),
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() => _query = '');
-                  },
-                ),
+          // The field now sits above the scrollable toolbar, so it needs its
+          // own way out: clear the query, then close on the second tap.
+          suffixIcon: IconButton(
+            tooltip: _query.isEmpty ? '关闭搜索' : '清除',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.close_rounded,
+              size: 17,
+              color: context.neutral(0.45),
+            ),
+            onPressed: () {
+              if (_query.isNotEmpty) {
+                _searchController.clear();
+                setState(() => _query = '');
+              } else {
+                _clearSearch();
+              }
+            },
+          ),
           filled: true,
           fillColor: context.neutral(0.05),
           contentPadding: const EdgeInsets.symmetric(

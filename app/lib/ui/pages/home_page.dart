@@ -295,46 +295,55 @@ class _HomePageState extends State<HomePage> {
                   // 低于 ~420px 时列表形态放不下，回退到 Hero 卡片。
                   final twoPaneNow =
                       twoPane && constraints.maxWidth - 346 >= 420;
-                  return twoPaneNow
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: _featuredBlock(context, player, featured),
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      twoPaneNow
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _featuredBlock(
+                                    context,
+                                    player,
+                                    featured,
+                                  ),
+                                ),
+                                const SizedBox(width: 26),
+                                SizedBox(
+                                  width: 320,
+                                  child: _MoreCharts(
+                                    charts: more,
+                                    sourceName: app.sourceName(_source),
+                                    onOpen: (chart) =>
+                                        _openChart(context, chart),
+                                    columns: 2,
+                                    limit: 4,
+                                    onAll: () => _openAllCharts(context),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : _HeroBlock(
+                              chart: featured,
+                              songs: _featured,
+                              onPlay: () => _playChart(context, featured),
+                              onOpen: () => _openChart(context, featured),
                             ),
-                            const SizedBox(width: 26),
-                            SizedBox(
-                              width: 320,
-                              child: _MoreCharts(
-                                charts: more,
-                                sourceName: app.sourceName(_source),
-                                onOpen: (chart) => _openChart(context, chart),
-                                columns: 2,
-                                limit: 4,
-                                onAll: () => _openAllCharts(context),
-                              ),
-                            ),
-                          ],
-                        )
-                      : _HeroBlock(
-                          chart: featured,
-                          songs: _featured,
-                          onPlay: () => _playChart(context, featured),
-                          onOpen: () => _openChart(context, featured),
-                        );
+                      // Hero 形态（含队列面板压窄内容列时）没有右侧更多榜单，
+                      // 入口条带必须跟着回退，否则其他榜单就没有入口了。
+                      if (!twoPaneNow && more.isNotEmpty) ...[
+                        const SizedBox(height: 20),
+                        _ChartStrip(
+                          charts: more,
+                          sourceName: app.sourceName(_source),
+                          onOpen: (chart) => _openChart(context, chart),
+                          onAll: () => _openAllCharts(context),
+                        ),
+                      ],
+                    ],
+                  );
                 },
-              ),
-            ),
-          ),
-        if (!twoPane && more.isNotEmpty)
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 0),
-            sliver: SliverToBoxAdapter(
-              child: _ChartStrip(
-                charts: more,
-                sourceName: app.sourceName(_source),
-                onOpen: (chart) => _openChart(context, chart),
-                onAll: () => _openAllCharts(context),
               ),
             ),
           ),

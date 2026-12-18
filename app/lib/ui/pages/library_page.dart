@@ -1187,6 +1187,18 @@ class _LocalTabState extends State<_LocalTab> {
                     onPlay: onPlay,
                   );
                 }
+                if (_groupMode == LocalGroupMode.folder) {
+                  return _FolderGroupHeader(
+                    title: row.title,
+                    subtitle: row.subtitle,
+                    count: row.songs.length,
+                    selectedCount: selectedCount,
+                    expanded: expanded,
+                    selecting: _selecting,
+                    onTap: onTap,
+                    onPlay: onPlay,
+                  );
+                }
                 return _GroupHeader(
                   title: row.title,
                   subtitle: row.subtitle.isEmpty

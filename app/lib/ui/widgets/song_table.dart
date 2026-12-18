@@ -256,9 +256,9 @@ class _SongTableRowState extends State<SongTableRow> {
                         formatBytes(widget.song.size),
                         textAlign: TextAlign.right,
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 11.5,
                           fontFeatures: const [FontFeature.tabularFigures()],
-                          color: context.neutral(0.32),
+                          color: context.neutral(0.34),
                         ),
                       ),
                     ],

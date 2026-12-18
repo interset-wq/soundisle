@@ -29,8 +29,8 @@ class PlayerController extends ChangeNotifier {
     AudioPlayer? engine,
     Random? random,
     this.audioHandler,
-  })  : player = engine ?? AudioPlayer(),
-        _random = random ?? Random() {
+  }) : _random = random ?? Random() {
+    player = engine ?? _createEngine();
     audioHandler?.attach(
       player: player,
       toggle: toggle,
@@ -110,8 +110,19 @@ class PlayerController extends ChangeNotifier {
   /// The active engine. Swapped by the crossfade adoption path, which is why
   /// it is not final: the preloaded instance takes over at the end of the
   /// current track.
-  AudioPlayer player;
+  late AudioPlayer player;
   final Random _random;
+  /// Android engines get their equaliser through a [AudioPipeline]; desktop
+  /// engines keep the mpv `af` chain instead.
+  AndroidEqualizer? _eqEffect;
+  AndroidEqualizer? _overlapEq;
+
+  AudioPlayer _createEngine() {
+    if (!Platform.isAndroid) return AudioPlayer();
+    final eq = AndroidEqualizer();
+    _eqEffect = eq;
+    return AudioPlayer(audioPipeline: AudioPipeline(androidAudioEffects: [eq]));
+  }
   final SoundisleAudioHandler? audioHandler;
 
   late final StreamSubscription<PlayerState> _stateSub;
@@ -545,6 +556,9 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _loadSource(Song song, PlayInfo info) async {
     await player.setAudioSource(AudioSource.uri(Uri.parse(info.url)));
+    // Android's equaliser parameters become available once the engine is
+    // active; re-apply the selected preset after every source load.
+    unawaited(_applyAndroidEq(_eqEffect));
     // Each track carries its own loudness measurement; re-evaluate after the
     // source is ready so the gain matches what is actually playing.
     unawaited(_refreshLoudnessGain(song));
@@ -1025,6 +1039,7 @@ class PlayerController extends ChangeNotifier {
     } catch (_) {
       // Engine without the mpv backend (mobile); attenuate-only path stays.
     }
+    unawaited(_applyAndroidEq(_eqEffect));
     if (_loudnessGainDb != 0) {
       _loudnessGainDb = 0;
       await _applyPlayerVolume();
@@ -1076,6 +1091,43 @@ class PlayerController extends ChangeNotifier {
       filters.add('equalizer=f=$freq:w=0.7:g=${gain.toStringAsFixed(1)}');
     }
     return filters.isEmpty ? null : filters.join(',');
+  }
+
+  /// Pushes the current preset/custom gains into just_audio's Android
+  /// equaliser. Android devices expose a device-specific number of bands, so
+  /// the ten preset gains are interpolated by centre frequency.
+  Future<void> _applyAndroidEq(AndroidEqualizer? eq) async {
+    if (eq == null) return;
+    try {
+      final active = _eqPreset != eqOff;
+      await eq.setEnabled(active);
+      if (!active) return;
+      final gains = _eqPreset == eqCustom ? _eqCustomGains : eqPresets[_eqPreset];
+      if (gains == null || gains.length != _eqFrequencies.length) return;
+      final params = await eq.parameters;
+      for (final band in params.bands) {
+        final gain = _androidBandGain(band.centerFrequency, gains);
+        await band.setGain(
+          gain.clamp(params.minDecibels, params.maxDecibels).toDouble(),
+        );
+      }
+    } catch (_) {
+      // Equaliser support depends on the device audio HAL; playback continues.
+    }
+  }
+
+  static double _androidBandGain(double centerHz, List<double> gains) {
+    if (centerHz <= _eqFrequencies.first) return gains.first;
+    if (centerHz >= _eqFrequencies.last) return gains.last;
+    for (var i = 1; i < _eqFrequencies.length; i++) {
+      final hi = _eqFrequencies[i];
+      if (centerHz <= hi) {
+        final lo = _eqFrequencies[i - 1];
+        final t = (centerHz - lo) / (hi - lo);
+        return gains[i - 1] + (gains[i] - gains[i - 1]) * t;
+      }
+    }
+    return gains.last;
   }
 
   /// Applies an equaliser preset and remembers it. Persists even when the
@@ -1328,10 +1380,17 @@ class PlayerController extends ChangeNotifier {
     try {
       final info = await _playInfoFor(nextSong);
       if (!_crossfading || _disposed) return;
-      final overlap = AudioPlayer();
+      final overlapEq = Platform.isAndroid ? AndroidEqualizer() : null;
+      final overlap = overlapEq == null
+          ? AudioPlayer()
+          : AudioPlayer(
+              audioPipeline: AudioPipeline(androidAudioEffects: [overlapEq]),
+            );
       _overlapPlayer = overlap;
+      _overlapEq = overlapEq;
       await overlap.setVolume(0);
       await overlap.setAudioSource(AudioSource.uri(Uri.parse(info.url)));
+      if (overlapEq != null) unawaited(_applyAndroidEq(overlapEq));
       if (speed != 1.0) await overlap.setSpeed(speed);
       if (_gapless) {
         // Gapless: the engine stays loaded but silent until the current track
@@ -1366,6 +1425,7 @@ class PlayerController extends ChangeNotifier {
       // completion path still switches tracks, just without a cross-fade.
       debugPrint('crossfade: start failed: $error');
       _crossfading = false;
+      _overlapEq = null;
       _overlapPlayer?.dispose();
       _overlapPlayer = null;
     }
@@ -1381,6 +1441,7 @@ class PlayerController extends ChangeNotifier {
     _crossfadeRampTimer = null;
     _overlapPlayer = null;
     if (overlap == null || nextSong == null) {
+      _overlapEq = null;
       await overlap?.dispose();
       return;
     }
@@ -1388,6 +1449,8 @@ class PlayerController extends ChangeNotifier {
     _errorSub.cancel();
     final old = player;
     player = overlap;
+    _eqEffect = _overlapEq;
+    _overlapEq = null;
     _subscribePlayer();
     unawaited(old.dispose());
     audioHandler?.attach(
@@ -1425,6 +1488,7 @@ class PlayerController extends ChangeNotifier {
     _crossfadeTimer = null;
     final overlap = _overlapPlayer;
     _overlapPlayer = null;
+    _overlapEq = null;
     if (overlap != null) {
       try {
         await overlap.stop();

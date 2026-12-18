@@ -1,6 +1,7 @@
 # Build the embedded Go music core for mobile platforms with gomobile.
 #
-#   .\scripts\build_mobile_core.ps1 android   # -> app/android/app/libs/musiccore.aar
+#   .\scripts\build_mobile_core.ps1 android   # -> app/android/app/libs/musiccore.aar (all ABIs)
+#   .\scripts\build_mobile_core.ps1 android x86_64
 #   .\scripts\build_mobile_core.ps1 ios       # not supported on Windows
 #
 # Requirements:
@@ -38,18 +39,32 @@ switch ($Target) {
             $env:ANDROID_NDK_HOME = $ndks[-1].FullName
             Write-Host "using ANDROID_NDK_HOME=$env:ANDROID_NDK_HOME"
         }
+        $Abis = @($args | Select-Object -Skip 1)
+        if ($Abis.Count -eq 0) {
+            $Abis = @('arm64-v8a', 'armeabi-v7a', 'x86_64')
+        }
+        $Goarches = @()
+        foreach ($Abi in $Abis) {
+            switch ($Abi) {
+                'arm64-v8a' { $Goarches += 'android/arm64' }
+                'x86_64' { $Goarches += 'android/amd64' }
+                'armeabi-v7a' { $Goarches += 'android/arm' }
+                default {
+                    Write-Error "unknown android ABI: $Abi (expected arm64-v8a|x86_64|armeabi-v7a)"
+                }
+            }
+        }
+        $Target = $Goarches -join ','
         $Out = Join-Path $Root 'app\android\app\libs\musiccore.aar'
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
-        # arm64-v8a covers essentially every Android phone still in use. Add
-        # android/arm or android/amd64 only for legacy 32-bit devices or emulators.
         gomobile bind `
-            '-target=android/arm64' `
+            "-target=$Target" `
             '-androidapi' '24' `
             '-javapkg=app.soundisle.core' `
             '-ldflags' '-s -w' `
             '-o' "$Out" `
             './mobile'
-        Write-Host "built $Out"
+        Write-Host "built $Out ($Target)"
     }
     'ios' {
         Write-Error 'ios target is not supported on Windows; run build_mobile_core.sh on macOS'

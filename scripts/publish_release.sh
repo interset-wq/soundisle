@@ -71,11 +71,11 @@ cat > "$NOTES" <<EOF
 - 版本：$VERSION
 - 构建号：$VERSION_CODE
 - 提交：\`${GITHUB_SHA:-unknown}\`
-- 平台：Android（arm64-v8a）、Linux x64、Windows x64
+- 平台：Android（arm64-v8a / armeabi-v7a / x86_64）、Linux x64、Windows x64
 
 ## 资产
 
-- \`soundisle-android.apk\`：Android 单包通用 APK，仅支持 arm64 真机。
+- \`soundisle-android.apk\`：Android 通用 APK，包含 arm64-v8a、armeabi-v7a 与 x86_64。
 - \`apk-certs.txt\`：APK 签名证书信息，便于核对稳定签名。
 - \`soundisle-$VERSION-linux-x64.tar.gz\`：Linux 桌面端，解压后直接运行 \`bundle/soundisle\`。
 - \`soundisle-$VERSION-linux-x64.tar.gz.sha256\`：Linux 包校验值。

@@ -19,13 +19,15 @@ import (
 // probed; unknown formats keep zero values instead of a guessed number.
 func probeAudioInfo(path string, size int64) (durationSeconds, bitrateKbps int) {
 	seconds := 0.0
-	switch strings.ToLower(extOf(path)) {
+	switch audioKind(path) {
 	case ".flac":
 		seconds = flacSeconds(path)
 	case ".ogg", ".opus":
 		seconds = oggSeconds(path)
 	case ".wav":
 		seconds = wavSeconds(path)
+	case ".m4a":
+		seconds = m4aSeconds(path)
 	case ".mp3":
 		seconds = mp3Seconds(path)
 	}
@@ -40,6 +42,36 @@ func probeAudioInfo(path string, size int64) (durationSeconds, bitrateKbps int) 
 		bitrateKbps = int(size * 8 / int64(durationSeconds) / 1000)
 	}
 	return durationSeconds, bitrateKbps
+}
+
+// audioKind sniffs the container magic instead of trusting the extension:
+// files from the wild are sometimes mislabelled (a FLAC named .mp3), and the
+// extension-based probe would then parse compressed bytes as MPEG frames and
+// report a bogus length. Falls back to the extension when no known magic is
+// present.
+func audioKind(path string) string {
+	f, err := os.Open(path)
+	if err == nil {
+		defer f.Close()
+		head := make([]byte, 12)
+		n, _ := io.ReadFull(f, head)
+		if n >= 4 {
+			switch {
+			case string(head[0:4]) == "fLaC":
+				return ".flac"
+			case string(head[0:4]) == "OggS":
+				return ".ogg"
+			case n >= 8 && string(head[4:8]) == "ftyp":
+				return ".m4a"
+			case n >= 12 && string(head[0:4]) == "RIFF" && string(head[8:12]) == "WAVE":
+				return ".wav"
+			case string(head[0:3]) == "ID3" ||
+				(head[0] == 0xFF && head[1]&0xE0 == 0xE0):
+				return ".mp3"
+			}
+		}
+	}
+	return strings.ToLower(extOf(path))
 }
 
 func extOf(path string) string {
@@ -134,6 +166,81 @@ func fileSize(f *os.File) int64 {
 		return info.Size()
 	}
 	return 0
+}
+
+// --- MP4/M4A ---------------------------------------------------------------
+
+type atomRange struct{ start, end int64 }
+
+// findAtom walks the atom chain in [start, end) looking for the named box.
+func findAtom(f *os.File, start, end int64, name string) (atomRange, error) {
+	offset := start
+	for offset+8 <= end {
+		head := make([]byte, 8)
+		if _, err := f.ReadAt(head, offset); err != nil {
+			return atomRange{}, err
+		}
+		size := int64(binary.BigEndian.Uint32(head[0:4]))
+		if size == 1 {
+			large := make([]byte, 8)
+			if _, err := f.ReadAt(large, offset+8); err != nil {
+				return atomRange{}, err
+			}
+			size = int64(binary.BigEndian.Uint64(large))
+		}
+		if size < 8 {
+			return atomRange{}, io.ErrUnexpectedEOF
+		}
+		if string(head[4:8]) == name {
+			return atomRange{start: offset, end: offset + size}, nil
+		}
+		offset += size
+	}
+	return atomRange{}, io.ErrUnexpectedEOF
+}
+
+// m4aSeconds walks the top-level atoms to moov, then reads mvhd's timescale
+// and duration. Both the v0 and v1 mvhd layouts are handled; anything else
+// returns 0 so the song keeps no guessed length.
+func m4aSeconds(path string) float64 {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	moov, err := findAtom(f, 0, fileSize(f), "moov")
+	if err != nil {
+		return 0
+	}
+	mvhd, err := findAtom(f, moov.start+8, moov.end, "mvhd")
+	if err != nil {
+		return 0
+	}
+	body := mvhd.start + 8
+	version := make([]byte, 1)
+	if _, err := f.ReadAt(version, body); err != nil {
+		return 0
+	}
+	var timescale, duration uint64
+	if version[0] == 1 {
+		v := make([]byte, 32)
+		if _, err := f.ReadAt(v, body); err != nil {
+			return 0
+		}
+		timescale = uint64(binary.BigEndian.Uint32(v[20:24]))
+		duration = binary.BigEndian.Uint64(v[24:32])
+	} else {
+		v := make([]byte, 20)
+		if _, err := f.ReadAt(v, body); err != nil {
+			return 0
+		}
+		timescale = uint64(binary.BigEndian.Uint32(v[12:16]))
+		duration = uint64(binary.BigEndian.Uint32(v[16:20]))
+	}
+	if timescale == 0 {
+		return 0
+	}
+	return float64(duration) / float64(timescale)
 }
 
 // --- MP3 ------------------------------------------------------------------

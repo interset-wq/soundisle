@@ -256,10 +256,12 @@ func (l *Library) entryFor(path string, info os.FileInfo) *localEntry {
 		existing.coverModTime.Equal(side.modTime) &&
 		existing.coverSize == side.size {
 		// 老扫描缓存里可能存着误读的时长（假 Xing 帧头导致 200:43 这类值）。
-		// 用文件大小反推平均码率，超出 MPEG Layer III 合理范围就重新探测，
-		// 让修复过后的解析自动纠正旧缓存。
-		if d := existing.song.Duration; d <= 0 ||
-			plausibleDuration(float64(d), float64(info.Size())) {
+		// 用文件大小反推平均码率，超出 MPEG Layer III 合理范围就重新探测；
+		// 扩展名与实际容器不符（如 FLAC 改名 .mp3）的条目同样重探，让修复
+		// 过后的解析自动纠正旧缓存。
+		kindMatchesExt := audioKind(path) == strings.ToLower(filepath.Ext(path))
+		if d := existing.song.Duration; kindMatchesExt && (d <= 0 ||
+			plausibleDuration(float64(d), float64(info.Size()))) {
 			return existing
 		}
 	}

@@ -255,7 +255,13 @@ func (l *Library) entryFor(path string, info os.FileInfo) *localEntry {
 		existing.coverPath == side.path &&
 		existing.coverModTime.Equal(side.modTime) &&
 		existing.coverSize == side.size {
-		return existing
+		// 老扫描缓存里可能存着误读的时长（假 Xing 帧头导致 200:43 这类值）。
+		// 用文件大小反推平均码率，超出 MPEG Layer III 合理范围就重新探测，
+		// 让修复过后的解析自动纠正旧缓存。
+		if d := existing.song.Duration; d <= 0 ||
+			plausibleDuration(float64(d), float64(info.Size())) {
+			return existing
+		}
 	}
 	entry := &localEntry{
 		path: path, modTime: info.ModTime(), size: info.Size(),

@@ -149,6 +149,18 @@ type mpegFrameHeader struct {
 	mpeg1           bool
 }
 
+// plausibleDuration rejects durations whose implied average bitrate is outside
+// what any MPEG layer III stream can carry (8..640 kbps). False-positive frame
+// headers — artwork or lyric bytes that happen to contain "Xing" — otherwise
+// produce absurd values like a 200-minute song for a 3-minute file.
+func plausibleDuration(seconds, size float64) bool {
+	if seconds <= 0 {
+		return false
+	}
+	kbps := size * 8 / seconds / 1000
+	return kbps >= 8 && kbps <= 640
+}
+
 // mp3Seconds walks ID3v2 and the first MPEG frame, using a Xing/Info frame
 // count when present and the CBR bitrate otherwise. MP3 has no global header,
 // so this is the cheapest accurate-enough estimate.
@@ -190,12 +202,20 @@ func mp3Seconds(path string) float64 {
 			if flags&1 != 0 && xing+12 <= len(buf) {
 				frames := binary.BigEndian.Uint32(buf[xing+8 : xing+12])
 				if frames > 0 {
-					return float64(frames) * float64(h.samplesPerFrame) / float64(h.sampleRate)
+					seconds := float64(frames) * float64(h.samplesPerFrame) / float64(h.sampleRate)
+					if plausibleDuration(seconds, float64(size)) {
+						return seconds
+					}
+					// False Xing: keep scanning instead of returning a
+					// frame count that implies an impossible bitrate.
 				}
 			}
 		}
 		if h.bitrateKbps > 0 {
-			return float64(size-offset-int64(i)) * 8 / (float64(h.bitrateKbps) * 1000)
+			seconds := float64(size-offset-int64(i)) * 8 / (float64(h.bitrateKbps) * 1000)
+			if plausibleDuration(seconds, float64(size)) {
+				return seconds
+			}
 		}
 	}
 	return 0

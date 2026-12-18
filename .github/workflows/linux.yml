@@ -49,6 +49,10 @@ jobs:
             liblzma-dev \
             libasound2-dev \
             libmpv2
+          # system_tray 0.1.x still asks pkg-config for appindicator3-0.1, but
+          # Ubuntu 24.04 ships the ayatana package under a different .pc name.
+          pc_file="$(dpkg -L libayatana-appindicator3-dev | grep '/ayatana-appindicator3-0.1\.pc$' | head -n1)"
+          sudo ln -sf "$pc_file" "$(dirname "$pc_file")/appindicator3-0.1.pc"
 
       - uses: subosito/flutter-action@v2
         with:

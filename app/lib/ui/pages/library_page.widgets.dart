@@ -165,6 +165,139 @@ class _GroupHeader extends StatelessWidget {
   }
 }
 
+/// 歌手分组行：主流样式的圆形首字头像 + 歌手名 + 歌曲数，右侧展开与播放。
+class _ArtistGroupHeader extends StatelessWidget {
+  const _ArtistGroupHeader({
+    required this.title,
+    required this.count,
+    required this.selectedCount,
+    required this.expanded,
+    required this.selecting,
+    required this.onTap,
+    required this.onPlay,
+  });
+
+  final String title;
+  final int count;
+  final int selectedCount;
+  final bool expanded;
+  final bool selecting;
+  final VoidCallback onTap;
+  final VoidCallback? onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = title.trim();
+    final initial = trimmed.isEmpty
+        ? '♪'
+        : trimmed.characters.first.toUpperCase();
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: onTap,
+        child: Container(
+          height: 56,
+          padding: const EdgeInsets.only(left: 8, right: 6),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: context.neutral(0.04))),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 6),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.accent.withValues(alpha: 0.14),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  initial,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.accent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: selecting && selectedCount > 0
+                            ? AppColors.accent
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$count 首歌曲',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.neutral(0.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (selecting)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Icon(
+                    selectedCount == 0
+                        ? Icons.radio_button_unchecked_rounded
+                        : (selectedCount == count
+                              ? Icons.check_circle_rounded
+                              : Icons.remove_circle_outline_rounded),
+                    size: 18,
+                    color: selectedCount == 0
+                        ? context.neutral(0.28)
+                        : AppColors.accent,
+                  ),
+                )
+              else ...[
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: expanded ? '收起' : '展开',
+                  onPressed: onTap,
+                  icon: Icon(
+                    expanded
+                        ? Icons.keyboard_arrow_down_rounded
+                        : Icons.keyboard_arrow_right_rounded,
+                    size: 17,
+                    color: context.neutral(0.35),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: '播放这组',
+                  onPressed: onPlay,
+                  icon: Icon(
+                    Icons.play_arrow_rounded,
+                    size: 20,
+                    color: AppColors.accent,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One song inside a group, carrying its position within that group.
 class _GroupedSong {
   const _GroupedSong(this.song, this.index);

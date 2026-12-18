@@ -257,6 +257,9 @@ class _LocalTabState extends State<_LocalTab> {
   final Set<String> _expandedGroups = {};
 
   final TextEditingController _searchController = TextEditingController();
+
+  /// 本地曲库工具行的搜索框默认收成图标，点击展开输入，避免窄内容列溢出。
+  bool _searchOpen = false;
   bool _searching = false;
   String _query = '';
 
@@ -685,67 +688,76 @@ class _LocalTabState extends State<_LocalTab> {
     final sorting = _sortMode;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 340,
-            child: _groupPills(),
-          ),
-          const Spacer(),
-          SizedBox(
-            width: 220,
-            height: 30,
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _query = value),
-              style: const TextStyle(fontSize: 12.5),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: '在音乐库中搜索',
-                hintStyle: TextStyle(
-                  fontSize: 12.5,
-                  color: context.neutral(0.34),
-                ),
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  size: 15,
-                  color: context.neutral(0.38),
-                ),
-                prefixIconConstraints: const BoxConstraints(minWidth: 32),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : InkWell(
-                        onTap: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 14,
-                          color: context.neutral(0.4),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 工具行整体固定约 800px：队列面板等把内容列压窄（~570px）时
+          // 单行放不下，分两行——分组 pills 独占一行，操作组一行。
+          final actions = <Widget>[
+          _searchOpen
+              ? Expanded(
+                  child: SizedBox(
+                    height: 30,
+                    child: TextField(
+                      controller: _searchController,
+                      autofocus: true,
+                      onChanged: (value) => setState(() => _query = value),
+                      style: const TextStyle(fontSize: 12.5),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: '在音乐库中搜索',
+                        hintStyle: TextStyle(
+                          fontSize: 12.5,
+                          color: context.neutral(0.34),
+                        ),
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          size: 15,
+                          color: context.neutral(0.38),
+                        ),
+                        prefixIconConstraints: const BoxConstraints(minWidth: 32),
+                        suffixIcon: InkWell(
+                          onTap: () {
+                            _searchController.clear();
+                            setState(() {
+                              _query = '';
+                              _searchOpen = false;
+                            });
+                          },
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 14,
+                            color: context.neutral(0.4),
+                          ),
+                        ),
+                        suffixIconConstraints: const BoxConstraints(minWidth: 26),
+                        filled: true,
+                        fillColor: context.neutral(0.05),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: context.neutral(0.07)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: context.neutral(0.07)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: AppColors.accent.withValues(alpha: 0.5),
+                          ),
                         ),
                       ),
-                suffixIconConstraints: const BoxConstraints(minWidth: 26),
-                filled: true,
-                fillColor: context.neutral(0.05),
-                contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: context.neutral(0.07)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: context.neutral(0.07)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(
-                    color: AppColors.accent.withValues(alpha: 0.5),
+                    ),
                   ),
+                )
+              : IconButton(
+                  tooltip: '在音乐库中搜索',
+                  onPressed: () => setState(() => _searchOpen = true),
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.search_rounded, size: 20),
+                  color: context.neutral(0.55),
                 ),
-              ),
-            ),
-          ),
           const SizedBox(width: 8),
           PopupMenuButton<LocalSortMode>(
             tooltip: '排序方式',
@@ -943,7 +955,24 @@ class _LocalTabState extends State<_LocalTab> {
               icon: const Icon(Icons.play_arrow_rounded, size: 17),
               label: const Text('播放全部'),
             ),
-        ],
+          ];
+          if (constraints.maxWidth >= 860) {
+            return Row(
+              children: [
+                SizedBox(width: 340, child: _groupPills()),
+                const Spacer(),
+                ...actions,
+              ],
+            );
+          }
+          return Column(
+            children: [
+              SizedBox(width: double.infinity, child: _groupPills()),
+              const SizedBox(height: 10),
+              Row(children: actions),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1115,23 +1144,38 @@ class _LocalTabState extends State<_LocalTab> {
               if (row is SongGroup) {
                 final expanded =
                     _selecting || _expandedGroups.contains(row.key);
+                final selectedCount = row.songs
+                    .where((song) => _selected.contains(song.key))
+                    .length;
+                final onTap = _selecting
+                    ? () => _toggleGroup(row)
+                    : () => _toggleExpanded(row);
+                final onPlay = _selecting
+                    ? null
+                    : () => playSongList(context, row.songs, 0);
+                // 歌手分组用主流的圆形首字头像行；专辑/文件夹沿用表格行。
+                if (_groupMode == LocalGroupMode.artist) {
+                  return _ArtistGroupHeader(
+                    title: row.title,
+                    count: row.songs.length,
+                    selectedCount: selectedCount,
+                    expanded: expanded,
+                    selecting: _selecting,
+                    onTap: onTap,
+                    onPlay: onPlay,
+                  );
+                }
                 return _GroupHeader(
                   title: row.title,
                   subtitle: row.subtitle.isEmpty
                       ? '${row.songs.length} 首'
                       : '${row.subtitle} · ${row.songs.length} 首',
                   total: row.songs.length,
-                  selectedCount: row.songs
-                      .where((song) => _selected.contains(song.key))
-                      .length,
+                  selectedCount: selectedCount,
                   expanded: expanded,
                   selecting: _selecting,
-                  onTap: _selecting
-                      ? () => _toggleGroup(row)
-                      : () => _toggleExpanded(row),
-                  onPlay: _selecting
-                      ? null
-                      : () => playSongList(context, row.songs, 0),
+                  onTap: onTap,
+                  onPlay: onPlay,
                 );
               }
               final entry = row as _GroupedSong;

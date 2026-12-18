@@ -124,7 +124,7 @@ cd app && flutter run -d linux
 ./scripts/build_linux.sh
 ```
 
-Linux 构建需要 `libgtk-3-dev` 等桌面开发库，播放还需要 libmpv
+Linux 构建需要 `libgtk-3-dev`、`libayatana-appindicator3-dev` 等桌面开发库，播放还需要 libmpv
 （`sudo apt install libmpv2`；开发编译可装 `libmpv-dev`）。无头播放的 ALSA 后端需要
 cgo，编译时另装 `libasound2-dev`。当前只保持可编译，不作为 Release 资产发布。
 

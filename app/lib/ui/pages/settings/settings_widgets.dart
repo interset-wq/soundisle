@@ -308,7 +308,8 @@ class SettingsRow extends StatelessWidget {
               ),
               if (trailing != null) ...[
                 const SizedBox(width: 12),
-                trailing!,
+                // trailing 用 Flexible 兜底：窄窗口时控件收缩而不是把行撑溢出。
+                Flexible(child: trailing!),
               ],
             ],
           ),

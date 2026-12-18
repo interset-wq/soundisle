@@ -1098,7 +1098,8 @@ class _LocalTabState extends State<_LocalTab> {
             ),
             padding: const EdgeInsets.only(bottom: 130),
             itemCount: songs.length,
-            itemExtent: 48,
+            // 行本体 kSongRowExtent + 上下 margin 各 4，与歌单 pill 一致。
+            itemExtent: kSongRowExtent + 8,
             itemBuilder: (context, index) {
               final song = songs[index];
               final selected = _selecting

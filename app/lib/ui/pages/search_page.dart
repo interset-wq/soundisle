@@ -922,6 +922,18 @@ class _AggregatedSongRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+            if (song.bitrate > 0)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Text(
+                  song.bitrate >= 320 ? 'SQ' : (song.bitrate >= 192 ? 'HQ' : ''),
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    color: context.neutral(0.45),
+                  ),
+                ),
+              ),
             Text(
               song.durationText,
               style: TextStyle(fontSize: 10.5, color: context.neutral(0.45)),

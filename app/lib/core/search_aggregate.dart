@@ -341,6 +341,12 @@ class _TrackMatcher {
           bestGroup.providers.add(providerId);
           bestGroup.bestScore =
               bestGroup.bestScore > bestScore.total ? bestGroup.bestScore : bestScore.total;
+          // 充分利用返回数据：合并重复项时选码率/体积最高的副本做代表，
+          // 低音质平台先返回也不会拉低展示质量。
+          if (_preferQuality(song, bestGroup.song)) {
+            bestGroup.song = song;
+            bestGroup.normalized = normalized;
+          }
         } else if (bestGroup != null &&
             bestScore != null &&
             bestScore.total >= reviewThreshold) {
@@ -395,6 +401,15 @@ class _TrackMatcher {
 
   static bool _sameVersion(_VersionKind a, _VersionKind b) {
     return a == b || a == _VersionKind.studio || b == _VersionKind.studio;
+  }
+
+  /// 同一首的多个平台副本里，码率更高（或码率相同但体积更大）的
+  /// 更适合作为代表：展示、试听、下载都用它。
+  static bool _preferQuality(Song candidate, Song current) {
+    if (candidate.bitrate != current.bitrate) {
+      return candidate.bitrate > current.bitrate;
+    }
+    return candidate.size > current.size;
   }
 
   static double _artistSimilarity(_NormalizedTrack a, _NormalizedTrack b) {

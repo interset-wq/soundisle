@@ -11,8 +11,8 @@ import '../../core/player_controller.dart';
 import '../../core/search_aggregate.dart';
 import '../responsive.dart';
 import '../theme.dart';
+import '../widgets/cover_art.dart';
 import '../widgets/common.dart';
-import '../widgets/song_table.dart';
 import '../widgets/media_cards.dart';
 import '../widgets/song_tile.dart';
 import 'playlist_page.dart';
@@ -49,6 +49,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   final Set<String> _loadingTypes = {};
   final Map<String, String> _errors = {};
   List<String> _history = [];
+  int _limit = 30;
   List<Song> _hot = const [];
   String _hotSource = '';
   bool _hotLoading = true;
@@ -249,6 +250,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
         query: query,
         type: type,
         sources: sources.isEmpty ? const ['netease'] : sources,
+        limit: _limit,
       );
       if (!mounted || generation != _searchGeneration) return;
       setState(() {
@@ -563,12 +565,21 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   /// 聚合歌曲结果：完整移植 myMusic 的 TrackMatcher——
   /// 归一化 + 模糊评分分组（标题/歌手/时长/专辑）+ RRF 覆盖度排名，
   /// 多平台一致出现的官方版本排前。
-  List<Song> _aggregateSongs(SearchResponse response, String query) {
+  /// 加载更多：后端/底层搜索不支持分页，改为提高 limit 重新拉取，
+  /// 聚合层按归一化元数据去重，新增条目自然追加。
+  Future<void> _loadMore() async {
+    if (_loadingTypes.isNotEmpty) return;
+    final type = _currentType;
+    setState(() => _limit = (_limit + 30).clamp(30, 100));
+    _results.remove(type);
+    await _searchType(type);
+  }
+
+  List<AggregatedSong> _aggregateSongs(SearchResponse response, String query) {
     return aggregateSearchResults(response, query: query);
   }
 
   Widget _buildSongResults(SearchResponse response) {
-    final wide = usesDesktopShell(context);
     final groups = response.groups.where((g) => g.songs.isNotEmpty || g.error.isNotEmpty).toList();
     final total = response.groups.fold<int>(0, (sum, g) => sum + g.songs.length);
     if (total == 0) {
@@ -580,8 +591,10 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
             : '换个关键词或切换更多音乐源试试',
       );
     }
-    final songs = _aggregateSongs(response, _lastQuery);
+    final aggregated = _aggregateSongs(response, _lastQuery);
+    final songs = aggregated.map((e) => e.song).toList();
     final sourceCount = groups.where((g) => g.songs.isNotEmpty).length;
+    final loadingMore = _loadingTypes.contains(_currentType);
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
@@ -594,44 +607,34 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
             ),
           ),
         ),
-        if (wide) const SliverToBoxAdapter(child: SongTableHeader()),
-        if (wide)
-          SliverList.builder(
-            itemCount: songs.length,
-            itemBuilder: (context, index) {
-              final song = songs[index];
-              final app = context.read<AppState>();
-              return SongTableRow(
-                song: song,
-                index: index,
-                showIndex: false,
-                coverUrl: app.api.coverUrl(song.cover, source: song.source),
-                onTap: () => playSongList(context, songs, index),
-                onMore: () => showSongActions(context, song),
-              );
-            },
-          )
-        else
-          SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: songListColumns(context),
-              mainAxisExtent: kSongRowExtent,
-              crossAxisSpacing: 8,
+        SliverList.builder(
+          itemCount: aggregated.length,
+          itemBuilder: (context, index) {
+            return _AggregatedSongRow(
+              entry: aggregated[index],
+              index: index,
+              songs: songs,
+            );
+          },
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: loadingMore
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: _limit >= 100 ? null : _loadMore,
+                      icon: const Icon(Icons.expand_more_rounded, size: 17),
+                      label: const Text('加载更多'),
+                    ),
             ),
-            itemCount: songs.length,
-            itemBuilder: (context, index) {
-              final song = songs[index];
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: SongTile(
-                  song: song,
-                  queue: songs,
-                  index: index,
-                  dense: true,
-                ),
-              );
-            },
           ),
+        ),
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
       ],
     );
@@ -825,3 +828,100 @@ class _HotRowState extends State<_HotRow> {
   }
 }
 
+
+/// 聚合结果行：非表格的普通列表行，行内直接显示命中的音源徽章。
+class _AggregatedSongRow extends StatelessWidget {
+  const _AggregatedSongRow({
+    required this.entry,
+    required this.index,
+    required this.songs,
+  });
+
+  final AggregatedSong entry;
+  final int index;
+  final List<Song> songs;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = entry.song;
+    final app = context.watch<AppState>();
+    return InkWell(
+      onTap: () => playSongList(context, songs, index),
+      onLongPress: () => showSongActions(context, song),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 5, 8, 5),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            CoverArt(
+              url: app.api.coverUrl(song.cover, source: song.source),
+              size: 44,
+              radius: 8,
+              seed: song.key,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    song.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      for (final source in entry.sources.take(3))
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: SourceBadge(name: source, dense: true),
+                        ),
+                      if (entry.sources.length > 3)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Text(
+                            '+${entry.sources.length - 3}',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              color: context.neutral(0.45),
+                            ),
+                          ),
+                        ),
+                      Flexible(
+                        child: Text(
+                          song.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: context.neutral(0.45),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              song.durationText,
+              style: TextStyle(fontSize: 10.5, color: context.neutral(0.45)),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.more_vert_rounded, size: 18),
+              onPressed: () => showSongActions(context, song),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

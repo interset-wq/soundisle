@@ -464,19 +464,43 @@ class _TrackMatcher {
 
 /// 聚合入口：跨平台搜索结果按归一化元数据模糊分组（标题/歌手/时长/专辑加权
 /// 评分，阈值 0.88，0.72 以上记为备选），再以 RRF+覆盖度+可播性+元数据加权
-/// 排名，返回按排名排列的代表歌曲。
-List<Song> aggregateSearchResults(
+/// 排名，返回按排名排列的聚合结果。
+class AggregatedSong {
+  const AggregatedSong({
+    required this.song,
+    required this.sources,
+    required this.occurrences,
+  });
+
+  final Song song;
+
+  /// 命中的平台显示名（如 网易云音乐/QQ音乐/酷狗音乐）。
+  final List<String> sources;
+  final int occurrences;
+}
+
+List<AggregatedSong> aggregateSearchResults(
   SearchResponse response, {
   String query = '',
   List<String> priority = const [],
 }) {
   final results = <String, List<Song>>{};
+  final names = <String, String>{};
   for (final group in response.groups) {
     if (group.source.isEmpty) continue;
     results[group.source] = group.songs;
+    names[group.source] = group.name;
   }
   if (results.isEmpty) return const [];
   final groups = _TrackMatcher.group(results, 0.88, priority);
   final ranked = _TrackMatcher.rank(groups, results.length, priority);
-  return ranked.map((g) => g.song).toList();
+  return ranked.map((group) {
+    final sources =
+        group.providers.map((id) => names[id] ?? id).toList()..sort();
+    return AggregatedSong(
+      song: group.song,
+      sources: sources,
+      occurrences: group.occurrences,
+    );
+  }).toList();
 }

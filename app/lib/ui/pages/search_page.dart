@@ -559,55 +559,59 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
     );
   }
 
-  /// 聚合歌曲结果：同名同歌手的跨平台结果合并为一条，多平台命中的排前面，
-  /// 其次按与关键词的匹配度（标题全等 > 前缀 > 包含，歌手命中加分）。
+  /// 聚合歌曲结果：参照 myMusic 的 TrackMatcher.rank——
+  /// 1) 每个平台内部排名贡献 RRF 分（1/(60+排名)），官方版本在各平台
+  ///    排名靠前，天然得分高；2) 多平台覆盖加权；3) 标题与关键词的
+  ///    包含相似度做次级排序（长标题的官方版不输给短标题翻唱）。
   List<Song> _aggregateSongs(SearchResponse response, String query) {
     final q = query.trim().toLowerCase();
+    String norm(String value) => value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[\s~～\-—·・（）()【】\[\]「」『』、，,。.!?！？]+'), '');
     final order = <String>[];
     final byKey = <String, Song>{};
-    final coverage = <String, int>{};
-    final match = <String, int>{};
+    final rrf = <String, double>{};
+    final providers = <String, Set<String>>{};
     for (final group in response.groups) {
+      if (group.songs.isEmpty) continue;
+      final seenInGroup = <String>{};
+      var rank = 0;
       for (final song in group.songs) {
-        final key =
-            '${song.name.trim().toLowerCase()}|${song.artist.trim().toLowerCase()}';
-        if (!byKey.containsKey(key)) {
-          order.add(key);
-          byKey[key] = song;
-          coverage[key] = 0;
-          match[key] = _matchScore(song, q);
+        rank++;
+        final key = '${norm(song.name)}|${norm(song.artist)}';
+        byKey.putIfAbsent(key, () => song);
+        if (seenInGroup.add(key)) {
+          if (!order.contains(key)) order.add(key);
+          rrf[key] = (rrf[key] ?? 0) + 1 / (60 + rank);
         }
-        coverage[key] = coverage[key]! + 1;
+        providers.putIfAbsent(key, () => {}).add(group.name);
       }
     }
-    int rank(String key) {
-      final m = match[key] ?? 0;
-      return (coverage[key] ?? 0) * 100 + m;
+    if (order.isEmpty) return const [];
+    final maxRrf = rrf.values.fold<double>(0, (a, b) => b > a ? b : a);
+    final providerTotal = response.groups.where((g) => g.songs.isNotEmpty).length;
+
+    double queryFit(String title) {
+      if (q.isEmpty) return 0;
+      final t = norm(title);
+      if (t == q) return 1;
+      if (t.contains(q)) return 0.85 + 0.15 * q.length / t.length;
+      if (q.contains(t) && t.isNotEmpty) return 0.6;
+      return 0;
     }
+
+    double score(String key) =>
+        0.60 * ((rrf[key] ?? 0) / maxRrf) +
+        0.25 * ((providers[key]?.length ?? 0) / (providerTotal == 0 ? 1 : providerTotal)) +
+        0.15 * queryFit(byKey[key]!.name);
 
     final keys = List<String>.of(order)
       ..sort((a, b) {
-        final byRank = rank(b).compareTo(rank(a));
-        if (byRank != 0) return byRank;
+        final byScore = score(b).compareTo(score(a));
+        if (byScore != 0) return byScore;
         return order.indexOf(a).compareTo(order.indexOf(b));
       });
     return keys.map((key) => byKey[key]!).toList();
-  }
-
-  int _matchScore(Song song, String q) {
-    if (q.isEmpty) return 0;
-    final title = song.name.trim().toLowerCase();
-    final artist = song.artist.trim().toLowerCase();
-    var score = 0;
-    if (title == q) {
-      score += 40;
-    } else if (title.startsWith(q)) {
-      score += 30;
-    } else if (title.contains(q)) {
-      score += 20;
-    }
-    if (artist.contains(q)) score += 10;
-    return score;
   }
 
   Widget _buildSongResults(SearchResponse response) {

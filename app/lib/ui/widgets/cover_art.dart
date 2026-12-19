@@ -51,7 +51,8 @@ class CoverArt extends StatelessWidget {
         ),
       ),
       child: Center(
-        child: Icon(icon, size: size * 0.36, color: Colors.white.withValues(alpha: 0.82)),
+        // fill 模式下 size 可能是非有限值（由调用方布局决定），回退到固定尺寸。
+        child: Icon(icon, size: size.isFinite ? size * 0.36 : 32, color: Colors.white.withValues(alpha: 0.82)),
       ),
     );
   }

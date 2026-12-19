@@ -8,6 +8,7 @@ import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../../core/search_aggregate.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -18,74 +19,6 @@ import 'playlist_page.dart';
 
 const _searchTypes = ['song', 'playlist', 'album'];
 const _historyKey = 'search_history_v1';
-
-/// 聚合分组的可变状态：同一首歌在多平台的出现全部累积到这里。
-class _SongGroup {
-  _SongGroup({
-    required this.titleKey,
-    required this.artistKeys,
-    required this.song,
-    required this.occurrences,
-    required this.rrf,
-    required this.providers,
-    required this.selfAlbum,
-  });
-
-  String titleKey;
-  Set<String> artistKeys;
-  Song song;
-  int occurrences;
-  double rrf;
-  Set<String> providers;
-  bool selfAlbum;
-}
-
-/// 歌手相关：完整名一致、主歌手命中，或长短名互相包含。
-bool _artistKeysRelated(Set<String> a, Set<String> b) {
-  if (a.isEmpty || b.isEmpty) return false;
-  if (a.intersection(b).isNotEmpty) return true;
-  for (final x in a) {
-    for (final y in b) {
-      if (x.contains(y) || y.contains(x)) return true;
-    }
-  }
-  return false;
-}
-
-/// Damerau-Levenshtein 编辑距离 + 包含加权的字符串相似度（0..1），
-/// 与 myMusic 的 TrackMatcher.similarity 同思路。
-double _stringSimilarity(String a, String b) {
-  if (a == b) return a.isEmpty ? 0 : 1;
-  if (a.isEmpty || b.isEmpty) return 0;
-  final dp = List.generate(a.length + 1, (_) => List.filled(b.length + 1, 0));
-  for (var i = 0; i <= a.length; i++) {
-    dp[i][0] = i;
-  }
-  for (var j = 0; j <= b.length; j++) {
-    dp[0][j] = j;
-  }
-  for (var i = 1; i <= a.length; i++) {
-    for (var j = 1; j <= b.length; j++) {
-      final cost = a[i - 1] == b[j - 1] ? 0 : 1;
-      dp[i][j] = [
-        dp[i - 1][j] + 1,
-        dp[i][j - 1] + 1,
-        dp[i - 1][j - 1] + cost,
-      ].reduce((x, y) => x < y ? x : y);
-      if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
-        dp[i][j] = dp[i][j] < dp[i - 2][j - 2] + 1 ? dp[i][j] : dp[i - 2][j - 2] + 1;
-      }
-    }
-  }
-  final ratio = 1 - dp[a.length][b.length] / (a.length > b.length ? a.length : b.length);
-  final shorter = a.length <= b.length ? a : b;
-  final longer = a.length <= b.length ? b : a;
-  final containment = shorter.length >= 2 && longer.contains(shorter)
-      ? 0.85 + 0.15 * shorter.length / longer.length
-      : 0.0;
-  final result = ratio > containment ? ratio : containment;
-  return result < 0 ? 0 : (result > 1 ? 1 : result);
-}
 const _suggestions = ['周杰伦', '林俊杰', '陈奕迅', '邓紫棋', '五月天', '薛之谦', '毛不易', 'Taylor Swift'];
 
 class SearchPage extends StatefulWidget {
@@ -627,93 +560,11 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
     );
   }
 
-  /// 聚合歌曲结果：参照 myMusic 的 TrackMatcher——
-  /// 1) 模糊分组：标题相似度 ≥0.85 且歌手有交集的结果合并为同一首；
-  /// 2) 出现次数与覆盖平台数真实累加（同一首在多平台出现才排前）；
-  /// 3) 每平台内部排名贡献 RRF 分；4) 专辑名含歌手名视为原版发行加分。
+  /// 聚合歌曲结果：完整移植 myMusic 的 TrackMatcher——
+  /// 归一化 + 模糊评分分组（标题/歌手/时长/专辑）+ RRF 覆盖度排名，
+  /// 多平台一致出现的官方版本排前。
   List<Song> _aggregateSongs(SearchResponse response, String query) {
-    final q = query.trim().toLowerCase();
-    String norm(String value) => value
-        .toLowerCase()
-        .replaceAll(RegExp(r'[\s~～\-—·・（）()【】\[\]「」『』、，,。.!?！？]+'), '');
-
-    List<String> splitArtists(String artist) => artist
-        .split(RegExp(r'[、，,/／&・·]+'))
-        .map((e) => norm(e))
-        .where((e) => e.isNotEmpty)
-        .toList();
-
-    final groups = <_SongGroup>[];
-    for (final source in response.groups) {
-      if (source.songs.isEmpty) continue;
-      var rank = 0;
-      for (final song in source.songs) {
-        rank++;
-        final titleKey = norm(song.name);
-        final artistKeys = splitArtists(song.artist)
-            .followedBy([norm(song.artist)])
-            .where((e) => e.isNotEmpty)
-            .toSet();
-        _SongGroup? best;
-        var bestSim = 0.0;
-        for (final group in groups) {
-          if (_artistKeysRelated(group.artistKeys, artistKeys)) {
-            final sim = _stringSimilarity(titleKey, group.titleKey);
-            if (sim > bestSim) {
-              bestSim = sim;
-              best = group;
-            }
-          }
-        }
-        if (best != null && bestSim >= 0.85) {
-          best.occurrences++;
-          best.rrf += 1 / (60 + rank);
-          best.providers.add(source.name);
-          best.selfAlbum = best.selfAlbum ||
-              (norm(song.album).isNotEmpty &&
-                  norm(song.album).contains(norm(song.artist)));
-        } else {
-          groups.add(_SongGroup(
-            titleKey: titleKey,
-            artistKeys: artistKeys,
-            song: song,
-            occurrences: 1,
-            rrf: 1 / (60 + rank),
-            providers: {source.name},
-            selfAlbum: norm(song.album).isNotEmpty &&
-                norm(song.album).contains(norm(song.artist)),
-          ));
-        }
-      }
-    }
-    if (groups.isEmpty) return const [];
-    final maxRrf = groups.map((g) => g.rrf).fold<double>(0, (a, b) => b > a ? b : a);
-    final providerTotal = response.groups.where((g) => g.songs.isNotEmpty).length;
-
-    double queryFit(String title) {
-      if (q.isEmpty) return 0;
-      final t = norm(title);
-      if (t == q) return 1;
-      if (t.contains(q)) return 0.85 + 0.15 * q.length / t.length;
-      if (q.contains(t) && t.isNotEmpty) return 0.6;
-      return 0;
-    }
-
-    double score(_SongGroup group) {
-      final selfAlbumBonus = group.selfAlbum ? 0.05 : 0.0;
-      return 0.60 * (group.rrf / maxRrf) +
-          0.25 * (group.providers.length / (providerTotal == 0 ? 1 : providerTotal)) +
-          0.15 * queryFit(group.song.name) +
-          selfAlbumBonus;
-    }
-
-    final sorted = List<_SongGroup>.of(groups)
-      ..sort((a, b) {
-        final byScore = score(b).compareTo(score(a));
-        if (byScore != 0) return byScore;
-        return 0;
-      });
-    return sorted.map((group) => group.song).toList();
+    return aggregateSearchResults(response, query: query);
   }
 
   Widget _buildSongResults(SearchResponse response) {

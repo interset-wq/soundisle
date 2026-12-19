@@ -75,18 +75,18 @@ cat > "$NOTES" <<EOF
 
 ## 资产
 
-- \`soundisle-android.apk\`：Android 通用 APK，默认仅支持 arm64 真机。
-- \`apk-certs.txt\`：APK 签名证书信息，便于核对稳定签名。
-- \`soundisle-$VERSION-windows-x64.zip\`：Windows 桌面端，解压后直接运行 \`soundisle.exe\`。
-- \`soundisle-$VERSION-windows-x64.zip.sha256\`：Windows 包校验值。
+- \`soundisle-android-arm64.apk\`：Android arm64 APK，默认仅支持 arm64 真机。
+- \`soundisle-android-certs.txt\`：APK 签名证书信息，便于核对稳定签名。
+- \`soundisle-windows-x64.zip\`：Windows 桌面端，解压后直接运行 \`soundisle.exe\`。
+- \`soundisle-windows-x64.zip.sha256\`：Windows 包校验值。
 
 ## 安装与运行
 
 \`\`\`bash
-adb install -r soundisle-android.apk
+adb install -r soundisle-android-arm64.apk
 \`\`\`
 
-Windows 解压 \`soundisle-$VERSION-windows-x64.zip\` 后双击 \`soundisle.exe\`；音频库与 DLL 已随包分发，无需额外安装。
+Windows 解压 \`soundisle-windows-x64.zip\` 后双击 \`soundisle.exe\`；音频库与 DLL 已随包分发，无需额外安装。
 
 安装包由 CI 从同一提交构建；升级时覆盖旧目录即可，数据目录不受影响。
 EOF

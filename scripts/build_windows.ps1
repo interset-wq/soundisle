@@ -2,7 +2,7 @@
 #
 #   .\scripts\build_windows.ps1
 #
-# Produces dist/soundisle-<version>-windows-x64.zip, which can be unpacked
+# Produces dist/soundisle-windows-x64.zip, which can be unpacked
 # and run directly. The Flutter bundle itself lands in
 # app\build\windows\x64\runner\Release.
 #
@@ -113,7 +113,7 @@ if (-not (Test-Path $DistDir)) {
     New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 }
 
-$ArchiveName = "soundisle-$VERSION-windows-x64.zip"
+$ArchiveName = "soundisle-windows-x64.zip"
 $ArchivePath = Join-Path $DistDir $ArchiveName
 
 # Remove old archive if exists

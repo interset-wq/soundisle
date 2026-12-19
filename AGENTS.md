@@ -73,6 +73,10 @@ approval needed.
 SemVer (`vMAJOR.MINOR.PATCH`), tagged on `main`. Stable releases only — never
 publish prerelease/RC/alpha/beta/preview builds.
 
+Before any release, check whether [music-lib](https://github.com/guohuiyuan/music-lib)
+has published a new version. If it has, update the dependency immediately as
+part of the release.
+
 | Platform | Assets |
 | --- | --- |
 | Android | `arm64-v8a` build + universal APK |

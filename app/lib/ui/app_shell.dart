@@ -95,13 +95,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   void _openSearch() {
-    // Search is no longer a tab: it pushes over the shell, from any tab's
-    // top-right icon or the desktop Ctrl F shortcut.
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SearchPage(key: _searchKey, showBack: true),
-      ),
+    // 搜索挂在壳的内容导航里：桌面端侧栏、播放队列与底部播放条保持可见，
+    // 不再把整窗占满；手机壳没有内容导航，回退为全屏路由。
+    final route = MaterialPageRoute<void>(
+      builder: (_) => SearchPage(key: _searchKey, showBack: true),
     );
+    final contentNavigator = _contentNavigatorKey.currentState;
+    if (contentNavigator != null) {
+      contentNavigator.push(route);
+    } else {
+      Navigator.of(context, rootNavigator: true).push(route);
+    }
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _searchKey.currentState?.focusSearch(),
     );

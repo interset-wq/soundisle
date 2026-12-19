@@ -559,6 +559,57 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
     );
   }
 
+  /// 聚合歌曲结果：同名同歌手的跨平台结果合并为一条，多平台命中的排前面，
+  /// 其次按与关键词的匹配度（标题全等 > 前缀 > 包含，歌手命中加分）。
+  List<Song> _aggregateSongs(SearchResponse response, String query) {
+    final q = query.trim().toLowerCase();
+    final order = <String>[];
+    final byKey = <String, Song>{};
+    final coverage = <String, int>{};
+    final match = <String, int>{};
+    for (final group in response.groups) {
+      for (final song in group.songs) {
+        final key =
+            '${song.name.trim().toLowerCase()}|${song.artist.trim().toLowerCase()}';
+        if (!byKey.containsKey(key)) {
+          order.add(key);
+          byKey[key] = song;
+          coverage[key] = 0;
+          match[key] = _matchScore(song, q);
+        }
+        coverage[key] = coverage[key]! + 1;
+      }
+    }
+    int rank(String key) {
+      final m = match[key] ?? 0;
+      return (coverage[key] ?? 0) * 100 + m;
+    }
+
+    final keys = List<String>.of(order)
+      ..sort((a, b) {
+        final byRank = rank(b).compareTo(rank(a));
+        if (byRank != 0) return byRank;
+        return order.indexOf(a).compareTo(order.indexOf(b));
+      });
+    return keys.map((key) => byKey[key]!).toList();
+  }
+
+  int _matchScore(Song song, String q) {
+    if (q.isEmpty) return 0;
+    final title = song.name.trim().toLowerCase();
+    final artist = song.artist.trim().toLowerCase();
+    var score = 0;
+    if (title == q) {
+      score += 40;
+    } else if (title.startsWith(q)) {
+      score += 30;
+    } else if (title.contains(q)) {
+      score += 20;
+    }
+    if (artist.contains(q)) score += 10;
+    return score;
+  }
+
   Widget _buildSongResults(SearchResponse response) {
     final wide = usesDesktopShell(context);
     final groups = response.groups.where((g) => g.songs.isNotEmpty || g.error.isNotEmpty).toList();
@@ -572,6 +623,8 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
             : '换个关键词或切换更多音乐源试试',
       );
     }
+    final songs = _aggregateSongs(response, _lastQuery);
+    final sourceCount = groups.where((g) => g.songs.isNotEmpty).length;
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
@@ -579,78 +632,49 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(
-              '找到 $total 首歌曲 · ${response.tookMs}ms',
+              '聚合 $total 首结果 · 命中 $sourceCount 个平台 · ${response.tookMs}ms',
               style: TextStyle(fontSize: 11.5, color: context.neutral(0.48)),
             ),
           ),
         ),
         if (wide) const SliverToBoxAdapter(child: SongTableHeader()),
-        for (final group in groups)
-          if (group.songs.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-                child: Row(
-                  children: [
-                    SourceBadge(name: group.name),
-                    const SizedBox(width: 8),
-                    Text('${group.songs.length} 首', style: TextStyle(fontSize: 10.5, color: context.neutral(0.45))),
-                    if (group.error.isNotEmpty) ...[const Text(' · ', style: TextStyle(fontSize: 10.5)), Flexible(child: Text(group.error, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.orangeAccent
-                        : const Color(0xFFB45309))))],
-                    const Spacer(),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: '播放本组',
-                      onPressed: () => playSongList(context, group.songs, 0),
-                      icon: Icon(
-                        Icons.play_circle_outline_rounded,
-                        size: 20,
-                        color: context.neutral(0.55),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+        if (wide)
+          SliverList.builder(
+            itemCount: songs.length,
+            itemBuilder: (context, index) {
+              final song = songs[index];
+              final app = context.read<AppState>();
+              return SongTableRow(
+                song: song,
+                index: index,
+                showIndex: false,
+                coverUrl: app.api.coverUrl(song.cover, source: song.source),
+                onTap: () => playSongList(context, songs, index),
+                onMore: () => showSongActions(context, song),
+              );
+            },
+          )
+        else
+          SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: songListColumns(context),
+              mainAxisExtent: kSongRowExtent,
+              crossAxisSpacing: 8,
             ),
-            if (wide)
-              SliverList.builder(
-                itemCount: group.songs.length,
-                itemBuilder: (context, index) {
-                  final song = group.songs[index];
-                  final app = context.read<AppState>();
-                  return SongTableRow(
-                    song: song,
-                    index: index,
-                    showIndex: false,
-                    coverUrl: app.api.coverUrl(song.cover, source: song.source),
-                    onTap: () => playSongList(context, group.songs, index),
-                    onMore: () => showSongActions(context, song),
-                  );
-                },
-              )
-            else
-              SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: songListColumns(context),
-                  mainAxisExtent: kSongRowExtent,
-                  crossAxisSpacing: 8,
+            itemCount: songs.length,
+            itemBuilder: (context, index) {
+              final song = songs[index];
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: SongTile(
+                  song: song,
+                  queue: songs,
+                  index: index,
+                  dense: true,
                 ),
-                itemCount: group.songs.length,
-                itemBuilder: (context, index) {
-                  final song = group.songs[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: SongTile(
-                      song: song,
-                      queue: group.songs,
-                      index: index,
-                      dense: true,
-                    ),
-                  );
-                },
-              ),
-          ],
+              );
+            },
+          ),
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
       ],
     );

@@ -49,7 +49,7 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   final Set<String> _loadingTypes = {};
   final Map<String, String> _errors = {};
   List<String> _history = [];
-  int _limit = 30;
+  int _visibleCount = 20;
   List<Song> _hot = const [];
   String _hotSource = '';
   bool _hotLoading = true;
@@ -244,13 +244,14 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
     setState(() {
       _loadingTypes.add(type);
       _errors.remove(type);
+      _visibleCount = 20;
     });
     try {
       final response = await api.search(
         query: query,
         type: type,
         sources: sources.isEmpty ? const ['netease'] : sources,
-        limit: _limit,
+        limit: 100,
       );
       if (!mounted || generation != _searchGeneration) return;
       setState(() {
@@ -565,14 +566,10 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   /// 聚合歌曲结果：完整移植 myMusic 的 TrackMatcher——
   /// 归一化 + 模糊评分分组（标题/歌手/时长/专辑）+ RRF 覆盖度排名，
   /// 多平台一致出现的官方版本排前。
-  /// 加载更多：后端/底层搜索不支持分页，改为提高 limit 重新拉取，
-  /// 聚合层按归一化元数据去重，新增条目自然追加。
-  Future<void> _loadMore() async {
-    if (_loadingTypes.isNotEmpty) return;
-    final type = _currentType;
-    setState(() => _limit = (_limit + 30).clamp(30, 100));
-    _results.remove(type);
-    await _searchType(type);
+  /// 加载更多：一次拉取 limit=100 的结果，本地手动分页（每页 20 条），
+  /// 用户往往在前 20 条就能找到想要的。
+  void _loadMore() {
+    setState(() => _visibleCount += 20);
   }
 
   List<AggregatedSong> _aggregateSongs(SearchResponse response, String query) {
@@ -592,7 +589,9 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
       );
     }
     final aggregated = _aggregateSongs(response, _lastQuery);
-    final songs = aggregated.map((e) => e.song).toList();
+    final visible = aggregated.take(_visibleCount).toList();
+    final songs = visible.map((e) => e.song).toList();
+    final hasMore = aggregated.length > visible.length;
     final sourceCount = groups.where((g) => g.songs.isNotEmpty).length;
     final loadingMore = _loadingTypes.contains(_currentType);
     return CustomScrollView(
@@ -608,33 +607,46 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
           ),
         ),
         SliverList.builder(
-          itemCount: aggregated.length,
+          itemCount: visible.length,
           itemBuilder: (context, index) {
             return _AggregatedSongRow(
-              entry: aggregated[index],
+              entry: visible[index],
               index: index,
               songs: songs,
             );
           },
         ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Center(
-              child: loadingMore
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : OutlinedButton.icon(
-                      onPressed: _limit >= 100 ? null : _loadMore,
-                      icon: const Icon(Icons.expand_more_rounded, size: 17),
-                      label: const Text('加载更多'),
-                    ),
+        if (!hasMore)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: Text(
+                  '已显示全部结果',
+                  style: TextStyle(fontSize: 10.5),
+                ),
+              ),
+            ),
+          )
+        else
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: loadingMore
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : OutlinedButton.icon(
+                        onPressed: _loadMore,
+                        icon: const Icon(Icons.expand_more_rounded, size: 17),
+                        label: const Text('加载更多'),
+                      ),
+              ),
             ),
           ),
-        ),
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
       ],
     );

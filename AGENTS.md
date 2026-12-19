@@ -35,6 +35,17 @@ a filter: never drop, rename away, or ignore a field that `music-lib` returns.
   use whatever the provider supplied.
 
 
+## UI quality
+
+The app must look and feel polished, not merely functional. Every screen ships
+with real spacing, typography, motion, empty/loading/error states, and works on
+both mobile and desktop layouts. Treat "ugly but working" as unfinished work.
+
+## Code size
+
+No Go or Dart file may exceed 1,500 lines. Split large files into focused
+modules before they reach that limit; prefer many small files over one large one.
+
 ## Autonomy
 
 The user delegates implementation decisions to the agent and does not review
@@ -64,8 +75,9 @@ its own initiative; these steps need no separate approval.
 
 ## Releases
 
-Releases are versioned with **SemVer** (`vMAJOR.MINOR.PATCH`, plus
-`-preview.N` for previews) and tagged on `main`. A release must publish these
+Releases are versioned with **SemVer** (`vMAJOR.MINOR.PATCH`) and tagged on
+`main`. Only stable releases are published — never publish a prerelease,
+release candidate, alpha, beta, or preview build. A release must publish these
 assets:
 
 | Platform | Assets |

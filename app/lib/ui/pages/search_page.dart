@@ -18,7 +18,6 @@ import 'playlist_page.dart';
 
 const _searchTypes = ['song', 'playlist', 'album'];
 const _historyKey = 'search_history_v1';
-const _sourcesKey = 'search_sources_v1';
 const _suggestions = ['周杰伦', '林俊杰', '陈奕迅', '邓紫棋', '五月天', '薛之谦', '毛不易', 'Taylor Swift'];
 
 class SearchPage extends StatefulWidget {
@@ -48,7 +47,6 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   final Map<String, SearchResponse> _results = {};
   final Set<String> _loadingTypes = {};
   final Map<String, String> _errors = {};
-  final Set<String> _selectedSources = {};
   List<String> _history = [];
   List<Song> _hot = const [];
   String _hotSource = '';
@@ -58,7 +56,6 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
   // cannot overwrite the results of a newer search.
   int _searchGeneration = 0;
   bool _parsingLink = false;
-  bool _sourcesInitialized = false;
 
   String get _currentType => _searchTypes[_tabController.index];
 
@@ -79,15 +76,10 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _runInitialSearch(initial, widget.initialType);
       });
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _initSources());
     }
   }
 
   Future<void> _runInitialSearch(String query, String type) async {
-    // Sources drive the search; wait for the picker to be ready so the request
-    // is not sent with an empty source set.
-    await _initSources();
     if (!mounted) return;
     search(query, type: type);
   }
@@ -111,36 +103,6 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
     }
     if (!mounted) return;
     setState(() => _hotLoading = false);
-  }
-
-  Future<void> _initSources() async {
-    if (_sourcesInitialized) return;
-    final app = context.read<AppState>();
-    final searchable = app.enabledSources.where((e) => e.search).map((e) => e.id).toSet();
-    final defaults = app.defaultSources.where(searchable.contains).toList();
-    // Remember the user's source picker across restarts.
-    List<String> stored = const [];
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      stored = prefs.getStringList(_sourcesKey) ?? const [];
-    } catch (_) {}
-    if (!mounted || _sourcesInitialized) return;
-    final saved = stored.where(searchable.contains).toList();
-    setState(() {
-      _selectedSources
-        ..clear()
-        ..addAll(saved.isNotEmpty
-            ? saved
-            : (defaults.isNotEmpty ? defaults : searchable.take(5)));
-      _sourcesInitialized = true;
-    });
-  }
-
-  Future<void> _saveSources() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_sourcesKey, _selectedSources.toList());
-    } catch (_) {}
   }
 
   Future<void> _loadHistory() async {
@@ -269,7 +231,12 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
     if (_loadingTypes.contains(type)) return;
     if (_results.containsKey(type) && _errors[type] == null) return;
     final api = context.read<ApiClient>();
-    final sources = _selectedSources.toList();
+    final sources = context
+        .read<AppState>()
+        .enabledSources
+        .where((e) => e.search)
+        .map((e) => e.id)
+        .toList();
     final generation = _searchGeneration;
     final query = _lastQuery;
     setState(() {
@@ -301,26 +268,6 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
     }
   }
 
-  void _toggleSource(String id) {
-    setState(() {
-      if (_selectedSources.contains(id)) {
-        if (_selectedSources.length > 1) _selectedSources.remove(id);
-      } else {
-        _selectedSources.add(id);
-      }
-    });
-    unawaited(_saveSources());
-    if (_lastQuery.isNotEmpty) {
-      setState(() {
-        _searchGeneration++;
-        _results.clear();
-        _errors.clear();
-        _loadingTypes.clear();
-      });
-      _searchType(_currentType);
-    }
-  }
-
   @override
   void dispose() {
     _tabController.dispose();
@@ -331,23 +278,6 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final searchable = app.enabledSources.where((e) => e.search).toList();
-    if (!_sourcesInitialized && app.ready) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _initSources());
-    }
-    final desktop =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
-    final sourceChips = [
-      for (final source in searchable)
-        FilterChip(
-          label: Text(source.name),
-          selected: _selectedSources.contains(source.id),
-          onSelected: (_) => _toggleSource(source.id),
-          visualDensity: VisualDensity.compact,
-          showCheckmark: false,
-        ),
-    ];
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -356,27 +286,6 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
           child: Column(
             children: [
               _searchHeader(context),
-              if (searchable.isNotEmpty)
-                if (desktop)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                    child: Wrap(
-                      spacing: 7,
-                      runSpacing: 6,
-                      children: sourceChips,
-                    ),
-                  )
-                else
-                  SizedBox(
-                    height: 42,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                      itemCount: sourceChips.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 7),
-                      itemBuilder: (_, index) => sourceChips[index],
-                    ),
-                  ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
                 child: TabBar(

@@ -17,6 +17,24 @@ Three goals drive most decisions:
    are search and acquisition channels, not long-term storage.
 3. Aggregation: search and playback span multiple providers via `music-lib`.
 
+## Data fidelity with `music-lib`
+
+`music-lib` is the source of truth for provider data. The Go core is a relay, not
+a filter: never drop, rename away, or ignore a field that `music-lib` returns.
+
+- Every field returned by a provider (song, artist, album, playlist, lyric,
+  search result, stream/quality info, extra metadata maps) must survive the trip
+  to the HTTP API, CLI, MCP tools, and Flutter models. Add fields, do not
+  subtract them.
+- Unknown or provider-specific data goes through as-is (passthrough maps/JSON)
+  instead of being modeled away, so a new upstream field needs no core change to
+  reach the client.
+- When a struct must be narrowed, keep the raw payload alongside it and expose
+  it; document any deliberate omission and its reason.
+- Client models mirror the API rather than trimming it, so the UI and agents can
+  use whatever the provider supplied.
+
+
 ## Autonomy
 
 The user delegates implementation decisions to the agent and does not review
@@ -43,3 +61,18 @@ local only: never push a working branch to the remote.
 
 The user has authorized the agent to commit, push, merge, and delete branches on
 its own initiative; these steps need no separate approval.
+
+## Releases
+
+Releases are versioned with **SemVer** (`vMAJOR.MINOR.PATCH`, plus
+`-preview.N` for previews) and tagged on `main`. A release must publish these
+assets:
+
+| Platform | Assets |
+| --- | --- |
+| Android | `arm64-v8a` build + universal APK |
+| iOS | IPA / unsigned build |
+| Windows | Windows 10/11 build |
+| Linux | builds for Ubuntu 24.04 and 26.04 |
+| macOS | macOS build |
+

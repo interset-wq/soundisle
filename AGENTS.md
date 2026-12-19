@@ -80,3 +80,19 @@ publish prerelease/RC/alpha/beta/preview builds.
 | Windows | Windows 10/11 build |
 | Linux | builds for Ubuntu 24.04 and 26.04 |
 | macOS | macOS build |
+
+### Asset naming
+
+Every release asset is named `soundisle-<os>[-<arch>][-<version>].<ext>` — the
+OS prefix always follows the `soundisle-` prefix. Examples:
+
+| Platform | Name |
+| --- | --- |
+| Android | `soundisle-android-arm64.apk`, `soundisle-android-universal.apk` |
+| iOS | `soundisle-ios.ipa` |
+| Windows | `soundisle-windows-x64.zip` |
+| Linux | `soundisle-linux-x64.tar.gz` |
+| macOS | `soundisle-macos.dmg` |
+
+Checksums and metadata files keep the same base name, e.g.
+`soundisle-windows-x64.zip.sha256`.

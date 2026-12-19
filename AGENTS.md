@@ -27,7 +27,9 @@ rewrite, deleting user data or unrelated work).
 
 ## Git conventions
 
-Every change goes through a branch; never commit directly to `main`.
+Every code change goes through a branch; never commit code directly to
+`main`. Documentation-only edits may go straight onto `main`. Branch names are
+local only: never push a working branch to the remote.
 
 1. `git checkout -b <type>/<short-slug>` from an up-to-date `main`, where
    `type` is the Conventional Commit type (feat, fix, docs, chore, refactor…).
@@ -35,10 +37,9 @@ Every change goes through a branch; never commit directly to `main`.
    only files related to the task; leave unrelated working-tree changes alone.
 3. `git commit -m "<type>: <english summary>"` — Conventional Commit prefixes
    and English commit messages.
-4. `git push -u origin <branch>`.
-5. `git checkout main && git merge --no-ff <branch>`.
-6. `git push origin main`.
-7. `git branch -d <branch>` and `git push origin --delete <branch>`.
+4. `git checkout main && git merge --no-ff <branch>`.
+5. `git push origin main`.
+6. `git branch -d <branch>` — local deletion only; nothing to remove remotely.
 
 The user has authorized the agent to commit, push, merge, and delete branches on
 its own initiative; these steps need no separate approval.

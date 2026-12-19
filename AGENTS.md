@@ -17,9 +17,28 @@ Three goals drive most decisions:
    are search and acquisition channels, not long-term storage.
 3. Aggregation: search and playback span multiple providers via `music-lib`.
 
+## Autonomy
+
+The user delegates implementation decisions to the agent and does not review
+work in progress. Do not stop for routine confirmation: decide, verify, and
+report what was done at the end of the task. Escalate only for actions that are
+destructive or irreversible outside the normal workflow (force push, history
+rewrite, deleting user data or unrelated work).
+
 ## Git conventions
 
-- Format go and dart codes before commit.
-- Conventional Commit prefixes and English commit message.
-- Stage only files related to the task; leave unrelated working-tree changes
-  alone.
+Every change goes through a branch; never commit directly to `main`.
+
+1. `git checkout -b <type>/<short-slug>` from an up-to-date `main`, where
+   `type` is the Conventional Commit type (feat, fix, docs, chore, refactor…).
+2. Make the change, format Go and Dart code, then run `git status` and stage
+   only files related to the task; leave unrelated working-tree changes alone.
+3. `git commit -m "<type>: <english summary>"` — Conventional Commit prefixes
+   and English commit messages.
+4. `git push -u origin <branch>`.
+5. `git checkout main && git merge --no-ff <branch>`.
+6. `git push origin main`.
+7. `git branch -d <branch>` and `git push origin --delete <branch>`.
+
+The user has authorized the agent to commit, push, merge, and delete branches on
+its own initiative; these steps need no separate approval.

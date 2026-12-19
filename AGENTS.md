@@ -41,6 +41,12 @@ The app must look and feel polished, not merely functional. Every screen ships
 with real spacing, typography, motion, empty/loading/error states, and works on
 both mobile and desktop layouts. Treat "ugly but working" as unfinished work.
 
+Built-in Flutter UI comes first: every surface is built by composing and
+adapting Flutter's own widgets (Material 3 / Cupertino, `Scaffold`,
+`NavigationBar`/`NavigationRail`, `ListView`, `SliverAppBar`, dialogs, sheets,
+etc.). Do not hand-roll bespoke controls detached from the built-in widget set;
+when the built-in widget is close, restyle or wrap it instead of replacing it.
+
 ## Code size
 
 No Go or Dart file may exceed 1,500 lines. Split large files into focused

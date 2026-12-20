@@ -47,8 +47,9 @@ reaching the limit; prefer many small files.
 
 ## Git conventions
 
-Code changes go through a branch; never commit code directly to `main`
-(documentation-only edits may). Working branches stay local — never push them.
+Every change goes through a branch; never commit directly to `main`, including
+documentation-only edits. `main` only receives merges. Working branches stay
+local — never push them.
 
 1. `git checkout -b <type>/<short-slug>` from up-to-date `main` (`type` =
    Conventional Commit type: feat, fix, docs, chore, refactor…).

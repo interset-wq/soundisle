@@ -1,24 +1,23 @@
-# 命令行、MCP 与 agent 接入
+# CLI, MCP, and agent access
 
-声屿的核心能力现在有三层入口：
+Soundisle's core capabilities now have three layers of entry points:
 
-1. **HTTP/JSON**：`soundisle-core` 的回环接口，桌面 App 与 CLI 共用；
-2. **CLI**：`soundisle-cli`，覆盖搜索、下载、任务、本地库、状态与播放控制；
-3. **MCP**：`soundisle-cli mcp`，把同样的能力暴露成 agent 可直接调用的 tool。
+1. **HTTP/JSON**: the loopback interface of `soundisle-core`, shared by the desktop app and the CLI;
+2. **CLI**: `soundisle-cli`, covering search, download, tasks, local library, status, and playback control;
+3. **MCP**: `soundisle-cli mcp`, exposing the same capabilities as tools an agent can call directly.
 
-三层都通过同一个发现文件定位 core，不需要再执行 `ss -tlnp` 或从 `ps` 里
-抠 token。
+All three layers locate the core through the same discovery file; there is no need to run `ss -tlnp` or dig a token out of `ps`.
 
-## 发现文件
+## Discovery file
 
-core 启动后写入：
+The core writes it after startup:
 
 ```text
-Linux:   $XDG_STATE_HOME/soundisle/core.json   # 默认 ~/.local/state/soundisle/core.json
+Linux:   $XDG_STATE_HOME/soundisle/core.json   # Default ~/.local/state/soundisle/core.json
 Windows: %APPDATA%\soundisle\core.json
 ```
 
-内容示例：
+Example contents:
 
 ```json
 {
@@ -33,31 +32,27 @@ Windows: %APPDATA%\soundisle\core.json
 }
 ```
 
-这里的 `version` 是 core/CLI 的版本（当前 `0.1.0`），与桌面 App 的
-`1.0.14+15` 分属不同组件，不要拿它判断 App 版本；App 版本看 `app/pubspec.yaml`
-或 `doctor` 的 App 信息。
+Here `version` is the core/CLI version (currently `0.1.0`), a separate component from the desktop app's `1.0.14+15`; do not use it to determine the app version. Check `app/pubspec.yaml` or the app info from `doctor` for the app version.
 
-- POSIX 下文件权限为 `0600`，目录为 `0700`，因为里面包含 API token。
-- core 正常退出时会删除文件；写入/删除都带 pid 校验，旧进程不会误删新实例。
-- 桌面 App 启动 core 时会传 `--parent-pid`；App 退出（包括 Windows 直接结束进程）后
-  core 会在 2 秒内自行退出并清理发现文件。
-- `managedBy` 为 `app`、`cli` 或 `core`，用于区分桌面 App、CLI 托管和手动启动的 core。
+- On POSIX, file permissions are `0600` and directory permissions are `0700`, because the file contains the API token.
+- The core deletes the file on normal exit; both writes and deletes verify the pid, so an old process cannot delete a new instance's file by mistake.
+- When the desktop app starts the core, it passes `--parent-pid`; after the app exits (including when its process is killed directly on Windows), the core exits on its own within 2 seconds and cleans up the discovery file.
+- `managedBy` is `app`, `cli`, or `core`, distinguishing a desktop-app-managed core, a CLI-managed core, and a manually started core.
 
-可用 `SOUNDISLE_STATE_DIR` 覆盖目录，便于测试或隔离多个实例。
+You can use `SOUNDISLE_STATE_DIR` to override the directory, for testing or isolating multiple instances.
 
-## 安装位置
+## Installation locations
 
-桌面发布包会把两个可执行文件与 App 放在一起：
+Desktop release bundles place the two executables alongside the app:
 
 ```text
-Linux:   bundle/soundisle、bundle/soundisle-core、bundle/soundisle-cli
-Windows: soundisle.exe、soundisle-core.exe、soundisle-cli.exe
+Linux:   bundle/soundisle, bundle/soundisle-core, bundle/soundisle-cli
+Windows: soundisle.exe, soundisle-core.exe, soundisle-cli.exe
 ```
 
-开发时先执行 `./scripts/build_backend.sh`（或 Windows 的
-`.\scripts\build_windows.ps1`），产物在 `backend/bin/`。
+For development, first run `./scripts/build_backend.sh` (or `.\scripts\build_windows.ps1` on Windows); output goes to `backend/bin/`.
 
-## 基本用法
+## Basic usage
 
 ```bash
 soundisle-cli search "周杰伦 七里香" --source qq,kugou --limit 5
@@ -86,21 +81,20 @@ soundisle-cli player volume 60
 soundisle-cli stop
 ```
 
-`library --json` 默认只返回前 50 首（响应里的 `total` 是曲库总量）；
-需要全量时加 `--limit 0`，或配合 `--offset` 分页，别只数 `songs` 数组。
+`library --json` returns only the first 50 tracks by default (the `total` in the response is the total library size); to get all of them, add `--limit 0` or paginate with `--offset`. Do not just count the `songs` array.
 
-全局参数可以放在子命令前：
+Global options can be placed before the subcommand:
 
-| 参数 | 说明 |
+| Option | Description |
 | --- | --- |
-| `--json` | 输出结构化 JSON，便于脚本解析 |
-| `--core <url>` | 直接连接指定 core，跳过发现文件 |
-| `--token <token>` | `--core` 模式下的 token，默认读 `SOUNDISLE_TOKEN` |
-| `--core-bin <path>` | 需要启动 core 时使用的可执行文件 |
-| `--data-dir <dir>` | CLI 托管 core 的数据目录 |
-| `--state-dir <dir>` | 发现文件目录 |
+| `--json` | Output structured JSON, convenient for script parsing |
+| `--core <url>` | Connect directly to the specified core, skipping the discovery file |
+| `--token <token>` | Token in `--core` mode; defaults to reading `SOUNDISLE_TOKEN` |
+| `--core-bin <path>` | Executable to use when a core needs to be started |
+| `--data-dir <dir>` | Data directory for the CLI-managed core |
+| `--state-dir <dir>` | Discovery file directory |
 
-子命令参数可以放在关键词前后，例如下面两种写法等价：
+Subcommand options can be placed before or after keywords; for example, the following two forms are equivalent:
 
 ```bash
 soundisle-cli search --source qq "七里香"
@@ -110,46 +104,37 @@ soundisle-cli search "七里香" --source qq
 ### search
 
 ```text
---source qq,kugou      指定音源，默认使用 App 设置
+--source qq,kugou      Specify sources; defaults to the app settings
 --type song|playlist|album
---limit N              返回数量
---quality studio       过滤 Live / Remix / Demo / 铃声 / 翻唱 / 乐谱等版本
+--limit N              Number of results
+--quality studio       Filter out Live / Remix / Demo / ringtone / cover / sheet music versions, etc.
 ```
 
-跨音源结果按“歌手匹配度 → 版本类型 → 时长 → 码率”稳定排序。相同输入多次执行，
-顺序不会随音源返回顺序漂移。每条结果还会写回 `extra.preview`：Apple Music 与
-Spotify 的试听源为 `"true"`，完整版本为 `"false"`；CLI 会显示「试听」，下载严格模式
-会直接拒绝这类片段。B 站是视频站，上传的视频本身就是完整音频，因此 B 站结果的
-`extra.preview` 恒为 `"false"`。
+Cross-source results are stably sorted by "artist match → version type → duration → bitrate". Running the same input multiple times will not let the order drift with the order sources return results. Each result also writes back to `extra.preview`: preview sources from Apple Music and Spotify are `"true"`, full versions are `"false"`; the CLI displays "试听", and download strict mode rejects such clips outright. Bilibili is a video site, and uploaded videos are complete audio themselves, so Bilibili results always have `extra.preview` as `"false"`.
 
-B 站结果的 `name` 是视频标题、`artist` 是 UP 主，并带 `extra.needs_metadata="true"`。
-标题风格因 UP 主而异，核心不再解析标题猜歌曲名/歌手；下载前必须由用户填写真实
-歌曲名和歌手，并在 song 对象里设置 `extra.meta_confirmed="true"`，否则 `/api/download`
-会返回「B站视频标题不是可靠的歌曲信息」并拒绝。App 内下载会弹出完善信息窗口。
+Bilibili results have `name` as the video title and `artist` as the uploader, with `extra.needs_metadata="true"`. Title styles vary by uploader; the core no longer parses titles to guess song name/artist; before downloading, the user must fill in the real song name and artist and set `extra.meta_confirmed="true"` on the song object, otherwise `/api/download` returns `「B站视频标题不是可靠的歌曲信息」` and refuses. In-app downloads pop up an edit-info dialog.
 
 ### download
 
 ```text
---source qq,kugou      搜索音源
---limit N              每个关键词取前 N 个候选
---quality studio       默认值；传 any 允许非录音室版本
---wait                 同步等待完成
---timeout 600          --wait 的超时秒数
---song-json '<json>'   直接提交一首 search 返回的歌曲对象
---min-bitrate 320      硬下限：低于该码率的版本不保存
---prefer-lossless      优先 flac/wav/ape，找不到无损仍用有损最佳版本
+--source qq,kugou      Search sources
+--limit N              Take the first N candidates per keyword
+--quality studio       Default; pass any to allow non-studio versions
+--wait                 Wait synchronously for completion
+--timeout 600          Timeout in seconds for --wait
+--song-json '<json>'   Directly submit a song object returned by search
+--min-bitrate 320      Hard floor: versions below this bitrate are not saved
+--prefer-lossless      Prefer flac/wav/ape; when no lossless version is found, still use the best lossy version
 ```
 
-`download` 默认先搜索并选择排名最高的录音室版本，再交给核心下载。核心的跨音源
-回退是**严格模式**：
+`download` searches by default, selects the highest-ranked studio version, and hands it to the core to download. The core's cross-source fallback is **strict mode**:
 
-- 歌手必须匹配（精确或包含，空歌手不放行）；
-- 标题必须匹配，且不能出现请求标题里没有的 Live / 现场 / Remix / DJ / Demo /
-  片段 / 铃声 / 翻唱 / cover / 伴奏 / Instrumental 等标记；
-- 时长差超过 20 秒、试听片段、无效条目直接拒绝；
-- 找不到可信版本时任务失败，并提示“已停止下载（避免写入错误版本）”。
+- The artist must match (exact or contained; empty artist is not allowed);
+- The title must match, and must not contain Live / 现场 / Remix / DJ / Demo / 片段 / 铃声 / 翻唱 / cover / 伴奏 / Instrumental or similar markers not present in the requested title;
+- A duration difference over 20 seconds, preview clips, and invalid entries are rejected outright;
+- If no trustworthy version is found, the task fails with the message `「已停止下载（避免写入错误版本）」`.
 
-回退成功时，任务记录会带上：
+When fallback succeeds, the task record includes:
 
 ```json
 {
@@ -164,37 +149,30 @@ B 站结果的 `name` 是视频标题、`artist` 是 UP 主，并带 `extra.need
 }
 ```
 
-`--min-bitrate` 是硬下限：候选在搜索阶段已知码率时立即过滤；音源未提供码率时，
-下载完成后按文件大小与歌曲时长计算实际平均码率，低于下限（约 10% 容差）会删除刚写入
-的文件并让任务失败，不会静默保留低质版本。`--prefer-lossless` 只影响选择顺序，没有
-无损版本时仍会保存有损最佳版本。试听片段在下载严格模式下无条件拒绝。
+`--min-bitrate` is a hard floor: when a candidate's bitrate is known at search time it is filtered immediately; when the source doesn't provide a bitrate, after download completes the actual average bitrate is calculated from file size and song duration, and if it is below the floor (about 10% tolerance) the just-written file is deleted and the task fails—low-quality versions are never silently kept. `--prefer-lossless` only affects selection order; when no lossless version exists it still saves the best lossy version. Preview clips are unconditionally rejected in download strict mode.
 
-`download` 不带 `--wait` 时，如果 CLI 自己启动了 core，会把它留在后台继续下载；
-下次任意命令会通过发现文件复用它。用 `soundisle-cli stop` 关闭。CLI 托管的 core 日志写在
-数据目录的 `core.log`，不会占用调用方的 stdout/stderr。
+When `download` is run without `--wait` and the CLI started the core itself, it leaves it running in the background to continue downloading; the next command of any kind reuses it through the discovery file. Use `soundisle-cli stop` to shut it down. CLI-managed core logs are written to `core.log` in the data directory and do not occupy the caller's stdout/stderr.
 
-### downloads 管理
+### downloads management
 
-`downloads` 默认列出任务；加上动作可以直接处理失败任务，不需要再回 App：
+`downloads` lists tasks by default; with an action you can handle failed tasks directly without going back to the app:
 
 ```bash
 soundisle-cli downloads --status failed
-soundisle-cli downloads cancel <id>       # 停止并移除任务，清理 .part；不删除已完成文件
-soundisle-cli downloads retry <id>        # 重新入队失败/中断的任务
-soundisle-cli downloads repair <id>       # 补该任务的歌词与封面
-soundisle-cli downloads repair --all      # 补所有缺歌词/封面的已完成任务
+soundisle-cli downloads cancel <id>       # Stop and remove the task, clean up .part; does not delete completed files
+soundisle-cli downloads retry <id>        # Requeue failed/interrupted tasks
+soundisle-cli downloads repair <id>       # Fill in lyrics and cover for that task
+soundisle-cli downloads repair --all      # Fill in lyrics/cover for all completed tasks missing them
 ```
 
-`cancel` 会先确认任务存在，id 写错会明确报 `not found`，不会静默成功。`retry`
-只接受失败或中断的任务，正在下载或已完成的任务会报错。
+`cancel` first confirms the task exists; a wrong id explicitly reports `not found` instead of silently succeeding. `retry` only accepts failed or interrupted tasks; tasks that are downloading or already completed return an error.
 
 ### settings
 
-设置与桌面 App 共用同一份数据。命令不带参数时只读取，带参数时先读取再合并，
-不会把未指定的字段清空：
+Settings share the same data as the desktop app. With no arguments the command only reads; with arguments it reads first and merges, without clearing fields that were not specified:
 
 ```bash
-soundisle-cli settings                                      # 查看
+soundisle-cli settings                                      # View
 soundisle-cli settings --download-dir ~/Music/声屿
 soundisle-cli settings --filename-template '{artist} - {name}'
 soundisle-cli settings --sources netease,qq --theme dark
@@ -204,16 +182,11 @@ soundisle-cli settings --preferred-quality best
 soundisle-cli settings --loudness-mode track --loudness-target -14
 ```
 
-`--theme` 只接受 `system` / `light` / `dark`。`--download-dir` 会在核心侧创建目录并
-校验它位于允许的音乐根目录下。`--sources` 至少需要一个音源。
-`--embed-lyrics=false` 关闭歌词/封面下载（只存音频）；`--export-assets` 让资源
-同时以 `.lrc`/`.cover.*` 写到音频旁，默认只进应用缓存；`--asset-cache-dir` 可改缓存目录。
-`--loudness-mode` 只接受 `off` / `track` / `album`，`--loudness-target` 以 LUFS 为单位、
-限定 -18 ~ -12；两者与 App 设置页共用，播放端按「只衰减」补偿音量。
+`--theme` only accepts `system` / `light` / `dark`. `--download-dir` creates the directory on the core side and verifies that it is under an allowed music root. `--sources` requires at least one source. `--embed-lyrics=false` turns off lyrics/cover downloads (audio only); `--export-assets` writes assets as `.lrc`/`.cover.*` next to the audio as well, by default they only go into the app cache; `--asset-cache-dir` can change the cache directory. `--loudness-mode` only accepts `off` / `track` / `album`, and `--loudness-target` is in LUFS, limited to -18 ~ -12; both are shared with the app settings page, and the player compensates volume using "attenuation only".
 
 ### discover
 
-`discover` 对应桌面首页的发现区，让 agent 不只会关键词搜索：
+`discover` corresponds to the desktop home page's discovery section, so an agent can do more than keyword search:
 
 ```bash
 soundisle-cli discover recommend --source netease
@@ -225,190 +198,153 @@ soundisle-cli discover category --source qq --id <category-id> --page 1 --limit 
 soundisle-cli discover user --source netease
 ```
 
-返回的 playlist / song 对象可以直接传给 `download --song-json`、`playlists add`
-或 `queue replace`。榜单、分类和「我的歌单」依赖对应音源的登录状态；未登录时核心会
-返回该音源的错误，而不是伪造空结果。
+Returned playlist / song objects can be passed directly to `download --song-json`, `playlists add`, or `queue replace`. Charts, categories, and `「我的歌单」` depend on the corresponding source's login state; when not logged in, the core returns that source's error instead of faking an empty result.
 
 ### playlists
 
-本地歌单直接复用 App 的「收藏 / 歌单」数据，下载完成后可以让 agent 把歌曲归档，
-也可以先建歌单再逐步添加。`favorites` 是内置的「我喜欢的音乐」。
+Local playlists directly reuse the app's `「收藏 / 歌单」` data; after a download completes, an agent can archive the song, or it can create a playlist first and add songs gradually. `favorites` is the built-in `「我喜欢的音乐」`.
 
 ```text
-soundisle-cli playlists                      列出歌单（完整 id、名称、歌曲数）
-soundisle-cli playlists show <id>            查看歌曲
-soundisle-cli playlists create <name>        新建
-soundisle-cli playlists rename <id> <name>   重命名
-soundisle-cli playlists delete <id>          删除
-soundisle-cli playlists add <id> <query...>  搜索并加入最匹配的录音室版本
+soundisle-cli playlists                      List playlists (full id, name, song count)
+soundisle-cli playlists show <id>            Show songs
+soundisle-cli playlists create <name>        Create
+soundisle-cli playlists rename <id> <name>   Rename
+soundisle-cli playlists delete <id>          Delete
+soundisle-cli playlists add <id> <query...>  Search and add the best-matching studio version
 soundisle-cli playlists add <id> --song-json '<json>'
 soundisle-cli playlists remove <id> <song-id> [--source qq]
 ```
 
-`add` 支持 `--source`、`--limit` 与 `--quality`，行为与 `download` 的选曲一致。
-搜索结果的歌名/歌手/专辑必须覆盖查询里的每个词才会被加入；对不上时明确报错并提示
-改用 `--song-json`，不会把无关歌曲塞进歌单。
+`add` supports `--source`, `--limit`, and `--quality`, with the same song-selection behavior as `download`. A search result's song name/artist/album must cover every word in the query to be added; when it does not match, it explicitly reports an error and suggests using `--song-json`, rather than stuffing unrelated songs into the playlist.
 
-**普通歌单只收录本地音乐**（`source=local`）。在线 URL 会过期，歌单里塞在线结果
-最终只会播回退版本，所以 `add` 在找不到本地文件时会提示先 `soundisle-cli download`，
-core 也会拒绝在线来源。内置的 `favorites`（我喜欢的音乐）不受此限制，仍可收录
-在线歌曲。MCP 的 `playlists add` 与 App 的「添加到歌单」遵循同一规则。
+**Regular playlists only contain local music** (`source=local`). Online URLs expire; putting online results into a playlist ultimately only plays back fallback versions, so `add` prompts you to run `soundisle-cli download` first when no local file is found, and the core also rejects online sources. The built-in `favorites` (Liked Music) is exempt from this restriction and can still include online songs. MCP's `playlists add` and the app's "add to playlist" follow the same rule.
 
-`remove` 不传 `--source` 时会先在该歌单内查找；同一 id 出现在多个音源时会明确报错，
-要求补 `--source`，不会猜一个删除。`--json` 输出与 HTTP 的 collection 结构一致。
+`remove` without `--source` first looks within that playlist; if the same id appears in multiple sources it explicitly errors and asks for `--source`, rather than guessing which one to delete. `--json` outputs the same structure as the HTTP collection.
 
-### HTTP API 与版本
+### HTTP API and versioning
 
-CLI/MCP 之外也可以直接走 HTTP。外部客户端应使用稳定的 `/api/v1` 前缀：
+You can also talk HTTP directly instead of going through CLI/MCP. External clients should use the stable `/api/v1` prefix:
 
 ```text
-GET /api/v1/version        # {name, version, apiVersion}，无需 token
-GET /api/v1/openapi.json   # OpenAPI 3.1 文档，无需 token
-GET /api/v1/health         # 运行状态与 apiVersion，无需 token
+GET /api/v1/version        # {name, version, apiVersion}, no token required
+GET /api/v1/openapi.json   # OpenAPI 3.1 document, no token required
+GET /api/v1/health         # Running status and apiVersion, no token required
 ```
 
-`/api/v1/<path>` 与 `/api/<path>` 行为完全一致；后者供随包分发的 App 使用，
-前者是给脚本和 agent 的兼容承诺。鉴权仍用 `X-Music-Token` 或 `?token=`，
-公开路径只有 health、version、OpenAPI、音频流和本地文件流。
+`/api/v1/<path>` and `/api/<path>` behave identically; the latter is for the bundled app, while the former is the compatibility promise for scripts and agents. Authentication still uses `X-Music-Token` or `?token=`; the only public paths are health, version, OpenAPI, audio streams, and local file streams.
 
 ### player
 
-播放控制通过 core 中转，真正的音频仍由桌面 App 的播放器输出，所以队列、媒体键、
-音频焦点和通知都保持不变。用 `soundisle-core --headless` 启动时改由 core 自己解码
-出声（详见下文「无头模式」），命令与状态字段完全一致；
-此时 App 不能再上报播放状态，`PUT /api/player` 会返回 409。
+Playback control is relayed through the core; actual audio output still comes from the desktop app's player, so queue, media keys, audio focus, and notifications stay unchanged. When started with `soundisle-core --headless`, the core decodes and outputs sound itself instead (see "Headless mode" below), with identical commands and status fields; in that case the app can no longer report playback state, and `PUT /api/player` returns 409.
 
 ```bash
-soundisle-cli player                 # 当前歌曲、播放状态、进度、音量、队列位置
+soundisle-cli player                 # Current song, playback state, progress, volume, queue position
 soundisle-cli player play
 soundisle-cli player pause
 soundisle-cli player toggle
 soundisle-cli player next
 soundisle-cli player previous
 soundisle-cli player stop
-soundisle-cli player seek 1:30       # 也接受纯秒数：90
+soundisle-cli player seek 1:30       # Also accepts plain seconds: 90
 soundisle-cli player volume 60       # 0-100
-soundisle-cli play                   # player 子命令的快捷写法
+soundisle-cli play                   # Shortcut for the player subcommand
 ```
 
-- `play/pause/toggle/next/previous/seek/volume` 也可以直接作为顶层命令。
-- `player --json` 输出与 HTTP 接口一致的结构，便于脚本判断。
-- 这些命令要求有播放器在运行：桌面 App，或 `--headless` 的 core；两者都没有时返回
-  `desktop app is not connected`，不会静默成功。
-- `--headless` 下若某首歌无法解码（缺少 ffmpeg、音频设备不可用），命令仍会入队成功，
-  失败原因出现在 `player` 的 `error` 字段里。
-- Linux 端同时注册 MPRIS，桌面媒体键与 `playerctl` 直接驱动同一个播放器，
-  不需要经过 CLI。
-- `play` / `next` 等需要已有歌曲：播放器为空时返回
-  `nothing is loaded in the desktop player`；`volume` 与 `stop` 仍可用。
-- 命令只在 App 轮询窗口内有效，App 重启后不会重放旧的 toggle/next。
-- `soundisle-cli player stop` 停止播放；`soundisle-cli stop` 仍然只用于关闭 CLI 托管的 core。
+- `play/pause/toggle/next/previous/seek/volume` can also be used directly as top-level commands.
+- `player --json` outputs the same structure as the HTTP interface, convenient for scripts.
+- These commands require a running player: the desktop app, or a `--headless` core; if neither exists they return `desktop app is not connected` rather than silently succeeding.
+- Under `--headless`, if a song cannot be decoded (missing ffmpeg, audio device unavailable), the command still enqueues successfully; the failure reason appears in the `error` field of `player`.
+- On Linux, MPRIS is also registered, so desktop media keys and `playerctl` drive the same player directly without going through the CLI.
+- `play` / `next` etc. need an existing song: when the player is empty they return `nothing is loaded in the desktop player`; `volume` and `stop` still work.
+- Commands are only valid within the app's polling window; after the app restarts it does not replay old toggle/next commands.
+- `soundisle-cli player stop` stops playback; `soundisle-cli stop` still only shuts down the CLI-managed core.
 
-对应 HTTP 接口：
+Corresponding HTTP endpoints:
 
 ```text
-GET    /api/player                 读取状态
-PUT    /api/player                 App 上报状态（含 clientId）
-DELETE /api/player                  App 退出时断开
-GET    /api/player/commands        App 长轮询命令（since / timeout）
-POST   /api/player/commands        入队 play/pause/toggle/next/previous/stop/seek/volume
+GET    /api/player                 Read status
+PUT    /api/player                 App reports status (includes clientId)
+DELETE /api/player                 Disconnect when the app exits
+GET    /api/player/commands        App long-polls commands (since / timeout)
+POST   /api/player/commands        Enqueue play/pause/toggle/next/previous/stop/seek/volume
 ```
 
 ### queue
 
-队列同样由 App 持有，CLI/MCP 只发送命令。与播放控制不同，替换或追加队列在 App
-空闲、没有当前歌曲时也能用，因此 agent 可以从零开始播放指定歌曲或专辑。
+The queue is likewise owned by the app; CLI/MCP only send commands. Unlike playback control, replacing or appending to the queue also works when the app is idle with no current song, so an agent can start playing a specified song or album from scratch.
 
-**索引一律从 0 开始**，与 `queue` 列表里的 `[N]` 列一致；`set`/`remove`/`jump`/
-`insert --index` 使用的都是这个数字。
+**All indices are 0-based**, matching the `[N]` column in the `queue` list; `set`/`remove`/`jump`/`insert --index` all use this number.
 
 ```bash
-soundisle-cli queue                          # 列表：每行 [N]，当前曲目带 >
-soundisle-cli queue replace "周杰伦 七里香"   # 整体替换并从第 1 首开始播放
-soundisle-cli play "周杰伦 七里香"            # queue replace 的快捷写法
-soundisle-cli queue add "稻香"                # 追加到队尾
-soundisle-cli queue insert "晴天"             # 插入到当前曲目之后
-soundisle-cli queue insert "夜曲" --index 0   # 插入到指定位置
-soundisle-cli queue set 2 "夜曲"              # 原位替换第 3 首，一条命令完成
-soundisle-cli queue remove 2 5                # 一次移除多个位置
-soundisle-cli queue remove --song-id qq:1234     # 按 song id 移除
-soundisle-cli queue jump 1                    # 跳到第 2 首播放
-soundisle-cli queue next                      # 切到下一首
-soundisle-cli queue prev                      # 切到上一首
+soundisle-cli queue                          # List: [N] per line, current track marked with >
+soundisle-cli queue replace "周杰伦 七里香"   # Replace everything and start playing from track 1
+soundisle-cli play "周杰伦 七里香"            # Shortcut for queue replace
+soundisle-cli queue add "稻香"                # Append to the end
+soundisle-cli queue insert "晴天"             # Insert after the current track
+soundisle-cli queue insert "夜曲" --index 0   # Insert at a specific position
+soundisle-cli queue set 2 "夜曲"              # Replace track 3 in place, all in one command
+soundisle-cli queue remove 2 5                # Remove multiple positions at once
+soundisle-cli queue remove --song-id qq:1234     # Remove by song id
+soundisle-cli queue jump 1                    # Jump to and play track 2
+soundisle-cli queue next                      # Switch to the next track
+soundisle-cli queue prev                      # Switch to the previous track
 soundisle-cli queue shuffle on|off|toggle
 soundisle-cli queue clear
 ```
 
-- 编辑类命令默认等待 App 落地，并回显一行队列摘要（歌曲数、播放状态、当前曲目）；
-  超时只在 stderr 提示仍在排队，不当作失败。
-- `--song-json '<json>'` 接受单个 song 对象；`--songs-json` 接受 JSON 数组、`-`（stdin）
-  或文件路径，也能直接吃 `search --json` 的 `results`/`groups` 包装对象，用于把一整批
-  歌曲灌入 `replace`/`add`/`insert`/`set`。两者不能与位置查询混用。
-- `--loop none|playlist|track` 只在 `replace` 时应用。
-- `--start N` 指定 `replace` 的起始位置；`--index N` 指定 `insert` 的位置，
-  省略时插入到当前曲目之后。
-- `--json` 输出 `{command, applied, queue}`，`queue` 是命令落地后的完整队列；
-  `--no-wait` 时只输出 `command`。
-- 队列为空时 `next`/`prev` 不做事；`jump`/`remove`/`set` 越界会明确报错，不会假装成功。
+- Editing commands wait for the app to apply them by default and echo a one-line queue summary (song count, playback state, current track); on timeout they only print on stderr that it is still queued, not treated as failure.
+- `--song-json '<json>'` accepts a single song object; `--songs-json` accepts a JSON array, `-` (stdin), or a file path, and can also directly consume the `results`/`groups` wrapper object from `search --json`, for feeding a whole batch of songs into `replace`/`add`/`insert`/`set`. Neither can be combined with positional queries.
+- `--loop none|playlist|track` only applies to `replace`.
+- `--start N` specifies the start position for `replace`; `--index N` specifies the position for `insert`, defaulting to inserting after the current track when omitted.
+- `--json` outputs `{command, applied, queue}`, where `queue` is the complete queue after the command is applied; with `--no-wait` it only outputs `command`.
+- When the queue is empty `next`/`prev` do nothing; out-of-range `jump`/`remove`/`set` explicitly error instead of pretending to succeed.
 
-对应 HTTP 接口（`/api/v1` 前缀行为相同）：
+Corresponding HTTP endpoints (`/api/v1` prefix behaves the same):
 
 ```text
-GET    /api/queue                    读取队列，含 lastCommandId
-POST   /api/queue/replace            整体替换 {songs, startIndex, loop}
-POST   /api/queue/append             追加 {songs}
-POST   /api/queue/insert             插入 {songs, index?}
-POST   /api/queue/jump/{index}       跳到第 N 首
-POST   /api/queue/next|previous      切歌
-DELETE /api/queue/{index}            移除第 N 首
+GET    /api/queue                    Read the queue, including lastCommandId
+POST   /api/queue/replace            Replace everything {songs, startIndex, loop}
+POST   /api/queue/append             Append {songs}
+POST   /api/queue/insert             Insert {songs, index?}
+POST   /api/queue/jump/{index}       Jump to track N
+POST   /api/queue/next|previous      Switch tracks
+DELETE /api/queue/{index}            Remove track N
 ```
 
-批量与原地编辑走 App 长轮询的命令通道 `POST /api/player/commands`：`queue_set`
-（`songs` 一条 + `index`）、`queue_remove`（`indices` 数组）、`queue_insert` 等与 CLI
-同名。`GET /api/queue` 的 `lastCommandId` 表示 App 已落地的最新命令 id，CLI/MCP
-用它确认编辑是否生效。
+Batch and in-place edits go through the app's long-polling command channel `POST /api/player/commands`: `queue_set` (`songs` with one item + `index`), `queue_remove` (`indices` array), `queue_insert`, etc., have the same names as the CLI commands. `lastCommandId` in `GET /api/queue` indicates the latest command id the app has applied; CLI/MCP uses it to confirm whether an edit took effect.
 
-MPRIS 也补齐了 `OpenUri`、`TrackList` 与 `LoopStatus=Playlist`：桌面环境可以直接把
-`file://`、`http(s)` 或 core 的 `/api/...` 地址交给播放器，并通过 `playerctl` 管理队列。
+MPRIS also fills in `OpenUri`, `TrackList`, and `LoopStatus=Playlist`: desktop environments can hand `file://`, `http(s)`, or core `/api/...` addresses directly to the player and manage the queue via `playerctl`.
 
 ### events
 
-下载与播放状态可以通过事件流订阅，不用反复轮询 `downloads` 或 `player`。事件带单调
-递增的 `seq`，断线后从上次的 `seq` 继续即可，不会漏事件。
+Download and playback state can be subscribed to through an event stream, so there is no need to repeatedly poll `downloads` or `player`. Events carry a monotonically increasing `seq`; after a disconnect, just resume from the last `seq` and no events are missed.
 
 ```bash
-soundisle-cli events                                  # 实时输出下载与播放事件
-soundisle-cli events --type download                  # 只看下载
+soundisle-cli events                                  # Stream download and playback events in real time
+soundisle-cli events --type download                  # Only downloads
 soundisle-cli events --type download.done,download.failed
-soundisle-cli events --since 0 --limit 50             # 回放缓冲区后退出
-soundisle-cli events --timeout 30                     # 最多监听 30 秒
-soundisle-cli events --json                           # 每行一个完整事件对象
+soundisle-cli events --since 0 --limit 50             # Replay the buffer and exit
+soundisle-cli events --timeout 30                     # Listen for at most 30 seconds
+soundisle-cli events --json                           # One complete event object per line
 ```
 
 ```text
-download.started     started    <下载任务>
-download.progress    progress   <任务> 42%
-download.done        done       <任务> 320kbps
+download.started     started    <download task>
+download.progress    progress   <task> 42%
+download.done        done       <task> 320kbps
 playback.changed     playing    周杰伦 - 稻香
 ```
 
-`--since` 省略时只收新事件；传 `0` 会先回放核心缓冲区（最多 500 条）再转入实时。
-事件类型：`download.queued`、`download.started`、`download.progress`、
-`download.done`、`download.failed`、`download.canceled`、`playback.changed`、
-`settings.changed`、`collection.changed`。
-`settings.changed` 在下载目录、响度等设置被 App/CLI/MCP 修改时发布，
-`collection.changed` 在歌单被创建、重命名、删除或增删歌曲时发布。
-`playback.changed` 只在歌曲、播放/暂停、加载状态、队列位置或循环/随机变化时发布，
-不会因为每秒的进度上报而刷屏；需要精确进度时仍读 `player_status`。
+When `--since` is omitted only new events are received; passing `0` replays the core buffer (up to 500 entries) first and then switches to live. Event types: `download.queued`, `download.started`, `download.progress`, `download.done`, `download.failed`, `download.canceled`, `playback.changed`, `settings.changed`, `collection.changed`. `settings.changed` is published when settings such as the download directory and loudness are modified by the app/CLI/MCP, and `collection.changed` is published when a playlist is created, renamed, deleted, or has songs added/removed. `playback.changed` is only published when the song, play/pause, load state, queue position, or loop/shuffle changes, so it does not spam every second with progress reports; read `player_status` when you need exact progress.
 
-对应 HTTP 接口（`/api/v1` 前缀行为相同）：
+Corresponding HTTP endpoints (`/api/v1` prefix behaves the same):
 
 ```text
-GET /api/events             SSE 事件流，支持 since / Last-Event-ID / type / limit
-GET /api/events/recent      JSON 长轮询，支持 since / type / wait / limit
+GET /api/events             SSE event stream, supports since / Last-Event-ID / type / limit
+GET /api/events/recent      JSON long-polling, supports since / type / wait / limit
 ```
 
-SSE 示例：
+SSE example:
 
 ```bash
 curl -N -H "X-Music-Token: $TOKEN" \
@@ -417,109 +353,88 @@ curl -N -H "X-Music-Token: $TOKEN" \
 
 ### doctor
 
-连接、播放、下载或登录异常时，先运行一次自检，而不是让 agent 反复猜：
+When connection, playback, download, or login is abnormal, run a self-check first instead of having the agent guess repeatedly:
 
 ```bash
 soundisle-cli doctor
 soundisle-cli doctor --json
 ```
 
-检查项：discovery 文件与 core health、数据目录和下载目录写入权限、曲库数量、桌面 App
-是否已连接、可用音源与默认音源、已登录 cookie 的音源（只报告来源，不打印 cookie 值）。
-只有 `fail` 会让命令返回非零；`warn` 表示功能可用但需要用户处理，例如 App 未启动、
-曲库为空或尚未登录。MCP 侧对应 `doctor` tool。
+Checks: discovery file and core health, write permissions for the data directory and download directory, library count, whether the desktop app is connected, available sources and default sources, and sources with logged-in cookies (reports presence only, never prints cookie values). Only `fail` makes the command exit non-zero; `warn` means the feature works but needs user action, for example the app is not running, the library is empty, or you are not logged in. The corresponding MCP tool is `doctor`.
 
 ### library dedupe
 
-同一首歌从不同音源下载多次后，曲库会出现重复文件。`library dedupe` 按**归一化歌手 +
-歌名**分组（忽略大小写与多余空白），默认只做 dry run：
+Downloading the same song multiple times from different sources creates duplicate files in the library. `library dedupe` groups by **normalized artist + song title** (case-insensitive, extra whitespace ignored) and only does a dry run by default:
 
 ```bash
-soundisle-cli library dedupe                 # 只列出重复组，不移动文件
-soundisle-cli library dedupe --apply         # 把多余副本改名为 *.dup
-soundisle-cli library dedupe --json          # 机器可读结果
+soundisle-cli library dedupe                 # Only list duplicate groups, do not move files
+soundisle-cli library dedupe --apply         # Rename extra copies to *.dup
+soundisle-cli library dedupe --json          # Machine-readable result
 ```
 
-保留顺序是：无损优先 → 文件更大优先（码率代理）→ 路径字典序，保证多次运行结果稳定。
-`--apply` 采用原地重命名而不是删除，`*.dup` 会被扫描器忽略，需要时可以手动改回。
-文件被占用或权限不足时会记录在 `skipped` 中，不会静默丢文件。
+The keep order is: lossless first → larger file first (bitrate proxy) → lexicographic path order, ensuring stable results across repeated runs. `--apply` renames in place rather than deleting; `*.dup` is ignored by the scanner and can be manually renamed back if needed. Files that are in use or lack permissions are recorded in `skipped`; files are never silently lost.
 
-对应 HTTP 接口（`/api/v1` 前缀行为相同）：
+Corresponding HTTP endpoints (`/api/v1` prefix behaves the same):
 
 ```text
-GET  /api/library/duplicates     列出重复组与建议保留项
-POST /api/library/dedupe         默认 dry run；{"apply":true} 执行隔离
+GET  /api/library/duplicates     List duplicate groups and suggested keeps
+POST /api/library/dedupe         Dry run by default; {"apply":true} performs quarantine
 ```
 
 ### library trash
 
-需要移除本地歌曲时，不要把 `POST /api/library/delete` 的硬删除直接交给 agent。
-`library trash` 采用可恢复隔离：默认只预览，`--apply` 后才把文件原地改名为
-`*.trash`，扫描器会忽略它，用户也可以手动改回。
+When you need to remove local songs, do not hand the hard delete of `POST /api/library/delete` directly to an agent. `library trash` uses recoverable quarantine: preview by default, and only with `--apply` renames files in place to `*.trash`, which the scanner ignores and the user can manually rename back.
 
 ```bash
 soundisle-cli library trash "/music/周杰伦 - 七里香.mp3"            # dry run
 soundisle-cli library trash "local:/music/周杰伦 - 七里香.mp3" --apply
-soundisle-cli library trash path1 path2 --json                     # 批量，机器可读
+soundisle-cli library trash path1 path2 --json                     # Batch, machine-readable
 ```
 
-安全边界：只接受音乐根目录内、扩展名受支持的文件；目录外的路径、`soundisle.db` 等
-非音频文件、不存在的文件都会进入 `skipped`。目标名已存在时自动改用 `*.trash2`，
-不会覆盖旧隔离文件。
+Safety boundary: only accepts files inside the music root directory with supported extensions; paths outside the directory, non-audio files such as `soundisle.db`, and nonexistent files all go into `skipped`. If the target name already exists it automatically switches to `*.trash2`, never overwriting old quarantined files.
 
-对应 HTTP 接口：
+Corresponding HTTP endpoint:
 
 ```text
-POST /api/library/trash    {paths, apply}  默认 dry run；apply=true 改名隔离
+POST /api/library/trash    {paths, apply}  Dry run by default; apply=true renames to quarantine
 ```
 
 ### library meta / complete
 
-`library` 还可以修正单个本地文件的显示元数据，或从在线匹配补全缺失的封面与歌词。
-两者都不改写音频本身：元数据保存在数据目录的 `soundisle.db` 中，封面/歌词写成同名 sidecar。
+`library` can also correct the display metadata of a single local file, or fill in missing cover and lyrics from online matches. Neither rewrites the audio itself: metadata is stored in `soundisle.db` in the data directory, and covers/lyrics are written as same-name sidecars.
 
 ```bash
 soundisle-cli library meta "/music/周杰伦 - 七里香.mp3" --artist 周杰伦 --album 七里香
 soundisle-cli library meta "local:/music/song.mp3" --name "七里香"
-soundisle-cli library complete "/music/song.mp3"                 # 用本地歌手+歌名搜索
+soundisle-cli library complete "/music/song.mp3"                 # Search using local artist + song title
 soundisle-cli library complete "/music/song.mp3" --query "周杰伦 七里香"
-soundisle-cli library complete "/music/song.mp3" --song-json '<search 返回的对象>'
+soundisle-cli library complete "/music/song.mp3" --song-json '<song object returned by search>'
 ```
 
-`meta` 会先读取当前条目，只覆盖显式传入的字段；未传的标题/歌手/专辑保持不变。
-`complete` 默认按本地标签搜索，`--quality studio` 会避开 Live/翻唱；也可以用
-`--song-json` 指定精确的在线来源。文件不在音乐目录内、路径不存在或找不到可用
-封面/歌词时会明确失败。
+`meta` first reads the current entry and only overwrites explicitly passed fields; title/artist/album not passed remain unchanged. `complete` searches by local tags by default, and `--quality studio` avoids Live/covers; you can also use `--song-json` to specify an exact online source. If the file is not inside the music directory, the path does not exist, or no usable cover/lyrics are found, it explicitly fails.
 
-对应 HTTP 接口：
+Corresponding HTTP endpoints:
 
 ```text
 PATCH /api/library/meta      {path, name, artist, album}
 POST  /api/library/assets    {path, song}
 ```
 
-## 无头模式（headless）
+## Headless mode (headless)
 
-没有桌面会话的机器（NAS、迷你主机、只跑 agent 的服务器）可以让 core 自己解码出声，
-不需要打开 Flutter App：
+On machines without a desktop session (NAS, mini PC, servers running only agents), the core can decode and output sound itself without opening the Flutter app:
 
 ```bash
 soundisle-core --headless
 ```
 
-- core 照常写入发现文件，CLI、MCP 与 HTTP 客户端无需任何改动；队列、循环、随机、
-  `lastCommandId` 与桌面 App 是同一套语义，`player_*` / `queue_*` 等工具照常使用。
-- mp3/flac/wav/ogg 由纯 Go 解码；m4a/aac/wma/ape/opus 等容器交给系统 `ffmpeg`
-  转成 PCM 再播放。未安装 ffmpeg 时该曲目会在 player 状态的 `error` 字段报告原因，
-  搜索、下载等其余功能不受影响。
-- 没有声卡时 core 仍会启动：搜索、下载、歌单、本地库照常可用，播放命令会返回错误原因。
-- 无头模式由 core 独占播放，桌面 App 上报播放状态会收到 `409`；要切回 UI，先停掉
-  `--headless` 的 core，再打开 App 或用普通方式启动 core。
-- 退出用 `Ctrl+C`（SIGINT/SIGTERM），core 会清理发现文件。
-- 用 `soundisle-cli status` 或 `soundisle-cli player --json` 确认播放器在线，并读取
-  `error` 字段排查解码或声卡问题。
-- Linux 的 ALSA 输出后端通过 cgo 编译，构建时需要 `libasound2-dev`；Windows 使用
-  系统默认输出设备。
+- The core writes the discovery file as usual; CLI, MCP, and HTTP clients need no changes; queue, loop, shuffle, and `lastCommandId` have the same semantics as the desktop app, and `player_*` / `queue_*` tools work as usual.
+- mp3/flac/wav/ogg are decoded in pure Go; m4a/aac/wma/ape/opus and other containers are handed to the system `ffmpeg` to convert to PCM for playback. If ffmpeg is not installed, the reason is reported in the `error` field of player status for that track; other features such as search and download are unaffected.
+- Without a sound card the core still starts: search, download, playlists, and the local library work as usual, and playback commands return the error reason.
+- Headless mode gives the core exclusive playback ownership; the desktop app reporting playback state receives `409`. To switch back to the UI, first stop the `--headless` core, then open the app or start the core normally.
+- Exit with `Ctrl+C` (SIGINT/SIGTERM); the core cleans up the discovery file.
+- Use `soundisle-cli status` or `soundisle-cli player --json` to confirm the player is online, and read the `error` field to troubleshoot decoding or sound card issues.
+- Linux's ALSA output backend is compiled with cgo and requires `libasound2-dev` at build time; Windows uses the system default output device.
 
 ## MCP server
 
@@ -527,9 +442,7 @@ soundisle-core --headless
 soundisle-cli mcp
 ```
 
-MCP 使用 stdio 传输：每行一个 JSON-RPC 消息，日志全部走 stderr，不会污染协议输出。
-客户端配置示例（路径按实际解压位置调整；Windows 用
-`C:\\path\\to\\soundisle-cli.exe`，参数仍为 `["mcp"]`）：
+MCP uses stdio transport: one JSON-RPC message per line, and all logs go to stderr so they never pollute protocol output. Client configuration example (adjust paths to the actual extraction location; on Windows use `C:\\path\\to\\soundisle-cli.exe`, args are still `["mcp"]`):
 
 ```json
 {
@@ -542,88 +455,79 @@ MCP 使用 stdio 传输：每行一个 JSON-RPC 消息，日志全部走 stderr�
 }
 ```
 
-MCP server 启动时同样会发现或启动 core；MCP 进程退出时，如果 core 是它启动的，
-会一并关闭。
+The MCP server likewise discovers or starts the core on startup; when the MCP process exits, it shuts down the core too if it started it.
 
 ### Tools
 
-| Tool | 说明 |
+| Tool | Description |
 | --- | --- |
-| `search` | 跨音源搜索，支持 `quality=studio` |
-| `download` | 按关键词或显式 song 对象下载；`wait` 可同步等待；支持 `minBitrate` / `preferLossless` |
-| `downloads` | 任务列表，包含 `fallback`、`actualSource`、`actualBitrate`、`lossless` 与 `preview` |
-| `download_manage` | 管理任务：`cancel`/`retry`/`repair`/`repair_all`，不删除已完成音频 |
-| `wait_downloads` | 等待指定任务（或全部进行中任务）结束，返回最终状态与 `timedOut` |
-| `events` | 读取或长轮询事件流；`since` 续传，`types` 过滤，`waitSeconds` 最多 25 秒 |
-| `settings` | 读取或合并更新下载目录、命名模板、资源缓存与导出、默认音源、音质、主题与响度 |
-| `discover` | 首页发现：`recommend`/`toplists`/`categories`/`category`/`hot`/`user` |
-| `library` | 本地曲库列表；`scan=true` 重新扫描；`limit` 默认 50，全量用 `limit=0` |
-| `library_cleanup` | 查找重复或隔离指定文件：`action=dedupe` 隔离为 `*.dup`，`action=trash` 把 `paths` 隔离为 `*.trash`；两者默认 dry run，`apply=true` 才执行 |
-| `library_edit` | 编辑单个本地曲目：`meta` 覆盖标题/歌手/专辑，`complete` 从在线匹配补封面与歌词 |
-| `history` | 最近播放（`recent`）与播放次数统计（`stats`） |
-| `export_m3u` | 把歌单（`collection` 传 id 或唯一名字）、当前队列（`queue`）或直接给的歌曲 JSON（`songs` / `songsFile`）写成 `.m3u8`，落到核心数据目录 `exports/` 下，返回绝对 `path`；四者只能选一个 |
-| `import_m3u` | 读一个 `.m3u`/`.m3u8`（`path` 指向核心所在机器上的文件），按路径对照本地曲库匹配，返回匹配到的歌曲与找不到的条目；在线链接单独计数并跳过。默认只报告，传 `create` 才新建歌单并放入匹配到的歌 |
-| `import_list` | 导入粘贴的文本列表到新歌单：每行一条「歌手 - 歌名」或纯歌名，逐行在线搜索取第一个结果，`text` 传列表内容；默认只返回逐行匹配报告，传 `create` 才新建歌单。CLI 对应 `import list <文件>` |
-| `playlists` | 本地歌单：`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
-| `status` | core 版本、base URL、数据目录、pid |
-| `doctor` | 自检 health、discovery、目录写入、App 连接、音源与登录 cookie；warning 不终止检查 |
-| `sources` | 可用音源与默认搜索集合 |
-| `resolve` | 把歌曲解析成临时可播放 URL，并报告是否发生回退 |
-| `player_status` | 当前歌曲、播放状态、进度、音量与队列位置 |
-| `player_control` | 控制播放：`play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume` |
-| `queue_status` | 队列歌曲、当前索引、循环与随机状态 |
-| `queue_control` | 编辑队列：`replace`/`append`/`insert`/`set`/`remove`（`index` 或 `indices`）/`jump`/`next`/`previous`/`shuffle`/`clear`；返回 `{command, applied, queue}`，无需再调 `queue_status` |
+| `search` | Cross-source search, supports `quality=studio` |
+| `download` | Download by keyword or explicit song object; `wait` waits synchronously; supports `minBitrate` / `preferLossless` |
+| `downloads` | Task list, including `fallback`, `actualSource`, `actualBitrate`, `lossless`, and `preview` |
+| `download_manage` | Manage tasks: `cancel`/`retry`/`repair`/`repair_all`; does not delete completed audio |
+| `wait_downloads` | Wait for specified tasks (or all in-progress tasks) to finish, returning final state and `timedOut` |
+| `events` | Read or long-poll the event stream; `since` resumes, `types` filters, `waitSeconds` up to 25 seconds |
+| `settings` | Read or merge-update download directory, filename template, asset cache and export, default sources, quality, theme, and loudness |
+| `discover` | Home discovery: `recommend`/`toplists`/`categories`/`category`/`hot`/`user` |
+| `library` | Local library list; `scan=true` rescans; `limit` defaults to 50, use `limit=0` for everything |
+| `library_cleanup` | Find duplicates or quarantine specified files: `action=dedupe` quarantines as `*.dup`, `action=trash` quarantines `paths` as `*.trash`; both dry run by default and only execute with `apply=true` |
+| `library_edit` | Edit a single local track: `meta` overwrites title/artist/album, `complete` fills cover and lyrics from online matches |
+| `history` | Recently played (`recent`) and play count statistics (`stats`) |
+| `export_m3u` | Write a playlist (`collection` with an id or unique name), the current queue (`queue`), or directly supplied song JSON (`songs` / `songsFile`) to an `.m3u8` under `exports/` in the core data directory, returning an absolute `path`; only one of the four can be chosen |
+| `import_m3u` | Read an `.m3u`/`.m3u8` (`path` points to a file on the core's machine), match against the local library by path, returning matched songs and entries not found; online links are counted separately and skipped. Reports only by default; only with `create` does it create a playlist and add the matched songs |
+| `import_list` | Import pasted text list into a new playlist: one "artist - song title" or plain song title per line, searched online line by line taking the first result, with `text` carrying the list content; returns a per-line match report by default and only creates the playlist with `create`. CLI equivalent: `import list <file>` |
+| `playlists` | Local playlists: `list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
+| `status` | Core version, base URL, data directory, pid |
+| `doctor` | Self-check health, discovery, directory write access, app connection, sources, and login cookies; warnings do not stop the check |
+| `sources` | Available sources and default search set |
+| `resolve` | Resolve a song into a temporary playable URL, and report whether fallback occurred |
+| `player_status` | Current song, playback state, progress, volume, and queue position |
+| `player_control` | Control playback: `play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume` |
+| `queue_status` | Queue songs, current index, loop and shuffle state |
+| `queue_control` | Edit the queue: `replace`/`append`/`insert`/`set`/`remove` (`index` or `indices`)/`jump`/`next`/`previous`/`shuffle`/`clear`; returns `{command, applied, queue}`, no need to call `queue_status` again |
 
-`download` 的典型 agent 流程：
+Typical agent flow for `download`:
 
-1. `search` 拿到 `results`（`extra.preview=true` 的结果不要下载）；
-2. 把选中的 song 对象传给 `download`（或直接传 `query`）；
-3. 需要无损或最低码率时传 `minBitrate` / `preferLossless`；
-4. 用 `wait_downloads` 等待结束，或先用 `events` 的 `cursor` 长轮询 `download.done` /
-   `download.failed`；
-5. 检查 `status`、`fallback` 与 `actualBitrate`；
-6. `library` 确认文件已经入库。
+1. Use `search` to get `results` (do not download results with `extra.preview=true`);
+2. Pass the selected song object to `download` (or pass `query` directly);
+3. When lossless or a minimum bitrate is needed, pass `minBitrate` / `preferLossless`;
+4. Wait for completion with `wait_downloads`, or first long-poll `download.done` / `download.failed` using the `cursor` from `events`;
+5. Check `status`, `fallback`, and `actualBitrate`;
+6. Use `library` to confirm the file is in the library.
 
-### Skill（agent 操作指南）
+### Skill (agent operating guide)
 
-MCP 的 `initialize` 结果里带一段简短 `instructions`；完整指南则作为 skill 内置在 CLI 中，
-覆盖“用户意图 → 工具”选择、song 对象原样传递、下载校验、播放/队列前提、破坏性操作确认与
-常见错误处理。内容随二进制嵌入，不需要联网：
+The MCP `initialize` result includes a short `instructions`; the full guide is built into the CLI as a skill, covering "user intent → tool" selection, passing song objects as-is, download verification, playback/queue prerequisites, confirmation of destructive operations, and common error handling. The content is embedded in the binary and needs no network:
 
 ```bash
-soundisle-cli skill                           # 打印完整 markdown
-soundisle-cli skill path                      # 查看默认安装位置
+soundisle-cli skill                           # Print the full markdown
+soundisle-cli skill path                      # Show the default install location
 soundisle-cli skill install --agent opencode  # ~/.config/opencode/skills/soundisle/SKILL.md
 soundisle-cli skill install --agent claude    # ~/.claude/skills/soundisle/SKILL.md
-soundisle-cli skill install --dir ~/skills    # 任意 skills 根目录，文件落在 <dir>/soundisle/
-soundisle-cli skill install ... --force       # 覆盖已有版本
+soundisle-cli skill install --dir ~/skills    # Any skills root directory; the file goes under <dir>/soundisle/
+soundisle-cli skill install ... --force       # Overwrite an existing version
 ```
 
-安装后新开 agent 会话即可自动发现。桌面发布包（Linux 与 Windows）同时附带
-`data/skills/soundisle/SKILL.md`，可以直接复制到所用 agent 的 skills 目录。
+After installation, a new agent session discovers it automatically. Desktop release bundles (Linux and Windows) also ship `data/skills/soundisle/SKILL.md`, which can be copied directly into the skills directory of whichever agent you use.
 
-只配置了 MCP 的客户端也能拿到同一份指南：`initialize` 声明 `resources` 能力，
-`resources/list` 返回 `soundisle://skill`，`resources/read` 返回完整 Markdown。
-这样即使 PATH 中没有 `soundisle-cli`，agent 仍能按指南选择工具。
+Clients configured only with MCP can get the same guide too: `initialize` declares the `resources` capability, `resources/list` returns `soundisle://skill`, and `resources/read` returns the full Markdown. That way, even if `soundisle-cli` is not on PATH, the agent can still use the guide to choose tools.
 
-## 环境变量
+## Environment variables
 
-| 变量 | 作用 |
+| Variable | Effect |
 | --- | --- |
-| `SOUNDISLE_CORE_BIN` | `soundisle-core` 路径 |
-| `SOUNDISLE_CORE_URL` | 等价于 `--core` |
-| `SOUNDISLE_TOKEN` | 等价于 `--token` |
-| `SOUNDISLE_TOKEN_FILE` | 等价于 `--token-file`，从 0600 文件读取 token |
-| `SOUNDISLE_DATA_DIR` | CLI 托管 core 的数据目录 |
-| `SOUNDISLE_STATE_DIR` | 发现文件目录 |
-| `SOUNDISLE_MUSIC_DIR` | 公共音乐目录，测试时用于隔离 |
+| `SOUNDISLE_CORE_BIN` | Path to `soundisle-core` |
+| `SOUNDISLE_CORE_URL` | Equivalent to `--core` |
+| `SOUNDISLE_TOKEN` | Equivalent to `--token` |
+| `SOUNDISLE_TOKEN_FILE` | Equivalent to `--token-file`; reads the token from a 0600 file |
+| `SOUNDISLE_DATA_DIR` | Data directory for the CLI-managed core |
+| `SOUNDISLE_STATE_DIR` | Discovery file directory |
+| `SOUNDISLE_MUSIC_DIR` | Shared music directory, used for isolation in tests |
 
-## 安全说明
+## Security notes
 
-- core 只监听 `127.0.0.1`，token 仍会校验所有非白名单接口。
-- App 与 CLI 启动 core 时通过 `--token-file` 传入 token，`ps` 里看不到 token；
-  `--token` 与 `SOUNDISLE_TOKEN` 仍保留兼容。
-- 发现文件只给当前用户读写；token 文件用 0600，启动完成后立即删除。
-- 不要把 `core.json` 或 token 文件提交到仓库或发到公开渠道。
-- `soundisle-cli stop` 只会停止 `managedBy=cli` 的 core；桌面 App 启动的 core 需要从
-  App 退出。
+- The core only listens on `127.0.0.1`, and the token is still checked for all non-whitelisted endpoints.
+- When the app and CLI start the core they pass the token via `--token-file`, so the token is not visible in `ps`; `--token` and `SOUNDISLE_TOKEN` are kept for compatibility.
+- The discovery file is readable and writable only by the current user; the token file uses 0600 and is deleted immediately after startup completes.
+- Do not commit `core.json` or token files to the repository or send them to public channels.
+- `soundisle-cli stop` only stops cores with `managedBy=cli`; a core started by the desktop app must be shut down by exiting the app.

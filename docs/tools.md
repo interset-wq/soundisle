@@ -1,127 +1,131 @@
-# 内置工具：格式转换 / 编码修复 / 裁剪 / 视频转音频
+# In-app tools: conversion, encoding repair, trimming, video→audio
 
-状态：需求已确认，尚未实现。本文只描述「要什么」，实现细节在动工前另写设计。
+Status: requirements agreed, implementation starts in v1.1.0.
+Schedule and versions: [`roadmap.md`](roadmap.md). Rules: [`AGENTS.md`](../AGENTS.md).
 
-## 背景与目标
+## Why
 
-用户本地库里的文件往往不是声屿下载的：格式杂乱、文件名和标签用 GBK/Big5
-编码、想要片段、手里只有视频。这些都是「整理素材」的活，不该逼用户去装
-别的软件。目标是在 App 内提供一个工具箱，让这些操作成为一次点选 + 一个
-可见的任务进度。
+Libraries are rarely built by one app. Files arrive with mismatched formats,
+GBK/Big5 filenames and tags, half-remembered timestamps, or as video only.
+Today the app can play and organise those files but cannot clean them up, so
+users leave for a converter. The tools close that gap: pick files, pick an
+operation, watch one honest progress row.
 
-## 范围
+## Scope
 
-本期（第一个可交付版本）：
+v1.1.0 (desktop):
 
-- 一套共用的媒体任务引擎（排队、进度、取消、失败原因、重试、持久化）；
-- 一个独立「工具箱」页：任选文件 → 选操作 → 输出到指定目录。
+- one shared media job engine (queue, progress, cancel, retry, persistence,
+  `tools.*` events);
+- one toolbox page: choose files → choose operation → output directory.
 
-后续（同一引擎，不重做）：
+Later milestones reuse the engine instead of rebuilding it:
 
-- 音乐库多选 / 右键复用同一引擎做批量修复与转换；
-- HTTP / CLI / MCP 暴露（`tools.*` 任务接口与事件）。
+- v1.2.0: HTTP / CLI / MCP surfaces and library multi-select actions;
+- v2.0.0: mobile execution and a top-level destination on every platform.
 
-## 功能需求
+## Functional requirements
 
-### 音频格式转换
+### Audio format conversion
 
-- 输入：mp3 / flac / wav / ogg / opus / m4a / aac / wma / ape 等，按实际
-  解码能力给出可选性，不可解码的格式要说明原因而不是直接失败。
-- 输出：mp3 / m4a / flac / wav / ogg。
-- 选项：有损码率、采样率、声道（保持 / 单声道 / 立体声）；无损输出忽略码率。
-- 元数据与封面尽量原样保留；保留不了时要在结果里说明。
-- 输出文件默认不覆盖已有文件，冲突时加序号。
+- Inputs: mp3, m4a/aac, flac, wav, ogg, opus, wma, ape. Anything the probe
+  cannot decode is listed as unavailable with the reason, not failed after
+  the fact.
+- Outputs: mp3, m4a, flac, wav, ogg.
+- Options: lossy bitrate, sample rate, channels (keep / mono / stereo). Bitrate
+  is ignored for lossless targets.
+- Keep metadata and cover art where the target container allows it; when it
+  does not, say so in the job result instead of silently dropping them.
+- Never overwrite: a collision becomes `name (1).ext`, matching the download
+  naming rules.
 
-### 编码修复
+### Encoding repair
 
-- 场景一：文件名是 GBK/Big5 字节，显示成乱码。
-- 场景二：ID3v2.3 标签声称 ISO-8859-1 实际写的是 GBK（中文歌最常见的乱码）。
-- 场景三：`.lrc` 歌词不是 UTF-8。
-- 必须先给**预览**：逐条列出「原值 → 修复后值」，用户确认后才写入。
-- 操作可分开选择：只改文件名 / 只改标签 / 只改歌词；可组合。
-- 与现有只读修复的关系：`fixMojibakeText`、`decodeTextBytes` 已经能在
-  读取时修好显示，但全项目目前**从不写回文件**。这个工具会是第一个写入者，
-  所以必须可回滚（见「安全」）。
-- 目标名/标签冲突时按策略处理并报告：跳过、加序号、或整批中止。
+- Case 1: filenames stored as GBK/Big5 bytes, rendered as mojibake.
+- Case 2: ID3v2.3 frames declared ISO-8859-1 but written as GBK — the most
+  common broken-Chinese-tag case.
+- Case 3: `.lrc` files that are not UTF-8.
+- Always preview first: a list of `original → repaired` per file, applied only
+  after confirmation.
+- Operations are separable and combinable: rename, rewrite `.lrc`, correct
+  `local_meta`.
+- **Audio bytes are not rewritten in 1.x.** The repo has never written tags;
+  this tool keeps that property. Tags inside the file stay untouched, and the
+  corrected names come from the filename plus `local_meta`, which is what the
+  library already displays. Tag rewriting is a v2 decision and needs a writer
+  dependency.
+- Conflicts are reported per file with an explicit choice: skip, number, or
+  abort the batch.
 
-### 裁剪器
+### Trimmer
 
-- 起止时间可输入可拖动（`mm:ss.mmm`），可试听选区。
-- 可选淡入淡出（0–5 秒）。
-- 输出为新文件，绝不覆盖原文件；默认命名 `<原名> - 剪辑.<ext>`。
-- 精度说明要写在界面上：按采样点切，不按关键帧。
+- Start/end typed as `mm:ss.mmm` and draggable; preview the selection.
+- Optional fade in/out, 0–5 s.
+- Output is always a new file, default name `<name> - 剪辑.<ext>`.
+- Precision is stated in the UI: cut on samples, not keyframes.
 
-### 视频转音频
+### Video → audio
 
-- 输入：mp4 / mkv / mov / flv / webm / ts 等。
-- 输出：mp3 / m4a / flac / wav；多音轨时可选音轨。
-- 元数据尽量沿用容器里的标题；与下载器命名规则保持一致，便于直接进库。
+- Inputs: mp4, mkv, mov, flv, webm, ts.
+- Outputs: mp3, m4a, flac, wav; pick a track when the container has several.
+- Reuse the container title as metadata and the download naming rules so the
+  result drops straight into the library.
 
-### 任务与进度（通用）
+### Jobs
 
-- 队列、进度百分比、取消、失败原因、重试、清空已完成。
-- 失败原因要能区分「文件损坏」「格式不支持」「缺少 ffmpeg」。
-- 任务记录持久化，重启后仍能看到历史与结果路径。
-- 事件类型统一为 `tools.queued|started|progress|done|failed|canceled`，
-  复用现有事件总线，SSE 与长轮询自动可用。
+- Queue, percentage, cancel, failure reason, retry, clear finished.
+- Failure reasons distinguish corrupt input, unsupported format and missing
+  ffmpeg.
+- Jobs persist across restarts with their result paths.
+- Event types: `tools.queued|started|progress|done|failed|canceled` on the
+  existing event hub, so SSE and long-poll clients work unchanged.
 
-## 平台与引擎约束
+## Engine and platform constraints
 
-- 转码引擎只有系统 `ffmpeg`：桌面端调用它，未安装时工具箱要**提前**提示
-  并给出安装指引，而不是等用户点完才失败。
-- 移动端没有 `ffmpeg`，iOS 也不允许起子进程；纯 Go 侧目前只有解码器、
-  没有任何编码器。因此本期移动端不提供这些工具（入口隐藏或标注不可用），
-  除非决定捆绑 `ffmpeg` 或接原生编解码。
-- 播放、搜索、下载等既有功能不得因工具缺失而受影响。
+- Transcoding needs `ffmpeg`. Desktop uses the system binary in 1.x; a bundled
+  LGPL build arrives in v1.4.0.
+- The core probes for `ffmpeg` and reports capabilities before a job starts, so
+  the UI can explain the situation instead of failing mid-run.
+- Mobile has no `ffmpeg` and iOS forbids subprocesses; the pure-Go side has
+  decoders only. Mobile therefore gets no toolbox entry in 1.x — no disabled
+  buttons, no dead controls. v2.0.0 revisits this with platform codecs.
+- Playback, search and download must not depend on any of this.
 
-## UI 落点（基于当前代码）
+## UI placement
 
-- 新增顶级页面要同时改六处：`app_shell.dart` 的 `_pages`/`_titles`/`_phoneTabs`、
-  手机 `NavigationBar`、`app_sidebar.dart` 的 `_destinations`、
-  `desktop_shortcuts.dart` 的 `_tabIndex` 与快捷键帮助。代价最高。
-- 放进设置只需加一个 `SettingsSection` 枚举值 + 分组 + 关键词 + `switch` 分支，
-  搜索与胶囊导航自动生效。代价最低，但工具箱是常用功能，埋在设置里偏深。
-- 也可以做成从音乐库工具栏打开的独立页（`PageScaffold` + `MaterialPageRoute`，
-  从播放页打开时用 `openContentFromPlayer` 保留桌面三栏）。
-- 长任务不能靠页面内的 loading：现有 `UpdateService` + `UpdatePill`（挂在
-  mini player 上方）就是「离开页面也继续跑」的范本，转换/裁剪任务应照此建模。
-- 文件选择目前只有 `file_selector`（没有 `file_picker`，也没有拖拽插件）；
-  桌面拖入文件需要新增依赖，属于本期可选项。
-- Android 上目录选择不可用（`canOpenDirectories` 为 false），输出文件要走
-  `StorageBridge` 导出到 `Music/声屿` 才能被其他应用看到；这决定了移动端
-  即便不做转码，编码修复的产物也得走同一套导出。
+- Desktop: a sidebar destination, wired through `app_shell.dart`,
+  `app_sidebar.dart` and the desktop shortcut table.
+- Mobile: hidden until the tools run there.
+- Long jobs are not page-local spinners: follow the `UpdateService` +
+  `UpdatePill` pattern so work continues after leaving the page.
+- File input uses `file_selector`; there is no `file_picker` and no drag & drop
+  until v1.4.0.
+- Android paths are app-private, so any produced file that must be visible
+  outside the app goes through `StorageBridge` into `Music/声屿`.
 
-## 安全与数据保真
+## Safety
 
-- 写入只发生在用户选定目录或库根目录内，沿用现有的根目录校验。
-- 所有输出先写 `.tmp` 再 `rename`，失败清理残留。
-- 默认不改写用户原始音频字节；编码修复写入前保留原文件（改名进回收站
-  或先复制备份），并生成一份操作记录用于回滚。
-- 长任务带超时与取消，不阻塞播放与界面。
+- Writes stay inside the chosen output directory or a validated library root.
+- Every output is written to `.tmp` and renamed; failures clean up.
+- Originals are never modified in place; renames keep a record so the operation
+  can be rolled back.
+- Jobs carry a timeout and are cancellable; they never block playback.
 
-## 与 agent 接口的关系
+## Agent surfaces (v1.2.0)
 
-本期不承诺 HTTP/CLI/MCP，但任务结构要预留 `id / status / progress / error /
-input / output` 字段，后续可以直接映射成：
+- `POST /api/tools/jobs`, `GET /api/tools/jobs`, `DELETE /api/tools/jobs/{id}`,
+  added to `openapi.json` by hand.
+- `soundisle tools ...` subcommand with `--wait`.
+- One MCP `tools` tool with an `action` enum; update the bundled skill and the
+  known event types.
+- Job payloads keep `id / status / progress / error / input / output` so all
+  three surfaces map one to one.
 
-- `POST /api/tools/jobs`、`GET /api/tools/jobs`、`DELETE /api/tools/jobs/{id}`；
-- `soundisle tools ...` 子命令；
-- MCP 单个 `tools` 工具 + `action` 枚举。
+## Acceptance
 
-新增接口时同步 `openapi.json`（手工维护）、`docs/agent-cli.md` 与内置 skill。
-
-## 验收标准
-
-- Windows / Linux / macOS 各能完成一次真实转换，进度可见、可取消、失败有原因。
-- 编码修复默认 dry-run，写入后可按记录回滚。
-- 缺 `ffmpeg` 时提示清楚，其余功能正常。
-- 每个新增 Go / Dart 文件不超过 1,500 行；页面具备空、加载、错误状态。
-
-## 未决问题
-
-1. 移动端是否支持？捆绑 `ffmpeg`（体积、GPL/LGPL 许可）还是接原生编解码？
-2. 工具箱入口放哪：新增顶级导航（六处联动）、设置内一节（最省事但偏深）、
-   还是音乐库工具栏打开的独立页？
-3. 转换与转音频的默认输出目录？
-4. 编码修复允许直接写标签（会改音频文件字节），还是只做改名 + sidecar？
-5. 是否支持桌面拖入文件（需要新增拖拽依赖）？
+- Windows, Linux and macOS each complete a real conversion with visible
+  progress, working cancel and a readable failure reason.
+- Encoding repair is preview-first and reversible.
+- Missing `ffmpeg` is explained up front; the rest of the app is unaffected.
+- Every new Go and Dart file stays under 1,500 lines; the page has empty,
+  loading and error states.

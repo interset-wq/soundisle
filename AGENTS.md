@@ -19,10 +19,16 @@ Goals:
 
 ## Roadmap
 
-- Built-in tools (audio format conversion, filename/tag encoding repair,
-  trimmer, video→audio): requirements in [`docs/tools.md`](docs/tools.md).
-  Start with a standalone toolbox page plus a shared media job engine; library
-  batch actions and CLI/MCP reuse the same engine later.
+[`docs/roadmap.md`](docs/roadmap.md) is the plan of record: release train,
+version numbers, per-milestone scope. Requirements for the current feature are
+in [`docs/tools.md`](docs/tools.md) — a toolbox page plus a shared media job
+engine, with library batch actions and CLI/MCP reusing the same engine.
+
+## Documentation language
+
+Agent-facing documents are written in English: `AGENTS.md`, `docs/`, build and
+script comments. User-facing text stays Chinese: `README.md`, release notes,
+in-app strings, and the skill text that quotes what a user would say.
 
 ## Data fidelity with `music-lib`
 
@@ -52,6 +58,22 @@ a filter:
 No Go or Dart file may exceed 1,500 lines. Split into focused modules before
 reaching the limit; prefer many small files.
 
+## Dependencies and tooling
+
+- Adding a dependency is allowed when it replaces work we would otherwise
+  hand-roll. Prefer small, maintained, permissively licensed libraries.
+- Vendoring or forking is allowed; the maintainer creates the fork. Record the
+  fork URL and the reason in the commit message and in `NOTICE`.
+- `gh` CLI commands need the maintainer's explicit approval for every use. CI
+  may call `gh`; an agent working in the repo may not.
+
+## Refactoring
+
+Refactoring and breaking internal changes are allowed — the codebase has not
+consistently followed these rules yet, so fixing that is part of the work. Two
+things survive any refactor: the data-fidelity rule with `music-lib`, and the
+1,500-line file limit.
+
 ## Git conventions
 
 Every change goes through a branch; never commit directly to `main`, including
@@ -71,8 +93,18 @@ You can commit and push without the user's approval.
 
 ## Releases
 
-SemVer (`vMAJOR.MINOR.PATCH`), tagged on `main`. Stable releases only — never
-publish prerelease/RC/alpha/beta/preview builds.
+One version lives in `app/pubspec.yaml` as `X.Y.Z+N`: SemVer plus a build
+number that only ever increases and doubles as the Android `versionCode`. The
+Go core reports the same `X.Y.Z`, and a test fails when the two drift.
+
+Tags are `vX.Y.Z`. No build suffix, no `-preview`, no per-platform variants —
+a suffix makes a stable release look like a prerelease to every SemVer parser.
+
+Ship every four weeks on a Friday from `main`, plus off-cycle patch releases for
+security and data-loss fixes. Stable releases only; testing builds are CI
+artifacts and never create a release, and publishing happens on tag push only.
+The current train, dates and per-milestone scope live in
+[`docs/roadmap.md`](docs/roadmap.md).
 
 Before any release, check whether [music-lib](https://github.com/guohuiyuan/music-lib)
 has published a new version. If it has, update the dependency immediately as

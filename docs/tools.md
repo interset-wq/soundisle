@@ -74,6 +74,23 @@
   除非决定捆绑 `ffmpeg` 或接原生编解码。
 - 播放、搜索、下载等既有功能不得因工具缺失而受影响。
 
+## UI 落点（基于当前代码）
+
+- 新增顶级页面要同时改六处：`app_shell.dart` 的 `_pages`/`_titles`/`_phoneTabs`、
+  手机 `NavigationBar`、`app_sidebar.dart` 的 `_destinations`、
+  `desktop_shortcuts.dart` 的 `_tabIndex` 与快捷键帮助。代价最高。
+- 放进设置只需加一个 `SettingsSection` 枚举值 + 分组 + 关键词 + `switch` 分支，
+  搜索与胶囊导航自动生效。代价最低，但工具箱是常用功能，埋在设置里偏深。
+- 也可以做成从音乐库工具栏打开的独立页（`PageScaffold` + `MaterialPageRoute`，
+  从播放页打开时用 `openContentFromPlayer` 保留桌面三栏）。
+- 长任务不能靠页面内的 loading：现有 `UpdateService` + `UpdatePill`（挂在
+  mini player 上方）就是「离开页面也继续跑」的范本，转换/裁剪任务应照此建模。
+- 文件选择目前只有 `file_selector`（没有 `file_picker`，也没有拖拽插件）；
+  桌面拖入文件需要新增依赖，属于本期可选项。
+- Android 上目录选择不可用（`canOpenDirectories` 为 false），输出文件要走
+  `StorageBridge` 导出到 `Music/声屿` 才能被其他应用看到；这决定了移动端
+  即便不做转码，编码修复的产物也得走同一套导出。
+
 ## 安全与数据保真
 
 - 写入只发生在用户选定目录或库根目录内，沿用现有的根目录校验。
@@ -103,6 +120,8 @@ input / output` 字段，后续可以直接映射成：
 ## 未决问题
 
 1. 移动端是否支持？捆绑 `ffmpeg`（体积、GPL/LGPL 许可）还是接原生编解码？
-2. 工具箱入口放哪：主导航第 5 项、设置内、还是音乐库工具栏？
+2. 工具箱入口放哪：新增顶级导航（六处联动）、设置内一节（最省事但偏深）、
+   还是音乐库工具栏打开的独立页？
 3. 转换与转音频的默认输出目录？
 4. 编码修复允许直接写标签（会改音频文件字节），还是只做改名 + sidecar？
+5. 是否支持桌面拖入文件（需要新增拖拽依赖）？

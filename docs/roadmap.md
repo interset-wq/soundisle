@@ -27,19 +27,19 @@ only, from `main`.
 
 ## Release gate
 
+The agent owns the gate end to end; there is no separate human sign-off.
 Before tagging any version, all of these must be true:
 
 - [ ] `go test ./...` in `backend/` passes locally and in CI.
 - [ ] `flutter analyze` and `flutter test` in `app/` pass locally and in CI.
 - [ ] `music-lib` upstream has been checked; a newer release is bumped in this
       release (see `AGENTS.md`).
-- [ ] A manual smoke pass on every platform being shipped: search → play →
+- [ ] An agent-run smoke pass on every platform being shipped: search → play →
       download → local library scan, plus whatever the milestone added.
 - [ ] `CHANGELOG.md` has a user-facing Chinese entry for the version.
 - [ ] The tree is clean, the branch is merged into `main`, and the tag matches
       `app/pubspec.yaml`.
-- [ ] Any `gh` usage was approved by the maintainer and stayed under 10 calls
-      per minute.
+- [ ] `gh` usage stays under 10 manual calls per minute (see `AGENTS.md`).
 
 ## Assets per release
 

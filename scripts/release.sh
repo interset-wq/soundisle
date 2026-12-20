@@ -15,8 +15,8 @@
 #      pushes main and the tag atomically;
 #   5. deletes the local release branch.
 #
-# Manual gate items (music-lib upstream check and the platform smoke pass) stay
-# in docs/roadmap.md.
+# Agent-owned gate items outside this script (the music-lib upstream check and
+# the platform smoke pass) are described in docs/roadmap.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

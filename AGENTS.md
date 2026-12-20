@@ -64,8 +64,10 @@ reaching the limit; prefer many small files.
   hand-roll. Prefer small, maintained, permissively licensed libraries.
 - Vendoring or forking is allowed; the maintainer creates the fork. Record the
   fork URL and the reason in the commit message and in `NOTICE`.
-- `gh` CLI commands need the maintainer's explicit approval for every use. CI
-  may call `gh`; an agent working in the repo may not.
+- `gh` CLI commands need the maintainer's explicit approval. Once approved, use
+  it sparingly — at most 10 calls per minute — so the account stays clear of
+  rate limiting and abuse detection. CI may call `gh`; an agent working in the
+  repo may not, without approval.
 
 ## Refactoring
 
@@ -100,11 +102,11 @@ Go core reports the same `X.Y.Z`, and a test fails when the two drift.
 Tags are `vX.Y.Z`. No build suffix, no `-preview`, no per-platform variants —
 a suffix makes a stable release look like a prerelease to every SemVer parser.
 
-Ship every four weeks on a Friday from `main`, plus off-cycle patch releases for
-security and data-loss fixes. Stable releases only; testing builds are CI
-artifacts and never create a release, and publishing happens on tag push only.
-The current train, dates and per-milestone scope live in
-[`docs/roadmap.md`](docs/roadmap.md).
+Releases are gated by checklists, not calendars: a version ships when its
+milestone checklist in [`docs/roadmap.md`](docs/roadmap.md) is fully checked and
+the release gate passes. Stable releases only; testing builds are CI artifacts
+and never create a release, and publishing happens on tag push only. Security or
+data-loss fixes may ship early as a `Z` bump.
 
 Before any release, check whether [music-lib](https://github.com/guohuiyuan/music-lib)
 has published a new version. If it has, update the dependency immediately as

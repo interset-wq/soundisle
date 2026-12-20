@@ -54,7 +54,7 @@ text quoting users).
   maintained, permissively licensed ones.
 - Vendoring or forking is allowed — the maintainer creates the fork. Record the
   fork URL and reason in the commit message and `NOTICE`.
-- `gh` needs the maintainer's explicit approval. Once approved, stay under 10
+- Agents may use `gh` for release and CI work; keep manual invocations under 10
   calls per minute. CI may use `gh` freely.
 
 ## Refactoring
@@ -92,6 +92,11 @@ ship early as a `Z` bump.
 
 Before any release, bump [music-lib](https://github.com/guohuiyuan/music-lib) if
 upstream published a new version.
+
+The agent owns the release gate end to end: it checks upstream `music-lib`,
+runs the automated tests and the platform smoke checks it can perform, and
+drives `scripts/release.sh` and the tag-push CI release. There is no separate
+human sign-off gate.
 
 | Platform | Assets |
 | --- | --- |

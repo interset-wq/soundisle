@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/dhowden/tag v0.0.0-20240417053706-3d75831295e8
 	github.com/gopxl/beep/v2 v2.1.1
-	github.com/guohuiyuan/music-lib v1.1.2-0.20261109063824-af5e6d8e0479
+	github.com/guohuiyuan/music-lib v1.1.2
 	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/jfreymuth/oggvorbis v1.0.6
 	github.com/mattn/go-sqlite3 v1.14.55

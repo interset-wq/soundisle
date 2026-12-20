@@ -45,7 +45,7 @@ Before tagging any version, all of these must be true:
 
 | Platform | Assets | Status |
 | --- | --- | --- |
-| Android | `soundisle-android-arm64.apk`, `soundisle-android-universal.apk` | arm64 exists; universal is missing |
+| Android | `soundisle-android-arm64.apk`, `soundisle-android-universal.apk` | universal built by CI |
 | Windows | `soundisle-windows-x64.zip` | exists |
 | Linux | `soundisle-linux-x64.tar.gz` | workflow missing |
 | macOS | `soundisle-macos.dmg` | workflow missing |
@@ -72,15 +72,15 @@ only after the previous one shipped.
 No user-visible feature. This milestone exists so everything after it is honest
 about what it ships.
 
-- [ ] Every agent-facing document is English: `AGENTS.md`, `docs/agent-cli.md`,
+- [x] Every agent-facing document is English: `AGENTS.md`, `docs/agent-cli.md`,
       `docs/tools.md`, `docs/roadmap.md`; script and build comments included.
-- [ ] `TestCoreVersionMatchesApp` exists and passes; the core reports `X.Y.Z`
+- [x] `TestCoreVersionMatchesApp` exists and passes; the core reports `X.Y.Z`
       read from `app/pubspec.yaml` instead of the stale `0.1.0`.
-- [ ] `scripts/publish_release.sh` validates a `vX.Y.Z` tag, and the
+- [x] `scripts/publish_release.sh` validates a `vX.Y.Z` tag, and the
       "Publish prerelease" step is renamed to what it actually does.
-- [ ] `workflow_dispatch` uploads artifacts and cannot create a release.
+- [x] `workflow_dispatch` uploads artifacts and cannot create a release.
 - [ ] The universal Android APK the asset table promises is built and attached.
-- [ ] `CHANGELOG.md` exists with a Chinese entry for 1.0.15.
+- [x] `CHANGELOG.md` exists with a Chinese entry for 1.0.15.
 - [ ] `scripts/release.sh` runs the gate, bumps the build number, tags and
       pushes without manual arithmetic.
 - [ ] A tag push produces exactly one release with the documented asset names,
@@ -119,7 +119,8 @@ about what it ships.
       and 26.04.
 - [ ] macOS workflow producing `soundisle-macos.dmg`.
 - [ ] iOS workflow producing `soundisle-ios.ipa`.
-- [ ] Android universal APK shipped next to arm64.
+- [ ] Android universal APK verified on 32-bit ARM and x86_64 devices or
+      emulators.
 - [ ] Signing notes per platform; every asset row has a real CI file.
 
 ## M4 — v1.4.0: Zero-config

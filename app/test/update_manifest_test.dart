@@ -103,6 +103,57 @@ void main() {
       );
     });
 
+    test('falls back to the universal APK when arm64 is missing', () {
+      const manifest = UpdateManifest(
+        versionCode: 16,
+        versionName: '1.0.15',
+        tag: 'v1.0.15',
+        publishedAt: '',
+        notes: [],
+        assets: {
+          'android-universal': UpdateAsset(url: 'u'),
+        },
+      );
+      expect(
+        manifest
+            .assetFor(android: true, windows: false, linux: false, arm64: true)!
+            .url,
+        'u',
+      );
+      expect(
+        manifest
+            .assetFor(android: true, windows: false, linux: false, arm64: false)!
+            .url,
+        'u',
+      );
+    });
+
+    test('prefers arm64 on arm64 and universal on other Android ABIs', () {
+      const both = UpdateManifest(
+        versionCode: 16,
+        versionName: '1.0.15',
+        tag: 'v1.0.15',
+        publishedAt: '',
+        notes: [],
+        assets: {
+          'android-arm64': UpdateAsset(url: 'a'),
+          'android-universal': UpdateAsset(url: 'u'),
+        },
+      );
+      expect(
+        both
+            .assetFor(android: true, windows: false, linux: false, arm64: true)!
+            .url,
+        'a',
+      );
+      expect(
+        both
+            .assetFor(android: true, windows: false, linux: false, arm64: false)!
+            .url,
+        'u',
+      );
+    });
+
     test('returns null when the platform is missing', () {
       expect(
         manifest

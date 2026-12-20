@@ -48,7 +48,7 @@ func TestVersionedAPIAlias(t *testing.T) {
 		if err := json.Unmarshal(raw, &body); err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
-		if body["apiVersion"] != APIVersion || body["ok"] != true {
+		if body["apiVersion"] != APIVersion || body["ok"] != true || body["version"] != Version {
 			t.Fatalf("%s body = %v", path, body)
 		}
 	}
@@ -63,7 +63,7 @@ func TestVersionedAPIAlias(t *testing.T) {
 		if err := json.Unmarshal(raw, &body); err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
-		if body["apiVersion"] != APIVersion {
+		if body["apiVersion"] != APIVersion || body["version"] != Version {
 			t.Fatalf("%s body = %v", path, body)
 		}
 	}
@@ -78,6 +78,10 @@ func TestVersionedAPIAlias(t *testing.T) {
 		}
 		if doc["openapi"] == nil {
 			t.Fatalf("%s missing openapi field", path)
+		}
+		info, _ := doc["info"].(map[string]any)
+		if info["version"] != Version {
+			t.Fatalf("%s info.version = %v, want %s; run scripts/sync_version.sh", path, info["version"], Version)
 		}
 	}
 

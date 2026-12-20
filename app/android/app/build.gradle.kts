@@ -46,8 +46,10 @@ android {
         // Ship arm64-v8a only by default. Flutter's --target-platform limits
         // libflutter and libapp, but plugin AARs (media_kit, jni) bundle every
         // ABI, so strip the rest here to keep a single-architecture APK.
-        // 模拟器调试可传 -PsoundisleExtraAbis=armeabi-v7a,x86_64 追加架构（需先用
-        // scripts/build_mobile_core.sh android armeabi-v7a x86_64 构建对应 core）。
+        // Emulator debugging can pass -PsoundisleExtraAbis=armeabi-v7a,x86_64
+        // to add ABIs (build the matching core first with
+        // scripts/build_mobile_core.sh android armeabi-v7a x86_64). The release
+        // workflow sets the same property for the universal APK.
         ndk {
             abiFilters.clear()
             abiFilters.add("arm64-v8a")

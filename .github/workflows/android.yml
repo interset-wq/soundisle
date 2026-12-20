@@ -73,7 +73,7 @@ jobs:
       - name: Build embedded Go core
         run: |
           gomobile init
-          ./scripts/build_mobile_core.sh android
+          ./scripts/build_mobile_core.sh android arm64-v8a armeabi-v7a x86_64
 
       # Flutter tests build host native assets (cnativeapi) and need GTK/X11
       # headers on the Linux runner even when packaging an Android APK.
@@ -89,30 +89,60 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter test
 
-      # Ship arm64-v8a only by default to keep the APK small.
-      - name: Build APK
+      # Universal APK: all three ABIs. build.gradle.kts strips everything except
+      # arm64-v8a by default, so opt into the extra plugin ABIs here.
+      - name: Build universal APK
+        working-directory: app
+        env:
+          ORG_GRADLE_PROJECT_soundisleExtraAbis: "armeabi-v7a,x86_64"
+        run: |
+          flutter build apk --release --target-platform android-arm,android-arm64,android-x64
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             "$GITHUB_WORKSPACE/soundisle-android-universal.apk"
+
+      - name: Build arm64 APK
         working-directory: app
         run: |
+          flutter clean
+          flutter pub get
           flutter build apk --release --target-platform android-arm64
           cp build/app/outputs/flutter-apk/app-release.apk \
              "$GITHUB_WORKSPACE/soundisle-android-arm64.apk"
 
-      - name: Verify APK signature
+      - name: Verify APK contents
+        run: |
+          abis() { unzip -Z1 "$1" 'lib/*/libapp.so' | sed 's|^lib/||; s|/.*||' | sort -u; }
+          echo "arm64 APK ABIs:"
+          abis soundisle-android-arm64.apk
+          echo "universal APK ABIs:"
+          abis soundisle-android-universal.apk
+          [[ "$(abis soundisle-android-arm64.apk)" == "arm64-v8a" ]]
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            abis soundisle-android-universal.apk | grep -qx "$abi"
+            unzip -Z1 soundisle-android-universal.apk "lib/$abi/libgojni.so" | grep -q .
+          done
+          unzip -Z1 soundisle-android-arm64.apk "lib/arm64-v8a/libgojni.so" | grep -q .
+
+      - name: Verify APK signatures
         run: |
           APKSIGNER="$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs soundisle-android-arm64.apk | tee soundisle-android-certs.txt
+          "$APKSIGNER" verify soundisle-android-universal.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: soundisle-android-apk
-          path: soundisle-android-arm64.apk
+          path: |
+            soundisle-android-arm64.apk
+            soundisle-android-universal.apk
+            soundisle-android-certs.txt
           if-no-files-found: error
 
-      - name: Publish prerelease
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./scripts/publish_release.sh soundisle-android-arm64.apk soundisle-android-certs.txt
+        run: ./scripts/publish_release.sh soundisle-android-arm64.apk soundisle-android-universal.apk soundisle-android-certs.txt
 
       - name: Upload release APK to summary
         if: success()
@@ -120,3 +150,4 @@ jobs:
           echo "### Android APK" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Artifact: \`soundisle-android-arm64.apk\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artifact: \`soundisle-android-universal.apk\`" >> "$GITHUB_STEP_SUMMARY"

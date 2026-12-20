@@ -21,6 +21,7 @@ import (
 	"github.com/guohuiyuan/music-lib/model"
 	"github.com/guohuiyuan/music-lib/netease"
 	"github.com/guohuiyuan/music-lib/qq"
+	"github.com/interset-wq/soundisle/backend/internal/appversion"
 )
 
 type Service struct {
@@ -207,7 +208,8 @@ func (s *Service) withAuth(next http.Handler) http.Handler {
 	})
 }
 
-const Version = "0.1.0"
+// Version matches app/pubspec.yaml X.Y.Z through internal/appversion.
+const Version = appversion.Version
 
 // handleVersion reports the core release and the stable API prefix. It is
 // unauthenticated so clients can discover compatibility before reading the

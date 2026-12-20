@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soundisle/core/update_checker.dart';
+import 'package:soundisle/core/update_manifest.dart';
 import 'package:soundisle/core/update_mirrors.dart';
 
 void main() {
@@ -92,6 +93,25 @@ void main() {
       expect(release.apkUrl, 'https://example.com/app.apk');
       expect(release.windowsUrl, 'https://example.com/app-windows.zip');
       expect(release.linuxUrl, 'https://example.com/app-linux.tar.gz');
+    });
+
+    test('prefers arm64 on arm64 and universal on other Android ABIs', () {
+      const arm64Url = 'https://example.com/soundisle-android-arm64.apk';
+      const universalUrl = 'https://example.com/soundisle-android-universal.apk';
+      final release = AppRelease.fromJson({
+        'tag_name': 'v1.0.15',
+        'assets': [
+          {
+            'name': 'soundisle-android-universal.apk',
+            'browser_download_url': universalUrl,
+          },
+          {
+            'name': 'soundisle-android-arm64.apk',
+            'browser_download_url': arm64Url,
+          },
+        ],
+      });
+      expect(release.apkUrl, isArm64 ? arm64Url : universalUrl);
     });
 
     test('ignores desktop assets with the wrong extension', () {

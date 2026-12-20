@@ -2,12 +2,13 @@
 # Build the embedded Go music core for mobile platforms with gomobile.
 #
 #   ./scripts/build_mobile_core.sh android            # -> app/android/app/libs/musiccore.aar (arm64-v8a)
-#   ./scripts/build_mobile_core.sh android x86_64     # 模拟器调试用的 amd64 变体
+#   ./scripts/build_mobile_core.sh android x86_64     # amd64 variant for emulator debugging
 #   ./scripts/build_mobile_core.sh android armeabi-v7a x86_64
 #   ./scripts/build_mobile_core.sh ios       # -> app/ios/Frameworks/MusicCore.xcframework
 #
-# Android ABI 参数映射：arm64-v8a -> android/arm64，x86_64 -> android/amd64，
-# armeabi-v7a -> android/arm。不传默认只包含 arm64-v8a，输出单个 AAR。
+# Android ABI mapping: arm64-v8a -> android/arm64, x86_64 -> android/amd64,
+# armeabi-v7a -> android/arm. With no extra arguments only arm64-v8a is
+# built, producing a single AAR.
 #
 # Requirements:
 #   * Go >= 1.26
@@ -39,7 +40,7 @@ case "$TARGET" in
   android)
     : "${ANDROID_HOME:?ANDROID_HOME is not set}"
     : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME is not set}"
-    # 默认只发 arm64-v8a；传参可加构 x86_64（模拟器）等架构。
+    # Only arm64-v8a by default; pass extra ABIs (x86_64 for emulators, etc.).
     ABIS=("${@:2}")
     if [ ${#ABIS[@]} -eq 0 ]; then
       ABIS=("arm64-v8a")

@@ -17,6 +17,13 @@ Goals:
    search/acquisition channels, not long-term storage.
 3. **Aggregation** — search and playback span multiple providers via `music-lib`.
 
+## Roadmap
+
+- Built-in tools (audio format conversion, filename/tag encoding repair,
+  trimmer, video→audio): requirements in [`docs/tools.md`](docs/tools.md).
+  Start with a standalone toolbox page plus a shared media job engine; library
+  batch actions and CLI/MCP reuse the same engine later.
+
 ## Data fidelity with `music-lib`
 
 `music-lib` is the source of truth for provider data. The core is a relay, not

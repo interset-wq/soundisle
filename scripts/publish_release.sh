@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
-# Publish or update the release for a build.
+# Publish the GitHub release for a tag push.
 #
 #   ./scripts/publish_release.sh <asset> [<asset> ...]
 #
-# Both the Android and Windows workflows call this with their own assets. The
-# tag is derived the same way in each job so the assets land in one release:
+# Both the Android and Windows workflows call this on a vX.Y.Z tag push with
+# their own assets. The tag must match the X.Y.Z version in app/pubspec.yaml;
+# the project does not publish prereleases. workflow_dispatch runs never call
+# this script: they only upload workflow artifacts.
 #
-#   - tag push:        use the pushed tag, which must be v<version>-<build>
-#   - workflow_dispatch: v<version>-<build>, read from app/pubspec.yaml
-#
-# Every release is tagged and named `v<version>-<build>`, for example
-# `v1.0.14-15`; the project does not publish prereleases. The release is
-# created by whichever job finishes first; the other uploads into it with
-# --clobber. Concurrent creates are handled by falling back to an upload when gh
-# reports that the tag already exists.
+# The release is created by whichever job finishes first; the other uploads
+# into it with --clobber. Concurrent creates are handled by falling back to an
+# upload when gh reports that the tag already exists. Both jobs write identical
+# notes, built from the CHANGELOG.md section for this version.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,8 +29,8 @@ for asset in "$@"; do
   fi
 done
 
-VERSION="$(sed -n 's/^version: *//p' app/pubspec.yaml | cut -d+ -f1)"
-VERSION_CODE="$(sed -n 's/^version: *//p' app/pubspec.yaml | cut -d+ -f2)"
+VERSION="$(tr -d '\r' < app/pubspec.yaml | sed -n 's/^version: *\([^+ ]*\)+[0-9][0-9]* *$/\1/p' | head -n 1)"
+VERSION_CODE="$(tr -d '\r' < app/pubspec.yaml | sed -n 's/^version: *[^+ ]*+\([0-9][0-9]*\) *$/\1/p' | head -n 1)"
 if [[ -z "$VERSION" ]]; then
   echo "cannot read version from app/pubspec.yaml" >&2
   exit 1
@@ -42,54 +40,68 @@ if [[ -z "$VERSION_CODE" ]]; then
   exit 1
 fi
 
-REF_TYPE="${GITHUB_REF_TYPE:-}"
 EVENT_NAME="${GITHUB_EVENT_NAME:-}"
-EXPECTED_TAG="v${VERSION}-${VERSION_CODE}"
-if [[ "$REF_TYPE" == "tag" ]]; then
-  TAG="${GITHUB_REF_NAME:?GITHUB_REF_NAME is required for tag builds}"
-  CREATE_TARGET_ARGS=(--verify-tag)
-  if [[ "$TAG" != "$EXPECTED_TAG" ]]; then
-    echo "tag $TAG does not match v<version>-<build>: expected $EXPECTED_TAG" >&2
-    echo "bump app/pubspec.yaml or re-tag, for example: git tag $EXPECTED_TAG" >&2
-    exit 1
-  fi
-elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-  TAG="$EXPECTED_TAG"
-  CREATE_TARGET_ARGS=(--target "${GITHUB_SHA:?GITHUB_SHA is required}")
-else
-  echo "publish_release.sh only runs for tags or workflow_dispatch" >&2
+REF_TYPE="${GITHUB_REF_TYPE:-}"
+if [[ "$EVENT_NAME" != "push" || "$REF_TYPE" != "tag" ]]; then
+  echo "publish_release.sh only runs for tag pushes; workflow_dispatch only uploads artifacts" >&2
+  exit 1
+fi
+TAG="${GITHUB_REF_NAME:?GITHUB_REF_NAME is required for tag builds}"
+if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "tag $TAG is not vX.Y.Z (no suffixes, previews or per-platform variants)" >&2
+  exit 1
+fi
+EXPECTED_TAG="v${VERSION}"
+if [[ "$TAG" != "$EXPECTED_TAG" ]]; then
+  echo "tag $TAG does not match app/pubspec.yaml version: expected $EXPECTED_TAG" >&2
+  echo "bump app/pubspec.yaml or create tag $EXPECTED_TAG" >&2
   exit 1
 fi
 
 TITLE="声屿 Soundisle $TAG"
 NOTES="$(mktemp)"
-trap 'rm -f "$NOTES"' EXIT
+CHANGELOG_BODY="$(mktemp)"
+trap 'rm -f "$NOTES" "$CHANGELOG_BODY"' EXIT
 
-cat > "$NOTES" <<EOF
-声屿 Soundisle $TAG 发布包：桌面端与移动端共用这一份 Release 资产。
+tr -d '\r' < CHANGELOG.md | awk -v ver="$VERSION" '
+  $0 == "## " ver || $0 ~ ("^## v" ver "([[:space:]]|$)") || $0 ~ ("^## \\[" ver "\\]([[:space:]]|$)") { found = 1; next }
+  found && /^## / { exit }
+  found { print }
+' > "$CHANGELOG_BODY"
+if [[ ! -s "$CHANGELOG_BODY" ]]; then
+  echo "CHANGELOG.md has no ## $VERSION entry" >&2
+  exit 1
+fi
 
-- 版本：$VERSION
-- 构建号：$VERSION_CODE
-- 提交：\`${GITHUB_SHA:-unknown}\`
-- 平台：Android（arm64-v8a）、Windows x64
-
+{
+  printf '声屿 Soundisle %s 发布包：桌面端与移动端共用这一份 Release 资产。\n\n' "$TAG"
+  printf -- '- 版本：%s\n' "$VERSION"
+  printf -- '- 构建号：%s\n' "$VERSION_CODE"
+  printf -- '- 提交：`%s`\n' "${GITHUB_SHA:-unknown}"
+  printf -- '- 平台：Android（arm64-v8a、通用包）、Windows x64\n\n'
+  cat "$CHANGELOG_BODY"
+  printf '\n'
+  cat <<'EOF'
 ## 资产
 
-- \`soundisle-android-arm64.apk\`：Android arm64 APK，默认仅支持 arm64 真机。
-- \`soundisle-android-certs.txt\`：APK 签名证书信息，便于核对稳定签名。
-- \`soundisle-windows-x64.zip\`：Windows 桌面端，解压后直接运行 \`soundisle.exe\`。
-- \`soundisle-windows-x64.zip.sha256\`：Windows 包校验值。
+- `soundisle-android-arm64.apk`：Android arm64 APK，默认仅支持 arm64 真机。
+- `soundisle-android-universal.apk`：Android 通用 APK，包含 arm64-v8a、armeabi-v7a、x86_64。
+- `soundisle-android-certs.txt`：APK 签名证书信息，便于核对稳定签名。
+- `soundisle-windows-x64.zip`：Windows 桌面端，解压后直接运行 `soundisle.exe`。
+- `soundisle-windows-x64.zip.sha256`：Windows 包校验值。
+- `update.json`：应用内更新使用的版本清单，包含各平台安装包的地址与校验值。
 
 ## 安装与运行
 
-\`\`\`bash
+```bash
 adb install -r soundisle-android-arm64.apk
-\`\`\`
+```
 
-Windows 解压 \`soundisle-windows-x64.zip\` 后双击 \`soundisle.exe\`；音频库与 DLL 已随包分发，无需额外安装。
+Windows 解压 `soundisle-windows-x64.zip` 后双击 `soundisle.exe`；音频库与 DLL 已随包分发，无需额外安装。
 
 安装包由 CI 从同一提交构建；升级时覆盖旧目录即可，数据目录不受影响。
 EOF
+} > "$NOTES"
 
 upload() {
   gh release upload "$TAG" "$@" --clobber
@@ -99,7 +111,7 @@ if gh release view "$TAG" >/dev/null 2>&1; then
   upload "$@"
 else
   if ! gh release create "$TAG" "$@" \
-    "${CREATE_TARGET_ARGS[@]}" \
+    --verify-tag \
     --title "$TITLE" \
     --notes-file "$NOTES"; then
     # Another job may have created the release between the view and create
@@ -133,8 +145,10 @@ gh release edit "$TAG" \
 REPO="${GITHUB_REPOSITORY:-interset-wq/soundisle}"
 MANIFEST_ARGS=()
 for asset in "$@"; do
-  case "$asset" in
-    *.apk) MANIFEST_ARGS+=("android-arm64=$asset") ;;
+  name="$(basename "$asset")"
+  case "$name" in
+    *universal*.apk) MANIFEST_ARGS+=("android-universal=$asset") ;;
+    *arm64*.apk) MANIFEST_ARGS+=("android-arm64=$asset") ;;
     *windows*x64*.zip) MANIFEST_ARGS+=("windows-x64=$asset") ;;
     *linux*x64*.tar.gz) MANIFEST_ARGS+=("linux-x64=$asset") ;;
   esac
@@ -142,7 +156,7 @@ done
 
 if [[ ${#MANIFEST_ARGS[@]} -gt 0 ]]; then
   WORK="$(mktemp -d)"
-  trap 'rm -f "$NOTES"; rm -rf "$WORK"' EXIT
+  trap 'rm -f "$NOTES" "$CHANGELOG_BODY"; rm -rf "$WORK"' EXIT
   published=false
   for attempt in 1 2 3 4 5; do
     rm -f "$WORK/update.json"

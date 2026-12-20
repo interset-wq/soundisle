@@ -7,8 +7,8 @@ written from scratch: read the manifest already attached to the release (if
 any), add or replace this job's entries, print the result.
 
 Usage:
-    update_manifest.py --repo owner/name --tag v1.0.14-15 --version 1.0.14 \
-        --version-code 15 [--notes-file notes.md] [--existing old.json] \
+    update_manifest.py --repo owner/name --tag v1.0.15 --version 1.0.15 \
+        --version-code 16 [--notes-file notes.md] [--existing old.json] \
         android-arm64=path/to/app.apk windows-x64=path/to/bundle.zip
 
 The schema matches what the app parses (app/lib/core/update_manifest.dart):

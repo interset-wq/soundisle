@@ -26,13 +26,13 @@ Example contents:
   "pid": 12345,
   "baseUrl": "http://127.0.0.1:35871",
   "dataDir": "/home/user/.local/share/soundisle/cli",
-  "version": "0.1.0",
+  "version": "1.0.14",
   "managedBy": "cli",
   "startedAt": "2026-12-03T10:00:00Z"
 }
 ```
 
-Here `version` is the core/CLI version (currently `0.1.0`), a separate component from the desktop app's `1.0.14+15`; do not use it to determine the app version. Check `app/pubspec.yaml` or the app info from `doctor` for the app version.
+Here `version` is the core/CLI version. It is the app version `X.Y.Z` from `app/pubspec.yaml` (the example above shows the version at the time of writing), so the core, the CLI and the app always report the same `X.Y.Z`; only the app's `+N` build number is app-only. `doctor` shows this same version.
 
 - On POSIX, file permissions are `0600` and directory permissions are `0700`, because the file contains the API token.
 - The core deletes the file on normal exit; both writes and deletes verify the pid, so an old process cannot delete a new instance's file by mistake.
@@ -360,7 +360,7 @@ soundisle-cli doctor
 soundisle-cli doctor --json
 ```
 
-Checks: discovery file and core health, write permissions for the data directory and download directory, library count, whether the desktop app is connected, available sources and default sources, and sources with logged-in cookies (reports presence only, never prints cookie values). Only `fail` makes the command exit non-zero; `warn` means the feature works but needs user action, for example the app is not running, the library is empty, or you are not logged in. The corresponding MCP tool is `doctor`.
+Checks: discovery file and core health, write permissions for the data directory and download directory, library count, whether the desktop app is connected, available sources and default sources, and sources with logged-in cookies (reports presence only, never prints cookie values). Only `fail` makes the command exit non-zero; `warn` means the feature works but needs user action, for example the app is not running, the library is empty, or you are not logged in. `cliVersion` and the `health` check's version are the same `X.Y.Z` as `app/pubspec.yaml`. The corresponding MCP tool is `doctor`.
 
 ### library dedupe
 

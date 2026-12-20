@@ -115,6 +115,7 @@ class AppRelease {
     final tag = (json['tag_name'] as String? ?? '').trim();
     final assets = json['assets'] as List<dynamic>? ?? const [];
     String? apkUrl;
+    var apkRank = 0;
     String? windowsUrl;
     String? linuxUrl;
     String? pickedName;
@@ -132,10 +133,23 @@ class AppRelease {
       final name = rawName.toLowerCase();
       final url = asset['browser_download_url'] as String?;
       if (url == null) continue;
-      if (apkUrl == null && name.endsWith('.apk')) {
-        apkUrl = url;
-        if (Platform.isAndroid) {
-          pick(rawName, url, asset['size'], asset['digest']);
+      if (name.endsWith('.apk')) {
+        // Prefer arm64 on arm64 devices and the universal APK elsewhere. Older
+        // releases only shipped an unsuffixed APK, which works everywhere.
+        final arm64Apk = name.contains('arm64');
+        final universalApk = name.contains('universal');
+        final int rank;
+        if (isArm64) {
+          rank = arm64Apk ? 3 : (universalApk ? 2 : 1);
+        } else {
+          rank = universalApk ? 3 : (arm64Apk ? 1 : 2);
+        }
+        if (rank > apkRank) {
+          apkRank = rank;
+          apkUrl = url;
+          if (Platform.isAndroid) {
+            pick(rawName, url, asset['size'], asset['digest']);
+          }
         }
       } else if (windowsUrl == null && _isWindowsBundle(name)) {
         windowsUrl = url;

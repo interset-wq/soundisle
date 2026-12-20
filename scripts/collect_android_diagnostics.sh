@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Collect Android diagnostics for Soundisle (声屿).
+# Collect Android diagnostics for Soundisle.
 #
 #   ./scripts/collect_android_diagnostics.sh [output-dir]
 #

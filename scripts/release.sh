@@ -109,11 +109,11 @@ NEW_BUILD=$((10#$CURRENT_BUILD + 1))
 echo "==> Preparing $TAG (version $VERSION, build $NEW_BUILD)"
 git checkout -q -b "$BRANCH"
 
-TMP="$(mktemp)"
-trap 'rm -f "$TMP"' EXIT
+PUBSPEC_TMP="$(mktemp)"
+trap 'rm -f "$PUBSPEC_TMP"' EXIT
 tr -d '\r' < app/pubspec.yaml |
-  sed "s/^version: .*/version: $VERSION+$NEW_BUILD/" > "$TMP"
-mv "$TMP" app/pubspec.yaml
+  sed "s/^version: .*/version: $VERSION+$NEW_BUILD/" > "$PUBSPEC_TMP"
+mv "$PUBSPEC_TMP" app/pubspec.yaml
 ./scripts/sync_version.sh
 
 echo "==> Running Go tests"

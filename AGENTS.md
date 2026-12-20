@@ -45,13 +45,6 @@ a filter:
 No Go or Dart file may exceed 1,500 lines. Split into focused modules before
 reaching the limit; prefer many small files.
 
-## Autonomy
-
-The user delegates implementation decisions and does not review work in
-progress: decide, verify, and report at the end. Escalate only for destructive
-or irreversible actions outside the normal workflow (force push, history
-rewrite, deleting user data or unrelated work).
-
 ## Git conventions
 
 Code changes go through a branch; never commit code directly to `main`
@@ -61,12 +54,12 @@ Code changes go through a branch; never commit code directly to `main`
    Conventional Commit type: feat, fix, docs, chore, refactor…).
 2. Make the change, format Go and Dart, stage only task-related files.
 3. Commit: `<type>: <english summary>`.
-4. `git checkout main && git merge --no-ff <branch>`.
-5. `git push origin main`.
-6. `git branch -d <branch>` (local only).
+4. Repeat step 2 and 3.
+5. `git checkout main && git merge --no-ff <branch>`.
+6. `git push origin main`.
+7. `git branch -d <branch>`
 
-Commit, push, merge, and branch deletion are pre-authorized; no per-step
-approval needed.
+You can commit and push without the user's approval.
 
 ## Releases
 

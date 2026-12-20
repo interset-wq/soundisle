@@ -1,0 +1,131 @@
+# In-app tools: conversion, encoding repair, trimming, video→audio
+
+Status: requirements agreed, implementation starts in v1.1.0.
+Schedule and versions: [`roadmap.md`](roadmap.md). Rules: [`AGENTS.md`](../AGENTS.md).
+
+## Why
+
+Libraries are rarely built by one app. Files arrive with mismatched formats,
+GBK/Big5 filenames and tags, half-remembered timestamps, or as video only.
+Today the app can play and organise those files but cannot clean them up, so
+users leave for a converter. The tools close that gap: pick files, pick an
+operation, watch one honest progress row.
+
+## Scope
+
+v1.1.0 (desktop):
+
+- one shared media job engine (queue, progress, cancel, retry, persistence,
+  `tools.*` events);
+- one toolbox page: choose files → choose operation → output directory.
+
+Later milestones reuse the engine instead of rebuilding it:
+
+- v1.2.0: HTTP / CLI / MCP surfaces and library multi-select actions;
+- v2.0.0: mobile execution and a top-level destination on every platform.
+
+## Functional requirements
+
+### Audio format conversion
+
+- Inputs: mp3, m4a/aac, flac, wav, ogg, opus, wma, ape. Anything the probe
+  cannot decode is listed as unavailable with the reason, not failed after
+  the fact.
+- Outputs: mp3, m4a, flac, wav, ogg.
+- Options: lossy bitrate, sample rate, channels (keep / mono / stereo). Bitrate
+  is ignored for lossless targets.
+- Keep metadata and cover art where the target container allows it; when it
+  does not, say so in the job result instead of silently dropping them.
+- Never overwrite: a collision becomes `name (1).ext`, matching the download
+  naming rules.
+
+### Encoding repair
+
+- Case 1: filenames stored as GBK/Big5 bytes, rendered as mojibake.
+- Case 2: ID3v2.3 frames declared ISO-8859-1 but written as GBK — the most
+  common broken-Chinese-tag case.
+- Case 3: `.lrc` files that are not UTF-8.
+- Always preview first: a list of `original → repaired` per file, applied only
+  after confirmation.
+- Operations are separable and combinable: rename, rewrite `.lrc`, correct
+  `local_meta`.
+- **Audio bytes are not rewritten in 1.x.** The repo has never written tags;
+  this tool keeps that property. Tags inside the file stay untouched, and the
+  corrected names come from the filename plus `local_meta`, which is what the
+  library already displays. Tag rewriting is a v2 decision and needs a writer
+  dependency.
+- Conflicts are reported per file with an explicit choice: skip, number, or
+  abort the batch.
+
+### Trimmer
+
+- Start/end typed as `mm:ss.mmm` and draggable; preview the selection.
+- Optional fade in/out, 0–5 s.
+- Output is always a new file, default name `<name> - 剪辑.<ext>`.
+- Precision is stated in the UI: cut on samples, not keyframes.
+
+### Video → audio
+
+- Inputs: mp4, mkv, mov, flv, webm, ts.
+- Outputs: mp3, m4a, flac, wav; pick a track when the container has several.
+- Reuse the container title as metadata and the download naming rules so the
+  result drops straight into the library.
+
+### Jobs
+
+- Queue, percentage, cancel, failure reason, retry, clear finished.
+- Failure reasons distinguish corrupt input, unsupported format and missing
+  ffmpeg.
+- Jobs persist across restarts with their result paths.
+- Event types: `tools.queued|started|progress|done|failed|canceled` on the
+  existing event hub, so SSE and long-poll clients work unchanged.
+
+## Engine and platform constraints
+
+- Transcoding needs `ffmpeg`. Desktop uses the system binary in 1.x; a bundled
+  LGPL build arrives in v1.4.0.
+- The core probes for `ffmpeg` and reports capabilities before a job starts, so
+  the UI can explain the situation instead of failing mid-run.
+- Mobile has no `ffmpeg` and iOS forbids subprocesses; the pure-Go side has
+  decoders only. Mobile therefore gets no toolbox entry in 1.x — no disabled
+  buttons, no dead controls. v2.0.0 revisits this with platform codecs.
+- Playback, search and download must not depend on any of this.
+
+## UI placement
+
+- Desktop: a sidebar destination, wired through `app_shell.dart`,
+  `app_sidebar.dart` and the desktop shortcut table.
+- Mobile: hidden until the tools run there.
+- Long jobs are not page-local spinners: follow the `UpdateService` +
+  `UpdatePill` pattern so work continues after leaving the page.
+- File input uses `file_selector`; there is no `file_picker` and no drag & drop
+  until v1.4.0.
+- Android paths are app-private, so any produced file that must be visible
+  outside the app goes through `StorageBridge` into `Music/声屿`.
+
+## Safety
+
+- Writes stay inside the chosen output directory or a validated library root.
+- Every output is written to `.tmp` and renamed; failures clean up.
+- Originals are never modified in place; renames keep a record so the operation
+  can be rolled back.
+- Jobs carry a timeout and are cancellable; they never block playback.
+
+## Agent surfaces (v1.2.0)
+
+- `POST /api/tools/jobs`, `GET /api/tools/jobs`, `DELETE /api/tools/jobs/{id}`,
+  added to `openapi.json` by hand.
+- `soundisle tools ...` subcommand with `--wait`.
+- One MCP `tools` tool with an `action` enum; update the bundled skill and the
+  known event types.
+- Job payloads keep `id / status / progress / error / input / output` so all
+  three surfaces map one to one.
+
+## Acceptance
+
+- Windows, Linux and macOS each complete a real conversion with visible
+  progress, working cancel and a readable failure reason.
+- Encoding repair is preview-first and reversible.
+- Missing `ffmpeg` is explained up front; the rest of the app is unaffected.
+- Every new Go and Dart file stays under 1,500 lines; the page has empty,
+  loading and error states.

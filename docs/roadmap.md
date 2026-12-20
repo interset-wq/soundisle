@@ -1,0 +1,170 @@
+# Roadmap and Release Plan
+
+Owner: whoever is working the repo. Status: agreed 2026-12-20.
+This document is the plan of record; `AGENTS.md` holds the rules that do not
+change per milestone.
+
+## How this repo ships
+
+**One version, one source.** `app/pubspec.yaml` `version: X.Y.Z+N` is the only
+place a version is written. `X.Y.Z` is SemVer, `N` is a monotonically
+increasing build number (also the Android `versionCode`). The Go core reports
+the same `X.Y.Z`; `TestCoreVersionMatchesApp` fails the build when the two drift.
+
+**Tags are `vX.Y.Z`.** No build suffix, no `-preview`, no `-android.42`. The
+older `v1.0.13-preview.*` and `v1.0.14-15` tags stay as history; nothing new is
+tagged that way, because a suffix makes every SemVer parser read a stable
+release as a prerelease.
+
+**Releases are gated by checklists, not calendars.** A version ships when its
+milestone checklist is fully checked and the release gate passes. No date makes
+a release happen; no date excuses shipping an unchecked one. Ordering is fixed,
+timing is not.
+
+**No prereleases, ever.** Testing builds come from `workflow_dispatch` runs that
+upload artifacts and never create a release. Publishing happens on tag push
+only, from `main`.
+
+## Release gate
+
+Before tagging any version, all of these must be true:
+
+- [ ] `go test ./...` in `backend/` passes locally and in CI.
+- [ ] `flutter analyze` and `flutter test` in `app/` pass locally and in CI.
+- [ ] `music-lib` upstream has been checked; a newer release is bumped in this
+      release (see `AGENTS.md`).
+- [ ] A manual smoke pass on every platform being shipped: search → play →
+      download → local library scan, plus whatever the milestone added.
+- [ ] `CHANGELOG.md` has a user-facing Chinese entry for the version.
+- [ ] The tree is clean, the branch is merged into `main`, and the tag matches
+      `app/pubspec.yaml`.
+- [ ] Any `gh` usage was approved by the maintainer and stayed under 10 calls
+      per minute.
+
+## Assets per release
+
+| Platform | Assets | Status |
+| --- | --- | --- |
+| Android | `soundisle-android-arm64.apk`, `soundisle-android-universal.apk` | arm64 exists; universal is missing |
+| Windows | `soundisle-windows-x64.zip` | exists |
+| Linux | `soundisle-linux-x64.tar.gz` | workflow missing |
+| macOS | `soundisle-macos.dmg` | workflow missing |
+| iOS | `soundisle-ios.ipa` | workflow missing |
+| Shared | `update.json`, `*.sha256` | exists |
+
+## Release sequence
+
+Versions are assigned by SemVer semantics: `Z` for fixes and infrastructure,
+`Y` for features, `X` for breaking changes. The order is fixed; each row starts
+only after the previous one shipped.
+
+| Version | Theme | Headline |
+| --- | --- | --- |
+| v1.0.15 | Foundation | English agent docs, honest release pipeline, version parity |
+| v1.1.0 | Tools | Media job engine + desktop toolbox (convert / repair / trim / video→audio) |
+| v1.2.0 | Agent surfaces | `/api/tools/*`, CLI `soundisle tools`, MCP `tools`, library batch entry |
+| v1.3.0 | Platform parity | Linux, macOS and iOS assets; Android universal APK |
+| v1.4.0 | Zero-config | Bundled LGPL ffmpeg for desktop, drag & drop, tool presets |
+| v2.0.0 | Mobile tools | On-device encode/trim, toolbox promoted to a top-level destination everywhere |
+
+## M0 — v1.0.15: Foundation
+
+No user-visible feature. This milestone exists so everything after it is honest
+about what it ships.
+
+- [ ] Every agent-facing document is English: `AGENTS.md`, `docs/agent-cli.md`,
+      `docs/tools.md`, `docs/roadmap.md`; script and build comments included.
+- [ ] `TestCoreVersionMatchesApp` exists and passes; the core reports `X.Y.Z`
+      read from `app/pubspec.yaml` instead of the stale `0.1.0`.
+- [ ] `scripts/publish_release.sh` validates a `vX.Y.Z` tag, and the
+      "Publish prerelease" step is renamed to what it actually does.
+- [ ] `workflow_dispatch` uploads artifacts and cannot create a release.
+- [ ] The universal Android APK the asset table promises is built and attached.
+- [ ] `CHANGELOG.md` exists with a Chinese entry for 1.0.15.
+- [ ] `scripts/release.sh` runs the gate, bumps the build number, tags and
+      pushes without manual arithmetic.
+- [ ] A tag push produces exactly one release with the documented asset names,
+      and `doctor` reports the same version as the app.
+
+## M1 — v1.1.0: Tools (desktop)
+
+- [ ] Media job engine in the core: queue, progress, cancel, retry,
+      persistence, `tools.*` events on the existing event hub.
+- [ ] Capability probe: whether `ffmpeg` exists, which encoders and decoders
+      are usable, surfaced before a job starts.
+- [ ] Toolbox page reachable from the desktop sidebar; no entry on mobile.
+- [ ] Audio format conversion with bitrate, sample rate and channel options.
+- [ ] Encoding repair: preview list, rename, `.lrc` rewrite, `local_meta`
+      correction, rollback record. Audio bytes untouched.
+- [ ] Trimmer with typed and draggable range, preview, optional fades.
+- [ ] Video → audio with track selection and library-compatible naming.
+- [ ] Empty, loading, error and partial-failure states for every tool.
+- [ ] Go tests for the engine and probes; widget tests for the page.
+- [ ] Smoke: convert a 20-file folder, cancel mid-queue, restart the app and
+      see the same job list, repair a GBK-named album and roll it back.
+
+## M2 — v1.2.0: Agent surfaces and library batch
+
+- [ ] `POST /api/tools/jobs`, `GET /api/tools/jobs`,
+      `DELETE /api/tools/jobs/{id}`, documented in `openapi.json`.
+- [ ] CLI `soundisle tools convert|repair|trim|extract` with `--wait`.
+- [ ] One MCP `tools` tool with an `action` enum; `tools.*` added to the known
+      event types and the bundled skill.
+- [ ] Library multi-select and context-menu actions reuse the same engine.
+- [ ] An agent completes a conversion end to end through MCP without the UI.
+
+## M3 — v1.3.0: Platform parity
+
+- [ ] Linux workflow producing `soundisle-linux-x64.tar.gz` for Ubuntu 24.04
+      and 26.04.
+- [ ] macOS workflow producing `soundisle-macos.dmg`.
+- [ ] iOS workflow producing `soundisle-ios.ipa`.
+- [ ] Android universal APK shipped next to arm64.
+- [ ] Signing notes per platform; every asset row has a real CI file.
+
+## M4 — v1.4.0: Zero-config
+
+- [ ] Bundled LGPL ffmpeg for desktop, audited for GPL-only components.
+- [ ] System binary still accepted as a fallback.
+- [ ] Drag files onto the toolbox window.
+- [ ] Job presets (for example "FLAC → 320k mp3 into the library").
+- [ ] A clean Windows and Linux VM converts a file with no ffmpeg installed.
+
+## M5 — v2.0.0: Mobile tools
+
+- [ ] Encode and trim on Android and iOS through platform codecs or a bundled
+      LGPL ffmpeg, whichever fits the app-size budget.
+- [ ] Toolbox becomes a top-level destination on every platform.
+- [ ] Breaking changes land here: API cleanup, retirement of the unversioned
+      `/api` alias, navigation rework.
+- [ ] A phone converts a downloaded video to audio without a desktop.
+
+## Decisions already made
+
+These are settled; reopening one needs a written reason in this file.
+
+- **Toolbox entry**: desktop sidebar item in 1.x; hidden on mobile until the
+  tools can run there. No disabled buttons.
+- **Encoding repair scope in 1.x**: rename files, fix `.lrc`, fix `local_meta`.
+  Tag rewriting is a 2.x decision and needs a tag writer dependency.
+- **ffmpeg**: system binary on desktop in 1.x, probed and reported up front;
+  bundled in 1.4.0; never required for search, playback or download.
+- **Trimmer and conversion outputs** are always new files; originals are never
+  overwritten.
+- **Default output directory**: `<first library root>/工具输出`, changeable per
+  job and in settings.
+- **Refactoring is allowed**, including breaking internal interfaces, as long
+  as the data-fidelity rule with `music-lib` and the 1,500-line file limit hold.
+
+## Risks
+
+- **ffmpeg licensing.** Bundling must use an LGPL build without GPL-only
+  components; the 1.4.0 milestone is where this gets audited.
+- **Android storage.** File picking on Android yields content URIs, not paths;
+  the tools need a copy-into-app step or the existing `StorageBridge` export.
+- **iOS subprocess ban.** No `ffmpeg` subprocess on iOS; M5 depends on
+  AVFoundation or an in-process library.
+- **Queue semantics drift.** The download manager is the only job system today;
+  the tools engine must reuse its shape rather than invent a second one.
+- **Translation debt.** `docs/agent-cli.md` is large; M0 rewrites it, and later
+  milestones must not fall back to Chinese in agent docs.

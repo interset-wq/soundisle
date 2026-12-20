@@ -54,8 +54,8 @@ text quoting users).
   maintained, permissively licensed ones.
 - Vendoring or forking is allowed — the maintainer creates the fork. Record the
   fork URL and reason in the commit message and `NOTICE`.
-- Agents may use `gh` for release and CI work; keep manual invocations under 10
-  calls per minute. CI may use `gh` freely.
+- Forbit use `gh` wiithout approval; keep manual invocations under 10
+  calls per minute. 
 
 ## Refactoring
 

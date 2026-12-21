@@ -289,6 +289,11 @@ fewer and lower-quality rows than the provider returned.
 - `docs/release.md` records build and signing notes per platform plus the
   `update.json` keys; the updater parses `macos` (DMG) and `ios` entries in
   addition to Android, Windows and Linux.
+- Smoke (CI `workflow_dispatch`, 2026-12-21): Linux desktop built on Ubuntu
+  24.04 (core health endpoint and bundle verified) and rebuilt/verified on
+  Ubuntu 26.04; macOS universal DMG built and verified (sidecars, archs,
+  signature, disk image); iOS unsigned IPA built and verified (bundle id,
+  version, statically linked core, checksum). All three artifacts uploaded.
 
 ## M6 — v1.6.0: Zero-config
 

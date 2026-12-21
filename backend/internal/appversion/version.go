@@ -4,4 +4,4 @@ package appversion
 
 // Version is the application release version (X.Y.Z without the build number),
 // shared by the Go core and the CLI.
-const Version = "1.5.0"
+const Version = "1.6.0"

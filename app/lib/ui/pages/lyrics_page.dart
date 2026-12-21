@@ -113,12 +113,10 @@ class _LyricsPageState extends State<LyricsPage> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Theme.of(context).scaffoldBackgroundColor.withValues(
-                    alpha: dark ? 0.86 : 0.88,
-                  ),
-                  Theme.of(context).scaffoldBackgroundColor.withValues(
-                    alpha: dark ? 0.94 : 0.96,
-                  ),
+                  Theme.of(context).scaffoldBackgroundColor
+                      .withValues(alpha: dark ? 0.86 : 0.88),
+                  Theme.of(context).scaffoldBackgroundColor
+                      .withValues(alpha: dark ? 0.94 : 0.96),
                 ],
               ),
             ),
@@ -147,7 +145,7 @@ class _LyricsPageState extends State<LyricsPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      song.name,
+                      song.displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -156,7 +154,7 @@ class _LyricsPageState extends State<LyricsPage> {
                       ),
                     ),
                     Text(
-                      '${song.artist} · ${app.sourceName(song.source)}',
+                      '${song.displayArtist} · ${app.sourceName(song.source)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -205,10 +203,7 @@ class _LyricsPageState extends State<LyricsPage> {
   /// tags are half a second off, even though the desktop pane has had a stepper
   /// for a while; both write the same persisted [PlayerController.lyricOffset],
   /// so a correction made here also applies on the desktop player.
-  Future<void> _showOffsetSheet(
-    BuildContext context,
-    PlayerController player,
-  ) {
+  Future<void> _showOffsetSheet(BuildContext context, PlayerController player) {
     return showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -307,7 +302,9 @@ class _LyricsPageState extends State<LyricsPage> {
     // Some providers (migu among them) hand back an untimed block of text.
     // There is nothing to highlight, but showing the words beats a dead
     // "格式无法识别" panel.
-    final plain = lyrics.isEmpty ? _plainLines(player.rawLyric) : const <String>[];
+    final plain = lyrics.isEmpty
+        ? _plainLines(player.rawLyric)
+        : const <String>[];
     if (plain.isNotEmpty) return _plainLyrics(context, plain);
     if (lyrics.isEmpty) {
       return Center(
@@ -397,7 +394,8 @@ class _LyricsPageState extends State<LyricsPage> {
                     itemCount: lyrics.length,
                     itemBuilder: (context, i) {
                       final active = i == index;
-                      final karaoke = active &&
+                      final karaoke =
+                          active &&
                           i < player.wordLyrics.length &&
                           player.wordLyrics[i].hasWordTiming;
                       return GestureDetector(
@@ -437,9 +435,9 @@ class _LyricsPageState extends State<LyricsPage> {
                                           ? FontWeight.w700
                                           : FontWeight.w500,
                                       color: active
-                                          ? Theme.of(
-                                              context,
-                                            ).colorScheme.onSurface
+                                          ? Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
                                           : context.neutral(0.24),
                                     ),
                                     child: Text(
@@ -586,7 +584,7 @@ class _LyricsPageState extends State<LyricsPage> {
                 url: app.api.coverUrl(song.cover, source: song.source),
                 size: 38,
                 radius: 8,
-                seed: song.name,
+                seed: song.displayName,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -595,7 +593,7 @@ class _LyricsPageState extends State<LyricsPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      song.name,
+                      song.displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -604,7 +602,7 @@ class _LyricsPageState extends State<LyricsPage> {
                       ),
                     ),
                     Text(
-                      song.artist,
+                      song.displayArtist,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -648,11 +646,7 @@ class _LyricsPageState extends State<LyricsPage> {
 /// One of the three lyric-offset steps: 38px tall, teal when it is the state
 /// the user is already in.
 class _OffsetButton extends StatelessWidget {
-  const _OffsetButton({
-    required this.label,
-    this.onTap,
-    this.selected = false,
-  });
+  const _OffsetButton({required this.label, this.onTap, this.selected = false});
 
   final String label;
   final VoidCallback? onTap;

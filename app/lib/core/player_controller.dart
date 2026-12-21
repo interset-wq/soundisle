@@ -64,8 +64,7 @@ class PlayerController extends ChangeNotifier {
     // current position and the watched media session instead of assuming
     // every idle is a stop, which used to clear the queue mid-playback.
     if (state.processingState == ProcessingState.idle) {
-      switch (
-          engineIdleAction(
+      switch (engineIdleAction(
         hasCurrent: current != null,
         sessionStarted: _sessionStarted,
         stopping: _stopping,
@@ -107,11 +106,13 @@ class PlayerController extends ChangeNotifier {
   }
 
   final ApiClient api;
+
   /// The active engine. Swapped by the crossfade adoption path, which is why
   /// it is not final: the preloaded instance takes over at the end of the
   /// current track.
   late AudioPlayer player;
   final Random _random;
+
   /// Android engines get their equaliser through a [AudioPipeline]; desktop
   /// engines keep the mpv `af` chain instead.
   AndroidEqualizer? _eqEffect;
@@ -123,6 +124,7 @@ class PlayerController extends ChangeNotifier {
     _eqEffect = eq;
     return AudioPlayer(audioPipeline: AudioPipeline(androidAudioEffects: [eq]));
   }
+
   final SoundisleAudioHandler? audioHandler;
 
   late final StreamSubscription<PlayerState> _stateSub;
@@ -225,7 +227,10 @@ class PlayerController extends ChangeNotifier {
     }
     sleepAt = DateTime.now().add(duration);
     // Keep the countdown label fresh in the player page.
-    _sleepTicker = Timer.periodic(const Duration(seconds: 30), (_) => notifyListeners());
+    _sleepTicker = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => notifyListeners(),
+    );
     _sleepTimer = Timer(duration, () async {
       _sleepTimer = null;
       _sleepTicker?.cancel();
@@ -254,14 +259,12 @@ class PlayerController extends ChangeNotifier {
 
   /// Cycles 顺序 → 列表循环 → 单曲循环 → 随机 → 顺序.
   void cyclePlayMode() {
-    setPlayMode(
-      switch (playMode) {
-        PlaybackMode.sequential => PlaybackMode.repeatAll,
-        PlaybackMode.repeatAll => PlaybackMode.repeatOne,
-        PlaybackMode.repeatOne => PlaybackMode.shuffle,
-        PlaybackMode.shuffle => PlaybackMode.sequential,
-      },
-    );
+    setPlayMode(switch (playMode) {
+      PlaybackMode.sequential => PlaybackMode.repeatAll,
+      PlaybackMode.repeatAll => PlaybackMode.repeatOne,
+      PlaybackMode.repeatOne => PlaybackMode.shuffle,
+      PlaybackMode.shuffle => PlaybackMode.sequential,
+    });
   }
 
   /// Applies one mode and clears the others, because shuffle and repeat are
@@ -300,13 +303,11 @@ class PlayerController extends ChangeNotifier {
       setPlayMode(PlaybackMode.repeatAll);
       return;
     }
-    setPlayMode(
-      switch (repeatMode) {
-        PlaybackRepeatMode.off => PlaybackMode.repeatAll,
-        PlaybackRepeatMode.all => PlaybackMode.repeatOne,
-        PlaybackRepeatMode.one => PlaybackMode.sequential,
-      },
-    );
+    setPlayMode(switch (repeatMode) {
+      PlaybackRepeatMode.off => PlaybackMode.repeatAll,
+      PlaybackRepeatMode.all => PlaybackMode.repeatOne,
+      PlaybackRepeatMode.one => PlaybackMode.sequential,
+    });
   }
 
   /// Toggles 无限电台 (radio) mode.
@@ -383,10 +384,7 @@ class PlayerController extends ChangeNotifier {
     ];
     final currentAt = shifted.indexOf(currentIndexAfter);
     final insertAt = currentAt < 0 ? shifted.length : currentAt + 1;
-    shifted.insertAll(
-      insertAt,
-      [for (var i = 0; i < count; i++) position + i],
-    );
+    shifted.insertAll(insertAt, [for (var i = 0; i < count; i++) position + i]);
     _shuffleOrder = shifted;
   }
 
@@ -397,8 +395,7 @@ class PlayerController extends ChangeNotifier {
     if (order == null) return;
     _shuffleOrder = [
       for (final i in order)
-        if (!removed.contains(i))
-          i - removed.where((r) => r < i).length,
+        if (!removed.contains(i)) i - removed.where((r) => r < i).length,
     ];
   }
 
@@ -447,6 +444,7 @@ class PlayerController extends ChangeNotifier {
     return (name.isNotEmpty && name != song.name) ||
         (artist.isNotEmpty && artist != song.artist);
   }
+
   bool get playing => player.playing;
   bool get preview => playInfo?.preview ?? false;
   Duration get position => player.position;
@@ -617,12 +615,14 @@ class PlayerController extends ChangeNotifier {
       unawaited(_refreshLoudnessGain(song));
       if (generation != _loadGeneration || current?.key != song.key) return;
       _sessionStarted = true;
-      unawaited(player.play().catchError((Object error) {
-        if (generation == _loadGeneration && current?.key == song.key) {
-          errorText = '$error';
-          notifyListeners();
-        }
-      }));
+      unawaited(
+        player.play().catchError((Object error) {
+          if (generation == _loadGeneration && current?.key == song.key) {
+            errorText = '$error';
+            notifyListeners();
+          }
+        }),
+      );
       _ensureSessionWatch();
       unawaited(_clearSnapshot());
     } catch (error) {
@@ -659,8 +659,8 @@ class PlayerController extends ChangeNotifier {
     final cover = api.coverUrl(song.cover, source: song.source);
     handler.setSong(
       id: song.key,
-      title: song.name,
-      artist: song.artist,
+      title: song.displayName,
+      artist: song.displayArtist,
       album: song.album,
       artUri: cover.isEmpty ? null : Uri.parse(cover),
       duration: song.duration > 0 ? Duration(seconds: song.duration) : null,
@@ -721,8 +721,7 @@ class PlayerController extends ChangeNotifier {
       await _loadSource(song, info);
       if (generation != _loadGeneration || current?.key != song.key) return;
       _sessionStarted = true;
-      final resumeAt =
-          _pendingResumeKey == song.key ? _pendingResumeAt : null;
+      final resumeAt = _pendingResumeKey == song.key ? _pendingResumeAt : null;
       _pendingResumeKey = null;
       _pendingResumeAt = null;
       if (resumeAt != null) {
@@ -737,12 +736,14 @@ class PlayerController extends ChangeNotifier {
       // interruption races the request, while playback has already started.
       // Awaiting it used to keep [loading] true, so the mini player showed a
       // spinner instead of the pause button for the whole track.
-      unawaited(player.play().catchError((Object error) {
-        if (generation == _loadGeneration && current?.key == song.key) {
-          errorText = error is ApiException ? error.message : '$error';
-          notifyListeners();
-        }
-      }));
+      unawaited(
+        player.play().catchError((Object error) {
+          if (generation == _loadGeneration && current?.key == song.key) {
+            errorText = error is ApiException ? error.message : '$error';
+            notifyListeners();
+          }
+        }),
+      );
       _ensureSessionWatch();
       _ensurePersistTimer();
       _schedulePersist();
@@ -905,12 +906,15 @@ class PlayerController extends ChangeNotifier {
   void _ensureSessionWatch() {
     if (_sessionWatched || _watchPending) return;
     _watchPending = true;
-    MediaSession.watch().then((ok) {
-      _watchPending = false;
-      if (ok) _sessionWatched = true;
-    }, onError: (_) {
-      _watchPending = false;
-    });
+    MediaSession.watch().then(
+      (ok) {
+        _watchPending = false;
+        if (ok) _sessionWatched = true;
+      },
+      onError: (_) {
+        _watchPending = false;
+      },
+    );
   }
 
   /// Ends the session and removes the ongoing media notification.
@@ -1024,7 +1028,9 @@ class PlayerController extends ChangeNotifier {
   Future<void> _updateMpvAf() async {
     final parts = <String>[];
     if (_loudnessMode != 'off') {
-      parts.add('loudnorm=I=${_loudnessTarget.toStringAsFixed(0)}:TP=-1.5:LRA=11');
+      parts.add(
+        'loudnorm=I=${_loudnessTarget.toStringAsFixed(0)}:TP=-1.5:LRA=11',
+      );
     }
     final eq = _eqPreset;
     final eqAf = eq == eqOff
@@ -1052,13 +1058,35 @@ class PlayerController extends ChangeNotifier {
   static const eqCustom = 'custom';
   static const _eqPresetKey = 'player.eq_preset';
   static const _eqCustomKey = 'player.eq_custom';
-  static const _eqFrequencies = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+  static const _eqFrequencies = [
+    31,
+    62,
+    125,
+    250,
+    500,
+    1000,
+    2000,
+    4000,
+    8000,
+    16000,
+  ];
 
   String _eqPreset = eqOff;
   String get eqPreset => _eqPreset;
 
   /// Short labels for the ten custom-EQ sliders, low → high.
-  static const eqFrequencyLabels = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+  static const eqFrequencyLabels = [
+    '31',
+    '62',
+    '125',
+    '250',
+    '500',
+    '1k',
+    '2k',
+    '4k',
+    '8k',
+    '16k',
+  ];
 
   /// Per-band gains of the custom preset (dB, low → high). Edited by the
   /// sliders when the user picks the custom mode.
@@ -1102,7 +1130,9 @@ class PlayerController extends ChangeNotifier {
       final active = _eqPreset != eqOff;
       await eq.setEnabled(active);
       if (!active) return;
-      final gains = _eqPreset == eqCustom ? _eqCustomGains : eqPresets[_eqPreset];
+      final gains = _eqPreset == eqCustom
+          ? _eqCustomGains
+          : eqPresets[_eqPreset];
       if (gains == null || gains.length != _eqFrequencies.length) return;
       final params = await eq.parameters;
       for (final band in params.bands) {
@@ -1156,10 +1186,9 @@ class PlayerController extends ChangeNotifier {
     _eqCustomGains = clamped;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(
-        _eqCustomKey,
-        [for (final g in clamped) g.toStringAsFixed(2)],
-      );
+      await prefs.setStringList(_eqCustomKey, [
+        for (final g in clamped) g.toStringAsFixed(2),
+      ]);
     } catch (_) {}
     if (_eqPreset != eqCustom) {
       _eqPreset = eqCustom;
@@ -1174,13 +1203,17 @@ class PlayerController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final preset = prefs.getString(_eqPresetKey);
-      if (preset != null && (preset == eqOff || eqPresets.containsKey(preset) || preset == eqCustom)) {
+      if (preset != null &&
+          (preset == eqOff ||
+              eqPresets.containsKey(preset) ||
+              preset == eqCustom)) {
         _eqPreset = preset;
       }
       final custom = prefs.getStringList(_eqCustomKey);
       if (custom != null && custom.length == _eqFrequencies.length) {
         _eqCustomGains = [
-          for (final raw in custom) (double.tryParse(raw) ?? 0).clamp(-12.0, 12.0),
+          for (final raw in custom)
+            (double.tryParse(raw) ?? 0).clamp(-12.0, 12.0),
         ];
       }
       await _updateMpvAf();
@@ -1264,14 +1297,18 @@ class PlayerController extends ChangeNotifier {
   }
 
   /// Fades the engine volume down to silence. No-op when already silent.
-  Future<void> _fadeOut({Duration duration = const Duration(milliseconds: 700)}) async {
+  Future<void> _fadeOut({
+    Duration duration = const Duration(milliseconds: 700),
+  }) async {
     if (_fadeFactor <= 0.001) return;
     final from = _fadeFactor;
     await _rampFade(from, 0.0, duration);
   }
 
   /// Fades the engine volume back up after a fade-out.
-  Future<void> _fadeIn({Duration duration = const Duration(milliseconds: 500)}) async {
+  Future<void> _fadeIn({
+    Duration duration = const Duration(milliseconds: 500),
+  }) async {
     if (_fadeFactor >= 0.999) return;
     final from = _fadeFactor;
     await _rampFade(from, 1.0, duration);
@@ -1306,7 +1343,10 @@ class PlayerController extends ChangeNotifier {
   bool _gapless = false;
   bool get gapless => _gapless;
 
-  Future<void> setTransition({required bool gapless, int? crossfadeSeconds}) async {
+  Future<void> setTransition({
+    required bool gapless,
+    int? crossfadeSeconds,
+  }) async {
     _gapless = gapless;
     if (crossfadeSeconds != null) {
       _crossfadeSeconds = crossfadeSeconds.clamp(0, 15);
@@ -1412,7 +1452,9 @@ class PlayerController extends ChangeNotifier {
           step += 1;
           final t = (step / steps).clamp(0.0, 1.0);
           try {
-            await player.setVolume(effectiveVolume(_volume, _loudnessGainDb) * (1 - t));
+            await player.setVolume(
+              effectiveVolume(_volume, _loudnessGainDb) * (1 - t),
+            );
             await overlap.setVolume(target * t);
           } catch (_) {
             timer.cancel();
@@ -1555,7 +1597,9 @@ class PlayerController extends ChangeNotifier {
     loading = true;
     notifyListeners();
     try {
-      final query = song.artist.isEmpty ? song.name : song.artist;
+      final query = song.displayArtist.isEmpty
+          ? song.displayName
+          : song.displayArtist;
       final results = await api.search(
         query: query,
         type: 'song',
@@ -1667,7 +1711,9 @@ class PlayerController extends ChangeNotifier {
   /// queue API and MPRIS OpenUri, where the queue may arrive while nothing is
   /// playing. An empty list clears the player.
   Future<void> replaceQueue(List<Song> songs, {int startIndex = 0}) async {
-    final valid = songs.where((song) => song.id.isNotEmpty).toList(growable: false);
+    final valid = songs
+        .where((song) => song.id.isNotEmpty)
+        .toList(growable: false);
     if (valid.isEmpty) {
       await stop();
       return;
@@ -1687,18 +1733,23 @@ class PlayerController extends ChangeNotifier {
 
   /// Appends songs to the end of the queue without changing playback.
   void appendToQueue(Iterable<Song> songs) {
-    final valid = songs.where((song) => song.id.isNotEmpty).toList(growable: false);
+    final valid = songs
+        .where((song) => song.id.isNotEmpty)
+        .toList(growable: false);
     if (valid.isEmpty) return;
     queue.addAll(valid);
-    _shuffleOrder
-        ?.addAll([for (var i = 0; i < valid.length; i++) queue.length - valid.length + i]);
+    _shuffleOrder?.addAll([
+      for (var i = 0; i < valid.length; i++) queue.length - valid.length + i,
+    ]);
     _schedulePersist();
     notifyListeners();
   }
 
   /// Inserts songs right after the current track (or at [at] when given).
   void insertAfterCurrent(Iterable<Song> songs, {int? at}) {
-    final valid = songs.where((song) => song.id.isNotEmpty).toList(growable: false);
+    final valid = songs
+        .where((song) => song.id.isNotEmpty)
+        .toList(growable: false);
     if (valid.isEmpty) return;
     final position = (at ?? (index < 0 ? 0 : index + 1)).clamp(0, queue.length);
     queue.insertAll(position, valid);
@@ -1726,11 +1777,9 @@ class PlayerController extends ChangeNotifier {
   /// Removes several queue positions in one pass, so removing the current
   /// track does not restart playback once per entry.
   void removeManyFromQueue(Iterable<int> positions) {
-    final targets = positions
-        .where((at) => at >= 0 && at < queue.length)
-        .toSet()
-        .toList()
-      ..sort();
+    final targets =
+        positions.where((at) => at >= 0 && at < queue.length).toSet().toList()
+          ..sort();
     if (targets.isEmpty) return;
     final removingCurrent = targets.contains(index);
     final removedBefore = targets.where((at) => at < index).length;
@@ -1749,7 +1798,12 @@ class PlayerController extends ChangeNotifier {
     } else if (removingCurrent) {
       index = (index - removedBefore).clamp(0, queue.length - 1);
       unawaited(
-        playSong(queue[index], queue: queue, startIndex: index, shuffleRest: false),
+        playSong(
+          queue[index],
+          queue: queue,
+          startIndex: index,
+          shuffleRest: false,
+        ),
       );
     } else if (index >= 0) {
       index -= removedBefore;
@@ -1833,8 +1887,9 @@ class PlayerController extends ChangeNotifier {
       return update;
     }
 
-    List<Song> merge(Iterable<Song> songs) =>
-        [for (final song in songs) updated(song) ?? song];
+    List<Song> merge(Iterable<Song> songs) => [
+      for (final song in songs) updated(song) ?? song,
+    ];
 
     final nextQueue = merge(queue);
     final nextCurrent = current == null ? null : updated(current!);
@@ -1871,6 +1926,7 @@ class PlayerController extends ChangeNotifier {
         if (to <= i && i < from) return i + 1;
         return i;
       }
+
       _shuffleOrder = [for (final i in order) mapped(i)];
     }
     _schedulePersist();
@@ -1915,7 +1971,9 @@ class PlayerController extends ChangeNotifier {
       final snapshot = PlaybackSnapshot(
         songs: queue,
         index: index < 0 ? 0 : index,
-        position: pending ? (_pendingResumeAt ?? Duration.zero) : player.position,
+        position: pending
+            ? (_pendingResumeAt ?? Duration.zero)
+            : player.position,
         shuffle: shuffle,
         repeat: repeatMode,
         speed: speed,

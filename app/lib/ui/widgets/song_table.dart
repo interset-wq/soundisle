@@ -137,9 +137,9 @@ class _SongTableRowState extends State<SongTableRow> {
             color: selected
                 ? accent.withValues(alpha: 0.12)
                 : (_hover
-                    ? Theme.of(context).colorScheme.surfaceContainerHigh
-                        .withValues(alpha: 0.55)
-                    : Colors.transparent),
+                      ? Theme.of(context).colorScheme.surfaceContainerHigh
+                            .withValues(alpha: 0.55)
+                      : Colors.transparent),
             borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(
               color: selected
@@ -175,9 +175,7 @@ class _SongTableRowState extends State<SongTableRow> {
                           widget.showIndex ? '${widget.index + 1}' : '',
                           style: TextStyle(
                             fontSize: 11,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures(),
-                            ],
+                            fontFeatures: const [FontFeature.tabularFigures()],
                             color: selected ? accent : context.neutral(0.24),
                           ),
                         ),
@@ -191,7 +189,7 @@ class _SongTableRowState extends State<SongTableRow> {
                       url: widget.coverUrl,
                       size: 46,
                       radius: 12,
-                      seed: widget.song.name,
+                      seed: widget.song.displayName,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -200,7 +198,7 @@ class _SongTableRowState extends State<SongTableRow> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            widget.song.name,
+                            widget.song.displayName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -211,9 +209,9 @@ class _SongTableRowState extends State<SongTableRow> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            widget.song.artist.isEmpty
+                            widget.song.displayArtist.isEmpty
                                 ? '未知艺术家'
-                                : widget.song.artist,
+                                : widget.song.displayArtist,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -259,7 +257,10 @@ class _SongTableRowState extends State<SongTableRow> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.right,
-                      style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: context.neutral(0.4),
+                      ),
                     ),
                     if (widget.showSize) ...[
                       const SizedBox(height: 1),

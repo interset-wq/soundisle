@@ -116,8 +116,9 @@ func TestRankSongsDeterministicTieBreak(t *testing.T) {
 }
 
 func TestRankSongsMarksPreviewExplicitly(t *testing.T) {
-	// Apple exposes only preview URLs; Spotify flags them itself. Both must
-	// surface preview=true so CLI/MCP clients can warn before downloading.
+	// Apple exposes only preview URLs; Spotify flags them itself. The derived
+	// display copy surfaces preview=true for CLI/MCP callers while provider
+	// extra keys stay untouched.
 	songs := []model.Song{
 		{ID: "1", Name: "晴天", Artist: "周杰伦", Source: "apple"},
 		{ID: "2", Name: "晴天", Artist: "周杰伦", Source: "spotify",
@@ -137,12 +138,19 @@ func TestRankSongsMarksPreviewExplicitly(t *testing.T) {
 			t.Errorf("source %s preview = %q, want %q", song.Source, got, want)
 		}
 	}
+	if _, ok := songs[0].Extra["preview"]; ok {
+		t.Error("ranking must not inject preview into the raw apple row")
+	}
+	if _, ok := songs[2].Extra["preview"]; ok {
+		t.Error("ranking must not inject preview into the raw qq row")
+	}
 }
 
 func TestRankSongsNeverMarksBilibiliPreview(t *testing.T) {
 	// Bilibili is a video platform: a video is the full upload, so no
 	// Bilibili result may be treated as a trial fragment even if the title
-	// says 试听 or an upstream field leaks preview_only.
+	// says 试听 or an upstream field leaks preview_only. Raw provider keys are
+	// preserved; only the derived display copy gets preview=false.
 	songs := []model.Song{
 		{ID: "1", Name: "七里香", Artist: "周杰伦", Source: "bilibili",
 			Extra: map[string]string{"preview_only": "true"}},
@@ -154,8 +162,11 @@ func TestRankSongsNeverMarksBilibiliPreview(t *testing.T) {
 	if got := ranked[0].Extra["preview"]; got != "false" {
 		t.Errorf("bilibili preview = %q, want false", got)
 	}
-	if _, ok := ranked[0].Extra["preview_only"]; ok {
-		t.Error("bilibili must not carry preview_only")
+	if got := ranked[0].Extra["preview_only"]; got != "true" {
+		t.Errorf("bilibili raw preview_only = %q, want preserved true", got)
+	}
+	if got := songs[0].Extra["preview"]; got != "" {
+		t.Errorf("raw provider row was mutated: preview = %q", got)
 	}
 	if _, ok := scoreCandidate(model.Song{Name: "七里香", Artist: "周杰伦"}, ranked[0], true); !ok {
 		t.Error("a bilibili upload must pass strict download scoring")

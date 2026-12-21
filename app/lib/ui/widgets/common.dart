@@ -154,25 +154,44 @@ class SourceBadge extends StatelessWidget {
   }
 
   Color _colorFor(String source) {
-    switch (source) {
+    switch (source.toLowerCase()) {
       case 'netease':
+      case '网易云音乐':
         return const Color(0xFFFF5A6E);
       case 'qq':
+      case 'qq 音乐':
+      case 'qq音乐':
         return const Color(0xFF31C27C);
       case 'kugou':
+      case '酷狗音乐':
         return const Color(0xFF2E8BFF);
       case 'kuwo':
+      case '酷我音乐':
         return const Color(0xFFFFB02E);
       case 'migu':
+      case '咪咕音乐':
         return const Color(0xFFFF4D8D);
+      case 'qianqian':
+      case '千千音乐':
+        return const Color(0xFF7C6CFF);
       case 'soda':
+      case '汽水音乐':
         return const Color(0xFF25D0C0);
       case 'bilibili':
+      case '哔哩哔哩':
         return const Color(0xFFFF7AAE);
       case 'apple':
+      case 'apple music':
         return const Color(0xFFFA5C7A);
       case 'spotify':
         return const Color(0xFF1ED760);
+      case 'joox':
+        return const Color(0xFF36C5F0);
+      case 'jamendo':
+        return const Color(0xFFFF8A3D);
+      case 'fivesing':
+      case '5sing':
+        return const Color(0xFF49C6A8);
       default:
         return AppColors.accent;
     }

@@ -36,9 +36,9 @@ description: Use when searching, downloading, organizing, or playing music with 
 
 ## Hard rules
 
-1. **Pass song objects through unchanged.** Objects returned by `search` contain at least `id`, `source`, `name`, and `artist`, and may contain `extra` (Bilibili needs `bvid`/`cid`). Do not rebuild an object from the title/artist you saw, or download/playback cannot locate the source.
+1. **Pass song objects through unchanged.** Objects returned by `search` contain at least `id`, `source`, `name`, and `artist`, and may contain `extra` (Bilibili needs `bvid`/`cid`). `groups` keep the raw provider rows in provider order/count; `results` is the additive ranked list capped by `limit`. Do not rebuild an object from the title/artist you saw, or download/playback cannot locate the source.
 2. **Search omits `quality` by default and returns every version, including Live/covers; `download` and `library complete` default to `studio`.** To exclude those while searching, pass `quality=studio` explicitly. Do not switch to `any` just to get "more results"; loosen it only when the user explicitly asks for Live, instrumental, cover, or Remix versions.
-3. **Never download a result with `extra.preview="true"`**; it is a preview clip. Only preview-only sources such as Apple Music and Spotify produce these. Bilibili is a video site: its uploaded video is the full audio and is never a preview. Words like "试听" (preview) in the title are marketing and are cleaned from titles; they do not mean `preview`.
+3. **Never download a result with `extra.preview="true"`**; it is a preview clip. Only preview-only sources such as Apple Music and Spotify produce these. Bilibili is a video site: its uploaded video is the full audio and is never a preview. Words like "试听" (preview) in the title are marketing and are cleaned into the additive display fields; they do not mean `preview`.
 4. **Always verify after downloading.** Use `wait:true` or `wait_downloads` and confirm `status=done`, `preview=false`, then inspect `fallback`, `actualSource`, `actualBitrate`, and `lossless`. If it fails, report the reason; do not silently retry with another version.
 5. **Check `player_status` before controlling playback/queue.** `desktop app is not connected` means no player is running (the desktop App is not open and the core was not started with `--headless`). Ask the user to open the App or run `soundisle-core --headless`; do not retry in a loop.
 6. **Queue indices are zero-based.** `index` in `remove`/`jump`/`insert` is a position, not a song id. `replace` works even when the player is empty, so it can start playback from scratch.
@@ -51,7 +51,7 @@ description: Use when searching, downloading, organizing, or playing music with 
 
 ### Search and download
 
-1. `search {query, quality:"studio", limit:5}`. For Bilibili results, `artist` is the uploader (UP主), not the singer.
+1. `search {query, quality:"studio", limit:5}`. `limit` caps `results`; raw `groups` still contain every provider row. For Bilibili results, raw `artist` and additive `extra.display_artist` are the uploader (UP主), not the singer.
 2. Choose results by: artist match, non-preview. Bilibili results have no reliable version marker, so judge titles yourself; do not skip a result merely because its title contains "试听" (preview).
 3. Pass the selected full song object back:
    - MCP: `download {songs:[song], wait:true}`
@@ -142,10 +142,10 @@ soundisle-core --headless
 
 ## Reading Bilibili results
 
-- `name` is the raw video title; `artist` and `extra.uploader` are the uploader (UP主); `extra.needs_metadata` is `"true"`. Bilibili title styles vary by uploader, so **never try to parse song title/artist from the video title**; that would mistake bad metadata for real metadata.
+- `name` is the raw video title; raw `artist` and `extra.uploader` are the uploader (UP主); `extra.needs_metadata` is `"true"`. The core preserves those raw fields and adds cleaned display helpers `extra.display_name` / `extra.display_artist` (also `extra.raw_title`). Bilibili title styles vary by uploader, so **never try to parse song title/artist from the video title**; that would mistake bad metadata for real metadata. Use the display helpers when showing a result to the user, but pass the full song object unchanged when downloading.
 - **Before downloading, the user must fill in the real song title and artist**; then rebuild the song object with `--song-json`/a song object and set `extra.meta_confirmed="true"`, otherwise the core rejects the download. Clicking "Download to local" in the App pops up a dialog asking for the missing info first.
 - Video titles are often too long to use as filenames, so downloading with an unmodified title is disallowed.
-- **Bilibili has no preview clips.** The video itself is the full audio and `extra.preview` is always `"false"`; "试听" (preview) in titles is marketing and does not mean preview.
+- **Bilibili has no preview clips.** The video itself is the full audio and its ranked `results` entry sets `extra.preview` to `"false"`; raw `groups` keep provider keys unchanged. "试听" (preview) in titles is marketing and does not mean preview.
 - The player page shows "UP主: xxx" and lets you view the original title. Do not treat the uploader as the real artist, and do not overwrite user-entered titles with the video title.
 
 ## Common errors

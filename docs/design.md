@@ -113,9 +113,18 @@ flat split-pane look with the new bordered cards.
 - **Home / charts**: "发现音乐 · 各音源实时榜单" intro, spotlight `#1` card with
   gradient surface, compact rank rows, rounded chart grid cards, hero block and
   a contained hot-songs section.
-- **Search**: rounded search field, gradient send button, pill tab bar, rounded
-  history/suggestion chips, gradient link-parser notice, rounded hot rows and
-  aggregated results with larger covers.
+- **Search** (v1.4.0 refresh): SectionCard search hero with a subtle-filled
+  field and gradient send button, an underlined icon tab pill bar, and
+  SectionCard groups for recent searches, hot songs, suggestions and the link
+  notice. Results start with per-source status chips (counts plus error state)
+  and a partial-source warning banner, then a toolbar with the summary and an
+  "智能聚合 / 按来源" pill toggle. Aggregated rows live in one card and surface
+  preview/VIP/invalid flags and cleaned Bilibili display fields; "按来源" renders
+  every raw provider row inside its source card (errors included) so no row is
+  hidden by dedupe. Playlist/album tabs use a responsive card grid with source
+  headers. Loading skeletons, empty states and full-error retry cards are
+  checked in light/dark at phone and desktop widths; `search_page_test.dart`
+  covers counts, partial errors, both views and the empty/error states.
 - **Player / lyrics**: blurred cover backdrop retained; artwork uses 28px radius
   with accent glow; glass source/quality pill; gradient play button; bottom
   actions are rounded tiles with active tint; desktop lyrics pane sits in a
@@ -189,13 +198,19 @@ states and real provider data, then updates this document and its screenshots.
 ## Verification
 
 - `flutter analyze --no-fatal-infos`: no errors or warnings.
-- `flutter test`: the existing 187 tests plus `ui_refresh_test.dart` (7 tests)
-  and `settings_page_test.dart` (5 tests) covering light/dark surface roles,
+- `flutter test`: the existing 187 tests plus `ui_refresh_test.dart` (7 tests),
+  `settings_page_test.dart` (5 tests), `search_fidelity_test.dart` (4 tests)
+  and `search_page_test.dart` (3 tests) covering light/dark surface roles,
   reduced motion, light-theme transport bar, shared bordered shell panels,
   queue panel search, home at phone/desktop widths, player page in both themes,
   settings search ranking, settings shell at phone/desktop in light/dark,
-  row-level search jumping across sections, the empty search state and every
-  section opening without overflow.
+  row-level search jumping across sections, the empty search state, every
+  section opening without overflow, raw/derived search model round-trips, and
+  the refreshed search page in light/dark at phone/desktop with aggregation,
+  raw source rows and partial-source errors.
+- `go test ./...`: includes `search_fidelity_test.go` in the API and CLI
+  packages, comparing raw provider fixtures field for field through HTTP and
+  MCP JSON, plus derived ranking preview rules.
 - Manual smoke on the Windows release build walks the top-level destinations
   (charts, playlists, library, toolbox, settings), search with live results,
   playback with advancing progress and lyrics, queue collapse/reopen, library

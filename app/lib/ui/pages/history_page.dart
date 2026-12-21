@@ -99,11 +99,7 @@ class _HistoryPageState extends State<HistoryPage> {
             tooltip: '播放全部',
             onTap: () => playSongList(context, queue, 0),
           ),
-        HeadAction(
-          icon: Icons.refresh_rounded,
-          tooltip: '刷新',
-          onTap: _load,
-        ),
+        HeadAction(icon: Icons.refresh_rounded, tooltip: '刷新', onTap: _load),
       ],
       toolbar: Row(
         children: [
@@ -163,8 +159,9 @@ class _HistoryPageState extends State<HistoryPage> {
           entry: entry,
           playing: currentKey == entry.song.key,
           onTap: () {
-            final index =
-                queue.indexWhere((song) => song.key == entry.song.key);
+            final index = queue.indexWhere(
+              (song) => song.key == entry.song.key,
+            );
             playSongList(context, queue, index < 0 ? 0 : index);
           },
           onMore: () => showSongActions(context, entry.song),
@@ -250,7 +247,10 @@ class _HistoryPageState extends State<HistoryPage> {
                 const SizedBox(width: 9),
                 Text(
                   '按累计播放次数排名',
-                  style: TextStyle(fontSize: 11.5, color: context.neutral(0.35)),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: context.neutral(0.35),
+                  ),
                 ),
               ],
             ),
@@ -270,7 +270,11 @@ class _HistoryPageState extends State<HistoryPage> {
         const SizedBox(height: 18),
         Text(
           '播放记录由本地核心维护，最多保留最近 1000 次播放，不上传任何服务器。',
-          style: TextStyle(fontSize: 11, height: 1.6, color: context.neutral(0.3)),
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.6,
+            color: context.neutral(0.3),
+          ),
         ),
       ],
     );
@@ -355,7 +359,7 @@ class _HistoryRowState extends State<_HistoryRow> {
                 url: app.api.coverUrl(song.cover, source: song.source),
                 size: 30,
                 radius: 5,
-                seed: song.name,
+                seed: song.displayName,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -364,7 +368,7 @@ class _HistoryRowState extends State<_HistoryRow> {
                   children: [
                     Flexible(
                       child: Text(
-                        song.name,
+                        song.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -381,7 +385,7 @@ class _HistoryRowState extends State<_HistoryRow> {
               Expanded(
                 flex: 3,
                 child: Text(
-                  song.artist.isEmpty ? '未知艺术家' : song.artist,
+                  song.displayArtist.isEmpty ? '未知艺术家' : song.displayArtist,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: context.neutral(0.5)),
@@ -394,7 +398,10 @@ class _HistoryRowState extends State<_HistoryRow> {
                     song.album,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: context.neutral(0.34)),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.neutral(0.34),
+                    ),
                   ),
                 ),
               const SizedBox(width: 8),
@@ -510,68 +517,71 @@ class _StatRow extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Stack(
-        children: [
-          Positioned.fill(
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: fraction.clamp(0.02, 1.0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(6),
+          children: [
+            Positioned.fill(
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: fraction.clamp(0.02, 1.0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 22,
-                  child: Text(
-                    '$rank',
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 22,
+                    child: Text(
+                      '$rank',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: rank <= 3
+                            ? AppColors.accent
+                            : context.neutral(0.32),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      stat.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      stat.artist.isEmpty ? '未知艺术家' : stat.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.neutral(0.45),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${stat.playCount} 次',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontFeatures: const [FontFeature.tabularFigures()],
-                      color: rank <= 3
-                          ? AppColors.accent
-                          : context.neutral(0.32),
+                      color: context.neutral(0.55),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: Text(
-                    stat.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    stat.artist.isEmpty ? '未知艺术家' : stat.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: context.neutral(0.45)),
-                  ),
-                ),
-                Text(
-                  '${stat.playCount} 次',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: context.neutral(0.55),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
         ),
       ),
     );

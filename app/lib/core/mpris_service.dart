@@ -140,7 +140,9 @@ class MprisService {
               _trackListInterface,
               changedProperties: {
                 'Tracks': DBusArray.objectPath(
-                  player.queue.map((song) => DBusObjectPath(mprisTrackID(song))),
+                  player.queue.map(
+                    (song) => DBusObjectPath(mprisTrackID(song)),
+                  ),
                 ),
               },
             )
@@ -189,13 +191,15 @@ class MprisService {
   /// [_metadata] this uses the song's own duration, not the live playback one.
   Map<String, DBusValue> trackMetadata(Song song) {
     final art = api.coverUrl(song.cover, source: song.source);
-    final duration = song.duration > 0 ? Duration(seconds: song.duration) : Duration.zero;
-    final artists = splitArtistNames(song.artist);
+    final duration = song.duration > 0
+        ? Duration(seconds: song.duration)
+        : Duration.zero;
+    final artists = splitArtistNames(song.displayArtist);
     return {
       'mpris:trackid': DBusObjectPath(mprisTrackID(song)),
       if (duration > Duration.zero)
         'mpris:length': DBusInt64(duration.inMicroseconds),
-      'xesam:title': DBusString(song.name),
+      'xesam:title': DBusString(song.displayName),
       if (artists.isNotEmpty) 'xesam:artist': DBusArray.string(artists),
       if (song.album.isNotEmpty) 'xesam:album': DBusString(song.album),
       if (art.isNotEmpty) 'mpris:artUrl': DBusString(art),
@@ -469,11 +473,7 @@ class _MprisObject extends DBusObject {
           ),
         ],
         properties: [
-          DBusIntrospectProperty(
-            'Tracks',
-            DBusSignature('ao'),
-            access: read,
-          ),
+          DBusIntrospectProperty('Tracks', DBusSignature('ao'), access: read),
           DBusIntrospectProperty(
             'CanEditTracks',
             DBusSignature('b'),
@@ -668,7 +668,9 @@ class _MprisObject extends DBusObject {
           if (methodCall.values.length != 1) {
             return DBusMethodErrorResponse.invalidArgs();
           }
-          final uri = service._resolveOpenUri(methodCall.values.first.asString());
+          final uri = service._resolveOpenUri(
+            methodCall.values.first.asString(),
+          );
           if (uri == null) {
             return DBusMethodErrorResponse.invalidArgs();
           }
@@ -694,9 +696,9 @@ class _MprisObject extends DBusObject {
         for (final path in methodCall.values.first.asObjectPathArray()) {
           final index = service.trackIndex(path);
           if (index < 0) continue;
-          metadata.add(DBusDict.stringVariant(
-            service.trackMetadata(player.queue[index]),
-          ));
+          metadata.add(
+            DBusDict.stringVariant(service.trackMetadata(player.queue[index])),
+          );
         }
         return DBusMethodSuccessResponse([
           DBusArray(DBusSignature('a{sv}'), metadata),
@@ -723,15 +725,14 @@ class _MprisObject extends DBusObject {
           await player.jumpTo(at);
         }
         service._emitChanged(force: true);
-        return DBusMethodSuccessResponse([
-          DBusObjectPath(mprisTrackID(song)),
-        ]);
+        return DBusMethodSuccessResponse([DBusObjectPath(mprisTrackID(song))]);
       case 'RemoveTrack':
         if (methodCall.values.length != 1) {
           return DBusMethodErrorResponse.invalidArgs();
         }
-        final index =
-            service.trackIndex(methodCall.values.first.asObjectPath());
+        final index = service.trackIndex(
+          methodCall.values.first.asObjectPath(),
+        );
         if (index < 0) {
           return DBusMethodErrorResponse.failed('unknown track');
         }
@@ -742,8 +743,9 @@ class _MprisObject extends DBusObject {
         if (methodCall.values.length != 1) {
           return DBusMethodErrorResponse.invalidArgs();
         }
-        final index =
-            service.trackIndex(methodCall.values.first.asObjectPath());
+        final index = service.trackIndex(
+          methodCall.values.first.asObjectPath(),
+        );
         if (index < 0) {
           return DBusMethodErrorResponse.failed('unknown track');
         }
@@ -813,14 +815,20 @@ class _MprisObject extends DBusObject {
         'CanRaise': const DBusBoolean(false),
         'HasTrackList': const DBusBoolean(true),
         'Identity': const DBusString('声屿'),
-        'SupportedUriSchemes': DBusArray.string(const ['file', 'http', 'https']),
+        'SupportedUriSchemes': DBusArray.string(const [
+          'file',
+          'http',
+          'https',
+        ]),
         'SupportedMimeTypes': DBusArray.string(const []),
       };
     }
     if (interface == _trackListInterface) {
       return {
         'Tracks': DBusArray.objectPath(
-          service.player.queue.map((song) => DBusObjectPath(mprisTrackID(song))),
+          service.player.queue.map(
+            (song) => DBusObjectPath(mprisTrackID(song)),
+          ),
         ),
         'CanEditTracks': const DBusBoolean(true),
       };

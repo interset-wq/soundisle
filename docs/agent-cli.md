@@ -112,9 +112,30 @@ soundisle-cli search "七里香" --source qq
 --quality studio       Filter out Live / Remix / Demo / ringtone / cover / sheet music versions, etc.
 ```
 
-Cross-source results are stably sorted by "artist match → version type → duration → bitrate". Running the same input multiple times will not let the order drift with the order sources return results. Each result also writes back to `extra.preview`: preview sources from Apple Music and Spotify are `"true"`, full versions are `"false"`; the CLI displays "试听", and download strict mode rejects such clips outright. Bilibili is a video site, and uploaded videos are complete audio themselves, so Bilibili results always have `extra.preview` as `"false"`.
+`groups` relays each source's raw provider rows unchanged: provider order, row
+count and every field (including `extra`, invalid/VIP flags, links, cover,
+bitrate, size and provider-specific keys) survive the HTTP response. `--limit`
+only caps the additive `results` list; it never truncates `groups`, and `--type
+playlist|album` returns every provider playlist/album.
 
-Bilibili results have `name` as the video title and `artist` as the uploader, with `extra.needs_metadata="true"`. Title styles vary by uploader; the core no longer parses titles to guess song name/artist; before downloading, the user must fill in the real song name and artist and set `extra.meta_confirmed="true"` on the song object, otherwise `/api/download` returns `「B站视频标题不是可靠的歌曲信息」` and refuses. In-app downloads pop up an edit-info dialog.
+`results` is the additive cross-source ranking, stably sorted by "artist match
+→ version type → duration → bitrate", so repeated runs keep the same order.
+`results` adds `extra.preview` (`"true"` / `"false"`) only when the provider
+omitted it, never overwrites provider keys, and never mutates `groups`. Preview
+sources from Apple Music and Spotify are `"true"`, full versions are `"false"`;
+the CLI displays "试听", and download strict mode rejects such clips outright.
+Bilibili is a video site and its uploads are complete audio, so its `results`
+entry is always `"false"`.
+
+Bilibili raw provider fields are preserved: `name` stays the raw video title,
+`artist` the uploader and `album` the provider value. Additive `extra` fields
+`display_name`, `display_artist`, `raw_title`, `uploader` and
+`extra.needs_metadata="true"` carry the cleaned/display metadata; the app and
+CLI text output use those display fields. Title styles vary by uploader; the
+core never guesses song name/artist. Before downloading, the user must fill in
+the real song name and artist and set `extra.meta_confirmed="true"` on the song
+object, otherwise `/api/download` returns `「B站视频标题不是可靠的歌曲信息」`
+and refuses. In-app downloads pop up an edit-info dialog.
 
 ### download
 

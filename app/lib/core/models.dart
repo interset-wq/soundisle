@@ -18,6 +18,8 @@ class Song {
     this.link = '',
     this.extra = const {},
     this.isVip = false,
+    this.isInvalid = false,
+    this.raw = const {},
   });
 
   final String id;
@@ -35,11 +37,49 @@ class Song {
   final String link;
   final Map<String, String> extra;
   final bool isVip;
+  final bool isInvalid;
+
+  /// Original API object, including fields this model does not know about yet.
+  /// [toJson] merges it back so provider fields survive a client round-trip.
+  final Map<String, dynamic> raw;
 
   String get key => '$source:$id';
 
   /// Identity used by the backend download index (`source\0id`).
   String get downloadKey => '$source\u0000$id';
+
+  bool get needsBilibiliMetadata =>
+      source == 'bilibili' &&
+      extra['needs_metadata'] == 'true' &&
+      extra['meta_confirmed'] != 'true';
+
+  /// Additive cleaned title for providers whose raw name is video metadata
+  /// (Bilibili). Falls back to the raw field when no display helper exists.
+  String get displayName {
+    if (needsBilibiliMetadata) {
+      final cleaned = (extra['display_name'] ?? extra['raw_title'] ?? '')
+          .trim();
+      if (cleaned.isNotEmpty) return cleaned;
+    }
+    return name;
+  }
+
+  String get displayArtist {
+    if (needsBilibiliMetadata) {
+      final cleaned = (extra['display_artist'] ?? extra['uploader'] ?? '')
+          .trim();
+      if (cleaned.isNotEmpty) return cleaned;
+    }
+    return artist;
+  }
+
+  bool get isPreview {
+    if (source == 'bilibili') return false;
+    if (extra['preview'] == 'true' || extra['preview_only'] == 'true') {
+      return true;
+    }
+    return source == 'apple';
+  }
 
   String get durationText {
     if (duration <= 0) return '--:--';
@@ -48,7 +88,10 @@ class Song {
     return '$m:${s.toString().padLeft(2, '0')}';
   }
 
-  factory Song.fromJson(Map<String, dynamic> json) {
+  factory Song.fromJson(
+    Map<String, dynamic> json, {
+    String fallbackSource = '',
+  }) {
     final rawExtra = json['extra'];
     final extra = <String, String>{};
     if (rawExtra is Map) {
@@ -56,6 +99,7 @@ class Song {
         if (value != null) extra['$key'] = '$value';
       });
     }
+    final rawSource = '${json['source'] ?? ''}'.trim();
     return Song(
       id: '${json['id'] ?? ''}',
       name: '${json['name'] ?? '未知歌曲'}',
@@ -65,36 +109,46 @@ class Song {
       duration: (json['duration'] as num?)?.toInt() ?? 0,
       size: (json['size'] as num?)?.toInt() ?? 0,
       bitrate: (json['bitrate'] as num?)?.toInt() ?? 0,
-      source: '${json['source'] ?? ''}',
+      source: rawSource.isEmpty ? fallbackSource : rawSource,
       url: '${json['url'] ?? ''}',
       ext: '${json['ext'] ?? ''}',
       cover: '${json['cover'] ?? ''}',
       link: '${json['link'] ?? ''}',
       extra: extra,
       isVip: json['is_vip'] == true,
+      isInvalid: json['is_invalid'] == true,
+      raw: Map<String, dynamic>.from(json),
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'artist': artist,
-        'album': album,
-        'album_id': albumId,
-        'duration': duration,
-        'size': size,
-        'bitrate': bitrate,
-        'source': source,
-        'url': url,
-        'ext': ext,
-        'cover': cover,
-        'link': link,
-        'extra': extra,
-        'is_vip': isVip,
-      };
+  Map<String, dynamic> toJson() {
+    final json = Map<String, dynamic>.from(raw);
+    json.addAll({
+      'id': id,
+      'name': name,
+      'artist': artist,
+      'album': album,
+      'album_id': albumId,
+      'duration': duration,
+      'size': size,
+      'bitrate': bitrate,
+      'source': source,
+      'url': url,
+      'ext': ext,
+      'cover': cover,
+      'link': link,
+      'extra': extra,
+      'is_vip': isVip,
+    });
+    if (isInvalid || raw.containsKey('is_invalid')) {
+      json['is_invalid'] = isInvalid;
+    }
+    return json;
+  }
 
   @override
-  bool operator ==(Object other) => other is Song && other.source == source && other.id == id;
+  bool operator ==(Object other) =>
+      other is Song && other.source == source && other.id == id;
 
   @override
   int get hashCode => Object.hash(source, id);
@@ -106,24 +160,25 @@ class Song {
     String? artist,
     String? album,
     Map<String, String>? extra,
-  }) =>
-      Song(
-        id: id,
-        name: name ?? this.name,
-        artist: artist ?? this.artist,
-        album: album ?? this.album,
-        albumId: albumId,
-        duration: duration,
-        size: size,
-        bitrate: bitrate,
-        source: source,
-        url: url,
-        ext: ext,
-        cover: cover,
-        link: link,
-        extra: extra ?? this.extra,
-        isVip: isVip,
-      );
+  }) => Song(
+    id: id,
+    name: name ?? this.name,
+    artist: artist ?? this.artist,
+    album: album ?? this.album,
+    albumId: albumId,
+    duration: duration,
+    size: size,
+    bitrate: bitrate,
+    source: source,
+    url: url,
+    ext: ext,
+    cover: cover,
+    link: link,
+    extra: extra ?? this.extra,
+    isVip: isVip,
+    isInvalid: isInvalid,
+    raw: raw,
+  );
 }
 
 /// Splits a provider's combined artist field into individual names.
@@ -165,6 +220,7 @@ class Playlist {
     this.source = '',
     this.link = '',
     this.extra = const {},
+    this.raw = const {},
   });
 
   final String id;
@@ -178,9 +234,15 @@ class Playlist {
   final String link;
   final Map<String, String> extra;
 
+  /// Original API object so unknown provider fields survive a round-trip.
+  final Map<String, dynamic> raw;
+
   String get key => '$source:$id';
 
-  factory Playlist.fromJson(Map<String, dynamic> json) {
+  factory Playlist.fromJson(
+    Map<String, dynamic> json, {
+    String fallbackSource = '',
+  }) {
     final rawExtra = json['extra'];
     final extra = <String, String>{};
     if (rawExtra is Map) {
@@ -188,6 +250,7 @@ class Playlist {
         if (value != null) extra['$key'] = '$value';
       });
     }
+    final rawSource = '${json['source'] ?? ''}'.trim();
     return Playlist(
       id: '${json['id'] ?? ''}',
       name: '${json['name'] ?? '未命名歌单'}',
@@ -196,24 +259,29 @@ class Playlist {
       playCount: (json['play_count'] as num?)?.toInt() ?? 0,
       creator: '${json['creator'] ?? ''}',
       description: '${json['description'] ?? ''}',
-      source: '${json['source'] ?? ''}',
+      source: rawSource.isEmpty ? fallbackSource : rawSource,
       link: '${json['link'] ?? ''}',
       extra: extra,
+      raw: Map<String, dynamic>.from(json),
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'cover': cover,
-        'track_count': trackCount,
-        'play_count': playCount,
-        'creator': creator,
-        'description': description,
-        'source': source,
-        'link': link,
-        'extra': extra,
-      };
+  Map<String, dynamic> toJson() {
+    final json = Map<String, dynamic>.from(raw);
+    json.addAll({
+      'id': id,
+      'name': name,
+      'cover': cover,
+      'track_count': trackCount,
+      'play_count': playCount,
+      'creator': creator,
+      'description': description,
+      'source': source,
+      'link': link,
+      'extra': extra,
+    });
+    return json;
+  }
 }
 
 @immutable
@@ -225,8 +293,11 @@ class TopList {
     this.description = '',
     this.updateFrequency = '',
     this.trackCount = 0,
+    this.playCount = 0,
     this.source = '',
     this.link = '',
+    this.extra = const {},
+    this.raw = const {},
   });
 
   final String id;
@@ -235,19 +306,34 @@ class TopList {
   final String description;
   final String updateFrequency;
   final int trackCount;
+  final int playCount;
   final String source;
   final String link;
+  final Map<String, String> extra;
+  final Map<String, dynamic> raw;
 
-  factory TopList.fromJson(Map<String, dynamic> json) => TopList(
-        id: '${json['id'] ?? ''}',
-        name: '${json['name'] ?? ''}',
-        cover: '${json['cover'] ?? ''}',
-        description: '${json['description'] ?? ''}',
-        updateFrequency: '${json['update_frequency'] ?? ''}',
-        trackCount: (json['track_count'] as num?)?.toInt() ?? 0,
-        source: '${json['source'] ?? ''}',
-        link: '${json['link'] ?? ''}',
-      );
+  factory TopList.fromJson(Map<String, dynamic> json) {
+    final rawExtra = json['extra'];
+    final extra = <String, String>{};
+    if (rawExtra is Map) {
+      rawExtra.forEach((key, value) {
+        if (value != null) extra['$key'] = '$value';
+      });
+    }
+    return TopList(
+      id: '${json['id'] ?? ''}',
+      name: '${json['name'] ?? ''}',
+      cover: '${json['cover'] ?? ''}',
+      description: '${json['description'] ?? ''}',
+      updateFrequency: '${json['update_frequency'] ?? ''}',
+      trackCount: (json['track_count'] as num?)?.toInt() ?? 0,
+      playCount: (json['play_count'] as num?)?.toInt() ?? 0,
+      source: '${json['source'] ?? ''}',
+      link: '${json['link'] ?? ''}',
+      extra: extra,
+      raw: Map<String, dynamic>.from(json),
+    );
+  }
 }
 
 @immutable
@@ -259,6 +345,8 @@ class PlaylistCategory {
     this.source = '',
     this.count = 0,
     this.hot = false,
+    this.extra = const {},
+    this.raw = const {},
   });
 
   final String id;
@@ -267,51 +355,82 @@ class PlaylistCategory {
   final String source;
   final int count;
   final bool hot;
+  final Map<String, String> extra;
+  final Map<String, dynamic> raw;
 
-  factory PlaylistCategory.fromJson(Map<String, dynamic> json) => PlaylistCategory(
-        id: '${json['id'] ?? ''}',
-        name: '${json['name'] ?? ''}',
-        group: '${json['group'] ?? ''}',
-        source: '${json['source'] ?? ''}',
-        count: (json['count'] as num?)?.toInt() ?? 0,
-        hot: json['hot'] == true,
-      );
+  factory PlaylistCategory.fromJson(Map<String, dynamic> json) {
+    final rawExtra = json['extra'];
+    final extra = <String, String>{};
+    if (rawExtra is Map) {
+      rawExtra.forEach((key, value) {
+        if (value != null) extra['$key'] = '$value';
+      });
+    }
+    return PlaylistCategory(
+      id: '${json['id'] ?? ''}',
+      name: '${json['name'] ?? ''}',
+      group: '${json['group'] ?? ''}',
+      source: '${json['source'] ?? ''}',
+      count: (json['count'] as num?)?.toInt() ?? 0,
+      hot: json['hot'] == true,
+      extra: extra,
+      raw: Map<String, dynamic>.from(json),
+    );
+  }
 }
 
 class TopListGroup {
-  const TopListGroup({required this.source, required this.name, this.lists = const [], this.error = ''});
+  const TopListGroup({
+    required this.source,
+    required this.name,
+    this.lists = const [],
+    this.error = '',
+    this.raw = const {},
+  });
 
   final String source;
   final String name;
   final List<TopList> lists;
   final String error;
+  final Map<String, dynamic> raw;
 
   factory TopListGroup.fromJson(Map<String, dynamic> json) => TopListGroup(
-        source: '${json['source'] ?? ''}',
-        name: '${json['name'] ?? ''}',
-        lists: (json['lists'] as List? ?? const [])
-            .map((e) => TopList.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(),
-        error: '${json['error'] ?? ''}',
-      );
+    source: '${json['source'] ?? ''}',
+    name: '${json['name'] ?? ''}',
+    lists: (json['lists'] as List? ?? const [])
+        .map((e) => TopList.fromJson((e as Map).cast<String, dynamic>()))
+        .toList(),
+    error: '${json['error'] ?? ''}',
+    raw: Map<String, dynamic>.from(json),
+  );
 }
 
 class CategoryGroup {
-  const CategoryGroup({required this.source, required this.name, this.categories = const [], this.error = ''});
+  const CategoryGroup({
+    required this.source,
+    required this.name,
+    this.categories = const [],
+    this.error = '',
+    this.raw = const {},
+  });
 
   final String source;
   final String name;
   final List<PlaylistCategory> categories;
   final String error;
+  final Map<String, dynamic> raw;
 
   factory CategoryGroup.fromJson(Map<String, dynamic> json) => CategoryGroup(
-        source: '${json['source'] ?? ''}',
-        name: '${json['name'] ?? ''}',
-        categories: (json['categories'] as List? ?? const [])
-            .map((e) => PlaylistCategory.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(),
-        error: '${json['error'] ?? ''}',
-      );
+    source: '${json['source'] ?? ''}',
+    name: '${json['name'] ?? ''}',
+    categories: (json['categories'] as List? ?? const [])
+        .map(
+          (e) => PlaylistCategory.fromJson((e as Map).cast<String, dynamic>()),
+        )
+        .toList(),
+    error: '${json['error'] ?? ''}',
+    raw: Map<String, dynamic>.from(json),
+  );
 }
 
 class SourceInfo {
@@ -342,18 +461,18 @@ class SourceInfo {
   final String note;
 
   factory SourceInfo.fromJson(Map<String, dynamic> json) => SourceInfo(
-        id: '${json['id'] ?? ''}',
-        name: '${json['name'] ?? ''}',
-        search: json['search'] == true,
-        playlist: json['playlist'] == true,
-        album: json['album'] == true,
-        topList: json['topList'] == true,
-        category: json['category'] == true,
-        recommend: json['recommend'] == true,
-        userPlaylist: json['userPlaylist'] == true,
-        qrLogin: json['qrLogin'] == true,
-        note: '${json['note'] ?? ''}',
-      );
+    id: '${json['id'] ?? ''}',
+    name: '${json['name'] ?? ''}',
+    search: json['search'] == true,
+    playlist: json['playlist'] == true,
+    album: json['album'] == true,
+    topList: json['topList'] == true,
+    category: json['category'] == true,
+    recommend: json['recommend'] == true,
+    userPlaylist: json['userPlaylist'] == true,
+    qrLogin: json['qrLogin'] == true,
+    note: '${json['note'] ?? ''}',
+  );
 }
 
 class SourceResult {
@@ -364,6 +483,7 @@ class SourceResult {
     this.playlists = const [],
     this.error = '',
     this.tookMs = 0,
+    this.raw = const {},
   });
 
   final String source;
@@ -372,42 +492,86 @@ class SourceResult {
   final List<Playlist> playlists;
   final String error;
   final int tookMs;
+  final Map<String, dynamic> raw;
 
-  factory SourceResult.fromJson(Map<String, dynamic> json) => SourceResult(
-        source: '${json['source'] ?? ''}',
-        name: '${json['name'] ?? ''}',
-        songs: (json['songs'] as List? ?? const [])
-            .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(),
-        playlists: (json['playlists'] as List? ?? const [])
-            .map((e) => Playlist.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(),
-        error: '${json['error'] ?? ''}',
-        tookMs: (json['tookMs'] as num?)?.toInt() ?? 0,
-      );
+  factory SourceResult.fromJson(Map<String, dynamic> json) {
+    final source = '${json['source'] ?? ''}';
+    return SourceResult(
+      source: source,
+      name: '${json['name'] ?? ''}',
+      songs: (json['songs'] as List? ?? const [])
+          .map(
+            (e) => Song.fromJson(
+              (e as Map).cast<String, dynamic>(),
+              fallbackSource: source,
+            ),
+          )
+          .toList(),
+      playlists: (json['playlists'] as List? ?? const [])
+          .map(
+            (e) => Playlist.fromJson(
+              (e as Map).cast<String, dynamic>(),
+              fallbackSource: source,
+            ),
+          )
+          .toList(),
+      error: '${json['error'] ?? ''}',
+      tookMs: (json['tookMs'] as num?)?.toInt() ?? 0,
+      raw: Map<String, dynamic>.from(json),
+    );
+  }
 }
 
 class SearchResponse {
-  const SearchResponse({this.groups = const [], this.total = 0, this.tookMs = 0});
+  const SearchResponse({
+    this.query = '',
+    this.type = '',
+    this.quality = '',
+    this.groups = const [],
+    this.results = const [],
+    this.total = 0,
+    this.tookMs = 0,
+    this.raw = const {},
+  });
 
+  final String query;
+  final String type;
+  final String quality;
   final List<SourceResult> groups;
+
+  /// Additive backend ranking. Raw provider rows stay in [groups]; the client
+  /// may derive its own display aggregation from them.
+  final List<Song> results;
   final int total;
   final int tookMs;
+  final Map<String, dynamic> raw;
 
   List<Song> get songs => groups.expand((g) => g.songs).toList();
   List<Playlist> get playlists => groups.expand((g) => g.playlists).toList();
 
   factory SearchResponse.fromJson(Map<String, dynamic> json) => SearchResponse(
-        groups: (json['groups'] as List? ?? const [])
-            .map((e) => SourceResult.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(),
-        total: (json['total'] as num?)?.toInt() ?? 0,
-        tookMs: (json['tookMs'] as num?)?.toInt() ?? 0,
-      );
+    query: '${json['query'] ?? ''}',
+    type: '${json['type'] ?? ''}',
+    quality: '${json['quality'] ?? ''}',
+    groups: (json['groups'] as List? ?? const [])
+        .map((e) => SourceResult.fromJson((e as Map).cast<String, dynamic>()))
+        .toList(),
+    results: (json['results'] as List? ?? const [])
+        .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
+        .toList(),
+    total: (json['total'] as num?)?.toInt() ?? 0,
+    tookMs: (json['tookMs'] as num?)?.toInt() ?? 0,
+    raw: Map<String, dynamic>.from(json),
+  );
 }
 
 class DetailResponse {
-  const DetailResponse({this.type = '', this.playlist, this.song, this.songs = const []});
+  const DetailResponse({
+    this.type = '',
+    this.playlist,
+    this.song,
+    this.songs = const [],
+  });
 
   final String type;
   final Playlist? playlist;
@@ -415,13 +579,17 @@ class DetailResponse {
   final List<Song> songs;
 
   factory DetailResponse.fromJson(Map<String, dynamic> json) => DetailResponse(
-        type: '${json['type'] ?? ''}',
-        playlist: json['playlist'] is Map ? Playlist.fromJson((json['playlist'] as Map).cast<String, dynamic>()) : null,
-        song: json['song'] is Map ? Song.fromJson((json['song'] as Map).cast<String, dynamic>()) : null,
-        songs: (json['songs'] as List? ?? const [])
-            .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(),
-      );
+    type: '${json['type'] ?? ''}',
+    playlist: json['playlist'] is Map
+        ? Playlist.fromJson((json['playlist'] as Map).cast<String, dynamic>())
+        : null,
+    song: json['song'] is Map
+        ? Song.fromJson((json['song'] as Map).cast<String, dynamic>())
+        : null,
+    songs: (json['songs'] as List? ?? const [])
+        .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
+        .toList(),
+  );
 }
 
 class Collection {
@@ -440,14 +608,14 @@ class Collection {
   final List<Song> songs;
 
   factory Collection.fromJson(Map<String, dynamic> json) => Collection(
-        id: '${json['id'] ?? ''}',
-        name: '${json['name'] ?? ''}',
-        cover: '${json['cover'] ?? ''}',
-        isFavorites: json['isFavorites'] == true,
-        songs: (json['songs'] as List? ?? const [])
-            .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(),
-      );
+    id: '${json['id'] ?? ''}',
+    name: '${json['name'] ?? ''}',
+    cover: '${json['cover'] ?? ''}',
+    isFavorites: json['isFavorites'] == true,
+    songs: (json['songs'] as List? ?? const [])
+        .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
+        .toList(),
+  );
 }
 
 /// Outcome of asking the backend to download one or more songs. Songs that
@@ -522,30 +690,30 @@ class DownloadTask {
   double get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : 0;
 
   factory DownloadTask.fromJson(Map<String, dynamic> json) => DownloadTask(
-        id: '${json['id'] ?? ''}',
-        name: '${json['name'] ?? ''}',
-        artist: '${json['artist'] ?? ''}',
-        album: '${json['album'] ?? ''}',
-        cover: '${json['cover'] ?? ''}',
-        source: '${json['source'] ?? ''}',
-        status: '${json['status'] ?? 'waiting'}',
-        error: '${json['error'] ?? ''}',
-        path: '${json['path'] ?? ''}',
-        lyricPath: '${json['lyricPath'] ?? ''}',
-        coverPath: '${json['coverPath'] ?? ''}',
-        total: (json['total'] as num?)?.toInt() ?? 0,
-        received: (json['received'] as num?)?.toInt() ?? 0,
-        repairing: json['repairing'] == true,
-        fallback: json['fallback'] == true,
-        actualSource: '${json['actualSource'] ?? ''}',
-        actualName: '${json['actualName'] ?? ''}',
-        actualArtist: '${json['actualArtist'] ?? ''}',
-        songKey: () {
-          final song = json['song'];
-          if (song is! Map) return '';
-          return '${song['source'] ?? ''}\u0000${song['id'] ?? ''}';
-        }(),
-      );
+    id: '${json['id'] ?? ''}',
+    name: '${json['name'] ?? ''}',
+    artist: '${json['artist'] ?? ''}',
+    album: '${json['album'] ?? ''}',
+    cover: '${json['cover'] ?? ''}',
+    source: '${json['source'] ?? ''}',
+    status: '${json['status'] ?? 'waiting'}',
+    error: '${json['error'] ?? ''}',
+    path: '${json['path'] ?? ''}',
+    lyricPath: '${json['lyricPath'] ?? ''}',
+    coverPath: '${json['coverPath'] ?? ''}',
+    total: (json['total'] as num?)?.toInt() ?? 0,
+    received: (json['received'] as num?)?.toInt() ?? 0,
+    repairing: json['repairing'] == true,
+    fallback: json['fallback'] == true,
+    actualSource: '${json['actualSource'] ?? ''}',
+    actualName: '${json['actualName'] ?? ''}',
+    actualArtist: '${json['actualArtist'] ?? ''}',
+    songKey: () {
+      final song = json['song'];
+      if (song is! Map) return '';
+      return '${song['source'] ?? ''}\u0000${song['id'] ?? ''}';
+    }(),
+  );
 }
 
 /// Loudness normalisation mode used by the player. Unknown values from an older
@@ -614,19 +782,27 @@ class AppSettings {
   final List<String> musicDirs;
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
-        downloadDir: '${json['downloadDir'] ?? ''}',
-        filenameTemplate: '${json['filenameTemplate'] ?? '{artist} - {name}'}',
-        defaultSearch: (json['defaultSearchSources'] as List? ?? const []).map((e) => '$e').toList(),
-        enabledSources: (json['enabledSources'] as List? ?? const []).map((e) => '$e').toList(),
-        themeMode: '${json['themeMode'] ?? 'system'}',
-        embedLyrics: json['embedLyrics'] != false,
-        exportAssetsToSongFolder: json['exportAssetsToSongFolder'] == true,
-        assetCacheDir: '${json['assetCacheDir'] ?? ''}',
-        preferredQuality: parsePreferredQuality(json['preferredQuality']),
-        loudnessMode: parseLoudnessMode(json['loudnessMode']),
-        loudnessTarget: ((json['loudnessTargetLufs'] as num?)?.toDouble() ?? -14).clamp(-18.0, -12.0).toDouble(),
-        musicDirs: (json['musicDirs'] as List? ?? const []).map((e) => '$e').toList(),
-      );
+    downloadDir: '${json['downloadDir'] ?? ''}',
+    filenameTemplate: '${json['filenameTemplate'] ?? '{artist} - {name}'}',
+    defaultSearch: (json['defaultSearchSources'] as List? ?? const [])
+        .map((e) => '$e')
+        .toList(),
+    enabledSources: (json['enabledSources'] as List? ?? const [])
+        .map((e) => '$e')
+        .toList(),
+    themeMode: '${json['themeMode'] ?? 'system'}',
+    embedLyrics: json['embedLyrics'] != false,
+    exportAssetsToSongFolder: json['exportAssetsToSongFolder'] == true,
+    assetCacheDir: '${json['assetCacheDir'] ?? ''}',
+    preferredQuality: parsePreferredQuality(json['preferredQuality']),
+    loudnessMode: parseLoudnessMode(json['loudnessMode']),
+    loudnessTarget: ((json['loudnessTargetLufs'] as num?)?.toDouble() ?? -14)
+        .clamp(-18.0, -12.0)
+        .toDouble(),
+    musicDirs: (json['musicDirs'] as List? ?? const [])
+        .map((e) => '$e')
+        .toList(),
+  );
 }
 
 /// `best` | `high` | `lossless`; anything unrecognised falls back to `best`.
@@ -655,7 +831,7 @@ class PlayHistoryEntry {
           : const Song(id: "", name: "未知曲目", artist: ""),
       playedAt:
           DateTime.tryParse("${json["playedAt"] ?? ""}")?.toLocal() ??
-              DateTime.fromMillisecondsSinceEpoch(0),
+          DateTime.fromMillisecondsSinceEpoch(0),
     );
   }
 }
@@ -685,17 +861,17 @@ class HistoryStat {
   String get key => "$source:$name:$artist";
 
   factory HistoryStat.fromJson(Map<String, dynamic> json) => HistoryStat(
-        name: "${json["name"] ?? "未知曲目"}",
-        artist: "${json["artist"] ?? ""}",
-        source: "${json["source"] ?? ""}",
-        playCount: (json["playCount"] as num?)?.toInt() ?? 0,
-        lastPlayedAt:
-            DateTime.tryParse("${json["lastPlayedAt"] ?? ""}")?.toLocal() ??
-                DateTime.fromMillisecondsSinceEpoch(0),
-        song: json["song"] is Map
-            ? Song.fromJson((json["song"] as Map).cast<String, dynamic>())
-            : null,
-      );
+    name: "${json["name"] ?? "未知曲目"}",
+    artist: "${json["artist"] ?? ""}",
+    source: "${json["source"] ?? ""}",
+    playCount: (json["playCount"] as num?)?.toInt() ?? 0,
+    lastPlayedAt:
+        DateTime.tryParse("${json["lastPlayedAt"] ?? ""}")?.toLocal() ??
+        DateTime.fromMillisecondsSinceEpoch(0),
+    song: json["song"] is Map
+        ? Song.fromJson((json["song"] as Map).cast<String, dynamic>())
+        : null,
+  );
 }
 
 /// Totals behind the listening statistics view.
@@ -712,12 +888,12 @@ class PlaybackStats {
   final List<HistoryStat> top;
 
   factory PlaybackStats.fromJson(Map<String, dynamic> json) => PlaybackStats(
-        totalPlays: (json["totalPlays"] as num?)?.toInt() ?? 0,
-        uniqueSongs: (json["uniqueSongs"] as num?)?.toInt() ?? 0,
-        top: (json["top"] as List? ?? const [])
-            .map((e) => HistoryStat.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(),
-      );
+    totalPlays: (json["totalPlays"] as num?)?.toInt() ?? 0,
+    uniqueSongs: (json["uniqueSongs"] as num?)?.toInt() ?? 0,
+    top: (json["top"] as List? ?? const [])
+        .map((e) => HistoryStat.fromJson((e as Map).cast<String, dynamic>()))
+        .toList(),
+  );
 }
 
 /// Result of exporting a song list as an extended M3U playlist.
@@ -764,13 +940,13 @@ class DuplicateFile {
   final bool keep;
 
   factory DuplicateFile.fromJson(Map<String, dynamic> json) => DuplicateFile(
-        path: json["path"] as String? ?? "",
-        fileName: json["fileName"] as String? ?? "",
-        ext: json["ext"] as String? ?? "",
-        size: (json["size"] as num?)?.toInt() ?? 0,
-        lossless: json["lossless"] as bool? ?? false,
-        keep: json["keep"] as bool? ?? false,
-      );
+    path: json["path"] as String? ?? "",
+    fileName: json["fileName"] as String? ?? "",
+    ext: json["ext"] as String? ?? "",
+    size: (json["size"] as num?)?.toInt() ?? 0,
+    lossless: json["lossless"] as bool? ?? false,
+    keep: json["keep"] as bool? ?? false,
+  );
 }
 
 /// Local files that share one artist + title, grouped by the core.
@@ -797,16 +973,15 @@ class DuplicateGroup {
       .where((file) => file.path != keepPath)
       .fold(0, (sum, file) => sum + file.size);
 
-  factory DuplicateGroup.fromJson(Map<String, dynamic> json) =>
-      DuplicateGroup(
-        key: json["key"] as String? ?? "",
-        artist: json["artist"] as String? ?? "",
-        name: json["name"] as String? ?? "",
-        keepPath: json["keepPath"] as String? ?? "",
-        files: (json["files"] as List? ?? const [])
-            .map((e) => DuplicateFile.fromJson((e as Map).cast<String, dynamic>()))
-            .toList(),
-      );
+  factory DuplicateGroup.fromJson(Map<String, dynamic> json) => DuplicateGroup(
+    key: json["key"] as String? ?? "",
+    artist: json["artist"] as String? ?? "",
+    name: json["name"] as String? ?? "",
+    keepPath: json["keepPath"] as String? ?? "",
+    files: (json["files"] as List? ?? const [])
+        .map((e) => DuplicateFile.fromJson((e as Map).cast<String, dynamic>()))
+        .toList(),
+  );
 }
 
 /// Outcome of quarantining local files (`*.trash` rename, never a delete).
@@ -825,16 +1000,15 @@ class TrashOutcome {
   final List<String> skipped;
 
   factory TrashOutcome.fromJson(Map<String, dynamic> json) => TrashOutcome(
-        applied: json["applied"] as bool? ?? false,
-        moved: [
-          for (final path in (json["moved"] as List? ?? const [])) path as String,
-        ],
-        skipped: [
-          for (final item in (json["skipped"] as List? ?? const []))
-            if (item is Map)
-              "${item["path"]}: ${item["reason"]}",
-        ],
-      );
+    applied: json["applied"] as bool? ?? false,
+    moved: [
+      for (final path in (json["moved"] as List? ?? const [])) path as String,
+    ],
+    skipped: [
+      for (final item in (json["skipped"] as List? ?? const []))
+        if (item is Map) "${item["path"]}: ${item["reason"]}",
+    ],
+  );
 }
 
 /// Result of reading an existing playlist file and matching it to the library.

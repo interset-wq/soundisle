@@ -102,7 +102,11 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Provider metadata. Search results include extra.preview = \"true\"/\"false\"; preview clips cannot be downloaded in strict mode."
+            "description": "Provider metadata, preserved unchanged in search groups. The additive results list adds extra.preview = \"true\"/\"false\" only when absent; preview clips cannot be downloaded in strict mode."
+          },
+          "is_invalid": {
+            "type": "boolean",
+            "description": "Provider probe flag. Preserved as-is in groups and results."
           },
           "is_vip": {
             "type": "boolean"
@@ -135,6 +139,13 @@
           },
           "link": {
             "type": "string"
+          },
+          "extra": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Provider metadata, preserved unchanged in search groups."
           }
         }
       },
@@ -266,13 +277,14 @@
           },
           "groups": {
             "type": "array",
+            "description": "Raw per-source provider rows in provider order: every field and row is relayed unchanged. limit never truncates groups.",
             "items": {
               "$ref": "#/components/schemas/SearchGroup"
             }
           },
           "results": {
             "type": "array",
-            "description": "Cross-source ranking, best studio recording first.",
+            "description": "Additive cross-source ranking, best studio recording first, capped by limit. It adds display metadata such as extra.preview only when absent and never mutates groups.",
             "items": {
               "$ref": "#/components/schemas/Song"
             }

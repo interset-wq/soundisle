@@ -27,17 +27,11 @@ func cleanBilibiliSongs(songs []model.Song, _ string) []model.Song {
 	return songs
 }
 
-// cleanBilibiliSong keeps the video title and uploader as-is (minus markup) and
-// marks the entry as needing user metadata. It is idempotent so provider
-// wrappers can run it more than once.
+// cleanBilibiliSong adds additive display metadata for Bilibili entries while
+// keeping every raw provider field (Name, Artist, Album and Extra keys)
+// unchanged. Display fields live in Extra and never overwrite provider keys.
 func cleanBilibiliSong(song *model.Song) {
-	if song == nil {
-		return
-	}
-	if song.Source == "" {
-		song.Source = "bilibili"
-	}
-	if song.Source != "bilibili" {
+	if song == nil || song.Source != "bilibili" {
 		return
 	}
 	if song.Extra != nil && song.Extra["meta_cleaned"] == "true" {
@@ -49,27 +43,30 @@ func cleanBilibiliSong(song *model.Song) {
 	}
 
 	rawTitle := cleanBilibiliText(song.Name)
-	if rawTitle == "" {
-		return
-	}
 	uploader := cleanBilibiliText(song.Artist)
 
-	extra := make(map[string]string, len(song.Extra)+4)
+	extra := make(map[string]string, len(song.Extra)+8)
 	for key, value := range song.Extra {
 		extra[key] = value
 	}
-	extra["raw_title"] = rawTitle
-	if uploader != "" {
-		extra["uploader"] = uploader
-		extra["artist_is_uploader"] = "true"
+	setIfMissing := func(key, value string) {
+		if value == "" {
+			return
+		}
+		if _, exists := extra[key]; exists {
+			return
+		}
+		extra[key] = value
 	}
-	extra["meta_cleaned"] = "true"
-	extra["needs_metadata"] = "true"
-
-	song.Name = rawTitle
-	song.Artist = uploader
-	// Album used to hold the BVID, which is not an album.
-	song.Album = ""
+	setIfMissing("raw_title", rawTitle)
+	setIfMissing("display_name", rawTitle)
+	setIfMissing("uploader", uploader)
+	setIfMissing("display_artist", uploader)
+	if uploader != "" {
+		setIfMissing("artist_is_uploader", "true")
+	}
+	setIfMissing("meta_cleaned", "true")
+	setIfMissing("needs_metadata", "true")
 	song.Extra = extra
 }
 
@@ -94,4 +91,3 @@ func bilibiliDownloadReady(song model.Song) bool {
 	}
 	return song.Extra != nil && song.Extra[bilibiliMetaConfirmedKey] == "true"
 }
-

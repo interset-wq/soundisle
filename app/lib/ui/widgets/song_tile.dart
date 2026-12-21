@@ -16,7 +16,6 @@ import 'common.dart';
 import 'cover_art.dart';
 import 'local_toolbox_sheet.dart';
 
-
 import 'bilibili_meta_dialog.dart';
 import 'song_table.dart' show formatBytes;
 import 'local_assets_sheet.dart';
@@ -67,7 +66,8 @@ class SongTile extends StatelessWidget {
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        hoverColor: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.55),
+        hoverColor: Theme.of(context).colorScheme.surfaceContainerHigh
+            .withValues(alpha: 0.55),
         onTap:
             onTap ?? () => playSongList(context, queue ?? [song], index ?? 0),
         onLongPress: onLongPress,
@@ -84,7 +84,7 @@ class SongTile extends StatelessWidget {
                   url: cover,
                   size: dense ? 46 : 54,
                   radius: 13,
-                  seed: song.name,
+                  seed: song.displayName,
                 ),
                 const SizedBox(width: 13),
               ],
@@ -97,7 +97,7 @@ class SongTile extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            song.name,
+                            song.displayName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -108,6 +108,32 @@ class SongTile extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (song.isPreview) ...[
+                          const SizedBox(width: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFC857)
+                                  .withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              '试听',
+                              style: TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                                color:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? const Color(0xFFFFC857)
+                                    : const Color(0xFF9A6700),
+                              ),
+                            ),
+                          ),
+                        ],
                         if (song.isVip) ...[
                           const SizedBox(width: 5),
                           Container(
@@ -149,8 +175,8 @@ class SongTile extends StatelessWidget {
                         Expanded(
                           child: Text(
                             song.album.isEmpty
-                                ? song.artist
-                                : '${song.artist} · ${song.album}',
+                                ? song.displayArtist
+                                : '${song.displayArtist} · ${song.album}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -159,9 +185,7 @@ class SongTile extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (song.source == 'bilibili' &&
-                            song.extra['needs_metadata'] == 'true' &&
-                            song.extra['meta_confirmed'] != 'true') ...[
+                        if (song.needsBilibiliMetadata) ...[
                           const SizedBox(width: 6),
                           Text(
                             '下载前需填写歌曲信息',
@@ -323,7 +347,7 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                             source: song.source,
                           ),
                           size: 54,
-                          seed: song.name,
+                          seed: song.displayName,
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -331,7 +355,7 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                song.name,
+                                song.displayName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -341,7 +365,7 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                '${song.artist}${song.album.isEmpty ? '' : ' · ${song.album}'}',
+                                '${song.displayArtist}${song.album.isEmpty ? '' : ' · ${song.album}'}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -769,8 +793,10 @@ void openPlaylist(
 Future<void> showSongInfo(BuildContext context, Song song) async {
   final app = context.read<AppState>();
   final rows = <MapEntry<String, String>>[
-    MapEntry('歌名', song.name),
-    MapEntry('歌手', song.artist),
+    MapEntry('歌名', song.displayName),
+    if (song.displayName != song.name) MapEntry('原始歌名', song.name),
+    MapEntry('歌手', song.displayArtist),
+    if (song.displayArtist != song.artist) MapEntry('原始歌手', song.artist),
     if (song.album.isNotEmpty) MapEntry('专辑', song.album),
     MapEntry('来源', '${app.sourceName(song.source)}（${song.source}）'),
     if (song.ext.isNotEmpty) MapEntry('格式', song.ext.toUpperCase()),
@@ -778,8 +804,15 @@ Future<void> showSongInfo(BuildContext context, Song song) async {
     if (song.size > 0) MapEntry('大小', formatBytes(song.size)),
     if (song.duration > 0) MapEntry('时长', song.durationText),
     if (song.isVip) MapEntry('会员', '需要会员才有完整音质'),
+    if (song.isPreview) MapEntry('试听', '该来源仅提供试听片段'),
+    if (song.isInvalid) MapEntry('状态', '探测标记为无效'),
     MapEntry('ID', song.id),
     if (song.link.isNotEmpty) MapEntry('链接', song.link),
+    if (song.extra.isNotEmpty)
+      MapEntry(
+        '扩展字段',
+        song.extra.entries.map((e) => '${e.key}=${e.value}').join('\n'),
+      ),
   ];
   final plain = rows.map((e) => '${e.key}: ${e.value}').join('\n');
   await showDialog<void>(

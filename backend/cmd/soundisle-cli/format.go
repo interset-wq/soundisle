@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/guohuiyuan/music-lib/model"
 	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
@@ -13,6 +14,39 @@ func formatDuration(seconds int) string {
 		return "--:--"
 	}
 	return fmt.Sprintf("%02d:%02d", seconds/60, seconds%60)
+}
+
+// songDisplayName/Artist prefer the additive cleaned fields the core adds for
+// providers whose raw fields are video metadata (Bilibili), while leaving the
+// raw song JSON untouched for agents.
+func songDisplayName(song model.Song) string {
+	if song.Source == "bilibili" && song.Extra != nil &&
+		song.Extra["needs_metadata"] == "true" && song.Extra["meta_confirmed"] != "true" {
+		if value := strings.TrimSpace(song.Extra["display_name"]); value != "" {
+			return value
+		}
+	}
+	return song.Name
+}
+
+func songDisplayArtist(song model.Song) string {
+	if song.Source == "bilibili" && song.Extra != nil &&
+		song.Extra["needs_metadata"] == "true" && song.Extra["meta_confirmed"] != "true" {
+		if value := strings.TrimSpace(song.Extra["display_artist"]); value != "" {
+			return value
+		}
+	}
+	return song.Artist
+}
+
+func songIsPreview(song model.Song) bool {
+	if song.Source == "bilibili" {
+		return false
+	}
+	if song.Extra != nil && (song.Extra["preview"] == "true" || song.Extra["preview_only"] == "true") {
+		return true
+	}
+	return song.Source == "apple"
 }
 
 func formatSong(index int, song model.Song) string {
@@ -31,14 +65,14 @@ func formatSong(index int, song model.Song) string {
 	if song.IsVIP {
 		extra += " VIP"
 	}
-	if song.Extra != nil && (song.Extra["preview"] == "true" || song.Extra["preview_only"] == "true") {
+	if songIsPreview(song) {
 		extra += " 试听"
 	}
 	album := ""
 	if song.Album != "" {
 		album = " · " + song.Album
 	}
-	return fmt.Sprintf("%s%s - %s [%s] %s%s%s", prefix, song.Artist, song.Name, source, formatDuration(song.Duration), album, extra)
+	return fmt.Sprintf("%s%s - %s [%s] %s%s%s", prefix, songDisplayArtist(song), songDisplayName(song), source, formatDuration(song.Duration), album, extra)
 }
 
 func printSearch(resp SearchResponse) {
@@ -200,7 +234,6 @@ func printLibrary(resp LibraryResponse) {
 		fmt.Printf("... %d more\n", resp.Total-len(resp.Songs))
 	}
 }
-
 
 func printSources(resp SourcesResponse) {
 	defaults := map[string]bool{}

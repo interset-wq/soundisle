@@ -498,7 +498,7 @@ class _QueueRowState extends State<_QueueRow> {
                     url: widget.coverUrl,
                     size: 34,
                     radius: 9,
-                    seed: widget.song.name,
+                    seed: widget.song.displayName,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -507,7 +507,7 @@ class _QueueRowState extends State<_QueueRow> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.song.name,
+                          widget.song.displayName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -520,9 +520,9 @@ class _QueueRowState extends State<_QueueRow> {
                         ),
                         const SizedBox(height: 1.5),
                         Text(
-                          widget.song.artist.isEmpty
+                          widget.song.displayArtist.isEmpty
                               ? widget.song.source
-                              : widget.song.artist,
+                              : widget.song.displayArtist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

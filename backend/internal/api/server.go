@@ -44,6 +44,10 @@ type Service struct {
 	Headless bool
 
 	downloadEvents *downloadEventPublisher
+
+	// providerHook lets tests replace provider construction with local fixtures
+	// while exercising the real HTTP and service relay paths.
+	providerHook func(source string) (*provider, error)
 }
 
 func NewService(dataDir, authToken string) (*Service, error) {

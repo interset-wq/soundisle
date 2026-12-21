@@ -21,6 +21,43 @@ func containsMarker(title string, marker string) bool {
 	return strings.Contains(title, marker)
 }
 
+// songIsPreview reports whether a provider row is only a preview clip.
+// Bilibili is a video platform: the upload is the whole video, so leaked
+// preview_only markers are not previews there. Apple exposes preview URLs
+// without an extra marker.
+func songIsPreview(song model.Song) bool {
+	source := strings.ToLower(strings.TrimSpace(song.Source))
+	if source == "bilibili" {
+		return false
+	}
+	if song.Extra != nil &&
+		(song.Extra["preview"] == "true" || song.Extra["preview_only"] == "true") {
+		return true
+	}
+	return source == "apple"
+}
+
+// withDerivedPreview returns a display copy with an additive preview flag for
+// callers that look at extra.preview. Existing provider keys win and are never
+// overwritten; the raw provider row stays untouched.
+func withDerivedPreview(song model.Song) model.Song {
+	if song.Extra != nil {
+		if _, ok := song.Extra["preview"]; ok {
+			return song
+		}
+	}
+	extra := make(map[string]string, len(song.Extra)+1)
+	for key, value := range song.Extra {
+		extra[key] = value
+	}
+	extra["preview"] = "false"
+	if songIsPreview(song) {
+		extra["preview"] = "true"
+	}
+	song.Extra = extra
+	return song
+}
+
 // inferiorVersion returns the marker that makes a candidate a lower-quality
 // version of the requested track, or "" for a studio/unknown version.
 func inferiorVersion(wantTitle, candidateTitle string) string {
@@ -115,8 +152,7 @@ func scoreCandidate(want model.Song, candidate model.Song, strict bool) (int, bo
 	if candidate.Bitrate > 0 {
 		score += minInt(candidate.Bitrate/32, 12)
 	}
-	if candidate.Extra != nil &&
-		(candidate.Extra["preview"] == "true" || candidate.Extra["preview_only"] == "true") {
+	if songIsPreview(candidate) {
 		score -= 40
 		if strict {
 			return 0, false
@@ -134,9 +170,11 @@ func scoreCandidate(want model.Song, candidate model.Song, strict bool) (int, bo
 	return score, true
 }
 
-// rankSongs sorts a copy of songs by relevance with a deterministic tiebreak,
-// so repeated searches return a stable order even if a platform shuffles its
-// own response. quality == "studio" drops inferior versions entirely.
+// rankSongs returns a ranked display copy of songs with a deterministic
+// tiebreak, so repeated searches return a stable order even if a platform
+// shuffles its own response. quality == "studio" drops inferior versions from
+// the derived list. Input rows are never reordered or mutated, and any preview
+// flag is added only to a private copy when the provider did not supply one.
 func rankSongs(query string, songs []model.Song, quality string) []model.Song {
 	if len(songs) == 0 {
 		return songs
@@ -161,29 +199,6 @@ func rankSongs(query string, songs []model.Song, quality string) []model.Song {
 	}
 	out := make([]scored, 0, len(songs))
 	for _, song := range songs {
-		// Surface preview-only matches explicitly. Spotify marks them in Extra,
-		// but Apple's preview URL is implicit, so callers would otherwise only
-		// discover it after a strict download fails. Bilibili is a video
-		// platform: the uploaded video is the whole track, so a title word like
-		// "试听" is marketing noise, never a preview marker.
-		extra := make(map[string]string, len(song.Extra)+1)
-		for key, value := range song.Extra {
-			extra[key] = value
-		}
-		source := strings.ToLower(strings.TrimSpace(song.Source))
-		preview := false
-		if source != "bilibili" {
-			preview = extra["preview"] == "true" || extra["preview_only"] == "true" || source == "apple"
-		} else {
-			delete(extra, "preview_only")
-		}
-		if preview {
-			extra["preview"] = "true"
-		} else {
-			extra["preview"] = "false"
-		}
-		song.Extra = extra
-
 		title := normalizeTitle(song.Name)
 		artist := normalizeTitle(song.Artist)
 		album := normalizeTitle(song.Album)
@@ -231,14 +246,13 @@ func rankSongs(query string, songs []model.Song, quality string) []model.Song {
 		if song.Bitrate > 0 {
 			score += minInt(song.Bitrate/32, 12)
 		}
-		if song.Extra != nil &&
-			(song.Extra["preview"] == "true" || song.Extra["preview_only"] == "true") {
+		if songIsPreview(song) {
 			score -= 40
 		}
 		if song.IsVIP {
 			score -= 10
 		}
-		out = append(out, scored{song: song, score: score})
+		out = append(out, scored{song: withDerivedPreview(song), score: score})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].score != out[j].score {

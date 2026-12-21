@@ -184,8 +184,9 @@ class _PlayerPageState extends State<PlayerPage> {
                                   child: SingleChildScrollView(
                                     physics: const BouncingScrollPhysics(),
                                     child: ConstrainedBox(
-                                      constraints:
-                                          const BoxConstraints(maxWidth: 520),
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 520,
+                                      ),
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
@@ -232,20 +233,29 @@ class _PlayerPageState extends State<PlayerPage> {
                               Expanded(
                                 flex: 4,
                                 child: Container(
-                                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    18,
+                                    14,
+                                    18,
+                                    6,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Theme.of(context)
                                         .colorScheme
                                         .surfaceContainerLow
                                         .withValues(
-                                          alpha: Theme.of(context).brightness ==
+                                          alpha:
+                                              Theme.of(context).brightness ==
                                                   Brightness.dark
                                               ? 0.46
                                               : 0.66,
                                         ),
-                                    borderRadius:
-                                        BorderRadius.circular(AppRadius.xl),
-                                    border: Border.all(color: context.subtleBorder),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.xl,
+                                    ),
+                                    border: Border.all(
+                                      color: context.subtleBorder,
+                                    ),
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
@@ -408,14 +418,11 @@ class _PlayerPageState extends State<PlayerPage> {
       onPrevious: () => player.previous(),
       child: _showLyrics
           ? SizedBox(
-              height:
-                  compact ? artSize * 0.9 : artSize,
+              height: compact ? artSize * 0.9 : artSize,
               child: _lyricsView(context, player),
             )
           : Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: 4,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: GestureDetector(
                 // Double-tap the cover to like it, the way myMusic does: on a
                 // phone the heart at the edge of the title is a stretch away.
@@ -447,46 +454,43 @@ class _PlayerPageState extends State<PlayerPage> {
                   if (restore != null) player.setSpeed(restore);
                 },
                 child: Stack(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.accent.withValues(
-                            alpha: dark ? 0.16 : 0.12,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.accent.withValues(
+                              alpha: dark ? 0.16 : 0.12,
+                            ),
+                            blurRadius: 44,
+                            offset: const Offset(0, 20),
                           ),
-                          blurRadius: 44,
-                          offset: const Offset(0, 20),
-                        ),
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: dark ? 0.4 : 0.16,
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: dark ? 0.4 : 0.16,
+                            ),
+                            blurRadius: 30,
+                            offset: const Offset(0, 14),
                           ),
-                          blurRadius: 30,
-                          offset: const Offset(0, 14),
-                        ),
-                      ],
-                    ),
-                    child: CoverArt(
-                      url: cover,
-                      size: artSize,
-                      radius: 28,
-                      seed: song.name,
-                    ),
-                  ),
-                  if (song.source == 'local' &&
-                      song.extra['hasCover'] == '0')
-                    Positioned(
-                      right: 12,
-                      bottom: 12,
-                      child: _coverFixChip(
-                        context,
-                        song,
+                        ],
+                      ),
+                      child: CoverArt(
+                        url: cover,
+                        size: artSize,
+                        radius: 28,
+                        seed: song.displayName,
                       ),
                     ),
-                ],
-              )),
+                    if (song.source == 'local' && song.extra['hasCover'] == '0')
+                      Positioned(
+                        right: 12,
+                        bottom: 12,
+                        child: _coverFixChip(context, song),
+                      ),
+                  ],
+                ),
+              ),
             ),
     );
   }
@@ -531,7 +535,9 @@ class _PlayerPageState extends State<PlayerPage> {
                                   .colorScheme
                                   .surfaceContainerHigh
                                   .withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
                               border: Border.all(color: context.subtleBorder),
                             ),
                             child: Row(
@@ -646,7 +652,7 @@ class _PlayerPageState extends State<PlayerPage> {
     PlayerController player, {
     bool large = false,
   }) {
-    final artists = splitArtistNames(song.artist);
+    final artists = splitArtistNames(song.displayArtist);
     final album = song.album.trim();
     return Row(
       children: [
@@ -667,7 +673,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 const SizedBox(height: 8),
               ],
               Text(
-                song.name,
+                song.displayName,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -842,21 +848,14 @@ class _PlayerPageState extends State<PlayerPage> {
   /// It replaces the player page rather than the whole stack, so pressing back
   /// from the results returns to the playlist/album/ranking page the player was
   /// opened from.
-  void _searchFor(
-    BuildContext context,
-    String query, {
-    String type = 'song',
-  }) {
+  void _searchFor(BuildContext context, String query, {String type = 'song'}) {
     if (query.trim().isEmpty) return;
     openContentFromPlayer(
       context,
       inShell: widget.inShell,
       replace: true,
-      builder: (_) => SearchPage(
-        showBack: true,
-        initialQuery: query,
-        initialType: type,
-      ),
+      builder: (_) =>
+          SearchPage(showBack: true, initialQuery: query, initialType: type),
     );
   }
 
@@ -900,8 +899,8 @@ class _PlayerPageState extends State<PlayerPage> {
     final videoUrl = song.link.trim().isNotEmpty
         ? song.link.trim()
         : bvid.isNotEmpty
-            ? 'https://www.bilibili.com/video/$bvid'
-            : '';
+        ? 'https://www.bilibili.com/video/$bvid'
+        : '';
     final style = TextStyle(fontSize: 11.5, color: context.neutral(0.45));
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -909,7 +908,7 @@ class _PlayerPageState extends State<PlayerPage> {
       runSpacing: 2,
       children: [
         if (uploader.isNotEmpty) Text('UP 主：$uploader', style: style),
-        if (rawTitle.isNotEmpty && rawTitle != song.name)
+        if (rawTitle.isNotEmpty && rawTitle != song.displayName)
           InkWell(
             mouseCursor: SystemMouseCursors.click,
             onTap: () => _showBilibiliSource(context, rawTitle, videoUrl),
@@ -930,7 +929,7 @@ class _PlayerPageState extends State<PlayerPage> {
             mouseCursor: SystemMouseCursors.click,
             onTap: () => _showBilibiliSource(
               context,
-              rawTitle.isEmpty ? song.name : rawTitle,
+              rawTitle.isEmpty ? song.displayName : rawTitle,
               videoUrl,
             ),
             borderRadius: BorderRadius.circular(4),
@@ -1064,7 +1063,9 @@ class _PlayerPageState extends State<PlayerPage> {
                     style: TextStyle(
                       fontSize: dragging ? 13 : 11.5,
                       fontWeight: dragging ? FontWeight.w700 : FontWeight.w400,
-                      color: dragging ? AppColors.accent : context.neutral(0.38),
+                      color: dragging
+                          ? AppColors.accent
+                          : context.neutral(0.38),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -1114,8 +1115,7 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _controls(BuildContext context, PlayerController player) {
-    final wide =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.shell;
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.shell;
     final playSize = wide ? 56.0 : 72.0;
     final skipSize = wide ? 26.0 : 38.0;
     return Row(
@@ -1258,4 +1258,3 @@ class _PlayerPageState extends State<PlayerPage> {
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 }
-

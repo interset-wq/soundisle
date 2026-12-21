@@ -95,8 +95,8 @@ class SmtcService {
       } else {
         await smtc.updateMetadata(
           MusicMetadata(
-            title: song.name,
-            artist: song.artist.isEmpty ? null : song.artist,
+            title: song.displayName,
+            artist: song.displayArtist.isEmpty ? null : song.displayArtist,
             album: song.album.isEmpty ? null : song.album,
             thumbnail: api.coverUrl(song.cover, source: song.source),
           ),

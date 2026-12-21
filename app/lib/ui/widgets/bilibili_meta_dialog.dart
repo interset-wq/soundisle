@@ -22,8 +22,7 @@ Future<List<Song>?> confirmBilibiliMetadata(
 ) async {
   final confirmed = <Song>[];
   for (final song in songs) {
-    if (song.source != 'bilibili' ||
-        song.extra['meta_confirmed'] == 'true') {
+    if (song.source != 'bilibili' || song.extra['meta_confirmed'] == 'true') {
       confirmed.add(song);
       continue;
     }
@@ -44,12 +43,17 @@ class _BilibiliMetaDialog extends StatefulWidget {
 }
 
 class _BilibiliMetaDialogState extends State<_BilibiliMetaDialog> {
-  late final TextEditingController _name =
-      TextEditingController(text: widget.song.name);
-  late final TextEditingController _artist =
-      TextEditingController(text: widget.song.artist);
-  late final TextEditingController _album =
-      TextEditingController(text: widget.song.album);
+  late final TextEditingController _name = TextEditingController(
+    text: widget.song.displayName,
+  );
+  late final TextEditingController _artist = TextEditingController(
+    text: widget.song.displayArtist,
+  );
+  late final TextEditingController _album = TextEditingController(
+    text: widget.song.album == widget.song.extra['bvid']
+        ? ''
+        : widget.song.album,
+  );
   String? _error;
 
   @override
@@ -68,8 +72,8 @@ class _BilibiliMetaDialogState extends State<_BilibiliMetaDialog> {
       setState(() => _error = '歌曲名和歌手都不能为空');
       return;
     }
-    if (name == widget.song.name.trim() &&
-        artist == widget.song.artist.trim()) {
+    if (name == widget.song.displayName.trim() &&
+        artist == widget.song.displayArtist.trim()) {
       setState(() => _error = 'B站视频标题不是歌曲信息，请先修改歌曲名或歌手');
       return;
     }

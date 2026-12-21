@@ -85,7 +85,7 @@ class MiniPlayer extends StatelessWidget {
                             url: cover,
                             size: 46,
                             radius: 12,
-                            seed: song.name,
+                            seed: song.displayName,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -97,7 +97,7 @@ class MiniPlayer extends StatelessWidget {
                                   children: [
                                     Flexible(
                                       child: Text(
-                                        song.name,
+                                        song.displayName,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
@@ -134,9 +134,9 @@ class MiniPlayer extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  song.artist.isEmpty
+                                  song.displayArtist.isEmpty
                                       ? song.source
-                                      : song.artist,
+                                      : song.displayArtist,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

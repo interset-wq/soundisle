@@ -59,6 +59,9 @@ func (s *Service) provider(source string) (*provider, error) {
 	if _, ok := sourceInfo(source); !ok {
 		return nil, errors.New("unknown source: " + source)
 	}
+	if s.providerHook != nil {
+		return s.providerHook(source)
+	}
 	return newProvider(source, s.Store.Cookie(source))
 }
 
@@ -166,22 +169,8 @@ func (s *Service) Search(ctx context.Context, query, searchType string, sources 
 			if runErr != nil {
 				group.Error = runErr.Error()
 			}
-			if len(songs) > limit {
-				songs = songs[:limit]
-			}
-			if len(lists) > limit {
-				lists = lists[:limit]
-			}
-			for i := range songs {
-				if songs[i].Source == "" {
-					songs[i].Source = source
-				}
-			}
-			for i := range lists {
-				if lists[i].Source == "" {
-					lists[i].Source = source
-				}
-			}
+			// Raw provider rows are relayed in provider order and count. limit
+			// only caps the additive ranked results below, never groups.
 			group.Songs, group.Playlists = songs, lists
 			group.TookMs = time.Since(groupStart).Milliseconds()
 			resp.Groups[i] = group
@@ -191,7 +180,6 @@ func (s *Service) Search(ctx context.Context, query, searchType string, sources 
 	if searchType == "" || searchType == "song" {
 		flat := make([]model.Song, 0, limit*len(resp.Groups))
 		for i := range resp.Groups {
-			resp.Groups[i].Songs = rankSongs(query, resp.Groups[i].Songs, quality)
 			flat = append(flat, resp.Groups[i].Songs...)
 		}
 		flat = rankSongs(query, flat, quality)

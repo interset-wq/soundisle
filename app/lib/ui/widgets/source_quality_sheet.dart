@@ -52,13 +52,17 @@ class _SourceQualityPanelState extends State<_SourceQualityPanel> {
 
   Song get song => widget.song;
 
-  Future<void> _switchTo(AppState app, PlayerController player, String id) async {
+  Future<void> _switchTo(
+    AppState app,
+    PlayerController player,
+    String id,
+  ) async {
     if (id == song.source) return;
     setState(() => _switching = id);
     final sourceName = app.sourceName(id);
     try {
       final response = await app.api.search(
-        query: '${song.name} ${song.artist}'.trim(),
+        query: '${song.displayName} ${song.displayArtist}'.trim(),
         type: 'song',
         sources: [id],
         limit: 12,
@@ -167,7 +171,10 @@ class _SourceQualityPanelState extends State<_SourceQualityPanel> {
                     meta.isEmpty ? '' : meta.join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: context.neutral(0.4),
+                    ),
                   ),
                 ),
                 IconButton(
@@ -290,12 +297,12 @@ class _Chip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: selected
-              ? accent.withValues(alpha: 0.14)
-              : context.subtleFill,
+          color: selected ? accent.withValues(alpha: 0.14) : context.subtleFill,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected ? accent.withValues(alpha: 0.55) : context.subtleBorder,
+            color: selected
+                ? accent.withValues(alpha: 0.55)
+                : context.subtleBorder,
           ),
         ),
         child: Row(

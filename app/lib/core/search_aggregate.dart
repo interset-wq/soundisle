@@ -3,7 +3,16 @@ import 'models.dart';
 // 完整移植自 myMusic 的 TrackMatcher + TrackNormalizer + rank：
 // 跨平台搜索结果按归一化元数据模糊分组，再以 RRF+覆盖度+元数据加权排名。
 
-enum _VersionKind { live, remix, instrumental, acoustic, cover, demo, alternate, studio }
+enum _VersionKind {
+  live,
+  remix,
+  instrumental,
+  acoustic,
+  cover,
+  demo,
+  alternate,
+  studio,
+}
 
 enum _MatchMethod { isrc, native }
 
@@ -75,13 +84,13 @@ class _TrackSource {
 
 class _Group {
   _Group(this.normalized, _TrackSource first)
-      : song = first.song,
-        sources = [first],
-        alternatives = [],
-        bestScore = 1,
-        occurrences = 1,
-        rrf = 1 / (60 + first.originalRank),
-        providers = {first.providerId};
+    : song = first.song,
+      sources = [first],
+      alternatives = [],
+      bestScore = 1,
+      occurrences = 1,
+      rrf = 1 / (60 + first.originalRank),
+      providers = {first.providerId};
 
   _NormalizedTrack normalized;
   Song song;
@@ -101,40 +110,60 @@ class _Ranked {
 
 class _TrackNormalizer {
   static final _bracketRegex = RegExp(r'[（(\[【][^）\])】]*[）\])】]');
-  static final _featRegex =
-      RegExp(r'(?:^|[\s（(\[])(?:feat\.?|ft\.?|featuring)\s+([^）\])】]+)', caseSensitive: false);
+  static final _featRegex = RegExp(
+    r'(?:^|[\s（(\[])(?:feat\.?|ft\.?|featuring)\s+([^）\])】]+)',
+    caseSensitive: false,
+  );
   static final _leadingTrackNo = RegExp(r'^\s*\d{1,3}\s*[.\-、]\s*');
   static final _multiSpace = RegExp(r'\s+');
   static final _noiseRegex = RegExp(
-      r'\b(4k|8k|hd|mv|official\s*video|official\s*audio|lyric\s*video|visualizer|audio|video)\b|官方\s*mv|官方版|高清|完整版|无损|mv版|现场版',
-      caseSensitive: false);
+    r'\b(4k|8k|hd|mv|official\s*video|official\s*audio|lyric\s*video|visualizer|audio|video)\b|官方\s*mv|官方版|高清|完整版|无损|mv版|现场版',
+    caseSensitive: false,
+  );
   static final _dramaRegex = RegExp(
-      r'[-–—]?\s*(电视剧|电影|网剧|动漫|动画|游戏)?\s*《[^》]*》\s*(主题曲|片尾曲|插曲|推广曲|宣传曲|原声带|ost)?|(电视剧|电影|网剧|动漫|动画|游戏)\s*[^，。；]*\s*(主题曲|片尾曲|插曲|推广曲|宣传曲|原声带|ost)',
-      caseSensitive: false);
+    r'[-–—]?\s*(电视剧|电影|网剧|动漫|动画|游戏)?\s*《[^》]*》\s*(主题曲|片尾曲|插曲|推广曲|宣传曲|原声带|ost)?|(电视剧|电影|网剧|动漫|动画|游戏)\s*[^，。；]*\s*(主题曲|片尾曲|插曲|推广曲|宣传曲|原声带|ost)',
+    caseSensitive: false,
+  );
   static final _artistSeparator = RegExp(
-      r'\s*(?:/|、|,|，|;|；|&|＆|\bfeat\.?|\bft\.?|\bwith\b|\s+x\s+)\s*',
-      caseSensitive: false);
+    r'\s*(?:/|、|,|，|;|；|&|＆|\bfeat\.?|\bft\.?|\bwith\b|\s+x\s+)\s*',
+    caseSensitive: false,
+  );
   static final _punctuation = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 
-  static final _liveWord = RegExp(r'\blive\b|现场|演唱会|concert', caseSensitive: false);
-  static final _remixWord = RegExp(r'\bremix\b|混音|dj\s*版|club\s*mix', caseSensitive: false);
-  static final _instrumentalWord =
-      RegExp(r'\binstrumental\b|伴奏|off\s*vocal|karaoke|纯音乐|纯伴奏', caseSensitive: false);
-  static final _acousticWord = RegExp(r'\bacoustic\b|unplugged|不插电', caseSensitive: false);
+  static final _liveWord = RegExp(
+    r'\blive\b|现场|演唱会|concert',
+    caseSensitive: false,
+  );
+  static final _remixWord = RegExp(
+    r'\bremix\b|混音|dj\s*版|club\s*mix',
+    caseSensitive: false,
+  );
+  static final _instrumentalWord = RegExp(
+    r'\binstrumental\b|伴奏|off\s*vocal|karaoke|纯音乐|纯伴奏',
+    caseSensitive: false,
+  );
+  static final _acousticWord = RegExp(
+    r'\bacoustic\b|unplugged|不插电',
+    caseSensitive: false,
+  );
   static final _coverWord = RegExp(
-      r'\bcover\b|翻唱|女声版|男声版|童声版|钢琴版|吉他版|piano\s*version|guitar\s*version',
-      caseSensitive: false);
+    r'\bcover\b|翻唱|女声版|男声版|童声版|钢琴版|吉他版|piano\s*version|guitar\s*version',
+    caseSensitive: false,
+  );
   static final _demoWord = RegExp(r'\bdemo\b|小样', caseSensitive: false);
   static final _alternateWord = RegExp(
-      r'\brestrung\b|\bstripped\b|\bsped\s*up\b|\bslowed\b|\bnightcore\b|\b8d\b|\btv\s*size\b|'
-      r'\breprise\b|\bre-?record(?:ed|ing)?\b|\borchestr(a|al)\b|\bacap+p?ella\b|\bmusic\s*box\b|\blullaby\b|'
-      r'\bradio\s*edit\b|\bbass\s*boost(ed)?\b|\breverb\b|'
-      r'加速版|减速版|慢速版|升调版|降调版|合唱版|对唱版|男版|女版',
-      caseSensitive: false);
+    r'\brestrung\b|\bstripped\b|\bsped\s*up\b|\bslowed\b|\bnightcore\b|\b8d\b|\btv\s*size\b|'
+    r'\breprise\b|\bre-?record(?:ed|ing)?\b|\borchestr(a|al)\b|\bacap+p?ella\b|\bmusic\s*box\b|\blullaby\b|'
+    r'\bradio\s*edit\b|\bbass\s*boost(ed)?\b|\breverb\b|'
+    r'加速版|减速版|慢速版|升调版|降调版|合唱版|对唱版|男版|女版',
+    caseSensitive: false,
+  );
 
   static _NormalizedTrack normalize(Song song, String providerId) {
-    final rawTitle = song.name.trim().isEmpty ? '未命名歌曲' : song.name.trim();
-    final rawArtist = song.artist.trim();
+    final rawTitle = song.displayName.trim().isEmpty
+        ? '未命名歌曲'
+        : song.displayName.trim();
+    final rawArtist = song.displayArtist.trim();
     final version = detectVersion(rawTitle);
     final titleArtists = extractFeatArtists(rawTitle);
     final artists = (splitArtists(rawArtist) + titleArtists)
@@ -203,7 +232,8 @@ class _TrackNormalizer {
     final match = _featRegex.firstMatch(title);
     if (match == null) return const [];
     final tail = match.group(1) ?? '';
-    return tail.split(_artistSeparator)
+    return tail
+        .split(_artistSeparator)
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
@@ -217,21 +247,34 @@ class _TrackNormalizer {
     title = title.replaceAll(_dramaRegex, ' ');
     title = title.replaceAll('《', ' ').replaceAll('》', ' ');
     title = title.replaceFirst(
-        RegExp(r'[-–—]\s*(live|remix|acoustic|instrumental|demo|cover|伴奏|现场|翻唱|混音)\s*$',
-            caseSensitive: false),
-        ' ');
+      RegExp(
+        r'[-–—]\s*(live|remix|acoustic|instrumental|demo|cover|伴奏|现场|翻唱|混音)\s*$',
+        caseSensitive: false,
+      ),
+      ' ',
+    );
     title = title.replaceFirst(
-        RegExp(r'\s*[-–—]\s*(remaster(ed)?|deluxe|explicit|clean|edition|version)\s*$',
-            caseSensitive: false),
-        ' ');
+      RegExp(
+        r'\s*[-–—]\s*(remaster(ed)?|deluxe|explicit|clean|edition|version)\s*$',
+        caseSensitive: false,
+      ),
+      ' ',
+    );
     title = title.replaceFirst(RegExp(r'\s*[-–—]\s*$'), ' ');
     title = title.replaceAll(_multiSpace, ' ').trim();
 
     if (artists.isNotEmpty) {
-      final dashParts = title.split(RegExp(r'\s+[-–—]\s+')).map((e) => e.trim()).toList();
+      final dashParts = title
+          .split(RegExp(r'\s+[-–—]\s+'))
+          .map((e) => e.trim())
+          .toList();
       if (dashParts.length == 2) {
-        final leftIsArtist = artists.any((e) => keyOf(e) == keyOf(dashParts[0]));
-        final rightIsArtist = artists.any((e) => keyOf(e) == keyOf(dashParts[1]));
+        final leftIsArtist = artists.any(
+          (e) => keyOf(e) == keyOf(dashParts[0]),
+        );
+        final rightIsArtist = artists.any(
+          (e) => keyOf(e) == keyOf(dashParts[1]),
+        );
         if (leftIsArtist && !rightIsArtist) {
           title = dashParts[1];
         } else if (rightIsArtist && !leftIsArtist) {
@@ -239,8 +282,13 @@ class _TrackNormalizer {
         }
       }
       final titleKey = keyOf(title);
-      final artistKey = artists.map(keyOf).firstWhere(
-            (e) => e.isNotEmpty && titleKey.startsWith(e) && titleKey.length > e.length,
+      final artistKey = artists
+          .map(keyOf)
+          .firstWhere(
+            (e) =>
+                e.isNotEmpty &&
+                titleKey.startsWith(e) &&
+                titleKey.length > e.length,
             orElse: () => '',
           );
       if (artistKey.isNotEmpty) {
@@ -261,11 +309,24 @@ class _TrackNormalizer {
 class _TrackMatcher {
   static const double reviewThreshold = 0.72;
 
-  static _MatchScore scoreNormalized(Song source, _NormalizedTrack a, Song candidate, _NormalizedTrack b) {
+  static _MatchScore scoreNormalized(
+    Song source,
+    _NormalizedTrack a,
+    Song candidate,
+    _NormalizedTrack b,
+  ) {
     final isrcA = _isrc(source);
     final isrcB = _isrc(candidate);
     if (isrcA != null && isrcB != null && isrcA == isrcB) {
-      return _MatchScore(1, 1, 1, 1, 1, method: _MatchMethod.isrc, reason: 'ISRC 一致');
+      return _MatchScore(
+        1,
+        1,
+        1,
+        1,
+        1,
+        method: _MatchMethod.isrc,
+        reason: 'ISRC 一致',
+      );
     }
 
     final title = _stringSimilarity(a.titleKey, b.titleKey);
@@ -275,8 +336,8 @@ class _TrackMatcher {
     final duration = !bothDurationsReliable
         ? 0.7
         : durationDiff <= 2
-            ? 1.0
-            : (1 - (durationDiff / 15).clamp(0.0, 1.0));
+        ? 1.0
+        : (1 - (durationDiff / 15).clamp(0.0, 1.0));
     final album = (a.albumKey.isEmpty || b.albumKey.isEmpty)
         ? 0.5
         : _stringSimilarity(a.albumKey, b.albumKey);
@@ -288,14 +349,31 @@ class _TrackMatcher {
       reason = '版本不同';
     }
     if (title < 0.65) {
-      return _MatchScore(0, title, artist, duration, album, reason: '标题差异过大', rejected: true);
+      return _MatchScore(
+        0,
+        title,
+        artist,
+        duration,
+        album,
+        reason: '标题差异过大',
+        rejected: true,
+      );
     }
     if (bothDurationsReliable && durationDiff > 10) {
       total = total < 0.60 ? total : 0.60;
       reason = '时长差异过大';
     }
-    if (artist < 0.45 && !(title >= 0.98 && (!bothDurationsReliable || durationDiff <= 2))) {
-      return _MatchScore(total, title, artist, duration, album, reason: '歌手不匹配', rejected: true);
+    if (artist < 0.45 &&
+        !(title >= 0.98 && (!bothDurationsReliable || durationDiff <= 2))) {
+      return _MatchScore(
+        total,
+        title,
+        artist,
+        duration,
+        album,
+        reason: '歌手不匹配',
+        rejected: true,
+      );
     }
     return _MatchScore(total, title, artist, duration, album, reason: reason);
   }
@@ -307,7 +385,8 @@ class _TrackMatcher {
     double threshold,
     List<String> priority,
   ) {
-    final providerOrder = priority.where(results.containsKey).toList() +
+    final providerOrder =
+        priority.where(results.containsKey).toList() +
         results.keys.where((e) => !priority.contains(e)).toList();
     final groups = <_Group>[];
     final seen = <String>{};
@@ -327,20 +406,29 @@ class _TrackMatcher {
         _Group? bestGroup;
         _MatchScore? bestScore;
         for (final group in groups) {
-          if (!_sameVersion(group.normalized.version, normalized.version)) continue;
-          final candidateScore =
-              scoreNormalized(song, normalized, group.song, group.normalized);
+          if (!_sameVersion(group.normalized.version, normalized.version)) {
+            continue;
+          }
+          final candidateScore = scoreNormalized(
+            song,
+            normalized,
+            group.song,
+            group.normalized,
+          );
           if (bestScore == null || candidateScore.total > bestScore.total) {
             bestScore = candidateScore;
             bestGroup = group;
           }
         }
-        if (bestGroup != null && bestScore != null && bestScore.total >= threshold) {
+        if (bestGroup != null &&
+            bestScore != null &&
+            bestScore.total >= threshold) {
           bestGroup.occurrences++;
           bestGroup.rrf += 1 / (60 + index);
           bestGroup.providers.add(providerId);
-          bestGroup.bestScore =
-              bestGroup.bestScore > bestScore.total ? bestGroup.bestScore : bestScore.total;
+          bestGroup.bestScore = bestGroup.bestScore > bestScore.total
+              ? bestGroup.bestScore
+              : bestScore.total;
           // 充分利用返回数据：合并重复项时选码率/体积最高的副本做代表，
           // 低音质平台先返回也不会拉低展示质量。
           if (_preferQuality(song, bestGroup.song)) {
@@ -350,7 +438,9 @@ class _TrackMatcher {
         } else if (bestGroup != null &&
             bestScore != null &&
             bestScore.total >= reviewThreshold) {
-          if (bestGroup.alternatives.every((e) => e.song.key != source.song.key)) {
+          if (bestGroup.alternatives.every(
+            (e) => e.song.key != source.song.key,
+          )) {
             bestGroup.alternatives.add(source);
           }
           bestGroup.rrf += 1 / (60 + index);
@@ -363,7 +453,11 @@ class _TrackMatcher {
   }
 
   /// RRF + 覆盖度 + 可播性 + 元数据完整度的加权排名。
-  static List<_Group> rank(List<_Group> groups, int providerCount, List<String> priority) {
+  static List<_Group> rank(
+    List<_Group> groups,
+    int providerCount,
+    List<String> priority,
+  ) {
     if (groups.isEmpty) return groups;
     final rrf = groups.map((g) => g.rrf).toList();
     var maxRrf = 0.0;
@@ -374,18 +468,24 @@ class _TrackMatcher {
     for (var index = 0; index < groups.length; index++) {
       final group = groups[index];
       final coverage =
-          (group.providers.length / (providerCount < 1 ? 1 : providerCount)).clamp(0.0, 1.0);
+          (group.providers.length / (providerCount < 1 ? 1 : providerCount))
+              .clamp(0.0, 1.0);
       var playability = 0.0;
       for (final source in group.sources) {
-        final value = source.isVip ? 0.35 : 1.0;
+        var value = source.isVip ? 0.35 : 1.0;
+        if (source.song.isInvalid) value = value > 0.1 ? 0.1 : value;
+        if (source.song.isPreview) value = value > 0.2 ? 0.2 : value;
         if (value > playability) playability = value;
       }
-      final metadata = [
-        group.song.cover.isNotEmpty,
-        group.song.album.isNotEmpty,
-        group.song.duration > 0,
-      ].where((e) => e).length / 3.0;
-      final score = 0.60 * (rrf[index] / (maxRrf == 0 ? 1 : maxRrf)) +
+      final metadata =
+          [
+            group.song.cover.isNotEmpty,
+            group.song.album.isNotEmpty,
+            group.song.duration > 0,
+          ].where((e) => e).length /
+          3.0;
+      final score =
+          0.60 * (rrf[index] / (maxRrf == 0 ? 1 : maxRrf)) +
           0.20 * coverage +
           0.15 * playability +
           0.05 * metadata;
@@ -394,7 +494,7 @@ class _TrackMatcher {
     ranked.sort((a, b) {
       final byScore = b.score.compareTo(a.score);
       if (byScore != 0) return byScore;
-      return a.group.song.name.compareTo(b.group.song.name);
+      return a.group.song.displayName.compareTo(b.group.song.displayName);
     });
     return ranked.map((e) => e.group).toList();
   }
@@ -424,7 +524,9 @@ class _TrackMatcher {
     final intersection = setA.intersection(setB).length.toDouble();
     final union = setA.union(setB).length.toDouble();
     final jaccard = union == 0 ? 0.5 : intersection / union;
-    final primary = a.primaryArtistKey.isNotEmpty && a.primaryArtistKey == b.primaryArtistKey
+    final primary =
+        a.primaryArtistKey.isNotEmpty &&
+            a.primaryArtistKey == b.primaryArtistKey
         ? 1.0
         : _stringSimilarity(a.primaryArtistKey, b.primaryArtistKey);
     final full = _stringSimilarity(a.rawArtistKey, b.rawArtistKey);
@@ -510,8 +612,8 @@ List<AggregatedSong> aggregateSearchResults(
   final groups = _TrackMatcher.group(results, 0.88, priority);
   final ranked = _TrackMatcher.rank(groups, results.length, priority);
   return ranked.map((group) {
-    final sources =
-        group.providers.map((id) => names[id] ?? id).toList()..sort();
+    final sources = group.providers.map((id) => names[id] ?? id).toList()
+      ..sort();
     return AggregatedSong(
       song: group.song,
       sources: sources,

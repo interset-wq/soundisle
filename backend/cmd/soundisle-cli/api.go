@@ -31,6 +31,7 @@ type SearchGroup struct {
 	Songs     []model.Song     `json:"songs,omitempty"`
 	Playlists []model.Playlist `json:"playlists,omitempty"`
 	Error     string           `json:"error,omitempty"`
+	TookMs    int64            `json:"tookMs"`
 }
 
 type SearchResponse struct {

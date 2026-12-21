@@ -41,11 +41,8 @@ class _QueueSheetState extends State<_QueueSheet> {
     if (controller == null || !controller.hasClients || index < 0) return;
 
     final position = controller.position;
-    final estimated =
-        (index * _rowExtent - position.viewportDimension * 0.3).clamp(
-      0.0,
-      position.maxScrollExtent,
-    );
+    final estimated = (index * _rowExtent - position.viewportDimension * 0.3)
+        .clamp(0.0, position.maxScrollExtent);
     final current = _currentKey.currentContext;
     if (current != null) {
       Scrollable.ensureVisible(
@@ -156,10 +153,7 @@ class _QueueSheetState extends State<_QueueSheet> {
                                   songs,
                                 );
                               },
-                        icon: const Icon(
-                          Icons.playlist_add_rounded,
-                          size: 21,
-                        ),
+                        icon: const Icon(Icons.playlist_add_rounded, size: 21),
                       ),
                       TextButton.icon(
                         onPressed: () async {
@@ -227,18 +221,19 @@ class _QueueSheetState extends State<_QueueSheet> {
                               ),
                             ),
                             title: Text(
-                              song.name,
+                              song.displayName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 13.5,
-                                fontWeight:
-                                    active ? FontWeight.w700 : FontWeight.w500,
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                                 color: active ? AppColors.accent : null,
                               ),
                             ),
                             subtitle: Text(
-                              song.artist,
+                              song.displayArtist,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -303,11 +298,7 @@ void showSpeedSheet(BuildContext context, PlayerController player) {
               ),
               title: Text(value == 1.0 ? '正常' : '$value x'),
               trailing: player.speed == value
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: 20,
-                      color: AppColors.accent,
-                    )
+                  ? Icon(Icons.check_rounded, size: 20, color: AppColors.accent)
                   : null,
               onTap: () {
                 player.setSpeed(value);
@@ -386,19 +377,13 @@ void showSleepSheet(
             dense: true,
             title: const Text('播完当前歌曲'),
             trailing: player.sleepAfterCurrent
-                ? Icon(
-                    Icons.check_rounded,
-                    size: 20,
-                    color: AppColors.accent,
-                  )
+                ? Icon(Icons.check_rounded, size: 20, color: AppColors.accent)
                 : null,
             onTap: () {
               final enable = !player.sleepAfterCurrent;
               player.setSleepAfterCurrent(enable);
               Navigator.pop(sheetContext);
-              onNotice(
-                enable ? '将在当前歌曲结束后暂停' : '已取消本曲结束后暂停',
-              );
+              onNotice(enable ? '将在当前歌曲结束后暂停' : '已取消本曲结束后暂停');
             },
           ),
           const SizedBox(height: 8),

@@ -291,9 +291,9 @@ class _NowPlaying extends StatelessWidget {
                 Text(
                   song == null
                       ? '从音乐库或搜索结果开始'
-                      : song.artist.isEmpty
+                      : song.displayArtist.isEmpty
                       ? app.sourceName(song.source)
-                      : song.artist,
+                      : song.displayArtist,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: context.neutral(0.42)),

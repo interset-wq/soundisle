@@ -240,7 +240,7 @@ example: the backend re-ranks, rewrites `extra`, injects preview flags, strips
 text and truncates raw per-source rows before replying, so callers receive
 fewer and lower-quality rows than the provider returned.
 
-- [ ] Search API relays each source's raw songs/playlists/albums unchanged:
+- [x] Search API relays each source's raw songs/playlists/albums unchanged:
       provider order, row count and every field (`extra`, invalid/preview
       flags, links, cover, bitrate, size, playlist `extra`, and fields not yet
       used by the UI) survive the HTTP response. No `rankSongs` mutation of
@@ -249,10 +249,10 @@ fewer and lower-quality rows than the provider returned.
       add a cleaned/display field if needed), and no per-source truncation
       before relaying. Any `limit` applies only to an additive ranked/display
       list, never to raw source rows.
-- [ ] Ranking and aggregation become additive derived output (`results`) or a
+- [x] Ranking and aggregation become additive derived output (`results`) or a
       client presentation concern; raw `groups` keep every original field, and
       any product-specific wrapper fields are additive only.
-- [ ] Search page consumes the raw groups plus derived ranking without dropping
+- [x] Search page consumes the raw groups plus derived ranking without dropping
       rows or fields, and is refreshed to the current Ink Glass style in the
       same change: light/dark, phone/desktop, loading/empty/error and
       partial-source states, source errors and counts.

@@ -113,13 +113,23 @@ about what it ships.
 
 ## M2 — v1.2.0: Agent surfaces and library batch
 
-- [ ] `POST /api/tools/jobs`, `GET /api/tools/jobs`,
-      `DELETE /api/tools/jobs/{id}`, documented in `openapi.json`.
-- [ ] CLI `soundisle tools convert|repair|trim|extract` with `--wait`.
-- [ ] One MCP `tools` tool with an `action` enum; `tools.*` added to the known
+- [x] `POST /api/tools/jobs`, `GET /api/tools/jobs`,
+      `DELETE /api/tools/jobs/{id}`, documented in `openapi.json`
+      (with capabilities, inspect, cancel/retry/clear and repair routes).
+- [x] CLI `soundisle tools convert|repair|trim|extract` with `--wait`
+      (plus capabilities, inspect, jobs, cancel, retry, remove, clear,
+      repairs and rollback).
+- [x] One MCP `tools` tool with an `action` enum; `tools.*` added to the known
       event types and the bundled skill.
-- [ ] Library multi-select and context-menu actions reuse the same engine.
-- [ ] An agent completes a conversion end to end through MCP without the UI.
+- [x] Library multi-select and context-menu actions reuse the same engine:
+      desktop batch bar "工具箱" and local song menu "用工具箱处理" open the
+      toolbox with the selected files prefilled on the chosen tab.
+- [x] An agent completes a conversion end to end through MCP without the UI
+      (covered by `TestMCPToolsConvertOverJSONRPC` and the CLI wait tests).
+- Smoke (Windows, core HTTP API, ffmpeg 9.0.2, 2026-12-21): MCP JSON-RPC
+  convert with `wait:true` produced the output file; CLI convert/trim and
+  library/action-sheet widget tests pass. `go test ./...` and
+  `flutter test` (187 tests) pass.
 
 ## M3 — v1.3.0: Platform parity
 

@@ -2,6 +2,16 @@
 
 本文件记录用户可见与发布流程相关的变化；版本号与 `app/pubspec.yaml` 一致。
 
+## 1.2.0
+
+### 工具箱接入代理与批量处理
+
+- 新增 CLI `soundisle-cli tools`：`convert`、`trim`、`extract`、`repair` 默认预览并可 `--apply`，另有 `capabilities`、`inspect`、`jobs`、`cancel`、`retry`、`remove`、`clear`、`repairs`、`rollback`；创建任务的命令支持 `--wait` 与 `--timeout`。
+- MCP 新增单一 `tools` 工具，通过 `action` 枚举覆盖能力探测、任务管理、转换、剪辑、视频转音频与编码修复；`events` 新增 `tools.queued|started|progress|done|failed|canceled`，内置 skill 同步更新。
+- `openapi.json` 补全 `/api/v1/tools/*` 全部路由与请求/响应结构。
+- 音乐库桌面端多选操作栏新增「工具箱」，本地歌曲菜单新增「用工具箱处理」：选择格式转换、编码修复或剪辑后直接切到工具箱并预填所选文件。
+- 修复预览/回滚、不覆盖原文件、输出到 `Soundisle/Toolbox` 等约束保持不变；代理可在无界面的情况下通过 MCP 完成转换并拿到输出路径。
+
 ## 1.1.0
 
 ### 桌面工具箱

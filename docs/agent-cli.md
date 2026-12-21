@@ -68,6 +68,8 @@ soundisle-cli settings
 soundisle-cli settings --theme dark --sources netease,qq
 soundisle-cli discover toplists --source qq,kugou
 soundisle-cli library --scan
+soundisle-cli tools capabilities
+soundisle-cli tools convert a.flac --format mp3 --wait
 soundisle-cli playlists
 soundisle-cli playlists create "通勤"
 soundisle-cli playlists add pl_xxx "周杰伦 七里香"
@@ -335,7 +337,7 @@ download.done        done       <task> 320kbps
 playback.changed     playing    周杰伦 - 稻香
 ```
 
-When `--since` is omitted only new events are received; passing `0` replays the core buffer (up to 500 entries) first and then switches to live. Event types: `download.queued`, `download.started`, `download.progress`, `download.done`, `download.failed`, `download.canceled`, `playback.changed`, `settings.changed`, `collection.changed`. `settings.changed` is published when settings such as the download directory and loudness are modified by the app/CLI/MCP, and `collection.changed` is published when a playlist is created, renamed, deleted, or has songs added/removed. `playback.changed` is only published when the song, play/pause, load state, queue position, or loop/shuffle changes, so it does not spam every second with progress reports; read `player_status` when you need exact progress.
+When `--since` is omitted only new events are received; passing `0` replays the core buffer (up to 500 entries) first and then switches to live. Event types: `download.queued`, `download.started`, `download.progress`, `download.done`, `download.failed`, `download.canceled`, `tools.queued`, `tools.started`, `tools.progress`, `tools.done`, `tools.failed`, `tools.canceled`, `playback.changed`, `settings.changed`, `collection.changed`. `settings.changed` is published when settings such as the download directory and loudness are modified by the app/CLI/MCP, and `collection.changed` is published when a playlist is created, renamed, deleted, or has songs added/removed. `playback.changed` is only published when the song, play/pause, load state, queue position, or loop/shuffle changes, so it does not spam every second with progress reports; read `player_status` when you need exact progress.
 
 Corresponding HTTP endpoints (`/api/v1` prefix behaves the same):
 
@@ -420,6 +422,48 @@ PATCH /api/library/meta      {path, name, artist, album}
 POST  /api/library/assets    {path, song}
 ```
 
+### tools (desktop media toolbox)
+
+The desktop toolbox is reachable from the CLI, MCP and the HTTP API without the UI. Check `capabilities` first; it reports whether ffmpeg is present, which encoders/decoders work and the default output directory (`<first library root>/Soundisle/Toolbox`).
+
+```bash
+soundisle-cli tools capabilities
+soundisle-cli tools inspect /video/live.mkv
+soundisle-cli tools convert /music/a.flac --format mp3 --bitrate 320 --wait
+soundisle-cli tools trim /music/a.mp3 --start 00:30.000 --end 01:15.000 --fade-in 0.5 --fade-out 1 --wait
+soundisle-cli tools extract /video/live.mkv --format mp3 --track 1 --title "演唱会 现场" --wait
+soundisle-cli tools repair "/music/乱码文件.mp3"            # Preview only (default)
+soundisle-cli tools repair "/music/乱码文件.mp3" --apply    # Apply after confirmation
+soundisle-cli tools repairs                                 # Applied repair records
+soundisle-cli tools rollback <record-id>                    # Restore names/.lrc/local_meta
+soundisle-cli tools jobs
+soundisle-cli tools cancel <id>
+soundisle-cli tools retry <id>
+soundisle-cli tools remove <id>
+soundisle-cli tools clear
+```
+
+- Jobs keep the same field names everywhere (`id / status / progress / error / input / output`), use the same queue as the desktop toolbox, persist across restarts and publish `tools.queued|started|progress|done|failed|canceled` on the event stream. `--wait` (MCP `wait: true`) waits for completion and exits nonzero if any requested job failed; `--timeout` defaults to 600 seconds.
+- `convert` supports mp3/m4a/flac/wav/ogg; `trim` outputs a new `<name> - 剪辑.<ext>` file with optional 0–5 second fades; `extract` supports mp3/m4a/flac/wav and zero-based `--track`; originals and existing files are never overwritten.
+- `repair` previews by default: `--ops rename,lrc,meta` selects operations (default all), `--conflict skip|number|abort` handles rename collisions, and `--apply` writes the plan and returns a rollback record. Audio bytes are never rewritten.
+- MCP uses one `tools` tool with an `action` enum covering `capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove` and `clear`.
+
+Corresponding HTTP endpoints (`/api/v1` prefix behaves the same):
+
+```text
+GET    /api/tools/capabilities
+POST   /api/tools/inspect
+GET    /api/tools/jobs
+POST   /api/tools/jobs
+POST   /api/tools/jobs/clear
+DELETE /api/tools/jobs/{id}
+POST   /api/tools/jobs/{id}/{action}   action = cancel | retry
+POST   /api/tools/repair/preview
+POST   /api/tools/repair/apply
+GET    /api/tools/repairs
+POST   /api/tools/repairs/{id}/rollback
+```
+
 ## Headless mode (headless)
 
 On machines without a desktop session (NAS, mini PC, servers running only agents), the core can decode and output sound itself without opening the Flutter app:
@@ -485,6 +529,7 @@ The MCP server likewise discovers or starts the core on startup; when the MCP pr
 | `player_control` | Control playback: `play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume` |
 | `queue_status` | Queue songs, current index, loop and shuffle state |
 | `queue_control` | Edit the queue: `replace`/`append`/`insert`/`set`/`remove` (`index` or `indices`)/`jump`/`next`/`previous`/`shuffle`/`clear`; returns `{command, applied, queue}`, no need to call `queue_status` again |
+| `tools` | Desktop media toolbox through one `action` enum: `capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`. Job payloads keep `id / status / progress / error / input / output` |
 
 Typical agent flow for `download`:
 

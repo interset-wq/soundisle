@@ -1,6 +1,6 @@
 # In-app tools: conversion, encoding repair, trimming, video→audio
 
-Status: implemented in v1.1.0 (desktop).
+Status: implemented in v1.1.0 (desktop) and v1.2.0 (CLI, MCP, OpenAPI, library actions).
 Schedule and versions: [`roadmap.md`](roadmap.md). Rules: [`AGENTS.md`](../AGENTS.md).
 
 ## Why
@@ -113,10 +113,13 @@ Later milestones reuse the engine instead of rebuilding it:
 
 ## Agent surfaces (v1.2.0)
 
+Implemented in v1.2.0:
+
 - `POST /api/tools/jobs`, `GET /api/tools/jobs`, `DELETE /api/tools/jobs/{id}`,
-  added to `openapi.json` by hand.
+  added to `openapi.json` by hand, together with capabilities, inspect,
+  cancel/retry/clear and repair preview/apply/records/rollback.
 - `soundisle tools ...` subcommand with `--wait`.
-- One MCP `tools` tool with an `action` enum; update the bundled skill and the
+- One MCP `tools` tool with an `action` enum; updated the bundled skill and the
   known event types.
 - Job payloads keep `id / status / progress / error / input / output` so all
   three surfaces map one to one.

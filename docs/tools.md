@@ -83,7 +83,7 @@ Later milestones reuse the engine instead of rebuilding it:
 ## Engine and platform constraints
 
 - Transcoding needs `ffmpeg`. Desktop uses the system binary in 1.x; a bundled
-  LGPL build arrives in v1.5.0.
+  LGPL build arrives in v1.6.0.
 - The core probes for `ffmpeg` and reports capabilities before a job starts, so
   the UI can explain the situation instead of failing mid-run.
 - Mobile has no `ffmpeg` and iOS forbids subprocesses; the pure-Go side has
@@ -99,7 +99,7 @@ Later milestones reuse the engine instead of rebuilding it:
 - Long jobs are not page-local spinners: follow the `UpdateService` +
   `UpdatePill` pattern so work continues after leaving the page.
 - File input uses `file_selector`; there is no `file_picker` and no drag & drop
-  until v1.5.0.
+  until v1.6.0.
 - Android paths are app-private, so any produced file that must be visible
   outside the app goes through `StorageBridge` into `Music/Soundisle`.
 

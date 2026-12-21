@@ -1,8 +1,51 @@
 # Roadmap and Release Plan
 
-Owner: whoever is working the repo. Status: agreed 2026-12-20.
+Owner: whoever is working the repo. Status: revised 2026-12-21.
 This document is the plan of record; `AGENTS.md` holds the rules that do not
 change per milestone.
+
+## Product invariants
+
+These rules outrank milestone ordering; a milestone that violates one is not
+done.
+
+### Data fidelity with `music-lib`
+
+`music-lib` is the source of truth for provider data. The Go core is a relay,
+not a normaliser: it must not filter, rewrite, re-rank or truncate raw provider
+results on their way to HTTP, CLI, MCP or Flutter. The detailed rule lives in
+`AGENTS.md`; the roadmap points that depend on it are:
+
+- Raw per-source search, playlist, album, detail, chart and category responses
+  preserve the provider's rows, order and fields. Ranking, dedupe, text cleanup
+  or "preview" annotations belong in separate additive fields or in client
+  presentation, never in a mutation of the raw payload.
+- Every `music-lib` field reaches every surface, including provider-specific
+  `extra` values and fields the UI does not use yet.
+- If a struct must narrow, expose the raw payload alongside it and document the
+  omission.
+- Every API change ships with a round-trip fidelity test (fixture from
+  `music-lib` through HTTP JSON into Flutter/CLI/MCP models) proving fields are
+  neither dropped nor rewritten.
+- APIs implemented before v1.1 that break this rule — search is the worst — are
+  bugs to repair in v1.4.0, not precedent for new handlers.
+
+### UI refresh is progressive
+
+There are too many pages for one complete visual pass, and many details only
+surface when a page meets real data. v1.3.0 established the Ink Glass tokens
+and primitives; v1.3.1 rebuilt settings. Further UI work happens page by page.
+
+- Changing an API includes reviewing the page that consumes it and bringing
+  that page onto the current Ink Glass system (tokens, shared primitives,
+  light/dark, phone/desktop, empty/loading/error/partial-source states). No API
+  change is finished while its page still mishandles the new data or uses
+  one-off styling.
+- Each milestone lists the pages it refreshes. Untouched pages keep working as
+  they are until a change or a dedicated polish pass reaches them.
+- New pages, dialogs and controls must use the shared system from day one;
+  existing pages improve incrementally instead of waiting for another
+  big-bang redesign.
 
 ## How this repo ships
 
@@ -33,6 +76,11 @@ Before tagging any version, all of these must be true:
 
 - [ ] `go test ./...` in `backend/` passes locally and in CI.
 - [ ] `flutter analyze` and `flutter test` in `app/` pass locally and in CI.
+- [ ] Every touched provider API passes the data-fidelity check: raw
+      `music-lib` rows and fields reach HTTP, CLI, MCP and Flutter unchanged,
+      backed by round-trip tests.
+- [ ] Every page consuming a changed API has been reviewed and updated to the
+      current UI style in light/dark at phone and desktop widths.
 - [ ] `music-lib` upstream has been checked; a newer release is bumped in this
       release (see `AGENTS.md`).
 - [ ] An agent-run smoke pass on every platform being shipped: search → play →
@@ -64,9 +112,10 @@ only after the previous one shipped.
 | v1.0.15 | Foundation | English agent docs, honest release pipeline, version parity |
 | v1.1.0 | Tools | Media job engine + desktop toolbox (convert / repair / trim / video→audio) |
 | v1.2.0 | Agent surfaces | `/api/tools/*`, CLI `soundisle tools`, MCP `tools`, library batch entry |
-| v1.3.0 | UI refresh | Unified design system and visual overhaul across shell, pages and toolbox |
-| v1.4.0 | Platform parity | Linux, macOS and iOS assets; Android universal APK |
-| v1.5.0 | Zero-config | Bundled LGPL ffmpeg for desktop, drag & drop, tool presets |
+| v1.3.0 | UI refresh | Unified design system and visual baseline across shell, pages and toolbox |
+| v1.4.0 | Data fidelity | Relay music-lib payloads unchanged, repair search, pair API work with page polish |
+| v1.5.0 | Platform parity | Linux, macOS and iOS assets; Android universal APK |
+| v1.6.0 | Zero-config | Bundled LGPL ffmpeg for desktop, drag & drop, tool presets |
 | v2.0.0 | Mobile tools | On-device encode/trim, toolbox promoted to a top-level destination everywhere |
 
 ## M0 — v1.0.15: Foundation
@@ -132,17 +181,11 @@ about what it ships.
   library/action-sheet widget tests pass. `go test ./...` and
   `flutter test` (187 tests) pass.
 
-## UI is part of every release
-
-New pages, dialogs and controls must use the shared palette, typography,
-spacing and primitives introduced in M3 and include empty/loading/error states
-in light and dark themes at phone and desktop widths. A milestone is not done
-while a new surface is styled one-off. M3 is the concentrated visual overhaul;
-later milestones extend the same system instead of adding to the drift.
-
 ## M3 — v1.3.0: UI refresh
 
 Turn the UI from individually patched pages into one coherent, polished app.
+This established the baseline tokens/primitives; it is not the end of UI work
+(see the progressive-refresh invariant above).
 
 - [x] Visual audit of every screen in light/dark at phone, narrow desktop and
       wide desktop sizes; record findings and the target visual direction in
@@ -176,7 +219,54 @@ Turn the UI from individually patched pages into one coherent, polished app.
       queue, library batch actions and toolbox on the desktop app; verify
       phone-width layout in widget tests.
 
-## M4 — v1.4.0: Platform parity
+## UI is part of every release
+
+The UI refresh is progressive (see "UI refresh is progressive" above). v1.3.0
+was the baseline, not a claim that every detail of every page is finished. New
+pages, dialogs and controls must use the shared palette, typography, spacing
+and primitives, and include empty/loading/error states in light and dark themes
+at phone and desktop widths. Existing pages are upgraded when an API change or
+a dedicated polish pass touches them; that work ships with the change, not in a
+later catch-all milestone.
+
+## M4 — v1.4.0: Data fidelity
+
+Repair the pre-v1.1 shortcuts that turned the core into a lossy filter between
+`music-lib` and the UI/agents. Search comes first because it is the clearest
+example: the backend re-ranks, rewrites `extra`, injects preview flags, strips
+text and truncates raw per-source rows before replying, so callers receive
+fewer and lower-quality rows than the provider returned.
+
+- [ ] Search API relays each source's raw songs/playlists/albums unchanged:
+      provider order, row count and every field (`extra`, invalid/preview
+      flags, links, cover, bitrate, size, playlist `extra`, and fields not yet
+      used by the UI) survive the HTTP response. No `rankSongs` mutation of
+      `Extra`, no injected `preview` keys, no `cleanBilibiliSong` rewrite of
+      raw rows, and no per-source truncation before relaying. Any `limit`
+      applies only to an additive ranked/display list, never to raw source
+      rows.
+- [ ] Ranking and aggregation become additive derived output (`results`) or a
+      client presentation concern; raw `groups` stay untouched.
+- [ ] Search page consumes the raw groups plus derived ranking without dropping
+      rows or fields, and is refreshed to the current Ink Glass style in the
+      same change: light/dark, phone/desktop, loading/empty/error and
+      partial-source states, source errors and counts.
+- [ ] Audit every provider-facing API and model for dropped or rewritten
+      fields: search, playlist/album/top-list/category/recommend/hot/
+      user-playlist detail, link parsing, lyrics, auth/account data,
+      downloads and playback metadata. Fix Go JSON structs, CLI, MCP and
+      Flutter models (for example missing `is_invalid`, `play_count`, `extra`
+      and unknown payload fields; keep raw JSON alongside narrowed models).
+- [ ] Fidelity tests: Go fixtures compare `music-lib` -> API JSON field for
+      field; Flutter tests round-trip unknown/`extra` fields; CLI and MCP JSON
+      assertions cover the same fixtures.
+- [ ] Each API touched in this milestone updates its consuming page to the
+      current UI style and records the page in `docs/design.md`.
+- Smoke: search several providers and compare raw API rows with `music-lib`
+      output; play/download from search; verify no field loss through core ->
+      HTTP -> Flutter.
+
+## M5 — v1.5.0: Platform parity
 
 - [ ] Linux workflow producing `soundisle-linux-x64.tar.gz` for Ubuntu 24.04
       and 26.04.
@@ -187,7 +277,7 @@ Turn the UI from individually patched pages into one coherent, polished app.
   yet.
 - [ ] Signing notes per platform; every asset row has a real CI file.
 
-## M5 — v1.5.0: Zero-config
+## M6 — v1.6.0: Zero-config
 
 - [ ] Bundled LGPL ffmpeg for desktop, audited for GPL-only components.
 - [ ] System binary still accepted as a fallback.
@@ -195,7 +285,7 @@ Turn the UI from individually patched pages into one coherent, polished app.
 - [ ] Job presets (for example "FLAC → 320k mp3 into the library").
 - [ ] A clean Windows and Linux VM converts a file with no ffmpeg installed.
 
-## M6 — v2.0.0: Mobile tools
+## M7 — v2.0.0: Mobile tools
 
 - [ ] Encode and trim on Android and iOS through platform codecs or a bundled
       LGPL ffmpeg, whichever fits the app-size budget.
@@ -213,7 +303,12 @@ These are settled; reopening one needs a written reason in this file.
 - **Encoding repair scope in 1.x**: rename files, fix `.lrc`, fix `local_meta`.
   Tag rewriting is a 2.x decision and needs a tag writer dependency.
 - **ffmpeg**: system binary on desktop in 1.x, probed and reported up front;
-  bundled in 1.4.0; never required for search, playback or download.
+  bundled in 1.6.0; never required for search, playback or download.
+- **Search ranking is additive**: provider rows are never filtered, reordered,
+  rewritten or truncated in the raw relay. Ranking/aggregation is a derived
+  field or client presentation.
+- **API work includes its page**: an API change and the consuming Flutter page's
+  Ink Glass review ship together; UI polish is incremental, page by page.
 - **Trimmer and conversion outputs** are always new files; originals are never
   overwritten.
 - **Default output directory**: `<first library root>/Toolbox`, changeable per
@@ -225,10 +320,13 @@ These are settled; reopening one needs a written reason in this file.
 ## Risks
 
 - **ffmpeg licensing.** Bundling must use an LGPL build without GPL-only
-  components; the 1.5.0 milestone is where this gets audited.
+  components; the 1.6.0 milestone is where this gets audited.
+- **Data-fidelity debt.** Pre-v1.1 handlers rewrite or drop provider data
+  (search ranking/mutation is the clearest case). Each milestone must shrink
+  the list; no new handler may add to it.
 - **Android storage.** File picking on Android yields content URIs, not paths;
   the tools need a copy-into-app step or the existing `StorageBridge` export.
-- **iOS subprocess ban.** No `ffmpeg` subprocess on iOS; M6 depends on
+- **iOS subprocess ban.** No `ffmpeg` subprocess on iOS; M7 depends on
   AVFoundation or an in-process library.
 - **Queue semantics drift.** The download manager is the only job system today;
   the tools engine must reuse its shape rather than invent a second one.

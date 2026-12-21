@@ -149,6 +149,16 @@ per-widget overrides.
 - **Downloads, history, duplicates, login**: updated through shared cards,
   tiles, buttons, inputs and dialogs; login QR card/icon follow the tokens.
 
+## Progressive refresh
+
+The v1.3.0 refresh was the visual baseline, not a one-time complete polish
+pass; the screen list above records what exists, not that every detail is
+finished. Settings was rebuilt in v1.3.1. From v1.4.0 on, each API change
+includes a review of the page that consumes it, and dedicated polish passes
+cover a small set of pages at a time. Each pass checks the page in light and
+dark themes at phone and desktop widths, with empty/loading/error states and
+real provider data, then updates this document and its screenshots.
+
 ## Motion, focus and accessibility
 
 - Page transitions fade with a small rise (`180ms easeOutCubic`).

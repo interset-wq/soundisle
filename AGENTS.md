@@ -28,6 +28,9 @@ filters.
 - If a struct must narrow, expose the raw payload alongside it and document
   the omission.
 - Client models mirror the API untrimmed.
+- Raw provider collections (search groups, charts, details) are relayed in the
+  provider's order and count; ranking, dedupe, text cleanup and display flags
+  are additive or client-derived and never overwrite the raw rows.
 
 ## UI quality
 
@@ -36,6 +39,10 @@ motion, and empty/loading/error states. "Ugly but working" is unfinished.
 Compose Flutter's built-in widgets (Material 3 / Cupertino, `Scaffold`,
 `NavigationBar`/`NavigationRail`, `SliverAppBar`, dialogs, sheets); restyle or
 wrap one when it is close — never hand-roll a replacement.
+
+UI refresh work is progressive, page by page. Changing an API includes reviewing
+the page that consumes it and bringing that page onto the current Ink Glass
+system in the same change.
 
 ## Code size
 

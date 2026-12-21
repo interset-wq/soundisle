@@ -22,6 +22,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 | 取消/重试/补资源 | `download_manage` | `soundisle-cli downloads cancel/retry/repair` |
 | 播放控制 | `player_status` → `player_control` | `soundisle-cli player ...` |
 | 队列 | `queue_status`、`queue_control` | `soundisle-cli queue ...` |
+| 工具箱 | `tools` | `soundisle-cli tools ...` |
 | 本地曲库 | `library`、`library_edit`、`library_cleanup` | `soundisle-cli library ...` |
 | 歌单/收藏 | `playlists` | `soundisle-cli playlists ...` |
 | 首页发现/榜单 | `discover` | `soundisle-cli discover ...` |
@@ -44,6 +45,7 @@ description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时�
 7. **破坏性操作先确认。** 删除歌单、`library_cleanup apply=true`、取消下载任务等，必须先得到用户明确同意；`library_cleanup` 默认只做 dry run。移除本地歌曲优先用 `library_cleanup {action:"trash", paths:[...], apply:true}`：它把文件改名为 `*.trash`，不会硬删除，也不处理音乐目录外的路径。
 8. **先自检再猜。** 连接、播放、登录或下载目录异常时先调 `doctor`（CLI `soundisle-cli doctor --json`）；它逐项报告 health、discovery、目录写入、App 连接、音源与 cookie，不要把 warning 当失败。
 9. **不要轮询。** 用 `wait_downloads` 或 `events` 的 `since` 游标等待，不要反复调用 `downloads`。
+10. **工具箱是桌面前提。** 调 `tools` 前先 `action:"capabilities"` 确认 ffmpeg 可用和输出格式；转换/剪辑/转音频带 `wait:true` 一次拿到结果，不要循环查 `jobs`。`repair_preview` 只预览，`repair_apply` 会改名/改 `.lrc`/改 `local_meta`，必须先给用户看预览并得到确认再应用；需要撤销时用 `repair_rollback` 加记录 id。工具箱永远不会覆盖原文件，也永远不改写音频字节。
 
 ## 标准流程
 
@@ -100,6 +102,30 @@ soundisle-cli search "周杰伦" --json | soundisle-cli queue replace --songs-js
 ### 浏览发现
 
 `discover` 的 `recommend`/`toplists`/`category`/`hot`/`user` 返回的 song/playlist 对象可直接用于 `download`、`queue_control` 或 `playlists add`。需要登录的音源未登录时会明确报错，不要伪造结果。
+
+### 媒体工具箱（桌面端）
+
+MCP 统一使用 `tools` 工具，`action` 枚举：`capabilities`、`inspect`、`jobs`、`convert`、`trim`、`extract`、`repair_preview`、`repair_apply`、`repairs`、`repair_rollback`、`cancel`、`retry`、`remove`、`clear`。CLI 等价命令为 `soundisle-cli tools <子命令>`。
+
+1. 先 `tools {action:"capabilities"}`（CLI `soundisle-cli tools capabilities`）确认 `ffmpegAvailable`、各输出格式与默认输出目录；缺少 ffmpeg 时把 `message` 原样告诉用户，不要重试。
+2. 转换：`tools {action:"convert", inputs:["/music/a.flac"], format:"mp3", bitrateKbps:320, wait:true}`；可选 `sampleRate`、`channels`（`keep`/`mono`/`stereo`）、`outputDir`。输出写到新文件，同名自动编号，原文件与已有文件都不覆盖。
+3. 剪辑：`tools {action:"trim", inputs:["/music/a.mp3"], start:"00:30.000", end:"01:15.000", fadeInMs:500, fadeOutMs:1000, wait:true}`（也可用 `startMs`/`endMs`）；输出名为 `<原名> - 剪辑.<格式>`。
+4. 视频转音频：先 `tools {action:"inspect", path:"/video/live.mkv"}` 看 `audioTracks` 与容器标题，再 `tools {action:"extract", inputs:["/video/live.mkv"], format:"mp3", track:1, title:"演唱会 现场", wait:true}`。
+5. 编码修复：`repair_preview` 展示原始 → 修复后的逐项列表（`ops` 可选 `rename`、`lrc`、`meta`，`conflict` 为 `skip`/`number`/`abort`）；**把预览摘要给用户确认后**再 `repair_apply`。应用会返回 `record.id`，用 `repairs` 查看记录、`repair_rollback {id:"..."}` 回滚。
+6. 任务字段统一为 `id / status / progress / error / input / output`；`jobs` 可加 `status` 过滤。事件与下载一样有 `tools.queued|started|progress|done|failed|canceled`。取消/重试/移除任务前先看 `jobs` 拿 id。
+
+CLI 示例：
+
+```bash
+soundisle-cli tools capabilities
+soundisle-cli tools convert a.flac --format mp3 --bitrate 320 --wait
+soundisle-cli tools trim a.mp3 --start 00:30.000 --end 01:15.000 --fade-in 0.5 --wait
+soundisle-cli tools extract live.mkv --format mp3 --track 1 --title "演唱会 现场" --wait
+soundisle-cli tools repair "music/..."           # 只预览
+soundisle-cli tools repair "music/..." --apply   # 确认后应用
+soundisle-cli tools repairs
+soundisle-cli tools rollback <record-id>
+```
 
 ## 无头模式（没有桌面 App）
 

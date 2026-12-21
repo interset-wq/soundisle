@@ -101,3 +101,48 @@ func TestVersionedAPIAlias(t *testing.T) {
 		t.Fatalf("/api/v1/sources and /api/sources differ")
 	}
 }
+
+func TestOpenAPIDocumentsToolsSurface(t *testing.T) {
+	var doc struct {
+		Paths      map[string]map[string]any `json:"paths"`
+		Components struct {
+			Schemas map[string]any `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(openAPIDocument, &doc); err != nil {
+		t.Fatalf("openapi.json: %v", err)
+	}
+	paths := map[string][]string{
+		"/api/v1/tools/capabilities":          {"get"},
+		"/api/v1/tools/inspect":               {"post"},
+		"/api/v1/tools/jobs":                  {"get", "post"},
+		"/api/v1/tools/jobs/clear":            {"post"},
+		"/api/v1/tools/jobs/{id}":             {"delete"},
+		"/api/v1/tools/jobs/{id}/{action}":    {"post"},
+		"/api/v1/tools/repair/preview":        {"post"},
+		"/api/v1/tools/repair/apply":          {"post"},
+		"/api/v1/tools/repairs":               {"get"},
+		"/api/v1/tools/repairs/{id}/rollback": {"post"},
+	}
+	for path, methods := range paths {
+		entry, ok := doc.Paths[path]
+		if !ok {
+			t.Errorf("openapi.json is missing %s", path)
+			continue
+		}
+		for _, method := range methods {
+			if _, ok := entry[method]; !ok {
+				t.Errorf("openapi.json is missing %s %s", method, path)
+			}
+		}
+	}
+	for _, schema := range []string{
+		"ToolCapabilities", "ToolJob", "ToolOptions", "ToolEnqueueRequest",
+		"ToolEnqueueResult", "ToolMediaInfo", "RepairRequest", "RepairPlan",
+		"ToolRepairRecord",
+	} {
+		if _, ok := doc.Components.Schemas[schema]; !ok {
+			t.Errorf("openapi.json is missing schema %s", schema)
+		}
+	}
+}

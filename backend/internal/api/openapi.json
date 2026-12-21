@@ -841,6 +841,516 @@
             ]
           }
         }
+      },
+      "ToolOutputFormat": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "encoder",
+          "lossy",
+          "supportsCover",
+          "available"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "mp3",
+              "m4a",
+              "flac",
+              "wav",
+              "ogg"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "encoder": {
+            "type": "string"
+          },
+          "lossy": {
+            "type": "boolean"
+          },
+          "supportsCover": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ToolInputFormat": {
+        "type": "object",
+        "required": [
+          "ext",
+          "kind",
+          "available"
+        ],
+        "properties": {
+          "ext": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "audio",
+              "video"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ToolCapabilities": {
+        "type": "object",
+        "required": [
+          "ffmpegAvailable",
+          "ffprobeAvailable",
+          "outputFormats",
+          "inputFormats",
+          "audioInputs",
+          "videoInputs",
+          "defaultOutputDir",
+          "probedAt"
+        ],
+        "properties": {
+          "ffmpegAvailable": {
+            "type": "boolean"
+          },
+          "ffmpegPath": {
+            "type": "string"
+          },
+          "ffmpegVersion": {
+            "type": "string"
+          },
+          "ffprobeAvailable": {
+            "type": "boolean"
+          },
+          "outputFormats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolOutputFormat"
+            }
+          },
+          "inputFormats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolInputFormat"
+            }
+          },
+          "audioInputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "videoInputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultOutputDir": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "probedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ToolAudioTrack": {
+        "type": "object",
+        "required": [
+          "index"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer"
+          },
+          "codec": {
+            "type": "string"
+          },
+          "channels": {
+            "type": "integer"
+          },
+          "bitrateKbps": {
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ToolMediaInfo": {
+        "type": "object",
+        "required": [
+          "path",
+          "durationMs",
+          "audioTracks"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "audioTracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolAudioTrack"
+            }
+          }
+        }
+      },
+      "ToolOptions": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "description": "Output container: mp3, m4a, flac, wav or ogg (extract: mp3, m4a, flac, wav)."
+          },
+          "bitrateKbps": {
+            "type": "integer",
+            "description": "Lossy bitrate 32-320; ignored for lossless formats."
+          },
+          "sampleRate": {
+            "type": "integer",
+            "description": "Output sample rate, or 0 to keep the source rate."
+          },
+          "channels": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "mono",
+              "stereo"
+            ]
+          },
+          "startMs": {
+            "type": "integer"
+          },
+          "endMs": {
+            "type": "integer"
+          },
+          "fadeInMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "fadeOutMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "track": {
+            "type": "integer",
+            "description": "Zero-based audio track index for extract."
+          },
+          "title": {
+            "type": "string",
+            "description": "Output title for extract; defaults to container title or file name."
+          }
+        }
+      },
+      "ToolJob": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "progress",
+          "input",
+          "outputDir",
+          "options",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "convert",
+              "trim",
+              "extract"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "canceled"
+            ]
+          },
+          "progress": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "error": {
+            "type": "string"
+          },
+          "errorKind": {
+            "type": "string",
+            "description": "corrupt, unsupported, missing_ffmpeg, timeout, interrupted, canceled or io."
+          },
+          "input": {
+            "type": "string"
+          },
+          "outputDir": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/ToolOptions"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ToolRejected": {
+        "type": "object",
+        "required": [
+          "input",
+          "reason"
+        ],
+        "properties": {
+          "input": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ToolEnqueueRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "inputs"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "convert",
+              "trim",
+              "extract"
+            ]
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Absolute paths of input audio or video files."
+          },
+          "outputDir": {
+            "type": "string",
+            "description": "Output folder; defaults to the library's Soundisle/Toolbox."
+          },
+          "options": {
+            "$ref": "#/components/schemas/ToolOptions"
+          }
+        }
+      },
+      "ToolEnqueueResult": {
+        "type": "object",
+        "required": [
+          "jobs"
+        ],
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolJob"
+            }
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolRejected"
+            }
+          }
+        }
+      },
+      "RepairRequest": {
+        "type": "object",
+        "required": [
+          "paths"
+        ],
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "rename",
+                "lrc",
+                "meta"
+              ]
+            },
+            "description": "Empty means all three operations."
+          },
+          "conflict": {
+            "type": "string",
+            "enum": [
+              "skip",
+              "number",
+              "abort"
+            ],
+            "description": "Rename conflict policy; defaults to skip."
+          }
+        }
+      },
+      "RepairChange": {
+        "type": "object",
+        "required": [
+          "op",
+          "path",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "rename",
+              "lrc",
+              "meta",
+              "input"
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "skipped": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RepairPlan": {
+        "type": "object",
+        "required": [
+          "changes",
+          "pending",
+          "conflicts",
+          "aborted"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepairChange"
+            }
+          },
+          "pending": {
+            "type": "integer"
+          },
+          "conflicts": {
+            "type": "integer"
+          },
+          "aborted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ToolRepairRecord": {
+        "type": "object",
+        "required": [
+          "id",
+          "createdAt",
+          "ops",
+          "changes",
+          "rolledBack"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepairChange"
+            }
+          },
+          "rolledBack": {
+            "type": "boolean"
+          }
+        }
       }
     }
   },
@@ -2871,6 +3381,494 @@
                       "type": "string"
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/capabilities": {
+      "get": {
+        "summary": "Probe ffmpeg and supported codecs",
+        "description": "Reports whether ffmpeg is available, which output/input formats work and the default output directory. Pass refresh=1 to bypass the 30-second probe cache.",
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "1 bypasses the probe cache."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCapabilities"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/inspect": {
+      "post": {
+        "summary": "Inspect a media file",
+        "description": "Returns duration, container title and audio tracks so a caller can pick a track before extracting.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Media details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolMediaInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unreadable or unsupported media",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/jobs": {
+      "get": {
+        "summary": "List media tool jobs",
+        "description": "Returns queued, running and finished jobs newest first. Jobs persist across restarts.",
+        "responses": {
+          "200": {
+            "description": "Current jobs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "jobs"
+                  ],
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ToolJob"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Queue media tool jobs",
+        "description": "Creates one job per accepted input for convert, trim or extract. Rejected inputs are listed with reasons; 422 is returned when no job was queued.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolEnqueueRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted jobs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolEnqueueResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No input could be queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ToolJob"
+                      }
+                    },
+                    "rejected": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ToolRejected"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/jobs/clear": {
+      "post": {
+        "summary": "Clear finished tool jobs",
+        "description": "Removes done, failed and canceled job records without touching files on disk.",
+        "responses": {
+          "200": {
+            "description": "Number of removed records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "removed"
+                  ],
+                  "properties": {
+                    "removed": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/jobs/{id}": {
+      "delete": {
+        "summary": "Remove a tool job record",
+        "description": "Deletes the record from the queue history; produced files remain on disk.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "removed"
+                  ],
+                  "properties": {
+                    "removed": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Job not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/jobs/{id}/{action}": {
+      "post": {
+        "summary": "Cancel or retry a tool job",
+        "description": "cancel stops a running job or drops a queued one; retry re-queues a failed or canceled job with the same options.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cancel",
+                "retry"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Updated job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolJob"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Job cannot take this action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/repair/preview": {
+      "post": {
+        "summary": "Preview an encoding repair",
+        "description": "Lists every planned rename, .lrc rewrite and local_meta correction without writing anything. Audio bytes are never modified.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Planned changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/repair/apply": {
+      "post": {
+        "summary": "Apply an encoding repair",
+        "description": "Applies the same plan as repair/preview and returns a rollback record. Rename collisions follow conflict (skip, number or abort).",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Applied repair record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "record",
+                    "plan"
+                  ],
+                  "properties": {
+                    "record": {
+                      "$ref": "#/components/schemas/ToolRepairRecord"
+                    },
+                    "plan": {
+                      "$ref": "#/components/schemas/RepairPlan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Aborted because of rename conflicts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "plan"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "plan": {
+                      "$ref": "#/components/schemas/RepairPlan"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/repairs": {
+      "get": {
+        "summary": "List applied repair records",
+        "responses": {
+          "200": {
+            "description": "Repair records newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "records"
+                  ],
+                  "properties": {
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ToolRepairRecord"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/repairs/{id}/rollback": {
+      "post": {
+        "summary": "Roll back an applied repair",
+        "description": "Restores original file names, .lrc bytes and local_meta entries from the repair record.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rolled-back record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "record"
+                  ],
+                  "properties": {
+                    "record": {
+                      "$ref": "#/components/schemas/ToolRepairRecord"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Repair record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Record was already rolled back or cannot be restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

@@ -23,7 +23,8 @@ func TestEmbeddedSkill(t *testing.T) {
 	}
 	for _, want := range []string{
 		"queue_control", "player_status", "wait_downloads", "minBitrate",
-		"extra.preview", "quality=studio", "extra.uploader",
+		"extra.preview", "quality=studio", "extra.uploader", "tools",
+		"repair_preview", "repair_apply", "repair_rollback",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("skill should mention %q", want)

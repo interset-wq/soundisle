@@ -90,6 +90,8 @@ func run(args []string) int {
 		return cmdDiscover(ctx, opts, commandArgs)
 	case "library":
 		return cmdLibrary(ctx, opts, commandArgs)
+	case "tools":
+		return cmdTools(ctx, opts, commandArgs)
 	case "history":
 		return cmdHistory(ctx, opts, commandArgs)
 	case "export":
@@ -821,6 +823,7 @@ Commands:
   settings             Show download/theme/search preferences, or update them
   discover [action]    Recommendations, charts, categories and hot songs
   library [action]     List or rescan local music; dedupe, trash, meta or complete
+  tools [action]       Desktop media toolbox: convert, trim, extract, repair jobs
   history [mode]       Recent plays (recent) or play-count stats (stats)
   export [action]      List exports, or write one (see "export help")
   export m3u           Write a collection, the queue or a songs JSON as .m3u8

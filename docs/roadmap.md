@@ -267,9 +267,14 @@ fewer and lower-quality rows than the provider returned.
       assertions cover the same fixtures.
 - [x] Each API touched in this milestone updates its consuming page to the
       current UI style and records the page in `docs/design.md`.
-- Smoke: search several providers and compare raw API rows with `music-lib`
-      output; play/download from search; verify no field loss through core ->
-      HTTP -> Flutter.
+- Smoke (Windows, local core + CLI, 2026-12-21): searched qq/netease/
+      kugou/bilibili, compared raw API groups with `music-lib` rows (kugou 10,
+      bilibili 19 preserved in provider order with raw `extra` and additive
+      display fields; qq returned 0 rows and netease's 403 surfaced as a group
+      error), resolved and downloaded a kugou row through cross-source kuwo
+      fallback, verified the returned `PlayResponse`/`DownloadTask` fields, and
+      removed the test download afterwards. Flutter model round-trips cover the
+      same field set in `flutter test`.
 
 ## M5 — v1.5.0: Platform parity
 

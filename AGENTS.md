@@ -20,10 +20,11 @@ Plan of record: [`docs/roadmap.md`](docs/roadmap.md).
 ## Data fidelity with `music-lib`
 
 `music-lib` is the source of truth for provider data; the core relays, never
-filters.
+filters or discards fields. It may add fields or wrap responses to serve
+product needs, as long as every original field survives unchanged.
 
 - Every provider field reaches the HTTP API, CLI, MCP tools, and Flutter
-  models. Add fields, never subtract.
+  models. Add fields, never subtract or overwrite.
 - Unknown or provider-specific data passes through as JSON.
 - If a struct must narrow, expose the raw payload alongside it and document
   the omission.

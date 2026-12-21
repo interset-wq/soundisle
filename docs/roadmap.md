@@ -17,9 +17,12 @@ results on their way to HTTP, CLI, MCP or Flutter. The detailed rule lives in
 `AGENTS.md`; the roadmap points that depend on it are:
 
 - Raw per-source search, playlist, album, detail, chart and category responses
-  preserve the provider's rows, order and fields. Ranking, dedupe, text cleanup
-  or "preview" annotations belong in separate additive fields or in client
-  presentation, never in a mutation of the raw payload.
+  preserve the provider's rows, order and fields. The relay may add fields and
+  wrap responses for product needs (derived rankings, display helpers, source
+  metadata), but additions must use new keys/fields and never replace, rename
+  or remove a `music-lib` field. Ranking, dedupe, text cleanup or "preview"
+  annotations belong in separate additive fields or in client presentation,
+  never in a mutation of the raw payload.
 - Every `music-lib` field reaches every surface, including provider-specific
   `extra` values and fields the UI does not use yet.
 - If a struct must narrow, expose the raw payload alongside it and document the
@@ -241,12 +244,14 @@ fewer and lower-quality rows than the provider returned.
       provider order, row count and every field (`extra`, invalid/preview
       flags, links, cover, bitrate, size, playlist `extra`, and fields not yet
       used by the UI) survive the HTTP response. No `rankSongs` mutation of
-      `Extra`, no injected `preview` keys, no `cleanBilibiliSong` rewrite of
-      raw rows, and no per-source truncation before relaying. Any `limit`
-      applies only to an additive ranked/display list, never to raw source
-      rows.
+      `Extra`, no injected `preview` keys that overwrite provider keys, no
+      `cleanBilibiliSong` overwrite of the raw title/fields (keep raw values and
+      add a cleaned/display field if needed), and no per-source truncation
+      before relaying. Any `limit` applies only to an additive ranked/display
+      list, never to raw source rows.
 - [ ] Ranking and aggregation become additive derived output (`results`) or a
-      client presentation concern; raw `groups` stay untouched.
+      client presentation concern; raw `groups` keep every original field, and
+      any product-specific wrapper fields are additive only.
 - [ ] Search page consumes the raw groups plus derived ranking without dropping
       rows or fields, and is refreshed to the current Ink Glass style in the
       same change: light/dark, phone/desktop, loading/empty/error and
@@ -304,9 +309,10 @@ These are settled; reopening one needs a written reason in this file.
   Tag rewriting is a 2.x decision and needs a tag writer dependency.
 - **ffmpeg**: system binary on desktop in 1.x, probed and reported up front;
   bundled in 1.6.0; never required for search, playback or download.
-- **Search ranking is additive**: provider rows are never filtered, reordered,
-  rewritten or truncated in the raw relay. Ranking/aggregation is a derived
-  field or client presentation.
+- **Search ranking is additive**: raw provider rows are never filtered,
+  reordered, overwritten or truncated in the relay. The core may wrap and add
+  fields (including a derived ranked list or display helpers), but never drops
+  or replaces an original field.
 - **API work includes its page**: an API change and the consuming Flutter page's
   Ink Glass review ship together; UI polish is incremental, page by page.
 - **Trimmer and conversion outputs** are always new files; originals are never

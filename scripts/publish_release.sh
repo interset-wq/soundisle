@@ -170,13 +170,13 @@ if [[ ${#MANIFEST_ARGS[@]} -gt 0 ]]; then
       --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
       --existing "$WORK/update.json" \
       "${MANIFEST_ARGS[@]}" > "$WORK/next.json"
-    gh release upload "$TAG" "$WORK/next.json" --clobber >/dev/null
+    # Upload under the asset name the updater requests: update.json.
+    mv "$WORK/next.json" "$WORK/update.json"
+    gh release upload "$TAG" "$WORK/update.json" --clobber >/dev/null
     # Re-read what the release now serves: a concurrent job may have uploaded
     # between our download and our upload.
-    rm -f "$WORK/verify.json"
-    if gh release download "$TAG" --pattern update.json --dir "$WORK" >/dev/null 2>&1; then
-      mv "$WORK/update.json" "$WORK/verify.json"
-      if python3 - "$WORK/verify.json" "${MANIFEST_ARGS[@]}" <<'PY'
+    if gh release download "$TAG" --pattern update.json --dir "$WORK" --clobber >/dev/null 2>&1; then
+      if python3 - "$WORK/update.json" "${MANIFEST_ARGS[@]}" <<'PY'
 import json, sys
 manifest = json.load(open(sys.argv[1], encoding="utf-8"))
 assets = manifest.get("assets") or {}

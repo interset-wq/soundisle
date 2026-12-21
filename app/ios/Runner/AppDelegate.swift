@@ -45,9 +45,23 @@ import MusicCore
     }
     DispatchQueue.global(qos: .userInitiated).async {
       do {
-        try FileManager.default.createDirectory(atPath: dataDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+          atPath: dataDir,
+          withIntermediateDirectories: true,
+          attributes: nil
+        )
         #if canImport(MusicCore)
-        let port = try MobileStart(dataDir, token)
+        // gomobile exports C functions, so Go's (int, error) result arrives as
+        // an out-parameter plus a boolean success flag and NSError pointer.
+        var port: Int = 0
+        var startError: NSError?
+        if !MobileStart(dataDir, token, &port, &startError) {
+          throw startError ?? NSError(
+            domain: "app.soundisle",
+            code: -1,
+            userInfo: [NSLocalizedDescriptionKey: "音乐核心启动失败"]
+          )
+        }
         DispatchQueue.main.async {
           result(Int(port))
         }
@@ -68,7 +82,8 @@ import MusicCore
 
   private func stopCore(result: FlutterResult) {
     #if canImport(MusicCore)
-    try? MobileStop()
+    var stopError: NSError?
+    _ = MobileStop(&stopError)
     #endif
     result(true)
   }

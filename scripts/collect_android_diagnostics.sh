@@ -51,10 +51,10 @@ adb logcat -d -v threadtime 2>/dev/null |
   grep -iE "flutter|soundisle|goLog|just_audio|audio_service|AndroidRuntime|MediaStore|exportAudio|ActivityManager.*soundisle" \
   >"$OUT/logcat-key.txt" 2>/dev/null || true
 
-# Files exported to the shared music collection.
-adb shell "ls -l '/sdcard/Music/声屿'" >"$OUT/music-files.txt" 2>&1 || true
+# Files exported to the shared music collection (current and legacy folder).
+adb shell "ls -l '/sdcard/Music/Soundisle' '/sdcard/Music/声屿'" >"$OUT/music-files.txt" 2>&1 || true
 adb shell "content query --uri content://media/external/audio/media --projection _display_name:relative_path" 2>/dev/null |
-  grep -i "声屿" >"$OUT/media-store-soundisle.txt" 2>/dev/null || true
+  grep -iE "Soundisle|声屿" >"$OUT/media-store-soundisle.txt" 2>/dev/null || true
 
 # Current screen; ignore failures on locked devices.
 adb exec-out screencap -p >"$OUT/screenshot.png" 2>/dev/null || rm -f "$OUT/screenshot.png"
@@ -78,8 +78,8 @@ audio.txt                 Audio focus and output state
 logcat-full.txt           Full logcat buffer at collection time
 logcat-key.txt            Filtered playback/download/Flutter lines
 crash.txt                 Crash buffer
-music-files.txt           Files under /sdcard/Music/声屿
-media-store-soundisle.txt MediaStore rows matching 声屿
+music-files.txt           Files under /sdcard/Music/Soundisle and the legacy 声屿 folder
+media-store-soundisle.txt MediaStore rows matching Soundisle or 声屿
 screenshot.png            Screen at collection time (if available)
 
 Before sending

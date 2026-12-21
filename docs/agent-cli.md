@@ -173,7 +173,7 @@ Settings share the same data as the desktop app. With no arguments the command o
 
 ```bash
 soundisle-cli settings                                      # View
-soundisle-cli settings --download-dir ~/Music/声屿
+soundisle-cli settings --download-dir ~/Music/Soundisle
 soundisle-cli settings --filename-template '{artist} - {name}'
 soundisle-cli settings --sources netease,qq --theme dark
 soundisle-cli settings --embed-lyrics=false

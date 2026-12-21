@@ -619,7 +619,7 @@ class _LocalTabState extends State<_LocalTab> {
       icon: Icons.folder_open_rounded,
       title: '还没有本地音乐',
       subtitle: StorageBridge.supported
-          ? '从歌曲菜单下载，或把之前保存在 Music/声屿 的歌曲导回来'
+          ? '从歌曲菜单下载，或把之前保存在 Music/Soundisle 的歌曲导回来'
           : canOpenDirectories
           ? '把音频放进系统 Music 目录或下载目录，然后点「重新扫描」即可入库'
           : '从歌曲菜单下载后，文件会保存到下载目录并自动出现在这里',
@@ -638,7 +638,7 @@ class _LocalTabState extends State<_LocalTab> {
                   ? null
                   : () => _importFromMusic(app),
               child: Text(
-                app.importingExported ? '导入中…' : '从 Music/声屿 导入',
+                app.importingExported ? '导入中…' : '从 Music/Soundisle 导入',
               ),
             ),
           OutlinedButton.icon(
@@ -901,7 +901,7 @@ class _LocalTabState extends State<_LocalTab> {
                   enabled: !app.importingExported,
                   child: const _MenuRow(
                     icon: Icons.library_music_rounded,
-                    label: '从 Music/声屿 导入',
+                    label: '从 Music/Soundisle 导入',
                   ),
                 ),
               PopupMenuItem(
@@ -1424,7 +1424,7 @@ class _LocalTabState extends State<_LocalTab> {
                   enabled: !app.importingExported,
                   child: const _MenuRow(
                     icon: Icons.library_music_rounded,
-                    label: '从 Music/声屿 导入',
+                    label: '从 Music/Soundisle 导入',
                   ),
                 ),
               PopupMenuItem(

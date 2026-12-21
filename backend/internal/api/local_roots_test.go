@@ -11,9 +11,12 @@ func TestDefaultDownloadDirUsesPublicMusic(t *testing.T) {
 	t.Setenv("SOUNDISLE_MUSIC_DIR", music)
 
 	got := defaultDownloadDir(t.TempDir())
-	want := filepath.Join(music, "声屿")
+	want := filepath.Join(music, publicMusicFolderName)
 	if got != want {
 		t.Fatalf("defaultDownloadDir = %q, want %q", got, want)
+	}
+	if filepath.Base(want) != "Soundisle" {
+		t.Fatalf("default folder name = %q, want ASCII Soundisle", filepath.Base(want))
 	}
 	if publicMusicDir() != music {
 		t.Fatalf("publicMusicDir = %q, want %q", publicMusicDir(), music)
@@ -25,6 +28,38 @@ func TestPublicMusicDirTrimsOverride(t *testing.T) {
 	t.Setenv("SOUNDISLE_MUSIC_DIR", "  "+music+"\t")
 	if got := publicMusicDir(); got != music {
 		t.Fatalf("publicMusicDir = %q, want %q", got, music)
+	}
+}
+
+func TestOpenStoreMigratesLegacyPublicDownloadDir(t *testing.T) {
+	if !isDesktopPlatform() {
+		t.Skip("desktop-only migration")
+	}
+	music := t.TempDir()
+	t.Setenv("SOUNDISLE_MUSIC_DIR", music)
+	dataDir := t.TempDir()
+	old := filepath.Join(music, legacyPublicMusicFolderName)
+	if err := os.MkdirAll(old, 0o755); err != nil {
+		t.Fatalf("mkdir old music folder: %v", err)
+	}
+
+	store, err := OpenStore(dataDir)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	settings := store.Settings()
+	settings.DownloadDir = old
+	if _, err := store.UpdateSettings(settings); err != nil {
+		t.Fatalf("update settings: %v", err)
+	}
+
+	reopened, err := OpenStore(dataDir)
+	if err != nil {
+		t.Fatalf("reopen store: %v", err)
+	}
+	want := filepath.Join(music, publicMusicFolderName)
+	if got := reopened.Settings().DownloadDir; got != want {
+		t.Fatalf("download dir = %q, want migrated %q", got, want)
 	}
 }
 
@@ -68,7 +103,7 @@ func TestLocalRootsDropsNestedDownloadDir(t *testing.T) {
 		t.Fatalf("open store: %v", err)
 	}
 	settings := store.Settings()
-	inner := filepath.Join(music, "声屿")
+	inner := filepath.Join(music, publicMusicFolderName)
 	if err := os.MkdirAll(inner, 0o755); err != nil {
 		t.Fatalf("mkdir inner: %v", err)
 	}

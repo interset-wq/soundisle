@@ -66,8 +66,8 @@ void main() {
       extra: {'path': path},
     );
     final groups = groupLocalSongs([
-      songAt('A', r'C:\Music\声屿\专辑一\a.mp3'),
-      songAt('B', 'C:/Music/声屿/专辑一/b.mp3'),
+      songAt('A', r'C:\Music\Soundisle\专辑一\a.mp3'),
+      songAt('B', 'C:/Music/Soundisle/专辑一/b.mp3'),
       songAt('C', '/home/u/Music/专辑二/c.mp3'),
       songAt('F', 'file:///C:/Users/u/Music/Singles/f.mp3'),
       songAt('D', 'content://media/external/audio/media/4'),

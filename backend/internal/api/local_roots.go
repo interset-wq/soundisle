@@ -52,13 +52,31 @@ func publicMusicDir() string {
 	return filepath.Join(home, "Music")
 }
 
+// publicMusicFolderName is the ASCII folder inside the system Music directory
+// that desktop downloads land in. Android exports use the same name.
+const publicMusicFolderName = "Soundisle"
+
+// legacyPublicMusicFolderName is the old localized folder name. The Music root
+// itself stays a library root, so files left there keep playing after the
+// switch, and settings pointing at it are migrated on startup.
+const legacyPublicMusicFolderName = "声屿"
+
 // defaultDownloadDir is where new downloads go. Desktop builds share the
 // public Music folder instead of hiding files inside app data.
 func defaultDownloadDir(dataDir string) string {
 	if music := publicMusicDir(); music != "" {
-		return filepath.Join(music, "声屿")
+		return filepath.Join(music, publicMusicFolderName)
 	}
 	return legacyDownloadDir(dataDir)
+}
+
+// legacyPublicDownloadDir is the pre-ASCII default folder desktop installs
+// used. It is only referenced for migrating existing settings.
+func legacyPublicDownloadDir() string {
+	if music := publicMusicDir(); music != "" {
+		return filepath.Join(music, legacyPublicMusicFolderName)
+	}
+	return ""
 }
 
 // localRoots lists every directory that belongs to the local library: the

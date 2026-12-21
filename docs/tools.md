@@ -101,7 +101,7 @@ Later milestones reuse the engine instead of rebuilding it:
 - File input uses `file_selector`; there is no `file_picker` and no drag & drop
   until v1.4.0.
 - Android paths are app-private, so any produced file that must be visible
-  outside the app goes through `StorageBridge` into `Music/声屿`.
+  outside the app goes through `StorageBridge` into `Music/Soundisle`.
 
 ## Safety
 

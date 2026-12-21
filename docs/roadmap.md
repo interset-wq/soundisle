@@ -156,8 +156,9 @@ These are settled; reopening one needs a written reason in this file.
   bundled in 1.4.0; never required for search, playback or download.
 - **Trimmer and conversion outputs** are always new files; originals are never
   overwritten.
-- **Default output directory**: `<first library root>/工具输出`, changeable per
-  job and in settings.
+- **Default output directory**: `<first library root>/Toolbox`, changeable per
+  job and in settings. Directory names stay ASCII for cross-platform archives
+  and sync tools; user-facing text stays Chinese.
 - **Refactoring is allowed**, including breaking internal interfaces, as long
   as the data-fidelity rule with `music-lib` and the 1,500-line file limit hold.
 

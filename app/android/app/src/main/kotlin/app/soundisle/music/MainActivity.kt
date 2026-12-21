@@ -50,6 +50,13 @@ class MainActivity : AudioServiceActivity() {
 
         // audio_service uses this fixed id for the media notification.
         const val MEDIA_NOTIFICATION_ID = 1124
+
+        // Public music folder for exports. The legacy folder is only read
+        // during import so files exported by older releases are not lost.
+        const val EXPORT_FOLDER = "Soundisle"
+        const val LEGACY_EXPORT_FOLDER = "声屿"
+        const val EXPORT_RELATIVE_PATH = "Music/Soundisle"
+        const val LEGACY_EXPORT_RELATIVE_PATH = "Music/声屿"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -421,20 +428,20 @@ class MainActivity : AudioServiceActivity() {
             // copy already has the same size, leave it alone instead of deleting
             // and rewriting the whole file (and triggering a media rescan).
             if (mediaStoreEntryMatches(collection, fileName, source.length())) {
-                return "Music/声屿/$fileName"
+                return "$EXPORT_RELATIVE_PATH/$fileName"
             }
             // Re-exporting a changed file must not leave "Song (1).mp3" behind.
             runCatching {
                 contentResolver.delete(
                     collection,
                     "${MediaStore.Audio.Media.RELATIVE_PATH}=? AND ${MediaStore.Audio.Media.DISPLAY_NAME}=?",
-                    arrayOf("Music/声屿/", fileName),
+                    arrayOf("$EXPORT_RELATIVE_PATH/", fileName),
                 )
             }
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
                 put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
-                put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/声屿")
+                put(MediaStore.Audio.Media.RELATIVE_PATH, EXPORT_RELATIVE_PATH)
                 put(MediaStore.Audio.Media.IS_PENDING, 1)
             }
             val uri = contentResolver.insert(collection, values)
@@ -450,11 +457,11 @@ class MainActivity : AudioServiceActivity() {
                 contentResolver.delete(uri, null, null)
                 throw error
             }
-            return "Music/声屿/$fileName"
+            return "$EXPORT_RELATIVE_PATH/$fileName"
         }
         @Suppress("DEPRECATION")
         val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-        val targetDir = File(musicDir, "声屿").apply { mkdirs() }
+        val targetDir = File(musicDir, EXPORT_FOLDER).apply { mkdirs() }
         val target = File(targetDir, fileName)
         if (isUpToDateCopy(source, target)) return target.absolutePath
         source.inputStream().use { input ->
@@ -475,7 +482,7 @@ class MainActivity : AudioServiceActivity() {
                 collection,
                 projection,
                 selection,
-                arrayOf("Music/声屿/", fileName),
+                arrayOf("$EXPORT_RELATIVE_PATH/", fileName),
                 null,
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
@@ -530,13 +537,13 @@ class MainActivity : AudioServiceActivity() {
                 contentResolver.delete(
                     collection,
                     "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?",
-                    arrayOf("Music/声屿/", fileName),
+                    arrayOf("$EXPORT_RELATIVE_PATH/", fileName),
                 )
             }
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "Music/声屿")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, EXPORT_RELATIVE_PATH)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val uri = contentResolver.insert(collection, values)
@@ -556,7 +563,7 @@ class MainActivity : AudioServiceActivity() {
         }
         @Suppress("DEPRECATION")
         val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-        val targetDir = File(musicDir, "声屿").apply { mkdirs() }
+        val targetDir = File(musicDir, EXPORT_FOLDER).apply { mkdirs() }
         val target = File(targetDir, fileName)
         if (isUpToDateCopy(source, target)) return
         source.inputStream().use { input ->
@@ -582,9 +589,10 @@ class MainActivity : AudioServiceActivity() {
     }
 
     /**
-     * Copies tracks that were exported to `Music/声屿` back into the app-private
-     * download directory. Uninstalling clears the private directory, so this is
-     * how a fresh install restores the local library.
+     * Copies tracks that were exported to `Music/Soundisle` (or the legacy
+     * `Music/声屿` folder) back into the app-private download directory.
+     * Uninstalling clears the private directory, so this is how a fresh
+     * install restores the local library.
      */
     private fun importExported(call: MethodCall, result: MethodChannel.Result) {
         val dir = call.argument<String>("dir")
@@ -620,7 +628,7 @@ class MainActivity : AudioServiceActivity() {
         } else {
             pending.result.error(
                 "permission_denied",
-                "需要「音乐和音频」权限才能读取 Music/声屿 中的文件",
+                "需要「音乐和音频」权限才能读取 Music/Soundisle 中的文件",
                 null,
             )
         }
@@ -708,12 +716,13 @@ class MainActivity : AudioServiceActivity() {
                 MediaStore.Audio.Media.DISPLAY_NAME,
                 MediaStore.Audio.Media.SIZE,
             )
-            val selection = "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?"
+            val selection =
+                "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ? OR ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?"
             contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 projection,
                 selection,
-                arrayOf("Music/声屿/%"),
+                arrayOf("$EXPORT_RELATIVE_PATH/%", "$LEGACY_EXPORT_RELATIVE_PATH/%"),
                 null,
             )?.use { cursor ->
                 val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
@@ -736,17 +745,15 @@ class MainActivity : AudioServiceActivity() {
             }
             return out
         }
-        val folder = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            "声屿",
-        )
-        if (!folder.isDirectory) return emptyList()
-        return folder.listFiles()
-            ?.filter { it.isFile && isAudioName(it.name) }
-            ?.map { file ->
+        val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        return listOf(EXPORT_FOLDER, LEGACY_EXPORT_FOLDER)
+            .map { File(musicDir, it) }
+            .filter { it.isDirectory }
+            .flatMap { it.listFiles()?.toList().orEmpty() }
+            .filter { it.isFile && isAudioName(it.name) }
+            .map { file ->
                 ImportCandidate(file.name, file.length()) { file.inputStream() }
             }
-            ?: emptyList()
     }
 
     private fun isAudioName(name: String): Boolean =
@@ -768,13 +775,14 @@ class MainActivity : AudioServiceActivity() {
                 MediaStore.MediaColumns.DISPLAY_NAME,
                 MediaStore.MediaColumns.SIZE,
             )
-            val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
+            val selection =
+                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? OR ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
             runCatching {
                 contentResolver.query(
                     MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
                     projection,
                     selection,
-                    arrayOf("Music/声屿/%"),
+                    arrayOf("$EXPORT_RELATIVE_PATH/%", "$LEGACY_EXPORT_RELATIVE_PATH/%"),
                     null,
                 )?.use { cursor ->
                     val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
@@ -796,17 +804,15 @@ class MainActivity : AudioServiceActivity() {
             }
             return out
         }
-        val folder = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-            "声屿",
-        )
-        if (!folder.isDirectory) return emptyList()
-        return folder.listFiles()
-            ?.filter { it.isFile && isSidecarName(it.name) }
-            ?.map { file ->
+        val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        return listOf(EXPORT_FOLDER, LEGACY_EXPORT_FOLDER)
+            .map { File(musicDir, it) }
+            .filter { it.isDirectory }
+            .flatMap { it.listFiles()?.toList().orEmpty() }
+            .filter { it.isFile && isSidecarName(it.name) }
+            .map { file ->
                 SidecarCandidate(file.name, file.length()) { file.inputStream() }
             }
-            ?: emptyList()
     }
 
     private fun isSidecarName(name: String): Boolean =

@@ -110,17 +110,27 @@ func OpenStore(dataDir string) (*Store, error) {
 		s.state.Settings.DownloadDir = defaultDownloadDir(dataDir)
 		changed = true
 	}
-	// Desktop builds used to hide downloads in app data. Move the setting to
-	// the public Music folder for existing installs; the old folder stays
-	// readable as a local library root, so files and restored queues still work.
-	if isDesktopPlatform() &&
-		filepath.Clean(s.state.Settings.DownloadDir) == filepath.Clean(legacyDownloadDir(dataDir)) {
-		target := defaultDownloadDir(dataDir)
-		if target != "" &&
-			filepath.Clean(target) != filepath.Clean(s.state.Settings.DownloadDir) &&
-			os.MkdirAll(target, 0o755) == nil {
-			s.state.Settings.DownloadDir = target
-			changed = true
+	// Desktop builds used to hide downloads in app data or use the localized
+	// Music/声屿 folder. Move the setting to the ASCII Music/Soundisle folder
+	// for existing installs; the old folders stay readable as local library
+	// roots, so files and restored queues still work.
+	if isDesktopPlatform() {
+		current := filepath.Clean(s.state.Settings.DownloadDir)
+		legacy := false
+		if current == filepath.Clean(legacyDownloadDir(dataDir)) {
+			legacy = true
+		}
+		if oldPublic := legacyPublicDownloadDir(); oldPublic != "" && current == filepath.Clean(oldPublic) {
+			legacy = true
+		}
+		if legacy {
+			target := defaultDownloadDir(dataDir)
+			if target != "" &&
+				filepath.Clean(target) != current &&
+				os.MkdirAll(target, 0o755) == nil {
+				s.state.Settings.DownloadDir = target
+				changed = true
+			}
 		}
 	}
 	if strings.TrimSpace(s.state.Settings.FilenameTemplate) == "" {

@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 ///
 /// The Go core writes files under the app's private data directory, which file
 /// managers cannot see. On Android the Kotlin side inserts the file into
-/// MediaStore (`Music/声屿`), so it also shows up in other music players.
+/// MediaStore (`Music/Soundisle`), so it also shows up in other music players.
 class StorageBridge {
   StorageBridge._();
 
@@ -19,7 +19,7 @@ class StorageBridge {
   static String get queuedMessage =>
       supported ? '已加入下载队列，完成后会自动保存到系统音乐' : '已加入下载队列';
 
-  /// Returns a human readable location such as `Music/声屿/Artist - Song.mp3`.
+  /// Returns a human readable location such as `Music/Soundisle/Artist - Song.mp3`.
   static Future<String?> exportAudio({
     required String path,
     required String fileName,
@@ -39,7 +39,8 @@ class StorageBridge {
     }
   }
 
-  /// Restores tracks that were exported to `Music/声屿` into [dir].
+  /// Restores tracks exported to `Music/Soundisle` (or the legacy
+  /// `Music/声屿`) into [dir].
   ///
   /// Only usable on Android: the Kotlin side queries MediaStore (or the public
   /// folder on older releases) and copies matching files back into the app's
@@ -57,7 +58,7 @@ class StorageBridge {
         failed: (result['failed'] as num?)?.toInt() ?? 0,
       );
     } on PlatformException catch (error) {
-      throw StorageException(error.message ?? '从 Music/声屿 导入失败');
+      throw StorageException(error.message ?? '从 Music/Soundisle 导入失败');
     } on MissingPluginException {
       return null;
     }
@@ -108,7 +109,7 @@ class ImportSummary {
   final int failed;
 
   String get message {
-    if (found == 0) return 'Music/声屿 中没有找到歌曲';
+    if (found == 0) return 'Music/Soundisle 中没有找到歌曲';
     final parts = <String>['导入 $imported 首'];
     if (skipped > 0) parts.add('跳过 $skipped 首（已在库中）');
     if (failed > 0) parts.add('失败 $failed 首');

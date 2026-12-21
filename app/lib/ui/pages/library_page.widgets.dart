@@ -873,7 +873,7 @@ class _DownloadsTab extends StatelessWidget {
                 icon: Icons.download_rounded,
                 title: active > 0 ? '正在下载 $active 个任务' : '下载任务',
                 subtitle: StorageBridge.supported
-                    ? '完成后自动保存到系统 Music/声屿'
+                    ? '完成后自动保存到系统 Music/Soundisle'
                     : app.settings.downloadDir,
                 actions: [
                   if (missingAssets > 0)

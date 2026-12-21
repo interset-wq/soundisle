@@ -402,10 +402,10 @@ class AppState extends ChangeNotifier {
     return deleted;
   }
 
-  /// True while `Music/声屿` is being copied back into the private library.
+  /// True while `Music/Soundisle` is being copied back into the private library.
   bool importingExported = false;
 
-  /// Restores local music from the shared `Music/声屿` folder, e.g. after a
+  /// Restores local music from the shared `Music/Soundisle` folder, e.g. after a
   /// reinstall wiped the app-private download directory.
   Future<ImportSummary?> importExportedMusic() async {
     if (!StorageBridge.supported) return null;

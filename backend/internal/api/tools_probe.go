@@ -146,6 +146,11 @@ func (p *toolProber) invalidate() {
 	p.mu.Unlock()
 }
 
+// toolOutputDirName is the default subfolder created inside the primary
+// library root for tool outputs. ASCII keeps paths portable across archives,
+// sync tools and command lines.
+const toolOutputDirName = "Toolbox"
+
 func defaultToolOutputDir(settings Settings) string {
 	root := strings.TrimSpace(settings.DownloadDir)
 	if root == "" {
@@ -154,7 +159,7 @@ func defaultToolOutputDir(settings Settings) string {
 	if root == "" {
 		root = "."
 	}
-	return filepath.Join(root, "工具输出")
+	return filepath.Join(root, toolOutputDirName)
 }
 
 var (

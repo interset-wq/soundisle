@@ -6,6 +6,7 @@
 
 - CI 拆分：分支推送只运行检查工作流，平台工作流仅在标签推送或 `workflow_dispatch` 时构建产物。
 - 修复 Windows 工作流校验和步骤找不到归档文件、修复 `update.json` 被错误上传为 `next.json` 的问题。
+- 修复 Windows 上 `soundisle-cli doctor` 找不到同目录 `soundisle-core.exe` 的问题。
 
 ## 1.0.15
 

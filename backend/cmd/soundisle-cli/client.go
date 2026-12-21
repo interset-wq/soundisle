@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -42,6 +43,15 @@ type connectOptions struct {
 }
 
 const coreBinaryName = "soundisle-core"
+
+// hostCoreBinaryName adds the platform executable suffix (".exe" on Windows)
+// so guesses next to the CLI and LookPath resolve the bundled sidecar.
+func hostCoreBinaryName() string {
+	if runtime.GOOS == "windows" {
+		return coreBinaryName + ".exe"
+	}
+	return coreBinaryName
+}
 
 func connect(opts connectOptions) (*Client, error) {
 	if opts.CoreURL != "" {
@@ -175,6 +185,7 @@ func startCore(opts connectOptions) (*Client, error) {
 }
 
 func findCoreBinary(explicit string) (string, error) {
+	name := hostCoreBinaryName()
 	candidates := []string{}
 	if explicit != "" {
 		candidates = append(candidates, explicit)
@@ -185,12 +196,12 @@ func findCoreBinary(explicit string) (string, error) {
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
 		candidates = append(candidates,
-			filepath.Join(dir, coreBinaryName),
-			filepath.Join(dir, "..", "..", coreBinaryName),
-			filepath.Join(dir, "..", coreBinaryName),
+			filepath.Join(dir, name),
+			filepath.Join(dir, "..", "..", name),
+			filepath.Join(dir, "..", name),
 		)
 	}
-	if path, err := exec.LookPath(coreBinaryName); err == nil {
+	if path, err := exec.LookPath(name); err == nil {
 		candidates = append(candidates, path)
 	}
 	for _, candidate := range candidates {
@@ -202,10 +213,15 @@ func findCoreBinary(explicit string) (string, error) {
 			return abs, nil
 		}
 	}
-	return "", fmt.Errorf("%s not found; set --core or SOUNDISLE_CORE_BIN", coreBinaryName)
+	return "", fmt.Errorf("%s not found; set --core or SOUNDISLE_CORE_BIN", name)
 }
 
 func isExecutable(info os.FileInfo) bool {
+	// Windows has no execute permission bit; any regular file with a matching
+	// name (.exe via hostCoreBinaryName) is runnable there.
+	if runtime.GOOS == "windows" {
+		return !info.IsDir()
+	}
 	return info.Mode()&0o111 != 0
 }
 

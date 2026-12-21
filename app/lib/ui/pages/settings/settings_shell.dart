@@ -11,6 +11,7 @@ import 'playback_section.dart';
 import 'settings_nav.dart';
 import 'settings_widgets.dart';
 import 'sources_section.dart';
+import 'accounts_section.dart';
 import 'system_section.dart';
 
 /// 设置页：分类导航 + 单页内容，支持按具体设置项搜索并跳转。
@@ -473,6 +474,7 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsSection.general => const GeneralSection(),
       SettingsSection.playback => const PlaybackSection(),
       SettingsSection.sources => const SourcesSection(),
+      SettingsSection.accounts => const AccountsSection(),
       SettingsSection.library => const LibrarySection(),
       SettingsSection.system => const SystemSection(),
       SettingsSection.about => const AboutSection(),

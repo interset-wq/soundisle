@@ -25,6 +25,7 @@ import 'widgets/play_queue_panel.dart';
 import 'widgets/shell_top_bar.dart';
 import 'widgets/tools_pill.dart';
 import 'widgets/update_pill.dart';
+import 'theme.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -237,6 +238,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               MediaQuery.sizeOf(context).width >= kSidebarAutoCollapseWidth;
           final sidebarCollapsed = app.sidebarCollapsed ?? !canExpandSidebar;
           shell = Scaffold(
+            backgroundColor: Colors.transparent,
             body: Column(
               children: [
                 Expanded(
@@ -348,6 +350,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           // behind the system icons.
           final topInset = MediaQuery.paddingOf(context).top;
           shell = Scaffold(
+            backgroundColor: Colors.transparent,
             // Narrow desktop windows cannot fit the rail and the dock, so the
             // phone navigation bar plus the mini player carry navigation.
             body: Stack(
@@ -428,12 +431,115 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           child: shellBody,
         );
 
+        final themed = ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _SonicShoreBackground(
+                accent: AppColors.accent,
+                dark: Theme.of(context).brightness == Brightness.dark,
+              ),
+              body,
+            ],
+          ),
+        );
+
         return PopScope(
           canPop: index == 0,
           onPopInvokedWithResult: _handleBack,
-          child: body,
+          child: themed,
         );
       },
+    );
+  }
+}
+
+/// Ambient "sonic shore" backdrop: soft accent-tinted glows behind the shell.
+///
+/// This gives Soundisle its own atmosphere (ink + aurora tide) without fighting
+/// content. It is deliberately cheap (no animation, a few gradients) and reacts
+/// to the active accent, including cover-derived colors.
+class _SonicShoreBackground extends StatelessWidget {
+  const _SonicShoreBackground({required this.accent, required this.dark});
+
+  final Color accent;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = dark ? const Color(0xFF070A12) : const Color(0xFFF4F6FC);
+    final glowA = accent.withValues(alpha: dark ? 0.22 : 0.14);
+    final glowB = AppColors.accentAlt.withValues(alpha: dark ? 0.16 : 0.10);
+    final glowC = accent.withValues(alpha: dark ? 0.10 : 0.07);
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: base),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Top-left aurora bloom.
+            Align(
+              alignment: const Alignment(-1.15, -1.1),
+              child: Container(
+                width: 520,
+                height: 520,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [glowA, glowA.withValues(alpha: 0.0)],
+                  ),
+                ),
+              ),
+            ),
+            // Right-side tide glow.
+            Align(
+              alignment: const Alignment(1.1, -0.2),
+              child: Container(
+                width: 420,
+                height: 420,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [glowB, glowB.withValues(alpha: 0.0)],
+                  ),
+                ),
+              ),
+            ),
+            // Lower warm echo to keep the stage from feeling flat.
+            Align(
+              alignment: const Alignment(-0.2, 1.15),
+              child: Container(
+                width: 520,
+                height: 360,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [glowC, glowC.withValues(alpha: 0.0)],
+                  ),
+                ),
+              ),
+            ),
+            // A faint vertical sheen so glass panels have something to catch.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: dark ? 0.03 : 0.35),
+                    Colors.transparent,
+                    dark
+                        ? Colors.black.withValues(alpha: 0.12)
+                        : Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.42, 1.0],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

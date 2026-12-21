@@ -307,8 +307,6 @@ class _TrackNormalizer {
 }
 
 class _TrackMatcher {
-  static const double reviewThreshold = 0.72;
-
   static _MatchScore scoreNormalized(
     Song source,
     _NormalizedTrack a,
@@ -435,16 +433,9 @@ class _TrackMatcher {
             bestGroup.song = song;
             bestGroup.normalized = normalized;
           }
-        } else if (bestGroup != null &&
-            bestScore != null &&
-            bestScore.total >= reviewThreshold) {
-          if (bestGroup.alternatives.every(
-            (e) => e.song.key != source.song.key,
-          )) {
-            bestGroup.alternatives.add(source);
-          }
-          bestGroup.rrf += 1 / (60 + index);
         } else {
+          // Below merge threshold: keep as its own result. Never swallow songs
+          // into a hidden "review" bucket — raw result count must be preserved.
           groups.add(_Group(normalized, source));
         }
       }
@@ -500,7 +491,9 @@ class _TrackMatcher {
   }
 
   static bool _sameVersion(_VersionKind a, _VersionKind b) {
-    return a == b || a == _VersionKind.studio || b == _VersionKind.studio;
+    // Only merge same version. Allowing studio to match live/remix/cover
+    // collapses distinct versions into one result.
+    return a == b;
   }
 
   /// 同一首的多个平台副本里，码率更高（或码率相同但体积更大）的

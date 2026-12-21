@@ -22,16 +22,6 @@ part 'search_page.widgets.dart';
 
 const _searchTypes = ['song', 'playlist', 'album'];
 const _historyKey = 'search_history_v1';
-const _suggestions = [
-  '周杰伦',
-  '林俊杰',
-  '陈奕迅',
-  '邓紫棋',
-  '五月天',
-  '薛之谦',
-  '毛不易',
-  'Taylor Swift',
-];
 
 class SearchPage extends StatefulWidget {
   const SearchPage({
@@ -66,9 +56,6 @@ class SearchPageState extends State<SearchPage>
   final Map<String, String> _errors = {};
   List<String> _history = [];
   int _visibleCount = 20;
-  List<Song> _hot = const [];
-  String _hotSource = '';
-  bool _hotLoading = true;
   String _lastQuery = '';
   // Incremented for every new query/source change so an older, slower request
   // cannot overwrite the results of a newer search.
@@ -94,7 +81,6 @@ class SearchPageState extends State<SearchPage>
       }
     });
     _loadHistory();
-    unawaited(_loadHot());
     final initial = widget.initialQuery?.trim();
     if (initial != null && initial.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -106,27 +92,6 @@ class SearchPageState extends State<SearchPage>
   Future<void> _runInitialSearch(String query, String type) async {
     if (!mounted) return;
     search(query, type: type);
-  }
-
-  /// Loads the hot songs chart for the landing page. Tries each source in
-  /// order so one flaky provider does not hide the section.
-  Future<void> _loadHot() async {
-    final api = context.read<ApiClient>();
-    for (final source in const ['netease', 'qq', 'kugou']) {
-      try {
-        final songs = await api.hotSongs(source, limit: 10);
-        if (songs.isEmpty) continue;
-        if (!mounted) return;
-        setState(() {
-          _hot = songs;
-          _hotSource = source;
-          _hotLoading = false;
-        });
-        return;
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    setState(() => _hotLoading = false);
   }
 
   Future<void> _loadHistory() async {
@@ -571,6 +536,106 @@ class SearchPageState extends State<SearchPage>
       padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 120),
       physics: const BouncingScrollPhysics(),
       children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.accent.withValues(alpha: 0.16),
+                AppColors.accentAlt.withValues(alpha: 0.08),
+                Theme.of(context).colorScheme.surfaceContainerLow
+                    .withValues(alpha: 0.9),
+              ],
+            ),
+            border: Border.all(color: AppColors.accent.withValues(alpha: 0.18)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.waves_rounded,
+                      color: AppColors.accent,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'SOUND ISLE',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.5,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '\u5728\u58f0\u5c7f\u91cc\u5bfb\u627e',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '\u8de8\u5168\u90e8\u97f3\u6e90\u641c\u7d22\u6b4c\u66f2\u3001\u6b4c\u624b\u3001\u4e13\u8f91\u6216\u6b4c\u5355\uff0c\u4e5f\u53ef\u4ee5\u76f4\u63a5\u7c98\u8d34\u5206\u4eab\u94fe\u63a5\u3002',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.55,
+                  color: context.neutral(0.56),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ActionChip(
+                    avatar: const Icon(Icons.music_note_rounded, size: 16),
+                    label: const Text('\u641c\u6b4c\u66f2'),
+                    onPressed: () {
+                      _tabController.animateTo(0);
+                      focusSearch();
+                    },
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.queue_music_rounded, size: 16),
+                    label: const Text('\u641c\u6b4c\u5355'),
+                    onPressed: () {
+                      _tabController.animateTo(1);
+                      focusSearch();
+                    },
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.album_rounded, size: 16),
+                    label: const Text('\u641c\u4e13\u8f91'),
+                    onPressed: () {
+                      _tabController.animateTo(2);
+                      focusSearch();
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         if (_history.isNotEmpty) ...[
           SectionCard(
             padding: const EdgeInsets.fromLTRB(16, 12, 12, 16),
@@ -618,75 +683,6 @@ class SearchPageState extends State<SearchPage>
           ),
           const SizedBox(height: 14),
         ],
-        if (_hotLoading || _hot.isNotEmpty) ...[
-          SectionCard(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(
-                    children: [
-                      const _CardTitle(
-                        icon: Icons.local_fire_department_rounded,
-                        title: '热歌榜',
-                      ),
-                      const Spacer(),
-                      if (!_hotLoading && _hotSource.isNotEmpty)
-                        _SourceNameLabel(source: _hotSource),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (_hotLoading)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 18),
-                    child: Center(
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  )
-                else
-                  for (var i = 0; i < _hot.length; i++)
-                    _HotRow(
-                      index: i,
-                      song: _hot[i],
-                      onTap: () => playSongList(context, _hot, i),
-                    ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-        SectionCard(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const _CardTitle(icon: Icons.explore_rounded, title: '大家都在搜'),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final item in _suggestions)
-                    _SearchChip(
-                      label: item,
-                      onTap: () {
-                        _controller.text = item;
-                        _submit(item);
-                      },
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(

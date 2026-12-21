@@ -65,6 +65,7 @@ dependencies:
   window_manager: ^0.7.2
   desktop_multi_window: ^0.3.1
   desktop_drop: ^0.8.4
+  flutter_svg: ^2.6.0
 
 dev_dependencies:
   flutter_test:
@@ -99,6 +100,7 @@ flutter:
   assets:
     - assets/branding/app_icon_512.png
     - assets/tray_icon.ico
+    - assets/icons/sources/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

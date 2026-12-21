@@ -130,10 +130,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(
-        _prefRecentSongs,
-        [for (final item in next) jsonEncode(item.toJson())],
-      );
+      await prefs.setStringList(_prefRecentSongs, [
+        for (final item in next) jsonEncode(item.toJson()),
+      ]);
     } catch (_) {}
   }
 
@@ -204,10 +203,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(
-        _prefRecentSongs,
-        [for (final item in next) jsonEncode(item.toJson())],
-      );
+      await prefs.setStringList(_prefRecentSongs, [
+        for (final item in next) jsonEncode(item.toJson()),
+      ]);
     } catch (_) {}
   }
 
@@ -223,7 +221,8 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  Set<String> get favoriteKeys => favorites?.songs.map((e) => e.key).toSet() ?? <String>{};
+  Set<String> get favoriteKeys =>
+      favorites?.songs.map((e) => e.key).toSet() ?? <String>{};
 
   SourceInfo? sourceInfo(String id) {
     for (final source in sources) {
@@ -237,28 +236,31 @@ class AppState extends ChangeNotifier {
   /// Every chip row, picker and source-aware list reads this instead of
   /// [sources] so platforms that do not work from the user's network (Spotify,
   /// JOOX, …) stay out of the way until they are turned on in 设置 › 音源.
+  /// Enabled sources in the user's configured order. Empty means all.
   List<SourceInfo> get enabledSources {
     final enabled = settings.enabledSources;
-    if (enabled.isEmpty) return sources;
+    if (enabled.isEmpty) return List<SourceInfo>.of(sources);
     final ids = enabled.toSet();
-    return [for (final source in sources) if (ids.contains(source.id)) source];
-  }
-
-  /// Same as [enabledSources] but ordered the way the user set them up; any
-  /// enabled source missing from that order is appended in core order.
-  List<SourceInfo> get orderedSources {
-    final enabled = enabledSources;
-    final order = settings.enabledSources;
-    if (order.isEmpty) return enabled;
-    final byId = {for (final source in enabled) source.id: source};
     final ordered = <SourceInfo>[];
-    for (final id in order) {
-      final source = byId.remove(id);
-      if (source != null) ordered.add(source);
+    for (final id in enabled) {
+      for (final s in sources) {
+        if (s.id == id) {
+          ordered.add(s);
+          break;
+        }
+      }
     }
-    ordered.addAll(byId.values);
+    for (final s in sources) {
+      if (!ids.contains(s.id)) {
+        // Newly available sources stay visible by default.
+        ordered.add(s);
+      }
+    }
     return ordered;
   }
+
+  List<SourceInfo> get orderedSources => enabledSources;
+  List<SourceInfo> get orderedEnabledSources => enabledSources;
 
   String sourceName(String id) => sourceInfo(id)?.name ?? id;
 
@@ -276,11 +278,13 @@ class AppState extends ChangeNotifier {
       api.fetchSources(),
       api.fetchSettings(),
     ]);
-    final sourceResult = results[1] as ({List<SourceInfo> sources, List<String> defaults});
+    final sourceResult =
+        results[1] as ({List<SourceInfo> sources, List<String> defaults});
     sources = sourceResult.sources;
     defaultSources = sourceResult.defaults;
     settings = results[2] as AppSettings;
-    if (settings.defaultSearch.isNotEmpty) defaultSources = settings.defaultSearch;
+    if (settings.defaultSearch.isNotEmpty)
+      defaultSources = settings.defaultSearch;
     syncDefaultSources();
     unawaited(_loadLibraryData());
     unawaited(refreshDownloads());
@@ -439,10 +443,10 @@ class AppState extends ChangeNotifier {
 
   /// True while [song] is waiting in the queue or being fetched.
   bool isDownloading(Song song) => downloads.any(
-        (task) =>
-            task.songKey == song.downloadKey &&
-            (task.status == 'waiting' || task.status == 'downloading'),
-      );
+    (task) =>
+        task.songKey == song.downloadKey &&
+        (task.status == 'waiting' || task.status == 'downloading'),
+  );
 
   /// True while a download or asset repair is still running.
   bool get hasActiveDownloads => downloads.any(
@@ -551,7 +555,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// Intersects the saved search order with the enabled switches, so a source
-/// that was turned off silently drops out of search too.
+  /// that was turned off silently drops out of search too.
   void syncDefaultSources() {
     final enabled = settings.enabledSources;
     final wanted = settings.defaultSearch;
@@ -652,18 +656,18 @@ class AppState extends ChangeNotifier {
   }
 
   Map<String, dynamic> _settingsPatch() => {
-        'downloadDir': settings.downloadDir,
-        'filenameTemplate': settings.filenameTemplate,
-        'embedLyrics': settings.embedLyrics,
-        'exportAssetsToSongFolder': settings.exportAssetsToSongFolder,
-        'assetCacheDir': settings.assetCacheDir,
-        'loudnessMode': settings.loudnessMode,
-        'loudnessTargetLufs': settings.loudnessTarget,
-        'defaultSearchSources': settings.defaultSearch,
-        'enabledSources': settings.enabledSources,
-        'preferredQuality': settings.preferredQuality,
-        'themeMode': settings.themeMode,
-      };
+    'downloadDir': settings.downloadDir,
+    'filenameTemplate': settings.filenameTemplate,
+    'embedLyrics': settings.embedLyrics,
+    'exportAssetsToSongFolder': settings.exportAssetsToSongFolder,
+    'assetCacheDir': settings.assetCacheDir,
+    'loudnessMode': settings.loudnessMode,
+    'loudnessTargetLufs': settings.loudnessTarget,
+    'defaultSearchSources': settings.defaultSearch,
+    'enabledSources': settings.enabledSources,
+    'preferredQuality': settings.preferredQuality,
+    'themeMode': settings.themeMode,
+  };
 
   Future<DownloadEnqueueResult> downloadSongs(List<Song> songs) async {
     final (minBitrate, preferLossless) = downloadQualityOptions;
@@ -704,7 +708,12 @@ class AppState extends ChangeNotifier {
   /// of issuing one list request per row.
   Future<int> clearFinishedDownloads() async {
     final ids = downloads
-        .where((task) => task.status == 'done' || task.status == 'failed' || task.status == 'canceled')
+        .where(
+          (task) =>
+              task.status == 'done' ||
+              task.status == 'failed' ||
+              task.status == 'canceled',
+        )
         .map((task) => task.id)
         .toList();
     if (ids.isEmpty) return 0;

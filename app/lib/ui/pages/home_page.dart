@@ -44,6 +44,7 @@ class _HomePageState extends State<HomePage> {
   List<Song> _hot = const [];
   bool _loading = true;
   String? _error;
+
   /// Full song lists fetched for "播放全部" on charts other than the featured one.
   final Map<String, List<Song>> _chartSongs = {};
   bool _started = false;
@@ -71,7 +72,9 @@ class _HomePageState extends State<HomePage> {
         .map((s) => s.id)
         .toList(growable: false);
     var request = source ?? _source;
-    if (request.isNotEmpty && enabled.isNotEmpty && !enabled.contains(request)) {
+    if (request.isNotEmpty &&
+        enabled.isNotEmpty &&
+        !enabled.contains(request)) {
       request = enabled.first;
     }
     setState(() {
@@ -167,15 +170,14 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _openChart(BuildContext context, TopList chart) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => TopListSongsPage(topList: chart)),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => TopListSongsPage(topList: chart)));
   }
 
   void _openAllCharts(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const TopListsPage()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const TopListsPage()));
   }
 
   @override
@@ -234,28 +236,38 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (usesDesktopShell(context))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Row(
-                    children: [
-                      Text(
-                        '发现音乐',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
+              _SoundShoreHero(
+                onSearch: widget.onOpenSearch,
+                onSurprise: () {
+                  final appState = context.read<AppState>();
+                  final pool = <Song>[
+                    ..._featured,
+                    ..._hot,
+                    ...appState.recentSongs,
+                    ...appState.localSongs,
+                  ];
+                  if (pool.isEmpty) {
+                    widget.onOpenSearch();
+                    return;
+                  }
+                  final start =
+                      DateTime.now().millisecondsSinceEpoch % pool.length;
+                  playSongList(context, pool, start);
+                },
+                nowPlaying: player.audibleSong ?? player.current,
+                coverUrl: (player.audibleSong ?? player.current) == null
+                    ? ''
+                    : app.api.coverUrl(
+                        (player.audibleSong ?? player.current)!.cover,
+                        source: (player.audibleSong ?? player.current)!.source,
                       ),
-                      const SizedBox(width: 12),
-                      Text(
-                        '各音源实时榜单',
-                        style: TextStyle(fontSize: 12.5, color: context.neutral(0.42)),
-                      ),
-                    ],
-                  ),
-                ),
+                onOpenPlayer: () {
+                  if (player.hasSong) {
+                    // Open the now-playing view through the shell's normal route.
+                    context.read<AppState>().setNowPlayingOpen(true);
+                  }
+                },
+              ),
               if (!usesDesktopShell(context))
                 // The phone bar owns the shuffle/refresh actions; only the
                 // source chips stay in the content.
@@ -269,13 +281,7 @@ class _HomePageState extends State<HomePage> {
                   ],
                 )
               else
-                Column(
-                  children: [
-                    bar,
-                    const SizedBox(height: 12),
-                    chips,
-                  ],
-                ),
+                Column(children: [bar, const SizedBox(height: 12), chips]),
             ],
           ),
         ),
@@ -290,7 +296,10 @@ class _HomePageState extends State<HomePage> {
               icon: Icons.wifi_off_rounded,
               title: '榜单没有加载出来',
               subtitle: '${_error ?? '可能是网络问题'}\n也可以先换个音源。',
-              action: FilledButton(onPressed: () => _load(), child: const Text('重试')),
+              action: FilledButton(
+                onPressed: () => _load(),
+                child: const Text('重试'),
+              ),
             ),
           ),
         )
@@ -418,7 +427,8 @@ class _HomePageState extends State<HomePage> {
                   queue: _featured,
                   index: i,
                   selected: player.current?.key == _featured[i].key,
-                  playing: player.playing && player.current?.key == _featured[i].key,
+                  playing:
+                      player.playing && player.current?.key == _featured[i].key,
                 ),
               const SizedBox(height: 6),
               Wrap(

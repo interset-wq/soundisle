@@ -240,21 +240,37 @@ class _PlayerPageState extends State<PlayerPage> {
                                     6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerLow
-                                        .withValues(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [
+                                        Theme.of(context)
+                                            .colorScheme
+                                            .surfaceContainerLow
+                                            .withValues(
+                                              alpha:
+                                                  Theme.of(context)
+                                                          .brightness ==
+                                                      Brightness.dark
+                                                  ? 0.62
+                                                  : 0.82,
+                                            ),
+                                        AppColors.accent.withValues(
                                           alpha:
                                               Theme.of(context).brightness ==
                                                   Brightness.dark
-                                              ? 0.46
-                                              : 0.66,
+                                              ? 0.08
+                                              : 0.05,
                                         ),
+                                      ],
+                                    ),
                                     borderRadius: BorderRadius.circular(
                                       AppRadius.xl,
                                     ),
                                     border: Border.all(
-                                      color: context.subtleBorder,
+                                      color: AppColors.accent.withValues(
+                                        alpha: 0.14,
+                                      ),
                                     ),
                                   ),
                                   child: Column(
@@ -457,18 +473,31 @@ class _PlayerPageState extends State<PlayerPage> {
                   children: [
                     Container(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(30),
+                        border: Border.all(
+                          color: Colors.white.withValues(
+                            alpha: dark ? 0.10 : 0.55,
+                          ),
+                          width: 1,
+                        ),
                         boxShadow: [
                           BoxShadow(
                             color: AppColors.accent.withValues(
-                              alpha: dark ? 0.16 : 0.12,
+                              alpha: dark ? 0.26 : 0.16,
                             ),
-                            blurRadius: 44,
-                            offset: const Offset(0, 20),
+                            blurRadius: 54,
+                            offset: const Offset(0, 18),
+                          ),
+                          BoxShadow(
+                            color: AppColors.accentAlt.withValues(
+                              alpha: dark ? 0.12 : 0.08,
+                            ),
+                            blurRadius: 28,
+                            offset: const Offset(-10, -6),
                           ),
                           BoxShadow(
                             color: Colors.black.withValues(
-                              alpha: dark ? 0.4 : 0.16,
+                              alpha: dark ? 0.42 : 0.16,
                             ),
                             blurRadius: 30,
                             offset: const Offset(0, 14),
@@ -478,7 +507,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       child: CoverArt(
                         url: cover,
                         size: artSize,
-                        radius: 28,
+                        radius: 29,
                         seed: song.displayName,
                       ),
                     ),

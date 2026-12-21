@@ -3,8 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/platform_actions.dart';
 import '../../core/player_controller.dart';
+import '../../core/app_state.dart';
 import '../responsive.dart';
 import '../theme.dart';
+import 'app_sidebar.dart'
+    show
+        kSidebarExpandedWidth,
+        kSidebarCollapsedWidth,
+        kSidebarAutoCollapseWidth;
 
 /// Standard Material page header for phone-shell tabs.
 ///
@@ -419,21 +425,37 @@ void showAppSnack(
   if (!context.mounted) return;
   // The mini player and the desktop transport bar are persistent chrome: a
   // fixed snackbar sits on top of them and hides the very controls the message
-  // is about ("已加入下载队列" over the play button). Reserve their height
-  // unless the caller asked for something else.
+  // is about. Reserve their height unless the caller asked for something else.
   final clearance = aboveBar > 0 ? aboveBar : _chromeClearance(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
   messenger?.hideCurrentSnackBar();
+
+  double left = 16;
+  double right = 16;
+  if (clearance > 0 && usesDesktopShell(context)) {
+    try {
+      final app = Provider.of<AppState>(context, listen: false);
+      final width = MediaQuery.sizeOf(context).width;
+      final canExpandSidebar = width >= kSidebarAutoCollapseWidth;
+      final sidebarCollapsed = app.sidebarCollapsed ?? !canExpandSidebar;
+      left =
+          (sidebarCollapsed ? kSidebarCollapsedWidth : kSidebarExpandedWidth) +
+          24;
+      right = app.playQueueOpen ? 364 : 24;
+    } catch (_) {}
+  }
+
   messenger?.showSnackBar(
     SnackBar(
       content: Text(message),
       duration: duration,
-      behavior: clearance > 0
-          ? SnackBarBehavior.floating
-          : SnackBarBehavior.fixed,
-      margin: clearance > 0
-          ? EdgeInsets.fromLTRB(16, 0, 16, clearance + 8)
-          : null,
+      behavior: SnackBarBehavior.floating,
+      margin: EdgeInsets.fromLTRB(
+        left,
+        0,
+        right,
+        (clearance > 0 ? clearance + 8 : 16),
+      ),
     ),
   );
 }

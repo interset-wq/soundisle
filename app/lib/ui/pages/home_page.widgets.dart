@@ -436,6 +436,280 @@ class _MoreCharts extends StatelessWidget {
   }
 }
 
+/// Soundisle signature hero: an ambient "sonic shore" banner.
+class _SoundShoreHero extends StatelessWidget {
+  const _SoundShoreHero({
+    required this.onSearch,
+    required this.onSurprise,
+    required this.nowPlaying,
+    required this.coverUrl,
+    required this.onOpenPlayer,
+  });
+
+  final VoidCallback onSearch;
+  final VoidCallback onSurprise;
+  final Song? nowPlaying;
+  final String coverUrl;
+  final VoidCallback onOpenPlayer;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final song = nowPlaying;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: AppColors.accent.withValues(alpha: dark ? 0.22 : 0.16),
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.accent.withValues(alpha: dark ? 0.28 : 0.16),
+            AppColors.accentAlt.withValues(alpha: dark ? 0.18 : 0.10),
+            scheme.surfaceContainerLow.withValues(alpha: dark ? 0.72 : 0.92),
+          ],
+          stops: const [0.0, 0.45, 1.0],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.accent.withValues(alpha: dark ? 0.16 : 0.10),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final compact = c.maxWidth < 760;
+          final left = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: AppColors.accentAlt,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.accentAlt.withValues(alpha: 0.7),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'SOUND ISLE  ·  声屿',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.6,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '今天，想听点什么？',
+                style: TextStyle(
+                  fontSize: compact ? 26 : 32,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
+                  height: 1.15,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '在自己的岛上听歌，跨音源发现新声音。',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.5,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.9),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  FilledButton.icon(
+                    onPressed: onSurprise,
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    label: const Text('随便听听'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      foregroundColor: AppColors.onAccent,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: onSearch,
+                    icon: const Icon(Icons.search_rounded, size: 18),
+                    label: const Text('去搜索'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      side: BorderSide(
+                        color: scheme.outline.withValues(alpha: 0.5),
+                      ),
+                      foregroundColor: scheme.onSurface,
+                      textStyle: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+
+          final nowCard = _NowDriftingCard(
+            song: song,
+            coverUrl: coverUrl,
+            onTap: onOpenPlayer,
+          );
+
+          if (compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [left, const SizedBox(height: 18), nowCard],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(flex: 6, child: left),
+              const SizedBox(width: 24),
+              Expanded(flex: 4, child: nowCard),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _NowDriftingCard extends StatelessWidget {
+  const _NowDriftingCard({
+    required this.song,
+    required this.coverUrl,
+    required this.onTap,
+  });
+  final Song? song;
+  final String coverUrl;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final has = song != null;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: has ? onTap : null,
+        borderRadius: BorderRadius.circular(22),
+        child: Ink(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh.withValues(
+              alpha: dark ? 0.55 : 0.72,
+            ),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: context.subtleBorder),
+          ),
+          child: Row(
+            children: [
+              CoverArt(
+                url: coverUrl,
+                size: 84,
+                radius: 18,
+                seed: song?.displayName ?? 'Soundisle',
+                icon: Icons.waves_rounded,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      has ? '正在漂流' : '声屿待命',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        color: AppColors.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      has ? song!.displayName : '从一首歌开始',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        height: 1.25,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      has
+                          ? (song!.displayArtist.isEmpty
+                                ? song!.source
+                                : song!.displayArtist)
+                          : '你的本地与在线音乐，都在这里汇合',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                has
+                    ? Icons.play_circle_filled_rounded
+                    : Icons.graphic_eq_rounded,
+                size: 30,
+                color: has
+                    ? AppColors.accent
+                    : scheme.onSurfaceVariant.withValues(alpha: 0.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ChartCard extends StatelessWidget {
   const _ChartCard({
     required this.chart,

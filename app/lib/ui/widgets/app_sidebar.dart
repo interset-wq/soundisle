@@ -215,12 +215,16 @@ class _NavItemState extends State<_NavItem> {
                     ),
                     if (selected)
                       Container(
-                        width: 6,
-                        height: 6,
-                        margin: const EdgeInsets.only(right: 12),
+                        width: 4,
+                        height: 18,
+                        margin: const EdgeInsets.only(right: 10),
                         decoration: BoxDecoration(
-                          color: scheme.primary,
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(99),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [scheme.primary, AppColors.accentAlt],
+                          ),
                         ),
                       ),
                   ],

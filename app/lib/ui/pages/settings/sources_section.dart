@@ -1,20 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/api_client.dart';
 import '../../../core/app_state.dart';
 import '../../../core/models.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
-import '../login_page.dart';
 import 'settings_nav.dart';
 import 'settings_widgets.dart';
 
-/// Mirrors the core's curated default switch list: the mainland services that
-/// work without a proxy. 恢复默认 restores exactly this.
-const defaultEnabledSources = ['netease', 'qq', 'kugou', 'kuwo'];
-
-/// 音源与账号：默认搜索源与各平台登录状态。
+/// 音源管理：启用/禁用、排序、国内直连快捷设置。
 class SourcesSection extends StatefulWidget {
   const SourcesSection({super.key});
 
@@ -23,649 +18,418 @@ class SourcesSection extends StatefulWidget {
 }
 
 class _SourcesSectionState extends State<SourcesSection> {
-  Map<String, String> _cookies = {};
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadCookies();
-  }
-
-  Future<void> _loadCookies() async {
-    try {
-      final cookies = await context.read<ApiClient>().cookies();
-      if (!mounted) return;
-      setState(() {
-        _cookies = cookies;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-    }
-  }
+  static const _directIds = {
+    'netease',
+    'qq',
+    'kugou',
+    'kuwo',
+    'migu',
+    'qianqian',
+    'soda',
+    'bilibili',
+    'fivesing',
+    'yunting',
+  };
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final enabledIds = app.enabledSources.map((e) => e.id).toList();
-    final searchSources = app.enabledSources.where((e) => e.search).toList();
-    final accountSources = app.sources
-        .where(
-          (e) =>
-              e.qrLogin &&
-              (enabledIds.contains(e.id) || (_cookies[e.id] ?? '').isNotEmpty),
-        )
-        .toList();
-    final loggedIn = app.sources
-        .where((e) => (_cookies[e.id] ?? '').isNotEmpty)
-        .length;
+    final all = app.sources;
+    final enabledIds = app.settings.enabledSources.isEmpty
+        ? all.map((e) => e.id).toSet()
+        : app.settings.enabledSources.toSet();
+    final ordered = <SourceInfo>[];
+    final byId = {for (final s in all) s.id: s};
+    final order = app.settings.enabledSources.isEmpty
+        ? all.map((e) => e.id).toList()
+        : List<String>.from(app.settings.enabledSources);
+    for (final id in order) {
+      final s = byId.remove(id);
+      if (s != null) ordered.add(s);
+    }
+    ordered.addAll(byId.values);
+    final enabled = [
+      for (final s in ordered)
+        if (enabledIds.contains(s.id)) s,
+    ];
+    final disabled = [
+      for (final s in ordered)
+        if (!enabledIds.contains(s.id)) s,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SettingsPaneHeader(
           icon: Icons.hub_outlined,
-          title: '音源与账号',
-          subtitle: '登录后可播放会员歌曲、查看我的歌单；未登录也能搜索试听。',
+          title: '\u97f3\u6e90',
+          subtitle: '\u7ba1\u7406\u542f\u7528\u7684\u97f3\u6e90\u4e0e\u4f18\u5148\u7ea7\u3002\u641c\u7d22\u548c\u699c\u5355\u4f1a\u4f18\u5148\u4f7f\u7528\u5df2\u542f\u7528\u7684\u97f3\u6e90\u3002',
         ),
         const SizedBox(height: 4),
+        SettingsSectionCard(
+          icon: Icons.tune_rounded,
+          title: '\u5feb\u6377\u8bbe\u7f6e',
+          subtitle: '\u6d77\u5916\u97f3\u6e90\u5728\u56fd\u5185\u76f4\u8fde\u65f6\u53ef\u80fd\u4e0d\u53ef\u8fbe\u3002',
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: _isDirectOnly(app)
+                        ? null
+                        : () => _setDirectOnly(app),
+                    icon: Icon(
+                      _isDirectOnly(app)
+                          ? Icons.check_rounded
+                          : Icons.public_off_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _isDirectOnly(app)
+                          ? '\u5df2\u4ec5\u4fdd\u7559\u56fd\u5185\u76f4\u8fde'
+                          : '\u4ec5\u4fdd\u7559\u56fd\u5185\u76f4\u8fde',
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: _isAllEnabled(app)
+                        ? null
+                        : () async {
+                            await app.setEnabledSources(
+                              all.map((e) => e.id).toList(),
+                            );
+                            if (mounted)
+                              showAppSnack(
+                                context,
+                                '\u5df2\u542f\u7528\u5168\u90e8\u97f3\u6e90',
+                              );
+                          },
+                    icon: Icon(
+                      _isAllEnabled(app)
+                          ? Icons.check_rounded
+                          : Icons.public_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _isAllEnabled(app)
+                          ? '\u5df2\u5168\u90e8\u542f\u7528'
+                          : '\u5168\u90e8\u542f\u7528',
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await app.setEnabledSources(const [
+                        'netease',
+                        'qq',
+                        'kugou',
+                        'kuwo',
+                      ]);
+                      if (mounted)
+                        showAppSnack(
+                          context,
+                          '\u5df2\u6062\u590d\u9ed8\u8ba4\u97f3\u6e90',
+                        );
+                    },
+                    icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                    label: const Text('\u6062\u590d\u9ed8\u8ba4'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         SettingsAnchor(
           id: 'enabled_sources',
           child: SettingsSectionCard(
-            icon: Icons.hub_outlined,
-            title: '启用的音源',
-            subtitle: '关掉的平台不会出现在任何音源选择里；海外平台需要代理，默认关闭',
+            icon: Icons.check_circle_outline_rounded,
+            title: '\u5df2\u542f\u7528',
+            subtitle:
+                '\u6392\u5728\u524d\u9762\u7684\u4f18\u5148\u7ea7\u66f4\u9ad8',
             action: SettingsBadge(
-              label: '${enabledIds.length} / ${app.sources.length}',
+              label: '${enabled.length} \u4e2a',
               tone: SettingsBadgeTone.accent,
             ),
             children: [
-              for (final source in app.sources)
-                _sourceSwitchRow(app, source, enabledIds.contains(source.id)),
-              SettingsCardFooter(
-                hint: '至少保留一个音源 · 芯片顺序按此列表排列',
-                actions: [
-                  SettingsActionButton(
-                    label: '全选',
-                    onPressed: () => app.setEnabledSources(
-                      app.sources.map((e) => e.id).toList(),
-                    ),
-                  ),
-                  SettingsActionButton(
-                    label: '恢复默认',
-                    onPressed: () =>
-                        app.setEnabledSources(defaultEnabledSources),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        SettingsAnchor(
-          id: 'search_sources',
-          child: SettingsSectionCard(
-            icon: Icons.manage_search_rounded,
-            title: '默认搜索源',
-            subtitle: '搜索时会同时查询勾选的平台，结果按来源分组',
-            action: SettingsBadge(
-              label: '${app.defaultSources.length} 个',
-              tone: SettingsBadgeTone.accent,
-            ),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                child: searchSources.isEmpty
-                    ? Text(
-                        '先启用至少一个支持搜索的音源',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: context.neutral(0.48),
-                        ),
-                      )
-                    : Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final source in searchSources)
-                            SettingsChip(
-                              label: source.name,
-                              selected: app.defaultSources.contains(source.id),
-                              onTap: () async {
-                                final next = List<String>.from(
-                                  app.defaultSources,
-                                );
-                                if (next.contains(source.id)) {
-                                  if (next.length <= 1) {
-                                    showAppSnack(context, '至少保留一个搜索源');
-                                    return;
-                                  }
-                                  next.remove(source.id);
-                                } else {
-                                  next.add(source.id);
-                                }
-                                await app.setDefaultSources(next);
-                              },
-                            ),
-                        ],
-                      ),
-              ),
-              SettingsCardFooter(
-                hint: '已选 ${app.defaultSources.length} 个 · 至少保留一个',
-                actions: [
-                  SettingsActionButton(
-                    label: '全选',
-                    onPressed: () => app.setDefaultSources(
-                      searchSources.map((e) => e.id).toList(),
-                    ),
-                  ),
-                  SettingsActionButton(
-                    label: '恢复默认',
-                    onPressed: () => app.setDefaultSources([
-                      for (final id in defaultEnabledSources)
-                        if (enabledIds.contains(id)) id,
-                    ]),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        SettingsAnchor(
-          id: 'accounts',
-          child: SettingsSectionCard(
-            icon: Icons.account_circle_outlined,
-            title: '账号',
-            subtitle: 'Cookie 只保存在本机，不上传服务器',
-            action: _loading
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : SettingsBadge(
-                    label: '$loggedIn / ${accountSources.length} 已登录',
-                    tone: loggedIn > 0
-                        ? SettingsBadgeTone.success
-                        : SettingsBadgeTone.neutral,
-                  ),
-            children: [
-              if (_loading)
-                const SettingsRow(
-                  title: '正在读取登录状态…',
-                  leading: SettingsGlyph(icon: Icons.sync_rounded, size: 32),
-                )
-              else if (accountSources.isEmpty)
-                const SettingsRow(
-                  title: '暂无可用音乐源',
-                  subtitle: '启用支持登录的平台后会显示在这里',
-                  leading: SettingsGlyph(
-                    icon: Icons.account_circle_outlined,
-                    size: 32,
+              if (enabled.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    '\u8fd8\u6ca1\u6709\u542f\u7528\u4efb\u4f55\u97f3\u6e90',
                   ),
                 )
               else
-                for (final source in accountSources)
-                  _accountRow(
-                    app,
-                    source,
-                    (_cookies[source.id] ?? '').isNotEmpty,
+                ReorderableListView.builder(
+                  shrinkWrap: true,
+                  buildDefaultDragHandles: false,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: enabled.length,
+                  onReorder: (oldIndex, newIndex) =>
+                      _reorder(app, enabled, oldIndex, newIndex),
+                  itemBuilder: (context, index) {
+                    final source = enabled[index];
+                    return _sourceRow(
+                      key: ValueKey('enabled-${source.id}'),
+                      app: app,
+                      source: source,
+                      enabled: true,
+                      index: index,
+                      total: enabled.length,
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SettingsAnchor(
+          id: 'disabled_sources',
+          child: SettingsSectionCard(
+            icon: Icons.pause_circle_outline_rounded,
+            title: '\u5df2\u5173\u95ed',
+            subtitle: '\u5173\u95ed\u540e\u4e0d\u53c2\u4e0e\u641c\u7d22\u548c\u699c\u5355',
+            action: SettingsBadge(
+              label: '${disabled.length} \u4e2a',
+              tone: SettingsBadgeTone.neutral,
+            ),
+            children: [
+              if (disabled.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    '\u6240\u6709\u97f3\u6e90\u90fd\u5df2\u542f\u7528',
+                  ),
+                )
+              else
+                for (final source in disabled)
+                  _sourceRow(
+                    key: ValueKey('disabled-${source.id}'),
+                    app: app,
+                    source: source,
+                    enabled: false,
+                    index: 0,
+                    total: disabled.length,
                   ),
             ],
           ),
         ),
-        if (loggedIn > 0)
-          SettingsAnchor(
-            id: 'clear_accounts',
-            child: SettingsDangerCard(
-              title: '清除全部登录状态',
-              body: '删除所有平台的 Cookie，会员曲库会立刻失效，需要重新扫码登录。',
-              actionLabel: '清除全部',
-              onPressed: _clearAll,
-            ),
-          ),
         const SizedBox(height: 24),
       ],
     );
   }
 
-  /// One platform switch: what it can do, and whether it is on.
-  Widget _sourceSwitchRow(AppState app, SourceInfo source, bool enabled) {
-    final tags = <String>[
-      if (source.search) '搜索',
-      if (source.recommend) '推荐歌单',
-      if (source.category) '分类',
-      if (source.topList) '榜单',
-      if (source.qrLogin) '扫码登录',
-    ];
-    final subtitle = [
-      if (source.note.isNotEmpty) source.note,
-      if (tags.isNotEmpty) tags.join(' · '),
-    ].join(' · ');
-    return SettingsAnchor(
-      id: 'source_${source.id}',
-      child: SettingsRow(
-        title: source.name,
-        subtitle: subtitle.isEmpty ? null : subtitle,
-        dense: true,
-        leading: _SourceAvatar(name: source.name, active: enabled),
-        onTap: () => _toggleSource(app, source, enabled),
-        trailing: SettingsSwitch(
-          value: enabled,
-          onChanged: (_) => _toggleSource(app, source, enabled),
-        ),
-      ),
-    );
+  bool _isDirectOnly(AppState app) {
+    final enabled = app.settings.enabledSources.isEmpty
+        ? app.sources.map((e) => e.id).toSet()
+        : app.settings.enabledSources.toSet();
+    final direct = app.sources
+        .where((s) => _directIds.contains(s.id))
+        .map((e) => e.id)
+        .toSet();
+    return enabled.length == direct.length && enabled.containsAll(direct);
   }
 
-  Future<void> _toggleSource(
+  bool _isAllEnabled(AppState app) {
+    final enabled = app.settings.enabledSources.isEmpty
+        ? app.sources.map((e) => e.id).toSet()
+        : app.settings.enabledSources.toSet();
+    return enabled.length == app.sources.length;
+  }
+
+  Future<void> _setDirectOnly(AppState app) async {
+    final ids = [
+      for (final s in app.sources)
+        if (_directIds.contains(s.id)) s.id,
+    ];
+    await app.setEnabledSources(
+      ids.isEmpty ? app.sources.map((e) => e.id).toList() : ids,
+    );
+    if (mounted)
+      showAppSnack(
+        context,
+        '\u5df2\u4ec5\u4fdd\u7559\u56fd\u5185\u76f4\u8fde\u97f3\u6e90',
+      );
+  }
+
+  Future<void> _reorder(
     AppState app,
-    SourceInfo source,
-    bool enabled,
+    List<SourceInfo> enabled,
+    int oldIndex,
+    int newIndex,
   ) async {
-    final ids = app.enabledSources.map((e) => e.id).toList();
+    final list = List<SourceInfo>.from(enabled);
+    if (newIndex > oldIndex) newIndex -= 1;
+    final item = list.removeAt(oldIndex);
+    list.insert(newIndex, item);
+    await app.setEnabledSources(list.map((e) => e.id).toList());
+  }
+
+  Future<void> _toggle(AppState app, SourceInfo source, bool enabled) async {
+    final ids = app.settings.enabledSources.isEmpty
+        ? app.sources.map((e) => e.id).toList()
+        : List<String>.from(app.settings.enabledSources);
     if (enabled) {
-      if (ids.length <= 1) {
-        showAppSnack(context, '至少保留一个音源');
-        return;
-      }
       ids.remove(source.id);
     } else {
-      ids.add(source.id);
+      if (!ids.contains(source.id)) ids.add(source.id);
+    }
+    if (ids.isEmpty) {
+      if (mounted)
+        showAppSnack(
+          context,
+          '\u81f3\u5c11\u4fdd\u7559\u4e00\u4e2a\u97f3\u6e90',
+        );
+      return;
     }
     await app.setEnabledSources(ids);
   }
 
-  Widget _accountRow(AppState app, SourceInfo source, bool hasCookie) {
-    final success = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF54D68C)
-        : const Color(0xFF158A52);
-    final subtitle = hasCookie
-        ? '已登录 · 会员歌曲可用'
-        : (source.qrLogin
-              ? '未登录 · 可扫码登录'
-              : (source.note.isEmpty ? '未登录' : source.note));
-    return SettingsRow(
-      title: source.name,
-      subtitle: subtitle,
-      leading: SettingsGlyph(
-        icon: hasCookie ? Icons.check_rounded : Icons.account_circle_outlined,
-        color: hasCookie ? success : AppColors.accent,
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SettingsBadge(
-            label: hasCookie ? '已登录' : '未登录',
-            tone: hasCookie
-                ? SettingsBadgeTone.success
-                : SettingsBadgeTone.neutral,
-          ),
-          const SizedBox(width: 4),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: context.neutral(0.32),
-          ),
-        ],
-      ),
-      onTap: () => _showAccountSheet(app, source, hasCookie),
-    );
-  }
-
-  Future<void> _clearAll() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('清除全部登录状态？'),
-        content: const Text(
-          '所有平台的 Cookie 会被删除，会员曲库会立刻失效。'
-          '已经下载的文件和播放列表不受影响。',
-          style: TextStyle(fontSize: 13, height: 1.55),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('清除'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    final api = context.read<ApiClient>();
-    final ids = _cookies.entries
-        .where((e) => e.value.isNotEmpty)
-        .map((e) => e.key)
-        .toList();
-    for (final id in ids) {
-      await api.setCookie(id, '');
-    }
-    await _loadCookies();
-    if (mounted) showAppSnack(context, '已清除 ${ids.length} 个平台的登录状态');
-  }
-
-  Future<void> _showAccountSheet(
-    AppState app,
-    SourceInfo source,
-    bool hasCookie,
-  ) async {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final success = dark ? const Color(0xFF54D68C) : const Color(0xFF158A52);
-    final danger = dark ? const Color(0xFFFF7A8A) : const Color(0xFFC02A3C);
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      _SourceAvatar(
-                        name: source.name,
-                        active: hasCookie,
-                        size: 42,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              source.name,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              hasCookie
-                                  ? '已登录 · 会员歌曲可用'
-                                  : (source.note.isNotEmpty
-                                        ? '未登录 · ${source.note}'
-                                        : '未登录 · 扫码或填写 Cookie'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.4,
-                                color: context.neutral(0.48),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SettingsBadge(
-                        label: hasCookie ? '已登录' : '未登录',
-                        tone: hasCookie
-                            ? SettingsBadgeTone.success
-                            : SettingsBadgeTone.neutral,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  if (source.qrLogin)
-                    _SheetAction(
-                      icon: Icons.qr_code_scanner_rounded,
-                      tone: AppColors.accent,
-                      title: '扫码登录',
-                      subtitle: source.id == 'qq'
-                          ? '使用 QQ 音乐 App 扫码'
-                          : '使用 ${source.name} App 扫码',
-                      onTap: () async {
-                        Navigator.pop(sheetContext);
-                        await _qrLogin(source);
-                      },
-                    ),
-                  if (source.id == 'qq')
-                    _SheetAction(
-                      icon: Icons.wechat_rounded,
-                      tone: success,
-                      title: '微信扫码登录',
-                      subtitle: '使用微信扫码，适合只登录过微信的账号',
-                      onTap: () async {
-                        Navigator.pop(sheetContext);
-                        await _qrLogin(source, type: 'wx');
-                      },
-                    ),
-                  _SheetAction(
-                    icon: Icons.key_rounded,
-                    tone: AppColors.accentAlt,
-                    title: hasCookie ? '更新 Cookie' : '手动填写 Cookie',
-                    subtitle: '从浏览器开发者工具复制 Cookie 请求头',
-                    onTap: () async {
-                      Navigator.pop(sheetContext);
-                      await _editCookie(source, hasCookie);
-                    },
-                  ),
-                  if (hasCookie)
-                    _SheetAction(
-                      icon: Icons.logout_rounded,
-                      tone: danger,
-                      title: '退出登录',
-                      subtitle: '删除本机保存的 Cookie',
-                      titleColor: danger,
-                      onTap: () async {
-                        Navigator.pop(sheetContext);
-                        await app.api.setCookie(source.id, '');
-                        await _loadCookies();
-                        if (mounted) {
-                          showAppSnack(context, '已退出 ${source.name}');
-                        }
-                      },
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _qrLogin(SourceInfo source, {String type = ''}) async {
-    final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) =>
-            LoginPage(source: source.id, name: source.name, type: type),
-      ),
-    );
-    if (result == true) {
-      await _loadCookies();
-      if (mounted) showAppSnack(context, '${source.name} 登录成功');
-    }
-  }
-
-  Future<void> _editCookie(SourceInfo source, bool hasCookie) async {
-    final controller = TextEditingController(text: _cookies[source.id] ?? '');
-    final danger = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFFF7A8A)
-        : const Color(0xFFC02A3C);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('${source.name} Cookie'),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _sourceRow({
+    required Key key,
+    required AppState app,
+    required SourceInfo source,
+    required bool enabled,
+    required int index,
+    required int total,
+  }) {
+    final note = [
+      if (source.note.isNotEmpty) source.note,
+      if (source.search) '\u641c\u7d22',
+      if (source.topList) '\u699c\u5355',
+      if (source.playlist) '\u6b4c\u5355',
+    ].join(' \u00b7 ');
+    return Material(
+      key: key,
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _toggle(app, source, enabled),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          child: Row(
             children: [
-              Text(
-                '从浏览器开发者工具复制 Cookie 请求头，粘贴到下方。',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.5,
-                  color: context.neutral(0.58),
+              if (enabled)
+                ReorderableDragStartListener(
+                  index: index,
+                  child: Icon(
+                    Icons.drag_handle_rounded,
+                    color: context.neutral(0.35),
+                  ),
+                )
+              else
+                Icon(
+                  Icons.add_circle_outline_rounded,
+                  color: context.neutral(0.35),
+                ),
+              const SizedBox(width: 10),
+              _SourceIcon(sourceId: source.id, active: enabled, size: 38),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      source.name,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      note.isEmpty ? source.id : note,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: context.neutral(0.46),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: controller,
-                minLines: 4,
-                maxLines: 8,
-                decoration: const InputDecoration(hintText: 'Cookie 内容'),
+              const SizedBox(width: 8),
+              Switch(
+                value: enabled,
+                onChanged: (_) => _toggle(app, source, enabled),
               ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
-          if (hasCookie)
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, ''),
-              child: Text('清除', style: TextStyle(color: danger)),
-            ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('保存'),
-          ),
-        ],
       ),
     );
-    controller.dispose();
-    if (result == null || !mounted) return;
-    await context.read<ApiClient>().setCookie(source.id, result.trim());
-    await _loadCookies();
-    if (mounted) {
-      showAppSnack(
-        context,
-        result.trim().isEmpty ? '已清除 Cookie' : 'Cookie 已保存',
-      );
-    }
   }
 }
 
-/// Rounded initial badge for a source; disables to neutral when the platform
-/// is switched off.
-class _SourceAvatar extends StatelessWidget {
-  const _SourceAvatar({
-    required this.name,
+class _SourceIcon extends StatelessWidget {
+  const _SourceIcon({
+    required this.sourceId,
     required this.active,
-    this.size = 32,
+    this.size = 36,
   });
-
-  final String name;
+  final String sourceId;
   final bool active;
   final double size;
 
+  static String? _asset(String id) {
+    const known = {
+      'netease',
+      'qq',
+      'kugou',
+      'kuwo',
+      'migu',
+      'bilibili',
+      'apple',
+      'spotify',
+      'soda',
+      'youtubemusic',
+      'joox',
+      'qianqian',
+      'fivesing',
+      'jamendo',
+      'yunting',
+      'mhub',
+      'local',
+    };
+    final key = id == 'youtube' ? 'youtubemusic' : id;
+    if (!known.contains(key)) return null;
+    return 'assets/icons/sources/$key.svg';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.accent;
-    final tone = active ? accent : context.neutral(0.38);
-    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first;
+    final scheme = Theme.of(context).colorScheme;
+    final base = active ? AppColors.accent : scheme.onSurfaceVariant;
+    final asset = _asset(sourceId);
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: active ? accent.withValues(alpha: 0.13) : context.neutral(0.06),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(
-          color: active ? accent.withValues(alpha: 0.2) : context.subtleBorder,
-        ),
+        borderRadius: BorderRadius.circular(size * 0.32),
+        color: base.withValues(alpha: active ? 0.14 : 0.08),
+        border: Border.all(color: base.withValues(alpha: active ? 0.28 : 0.12)),
       ),
-      child: Text(
-        initial.toUpperCase(),
-        style: TextStyle(
-          fontSize: size * 0.38,
-          fontWeight: FontWeight.w800,
-          color: tone,
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetAction extends StatelessWidget {
-  const _SheetAction({
-    required this.icon,
-    required this.tone,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.titleColor,
-  });
-
-  final IconData icon;
-  final Color tone;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final Color? titleColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: scheme.surfaceContainerHigh.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-            child: Row(
-              children: [
-                SettingsGlyph(icon: icon, color: tone, size: 34),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: titleColor,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          color: context.neutral(0.48),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: context.neutral(0.34),
-                ),
-              ],
+      child: asset != null
+          ? SvgPicture.asset(
+              asset,
+              width: size * 0.52,
+              height: size * 0.52,
+              colorFilter: ColorFilter.mode(
+                active
+                    ? AppColors.accent
+                    : scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                BlendMode.srcIn,
+              ),
+            )
+          : Icon(
+              Icons.music_note_rounded,
+              size: size * 0.48,
+              color: active
+                  ? AppColors.accent
+                  : scheme.onSurfaceVariant.withValues(alpha: 0.75),
             ),
-          ),
-        ),
-      ),
     );
   }
 }

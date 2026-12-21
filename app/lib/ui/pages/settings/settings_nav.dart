@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 enum SettingsSection {
   general('通用', Icons.palette_outlined),
   playback('播放', Icons.graphic_eq_rounded),
-  sources('音源与账号', Icons.hub_outlined),
+  sources('音源', Icons.hub_outlined),
+  accounts('账号', Icons.account_circle_outlined),
   library('音乐库与下载', Icons.folder_copy_outlined),
   system('系统与集成', Icons.devices_other_rounded),
   about('关于与更新', Icons.info_outline_rounded);
@@ -21,7 +22,11 @@ enum SettingsSection {
 /// information.
 const Map<String, List<SettingsSection>> kSettingsGroups = {
   '偏好': [SettingsSection.general, SettingsSection.playback],
-  '内容': [SettingsSection.sources, SettingsSection.library],
+  '内容': [
+    SettingsSection.sources,
+    SettingsSection.accounts,
+    SettingsSection.library,
+  ],
   '应用': [SettingsSection.system, SettingsSection.about],
 };
 
@@ -143,37 +148,19 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
     id: 'enabled_sources',
     section: SettingsSection.sources,
     title: '启用的音源',
-    subtitle: '打开或关闭各个音乐平台',
-    keywords: [
-      '音源',
-      '平台',
-      '启用',
-      'source',
-      'sources',
-      '开关',
-      '网易云',
-      'qq',
-      '酷狗',
-      '酷我',
-    ],
-  ),
-  SettingsSearchEntry(
-    id: 'search_sources',
-    section: SettingsSection.sources,
-    title: '默认搜索源',
-    subtitle: '搜索时同时查询哪些平台',
-    keywords: ['搜索源', '默认', 'search', 'source', '搜索', '平台'],
+    subtitle: '启用、关闭并调整音源顺序',
+    keywords: ['音源', 'source', '启用', '顺序', '优先级'],
   ),
   SettingsSearchEntry(
     id: 'accounts',
-    section: SettingsSection.sources,
+    section: SettingsSection.accounts,
     title: '账号与登录',
     subtitle: '扫码登录、Cookie 与退出登录',
     keywords: ['账号', '登录', '扫码', 'cookie', 'account', 'login', '会员', '微信'],
   ),
   SettingsSearchEntry(
     id: 'clear_accounts',
-    section: SettingsSection.sources,
+    section: SettingsSection.accounts,
     title: '清除全部登录状态',
     subtitle: '删除所有平台的 Cookie',
     keywords: ['清除', '退出', '登录', 'cookie', 'logout', '删除'],

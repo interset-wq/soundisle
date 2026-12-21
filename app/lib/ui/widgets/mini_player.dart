@@ -80,7 +80,22 @@ class MiniPlayer extends StatelessWidget {
                       height: 64,
                       child: Row(
                         children: [
-                          const SizedBox(width: 10),
+                          // Accent "tide" marker gives the mini player a living edge.
+                          AnimatedContainer(
+                            duration: AppMotion.normal,
+                            width: 3,
+                            margin: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(99),
+                              gradient: player.playing
+                                  ? context.accentGradient
+                                  : null,
+                              color: player.playing
+                                  ? null
+                                  : context.subtleBorder,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           CoverArt(
                             url: cover,
                             size: 46,

@@ -100,19 +100,22 @@ func (s *Service) Search(ctx context.Context, query, searchType string, sources 
 	}
 	sources = normalizeSources(sources)
 	if len(sources) == 0 {
-		// Default search runs over the sources the user kept enabled, so a
-		// platform switched off in 设置 never shows up in a bare search.
+		// Default search uses enabled search-capable sources.
 		enabled := map[string]bool{}
 		for _, id := range s.Store.EnabledSources() {
 			enabled[id] = true
 		}
-		for _, id := range s.Store.Settings().DefaultSearch {
-			if enabled[id] {
-				sources = append(sources, id)
+		for _, info := range SourceInfos() {
+			if info.Search && enabled[info.ID] {
+				sources = append(sources, info.ID)
 			}
 		}
 		if len(sources) == 0 {
-			sources = s.Store.EnabledSources()
+			for _, info := range SourceInfos() {
+				if info.Search {
+					sources = append(sources, info.ID)
+				}
+			}
 		}
 	}
 	resp := SearchResponse{Query: query, Type: searchType, Quality: quality, Groups: make([]SearchGroup, len(sources))}

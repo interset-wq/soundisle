@@ -55,8 +55,7 @@ class _LibraryPageState extends State<LibraryPage>
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final favoriteCount = app.favorites?.songs.length ?? 0;
-    final desktop =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
+    final desktop = MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
     final wide = usesDesktopShell(context);
     final tabs = _tabs(app, favoriteCount, desktop: desktop, segmented: wide);
     return Scaffold(
@@ -140,7 +139,7 @@ class _LibraryPageState extends State<LibraryPage>
       '${app.collections.length} 个歌单',
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 14),
+      padding: const EdgeInsets.fromLTRB(24, 18, 24, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -151,30 +150,43 @@ class _LibraryPageState extends State<LibraryPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '我的',
+                    Text(
+                      'MY ISLAND  ·  我的岛',
                       style: TextStyle(
-                        fontSize: 24,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
+                        letterSpacing: 1.5,
+                        color: AppColors.accent.withValues(alpha: 0.9),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 8),
+                    const Text(
+                      '我的音乐',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       stats,
-                      style: TextStyle(fontSize: 12, color: context.neutral(0.42)),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.neutral(0.46),
+                      ),
                     ),
                   ],
                 ),
               ),
-              // 收听记录 lost its home-page card, so it lives here next to the
+              // 最近播放 lost its home-page card, so it lives here next to the
               // library tabs on desktop.
               IconButton(
-                tooltip: '收听记录',
+                tooltip: '最近播放',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const HistoryPage()),
-                ),
+                onPressed: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const HistoryPage())),
                 icon: Icon(
                   Icons.history_rounded,
                   size: 19,
@@ -183,7 +195,7 @@ class _LibraryPageState extends State<LibraryPage>
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Align(alignment: Alignment.centerLeft, child: tabs),
         ],
       ),
@@ -241,15 +253,14 @@ class _LibraryPageState extends State<LibraryPage>
           ? const EdgeInsets.symmetric(horizontal: 16)
           : null,
       tabs: [
+        Tab(height: segmented ? 34 : null, text: '本地 ${app.localSongs.length}'),
+        Tab(height: segmented ? 34 : null, text: '喜欢 $favoriteCount'),
         Tab(
           height: segmented ? 34 : null,
-          text: '本地 ${app.localSongs.length}',
+          text: '歌单 ${app.collections.length}',
         ),
-        Tab(height: segmented ? 34 : null, text: '喜欢 $favoriteCount'),
-        Tab(height: segmented ? 34 : null, text: '歌单 ${app.collections.length}'),
         Tab(height: segmented ? 34 : null, text: '下载'),
       ],
     );
   }
 }
-

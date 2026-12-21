@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
 import 'tool_models.dart';
+import 'tool_presets.dart';
 
 /// A request from another page (the library) to bring the toolbox forward with
 /// files preselected on a specific tab. [token] increments on every request so
@@ -39,7 +42,12 @@ class ToolsService extends ChangeNotifier {
   int _cursor = 0;
   int _openToken = 0;
   ToolboxOpenRequest? _openRequest;
+  List<ToolPreset> _customPresets = const [];
+  bool _presetsLoaded = false;
+  Future<void>? _presetsLoad;
   final Map<String, Completer<ToolJob>> _finishWaiters = {};
+
+  static const _presetPrefsKey = 'toolbox.convertPresets.v1';
 
   List<ToolJob> get jobs => _jobs;
   ToolboxOpenRequest? get openRequest => _openRequest;
@@ -48,6 +56,12 @@ class ToolsService extends ChangeNotifier {
   ToolCapabilities? get capabilities => _capabilities;
   String? get capabilitiesError => _capabilitiesError;
   bool get capabilitiesLoading => _capabilitiesLoading;
+
+  /// Built-in recipes followed by the user's saved convert presets.
+  List<ToolPreset> get convertPresets => [
+    ...builtinConvertPresets,
+    ..._customPresets,
+  ];
 
   List<ToolJob> get activeJobs => [
     for (final job in _jobs)
@@ -89,7 +103,83 @@ class ToolsService extends ChangeNotifier {
     if (_started) return;
     _started = true;
     unawaited(refreshJobs());
+    unawaited(ensurePresetsLoaded());
     unawaited(_eventLoop());
+  }
+
+  Future<void> ensurePresetsLoaded() {
+    if (_presetsLoaded) return Future.value();
+    return _presetsLoad ??= _loadPresets();
+  }
+
+  Future<void> _loadPresets() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_presetPrefsKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final loaded = <ToolPreset>[];
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        final preset = ToolPreset.fromJson(item.cast<String, dynamic>());
+        if (preset.id.isNotEmpty && preset.name.isNotEmpty) loaded.add(preset);
+      }
+      _customPresets = List.unmodifiable(loaded);
+      _emit();
+    } catch (_) {
+      // Corrupt local preset data should never block the toolbox.
+    } finally {
+      _presetsLoaded = true;
+    }
+  }
+
+  Future<ToolPreset> saveConvertPreset({
+    required String name,
+    required String format,
+    required int bitrateKbps,
+    required int sampleRate,
+    required String channels,
+    required String outputDir,
+  }) async {
+    await ensurePresetsLoaded();
+    final preset = ToolPreset(
+      id: 'custom-${DateTime.now().microsecondsSinceEpoch}',
+      name: name.trim(),
+      format: format,
+      bitrateKbps: bitrateKbps,
+      sampleRate: sampleRate,
+      channels: channels,
+      outputDir: outputDir,
+      description: '自定义预设',
+      custom: true,
+    );
+    _customPresets = List.unmodifiable([..._customPresets, preset]);
+    await _persistPresets();
+    _emit();
+    return preset;
+  }
+
+  Future<void> deleteConvertPreset(String id) async {
+    await ensurePresetsLoaded();
+    _customPresets = List.unmodifiable([
+      for (final preset in _customPresets)
+        if (preset.id != id) preset,
+    ]);
+    await _persistPresets();
+    _emit();
+  }
+
+  Future<void> _persistPresets() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _presetPrefsKey,
+        jsonEncode([for (final preset in _customPresets) preset.toJson()]),
+      );
+    } catch (_) {
+      // Persistence is a convenience; the in-memory preset still applies.
+    }
   }
 
   Future<void> ensureCapabilities({bool refresh = false}) async {
@@ -98,6 +188,7 @@ class ToolsService extends ChangeNotifier {
     _capabilitiesLoading = true;
     _capabilitiesError = null;
     _emit();
+    unawaited(ensurePresetsLoaded());
     try {
       _capabilities = await _api.toolCapabilities(refresh: refresh);
     } catch (error) {

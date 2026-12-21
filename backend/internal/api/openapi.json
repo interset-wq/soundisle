@@ -948,11 +948,31 @@
           "ffmpegPath": {
             "type": "string"
           },
+          "ffmpegSource": {
+            "type": "string",
+            "enum": [
+              "bundled",
+              "system",
+              "env"
+            ],
+            "description": "Where ffmpeg was found: bundled LGPL copy next to the core, PATH fallback, or SOUNDISLE_FFMPEG override."
+          },
           "ffmpegVersion": {
             "type": "string"
           },
           "ffprobeAvailable": {
             "type": "boolean"
+          },
+          "ffprobePath": {
+            "type": "string"
+          },
+          "ffprobeSource": {
+            "type": "string",
+            "enum": [
+              "bundled",
+              "system",
+              "env"
+            ]
           },
           "outputFormats": {
             "type": "array",

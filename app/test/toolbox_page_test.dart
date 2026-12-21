@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -11,11 +12,15 @@ import 'package:soundisle/core/api_client.dart';
 import 'package:soundisle/core/app_state.dart';
 import 'package:soundisle/core/tools_service.dart';
 import 'package:soundisle/ui/pages/toolbox_page.dart';
+import 'package:soundisle/ui/pages/toolbox/repair_tab.dart';
 import 'package:soundisle/ui/theme.dart';
 
 Map<String, dynamic> _capabilities() => {
   'ffmpegAvailable': true,
+  'ffmpegSource': 'bundled',
   'ffmpegVersion': '9.0.2',
+  'ffprobeAvailable': true,
+  'ffprobeSource': 'bundled',
   'defaultOutputDir': r'D:\Music\Toolbox',
   'outputFormats': [
     {
@@ -109,12 +114,22 @@ void main() {
     expect(find.text('还没有选择文件'), findsOneWidget);
     expect(find.text('MP3'), findsOneWidget);
     expect(find.text('FLAC'), findsOneWidget);
-    expect(find.text('开始转换'), findsOneWidget);
+    expect(find.text('快捷预设'), findsOneWidget);
+    expect(find.text('320k MP3（入库）'), findsOneWidget);
+    expect(find.textContaining('内置 ffmpeg'), findsOneWidget);
     expect(find.textContaining('无法检测 ffmpeg'), findsNothing);
 
     await tester.tap(find.text('编码修复'));
     await tester.pumpAndSettle();
     expect(find.text('选择要修复的歌曲'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('还没有修复记录'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(RepairTab),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.text('还没有修复记录'), findsOneWidget);
 
     await tester.tap(find.text('任务'));
@@ -215,5 +230,141 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('song.mp3'), findsOneWidget);
     expect(find.textContaining('时长'), findsOneWidget);
+  });
+
+  testWidgets('preset applies conversion settings and enqueues them', (
+    tester,
+  ) async {
+    Map<String, dynamic>? enqueued;
+    final client = MockClient((request) async {
+      switch (request.url.path) {
+        case '/api/tools/capabilities':
+          return _json(_capabilities());
+        case '/api/tools/jobs':
+          if (request.method == 'POST') {
+            enqueued = jsonDecode(request.body) as Map<String, dynamic>;
+            return _json({
+              'jobs': [
+                {
+                  'id': 'tool-1',
+                  'kind': 'convert',
+                  'status': 'queued',
+                  'input': r'D:\Music\one.flac',
+                },
+              ],
+            });
+          }
+          return _json({'jobs': <Object>[]});
+        case '/api/tools/repairs':
+          return _json({'records': <Object>[]});
+        default:
+          return _json({'error': 'not found'}, 404);
+      }
+    });
+
+    final tools = await _pumpToolbox(tester, client);
+    tools.openToolbox(paths: [r'D:\Music\one.flac'], tab: 0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('320k MP3（入库）'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('默认输出到音乐库 Toolbox'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('开始转换 1 个文件'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('开始转换 1 个文件'));
+    for (var i = 0; i < 10 && enqueued == null; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(enqueued, isNotNull);
+    expect(enqueued!['kind'], 'convert');
+    expect(enqueued!['inputs'], [r'D:\Music\one.flac']);
+    expect(enqueued!['outputDir'], r'D:\Music\Toolbox');
+    final options = enqueued!['options'] as Map<String, dynamic>;
+    expect(options['format'], 'mp3');
+    expect(options['bitrateKbps'], 320);
+    expect(options['channels'], 'keep');
+  });
+
+  testWidgets('dropping audio routes to the current tool and reports ignores', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      switch (request.url.path) {
+        case '/api/tools/capabilities':
+          return _json(_capabilities());
+        case '/api/tools/jobs':
+          return _json({'jobs': <Object>[]});
+        case '/api/tools/repairs':
+          return _json({'records': <Object>[]});
+        default:
+          return _json({'error': 'not found'}, 404);
+      }
+    });
+
+    final tools = await _pumpToolbox(tester, client);
+    await tester.tap(find.text('编码修复'));
+    await tester.pumpAndSettle();
+
+    final target = tester.widget<DropTarget>(find.byType(DropTarget));
+    target.onDragDone!(
+      DropDoneDetails(
+        files: [
+          DropItemFile(r'D:\Music\dropped.mp3'),
+          DropItemFile(r'D:\Music\notes.txt'),
+        ],
+        localPosition: Offset.zero,
+        globalPosition: Offset.zero,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tools.openRequest?.tab, 1);
+    expect(tools.openRequest?.paths, [r'D:\Music\dropped.mp3']);
+    expect(find.text('已选择 1 个文件'), findsOneWidget);
+    expect(find.textContaining('已忽略 1 个不支持的文件'), findsOneWidget);
+  });
+
+  testWidgets('dropping a video opens the extractor and inspects it', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      switch (request.url.path) {
+        case '/api/tools/capabilities':
+          return _json(_capabilities());
+        case '/api/tools/jobs':
+          return _json({'jobs': <Object>[]});
+        case '/api/tools/repairs':
+          return _json({'records': <Object>[]});
+        case '/api/tools/inspect':
+          return _json({
+            'path': r'D:\Music\clip.mp4',
+            'title': 'clip',
+            'durationMs': 30000,
+            'audioTracks': [
+              {'index': 0, 'codec': 'aac', 'channels': 2},
+            ],
+          });
+        default:
+          return _json({'error': 'not found'}, 404);
+      }
+    });
+
+    final tools = await _pumpToolbox(tester, client);
+    final target = tester.widget<DropTarget>(find.byType(DropTarget));
+    target.onDragDone!(
+      DropDoneDetails(
+        files: [DropItemFile(r'D:\Music\clip.mp4')],
+        localPosition: Offset.zero,
+        globalPosition: Offset.zero,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tools.openRequest?.tab, 3);
+    expect(find.text('视频文件'), findsOneWidget);
+    expect(find.text('音轨 1 · aac · 立体声'), findsOneWidget);
   });
 }

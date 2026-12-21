@@ -20,6 +20,13 @@ Third-party components
 
 - media_kit — MIT — https://github.com/media-kit/media-kit
 
+- FFmpeg / ffprobe (bundled LGPL desktop builds) — FFmpeg is LGPL-2.1-or-later
+  (macOS build) or LGPL-3.0-or-later (BtbN Windows/Linux LGPL build); linked
+  libraries retain their own permissive/LGPL licenses. No GPL-only components
+  are included. Source and build provenance are recorded in
+  `resources/ffmpeg/README.txt` and shipped next to the binaries in
+  `ffmpeg/README.txt`. https://ffmpeg.org/
+
 - Go standard library and golang.org/x packages — BSD-3-Clause
   https://go.dev/
 

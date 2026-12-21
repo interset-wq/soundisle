@@ -33,7 +33,7 @@ type toolRunResult struct {
 func (m *ToolJobManager) execute(ctx context.Context, job ToolJob, progress func(float64)) (toolRunResult, error) {
 	caps := m.Capabilities(false)
 	if !caps.FFmpegAvailable || caps.FFmpegPath == "" {
-		return toolRunResult{}, newToolError("missing_ffmpeg", "未找到 ffmpeg，请安装并加入 PATH 后重试")
+		return toolRunResult{}, newToolError("missing_ffmpeg", "未找到 ffmpeg，请使用桌面安装包或安装 ffmpeg 后重试")
 	}
 	input := job.Input
 	info, err := os.Stat(input)
@@ -44,13 +44,15 @@ func (m *ToolJobManager) execute(ctx context.Context, job ToolJob, progress func
 	if !ok {
 		return toolRunResult{}, newToolError("unsupported", "不支持的输出格式")
 	}
-	if state, found := formatOutputState(caps, spec.ID); !found || !state.Available {
+	outputState, found := formatOutputState(caps, spec.ID)
+	if !found || !outputState.Available {
 		reason := "当前 ffmpeg 不支持该输出格式"
-		if found && state.Reason != "" {
-			reason = state.Reason
+		if found && outputState.Reason != "" {
+			reason = outputState.Reason
 		}
 		return toolRunResult{}, newToolError("unsupported", reason)
 	}
+	encoder := outputState.Encoder
 
 	stem := strings.TrimSuffix(filepath.Base(input), filepath.Ext(input))
 	baseName := ""
@@ -75,7 +77,7 @@ func (m *ToolJobManager) execute(ctx context.Context, job ToolJob, progress func
 		case "stereo":
 			args = append(args, "-ac", "2")
 		}
-		args = append(args, toolCodecArgs(spec, job.Options.BitrateKbps)...)
+		args = append(args, toolCodecArgs(spec, encoder, job.Options.BitrateKbps)...)
 	case "trim":
 		clipMs := job.Options.EndMs - job.Options.StartMs
 		if clipMs <= 0 {
@@ -92,7 +94,7 @@ func (m *ToolJobManager) execute(ctx context.Context, job ToolJob, progress func
 		if filters := trimFadeFilters(job.Options, clipMs); filters != "" {
 			args = append(args, "-af", filters)
 		}
-		args = append(args, toolCodecArgs(spec, job.Options.BitrateKbps)...)
+		args = append(args, toolCodecArgs(spec, encoder, job.Options.BitrateKbps)...)
 	case "extract":
 		title := strings.TrimSpace(job.Options.Title)
 		if title == "" {
@@ -103,7 +105,7 @@ func (m *ToolJobManager) execute(ctx context.Context, job ToolJob, progress func
 		args = append(args, "-i", input, "-vn", "-map", fmt.Sprintf("0:a:%d", job.Options.Track))
 		args = append(args, "-map_metadata", "0")
 		args = append(args, "-metadata", "title="+title)
-		args = append(args, toolCodecArgs(spec, job.Options.BitrateKbps)...)
+		args = append(args, toolCodecArgs(spec, encoder, job.Options.BitrateKbps)...)
 	default:
 		return toolRunResult{}, newToolError("unsupported", "不支持的工具类型")
 	}
@@ -184,7 +186,7 @@ func (m *ToolJobManager) execute(ctx context.Context, job ToolJob, progress func
 	return toolRunResult{Output: finalPath, Notes: notes}, nil
 }
 
-func toolCodecArgs(spec toolFormatSpec, bitrateKbps int) []string {
+func toolCodecArgs(spec toolFormatSpec, encoder string, bitrateKbps int) []string {
 	if bitrateKbps <= 0 {
 		bitrateKbps = 192
 	}
@@ -194,6 +196,9 @@ func toolCodecArgs(spec toolFormatSpec, bitrateKbps int) []string {
 	case "m4a":
 		return []string{"-c:a", "aac", "-b:a", fmt.Sprintf("%dk", bitrateKbps)}
 	case "ogg":
+		if encoder == "vorbis" {
+			return []string{"-c:a", "vorbis", "-strict", "-2", "-b:a", fmt.Sprintf("%dk", bitrateKbps)}
+		}
 		return []string{"-c:a", "libvorbis", "-b:a", fmt.Sprintf("%dk", bitrateKbps)}
 	case "flac":
 		return []string{"-c:a", "flac"}

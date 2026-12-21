@@ -19,13 +19,35 @@ merge their assets plus `update.json` into the GitHub release.
 asset, and `publish_release.sh` retries the merge so concurrent platform jobs
 do not drop each other's entries.
 
+## Bundled FFmpeg
+
+Desktop packages bundle pinned LGPL `ffmpeg` and `ffprobe` binaries under
+`ffmpeg/bin` next to `soundisle-core`. `scripts/fetch_ffmpeg.py` verifies each
+archive's SHA-256 (pins and corresponding-source URLs are in
+`resources/ffmpeg/README.txt`), and refuses to package any GPL or nonfree
+configuration. The binaries are standalone processes; remove them from the
+bundle to fall back to `ffmpeg` on `PATH` (or set `SOUNDISLE_FFMPEG`).
+
+- Windows/Linux x64/arm64: BtbN `FFmpeg-Builds` tag
+  `autobuild-2026-12-20-12-53`, FFmpeg `n9.1-55-g7b14643730`, `lgpl` variant
+  (`--enable-version3`, no `--enable-gpl`/`--enable-nonfree`/x264/x265).
+- macOS universal: `dfloresc/ffmpeg-macos-builds` `v9.0.1-1`, `lgpl` archives
+  for `arm64` and `x86_64` lipo-merged into universal `ffmpeg`/`ffprobe` and
+  dylibs; signed ad-hoc with the rest of the app bundle.
+
+Each workflow runs `scripts/smoke_bundle.py` against the built bundle with
+`PATH` cleared and `SOUNDISLE_FFMPEG` unset: it asserts the core reports
+`ffmpegSource: bundled`, converts a generated WAV to MP3, inspects the output
+with `ffprobe`, and rejects GPL-only encoders.
+
 ## Linux
 
 - The published tarball is built on Ubuntu 24.04 so its glibc baseline runs on
   both Ubuntu 24.04 and 26.04. A second CI job builds and smoke-tests the same
   sources on Ubuntu 26.04.
 - Unpack it and run `bundle/soundisle`. The bundle ships `soundisle-core`,
-  `soundisle-cli`, the CJK fallback font and `data/skills/soundisle/SKILL.md`.
+  `soundisle-cli`, the bundled LGPL `ffmpeg/`, the CJK fallback font and
+  `data/skills/soundisle/SKILL.md`.
 - Runtime requirement: `libmpv2` for playback and `libappindicator3-1` for the
   system tray plugin (`sudo apt install libmpv2 libappindicator3-1`).
   Headless playback also needs ALSA (`libasound2` / `libasound2t64`).
@@ -37,8 +59,9 @@ do not drop each other's entries.
 ## Windows
 
 - The release zip is self-contained: unpack it and run `soundisle.exe`. The
-  bundle includes `soundisle-core.exe`, `soundisle-cli.exe`, the media DLLs,
-  the embedded skill, and the Flutter runtime.
+  bundle includes `soundisle-core.exe`, `soundisle-cli.exe`, the bundled LGPL
+  `ffmpeg\` folder, the media DLLs, the embedded skill, and the Flutter
+  runtime.
 - Binaries are unsigned. SmartScreen may warn on first launch; publishing a
   trusted build requires signing `soundisle.exe`, `soundisle-core.exe`,
   `soundisle-cli.exe` and the bundled DLLs with an Authenticode certificate
@@ -50,7 +73,8 @@ do not drop each other's entries.
 - `soundisle-macos.dmg` contains `Soundisle.app` and an Applications shortcut.
   Flutter builds a universal binary and the workflow lipo-merges the Go
   `soundisle-core` and `soundisle-cli` sidecars for `x86_64` and `arm64`.
-- The app sidecar layout puts `soundisle-core`, `soundisle-cli` and
+- The app sidecar layout puts `soundisle-core`, `soundisle-cli`,
+  `ffmpeg/` (universal LGPL binaries, dylibs and licenses) and
   `data/skills/soundisle/SKILL.md` under `Soundisle.app/Contents/MacOS` so the
   Flutter core discovery finds them next to the executable.
 - CI signs the bundle ad-hoc (`codesign --force --deep --sign -`) and does not

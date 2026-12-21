@@ -21,7 +21,8 @@
 - 本地音乐：扫描公共 `Music` 目录、按歌曲/歌手/专辑/文件夹分组、关键词搜索、排序、
   多选批量操作、编辑标签、从在线匹配补全缺失封面与歌词；
 - 桌面工具箱：格式转换、编码修复（预览后应用并可回滚）、音频剪辑与视频转音频；
-  任务在后台排队，重启后保留，离开页面也会继续；
+  随包内置 LGPL `ffmpeg`/`ffprobe`（无需自行安装，也可回退到系统 `ffmpeg`），支持把文件拖入窗口、
+  一键套用并保存转换预设；任务在后台排队，重启后保留，离开页面也会继续；
 - 响度归一化：`off` / `track` / `album` 三档，目标 -18~-12 LUFS，只衰减不提升；
   本地 mp3 / FLAC / Ogg / WAV 实时补偿，在线流与 m4a/AAC 保持原音量；
 - 深色/浅色主题；移动端底部导航，桌面端 NavigationRail；
@@ -73,8 +74,9 @@ soundisle-core --headless
 
 - 队列、循环、随机、`lastCommandId` 与桌面 App 是同一套语义，`soundisle player` /
   `queue` / MCP 的 `player_*`、`queue_*`、HTTP 接口都不需要改动。
-- 纯 Go 解码 mp3/flac/wav/ogg；m4a/aac/wma 等容器交给系统 `ffmpeg` 转成 PCM 再播放，
-  未安装 ffmpeg 时该曲目会在 player 状态里报错，其余功能不受影响。
+- 纯 Go 解码 mp3/flac/wav/ogg；m4a/aac/wma 等容器交给 `ffmpeg` 转成 PCM 再播放（桌面安装包
+  会使用随包内置的 LGPL `ffmpeg`，无头/开发环境回退到系统 `ffmpeg`）；
+  缺少 ffmpeg 时该曲目会在 player 状态里报错，其余功能不受影响。
 - 没有声卡时 core 仍会启动：搜索、下载、CLI/MCP 可用，播放命令返回错误原因。
 - 无头模式由 core 独占播放：桌面 App 上报播放状态会收到 409，切回 UI 请重启不带
   `--headless` 的 core。
@@ -92,4 +94,5 @@ soundisle-core --headless
 本项目以 **GNU AGPL-3.0** 发布，详见 [LICENSE](LICENSE)。内嵌的
 [music-lib](https://github.com/guohuiyuan/music-lib) 同样采用 AGPL-3.0，
 因此整体分发（包括通过网络提供服务）需遵守 AGPL 的开源义务。
-第三方组件与免责声明见 [NOTICE](NOTICE)。
+第三方组件与免责声明见 [NOTICE](NOTICE)；桌面端内置 FFmpeg 的版本、来源与许可信息见
+`resources/ffmpeg/README.txt`。

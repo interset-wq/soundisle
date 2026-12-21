@@ -21,6 +21,71 @@ const kToolVideoExts = ['mp4', 'mkv', 'mov', 'flv', 'webm', 'ts'];
 /// touches are handled by the core, so the picker only offers audio.
 const kToolRepairExts = kToolAudioExts;
 
+/// Result of classifying files dropped onto the toolbox window.
+///
+/// [tab] is the destination tab (-1 when nothing usable was dropped). Audio
+/// follows the current tab when it is repair or trim, otherwise conversion;
+/// a video-only drop opens the extractor with the first video.
+class ToolDropPlan {
+  const ToolDropPlan({
+    required this.tab,
+    required this.paths,
+    this.unsupported = 0,
+    this.ignoredVideos = 0,
+    this.extraVideos = 0,
+  });
+
+  final int tab;
+  final List<String> paths;
+  final int unsupported;
+  final int ignoredVideos;
+  final int extraVideos;
+
+  bool get isEmpty => paths.isEmpty;
+}
+
+ToolDropPlan planToolDrop(Iterable<String> files, int currentTab) {
+  final audio = <String>[];
+  final video = <String>[];
+  final seenAudio = <String>{};
+  final seenVideo = <String>{};
+  var unsupported = 0;
+  for (final raw in files) {
+    final path = raw.trim();
+    if (path.isEmpty) continue;
+    final ext = fileExtOf(path);
+    if (kToolAudioExts.contains(ext)) {
+      if (seenAudio.add(path)) audio.add(path);
+    } else if (kToolVideoExts.contains(ext)) {
+      if (seenVideo.add(path)) video.add(path);
+    } else {
+      unsupported++;
+    }
+  }
+  if (audio.isNotEmpty) {
+    final tab = switch (currentTab) {
+      1 => 1,
+      2 => 2,
+      _ => 0,
+    };
+    return ToolDropPlan(
+      tab: tab,
+      paths: audio,
+      unsupported: unsupported,
+      ignoredVideos: video.length,
+    );
+  }
+  if (video.isNotEmpty) {
+    return ToolDropPlan(
+      tab: 3,
+      paths: [video.first],
+      unsupported: unsupported,
+      extraVideos: video.length - 1,
+    );
+  }
+  return ToolDropPlan(tab: -1, paths: const [], unsupported: unsupported);
+}
+
 String toolKindLabel(String kind) => switch (kind) {
   'convert' => '格式转换',
   'trim' => '剪辑',

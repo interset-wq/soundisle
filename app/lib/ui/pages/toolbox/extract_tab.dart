@@ -14,7 +14,9 @@ const _extractBitrates = [128, 192, 256, 320];
 /// the file name and the embedded title tag, so the result lands in the
 /// library under the same naming rules as downloads.
 class ExtractTab extends StatefulWidget {
-  const ExtractTab({super.key});
+  const ExtractTab({super.key, this.request});
+
+  final ToolboxOpenRequest? request;
 
   @override
   State<ExtractTab> createState() => _ExtractTabState();
@@ -34,6 +36,33 @@ class _ExtractTabState extends State<ExtractTab> {
   bool _busy = false;
   String? _notice;
   ToolNoticeTone _noticeTone = ToolNoticeTone.info;
+  int _seenRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final request = widget.request;
+    if (request != null) {
+      _seenRequest = request.token;
+      if (request.paths.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _inspectPath(request.paths.first);
+        });
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ExtractTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final request = widget.request;
+    if (request != null &&
+        request.token != _seenRequest &&
+        request.paths.isNotEmpty) {
+      _seenRequest = request.token;
+      _inspectPath(request.paths.first);
+    }
+  }
 
   @override
   void dispose() {
@@ -44,6 +73,11 @@ class _ExtractTabState extends State<ExtractTab> {
   Future<void> _pick() async {
     final path = await pickToolFile(extensions: kToolVideoExts, label: '视频');
     if (!mounted || path == null) return;
+    await _inspectPath(path);
+  }
+
+  Future<void> _inspectPath(String path) async {
+    final api = context.read<ApiClient>();
     setState(() {
       _path = path;
       _info = null;
@@ -52,7 +86,7 @@ class _ExtractTabState extends State<ExtractTab> {
       _notice = null;
     });
     try {
-      final info = await context.read<ApiClient>().inspectToolMedia(path);
+      final info = await api.inspectToolMedia(path);
       if (!mounted) return;
       if (info.audioTracks.isEmpty) {
         setState(() {

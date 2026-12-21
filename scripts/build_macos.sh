@@ -24,6 +24,7 @@ need() {
 
 need flutter
 need go
+need python3
 need lipo
 need codesign
 need hdiutil
@@ -59,6 +60,9 @@ build_universal() {
 build_universal soundisle-core .
 build_universal soundisle-cli ./cmd/soundisle-cli
 
+echo "==> Fetching bundled LGPL ffmpeg (universal)"
+python3 "$ROOT/scripts/fetch_ffmpeg.py" macos-universal
+
 echo "==> Building Flutter macOS bundle (universal)"
 (
   cd "$APP"
@@ -76,6 +80,12 @@ cp "$ROOT/backend/bin/soundisle-core" "$BUNDLE/Contents/MacOS/soundisle-core"
 cp "$ROOT/backend/bin/soundisle-cli" "$BUNDLE/Contents/MacOS/soundisle-cli"
 chmod +x "$BUNDLE/Contents/MacOS/soundisle-core" "$BUNDLE/Contents/MacOS/soundisle-cli"
 
+echo "==> Bundling LGPL ffmpeg"
+FFMPEG_BUNDLE="$BUNDLE/Contents/MacOS/ffmpeg"
+rm -rf "$FFMPEG_BUNDLE"
+cp -R "$ROOT/backend/bin/ffmpeg" "$FFMPEG_BUNDLE"
+chmod +x "$FFMPEG_BUNDLE/bin/ffmpeg" "$FFMPEG_BUNDLE/bin/ffprobe"
+
 echo "==> Bundling agent skill"
 mkdir -p "$BUNDLE/Contents/MacOS/data/skills/soundisle"
 cp "$ROOT/backend/cmd/soundisle-cli/skilldata/SKILL.md" \
@@ -88,6 +98,8 @@ cp "$ROOT/backend/cmd/soundisle-cli/skilldata/SKILL.md" \
 echo "==> Signing bundle (ad-hoc)"
 codesign --force --sign - "$BUNDLE/Contents/MacOS/soundisle-core"
 codesign --force --sign - "$BUNDLE/Contents/MacOS/soundisle-cli"
+find "$FFMPEG_BUNDLE" -type f \( -perm -u+x -o -name '*.dylib' \) \
+  -exec codesign --force --sign - --timestamp=none {} +
 codesign --force --deep --sign - "$BUNDLE"
 
 echo "==> Building disk image"

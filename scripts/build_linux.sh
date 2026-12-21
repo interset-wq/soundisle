@@ -22,6 +22,7 @@ need() {
 }
 
 need flutter
+need python3
 
 VERSION="$(sed -n 's/^version: \([^+]*\).*/\1/p' "$APP/pubspec.yaml")"
 if [[ -z "$VERSION" ]]; then
@@ -30,8 +31,14 @@ if [[ -z "$VERSION" ]]; then
 fi
 
 case "$(uname -m)" in
-  x86_64) FLUTTER_ARCH="x64" ;;
-  aarch64 | arm64) FLUTTER_ARCH="arm64" ;;
+  x86_64)
+    FLUTTER_ARCH="x64"
+    FFMPEG_TARGET="linux-x64"
+    ;;
+  aarch64 | arm64)
+    FLUTTER_ARCH="arm64"
+    FFMPEG_TARGET="linux-arm64"
+    ;;
   *)
     echo "unsupported architecture: $(uname -m)" >&2
     exit 1
@@ -40,6 +47,9 @@ esac
 
 echo "==> Building Go sidecar"
 "$ROOT/scripts/build_backend.sh"
+
+echo "==> Fetching bundled LGPL ffmpeg ($FFMPEG_TARGET)"
+python3 "$ROOT/scripts/fetch_ffmpeg.py" "$FFMPEG_TARGET"
 
 echo "==> Building Flutter Linux bundle ($FLUTTER_ARCH)"
 (
@@ -62,6 +72,11 @@ cp "$ROOT/backend/bin/soundisle-core" "$BUNDLE/soundisle-core"
 chmod +x "$BUNDLE/soundisle-core"
 cp "$ROOT/backend/bin/soundisle-cli" "$BUNDLE/soundisle-cli"
 chmod +x "$BUNDLE/soundisle-cli"
+
+echo "==> Bundling LGPL ffmpeg"
+rm -rf "$BUNDLE/ffmpeg"
+cp -R "$ROOT/backend/bin/ffmpeg" "$BUNDLE/ffmpeg"
+chmod +x "$BUNDLE/ffmpeg/bin/ffmpeg" "$BUNDLE/ffmpeg/bin/ffprobe"
 
 # A single-face CJK fallback keeps text layout cheap on Linux; see
 # app/lib/main.dart. It lives next to the app instead of in Flutter assets so

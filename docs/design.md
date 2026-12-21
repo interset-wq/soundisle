@@ -167,7 +167,10 @@ flat split-pane look with the new bordered cards.
     Shared widgets use `AppRadius`/`AppSpace`/`AppMotion` and theme-aware roles
     throughout.
 - **Toolbox**: rounded `ToolPanel` surfaces and `ToolNotice` banners shared
-  across all tabs.
+  across all tabs. v1.6.0 updates the convert tab with Ink Glass preset chips
+  and a save-preset dialog, adds a themed drag-and-drop overlay and the
+  bundled-ffmpeg source line, and keeps light/dark, loading/empty/error states
+  on shared primitives.
 - **Downloads, history, duplicates, login**: updated through shared cards,
   tiles, buttons, inputs and dialogs; login QR card/icon follow the tokens.
 - **Data-fidelity audit** (v1.4.0): detail/list relays keep raw provider rows
@@ -206,7 +209,7 @@ states and real provider data, then updates this document and its screenshots.
 ## Verification
 
 - `flutter analyze --no-fatal-infos`: no errors or warnings.
-- `flutter test`: 207 tests, including `ui_refresh_test.dart` (7 tests),
+- `flutter test`: 213 tests, including `ui_refresh_test.dart` (7 tests),
   `settings_page_test.dart` (5 tests), `search_fidelity_test.dart` (5 tests),
   `search_page_test.dart` (3 tests), `download_task_test.dart`,
   `playlists_page_test.dart` and `api_client_test.dart` covering light/dark
@@ -217,7 +220,8 @@ states and real provider data, then updates this document and its screenshots.
   every section opening without overflow, raw/derived search model
   round-trips, expanded QR/download/detail/play models, and the refreshed
   search page in light/dark at phone/desktop with aggregation, raw source rows
-  and partial-source errors.
+  and partial-source errors; v1.6.0 adds toolbox preset/drop tests
+  (`toolbox_page_test.dart`, `tool_presets_test.dart`).
 - `go test ./...`: includes `search_fidelity_test.go` in the API and CLI
   packages, comparing raw provider fixtures field for field through HTTP and
   MCP JSON, plus derived ranking preview rules and the additive detail relay

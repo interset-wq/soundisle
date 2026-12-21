@@ -30,6 +30,7 @@
 # Local agent tooling
 .workbuddy/
 .atomcode/
+__pycache__/
 
 # Kotlin compiler session dirs
 app/android/.kotlin/

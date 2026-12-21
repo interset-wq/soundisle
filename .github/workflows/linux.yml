@@ -73,12 +73,25 @@ jobs:
           test -x "$BUNDLE/soundisle-cli"
           test -f "$BUNDLE/data/fonts/DroidSansFallbackFull.ttf"
           test -f "$BUNDLE/data/skills/soundisle/SKILL.md"
+          test -x "$BUNDLE/ffmpeg/bin/ffmpeg"
+          test -x "$BUNDLE/ffmpeg/bin/ffprobe"
+          test -f "$BUNDLE/ffmpeg/LICENSE.txt"
+          "$BUNDLE/ffmpeg/bin/ffmpeg" -hide_banner -version \
+            > "$RUNNER_TEMP/ffmpeg-version.txt"
+          head -n 3 "$RUNNER_TEMP/ffmpeg-version.txt"
+          if grep -Eq -- '--enable-(gpl|nonfree)' "$RUNNER_TEMP/ffmpeg-version.txt"; then
+            echo "bundled ffmpeg is not LGPL" >&2
+            exit 1
+          fi
           "$BUNDLE/soundisle-cli" version
           if ldd "$BUNDLE/soundisle-core" | grep "not found"; then
             echo "soundisle-core has unresolved shared libraries" >&2
             exit 1
           fi
           echo "Linux bundle verified"
+
+      - name: Smoke bundle without system ffmpeg
+        run: python3 scripts/smoke_bundle.py "$RUNNER_TEMP/linux-bundle/bundle"
 
       - name: Smoke core health endpoint
         run: |
@@ -187,6 +200,14 @@ jobs:
           test -x "$BUNDLE/soundisle-cli"
           test -f "$BUNDLE/data/fonts/DroidSansFallbackFull.ttf"
           test -f "$BUNDLE/data/skills/soundisle/SKILL.md"
+          test -x "$BUNDLE/ffmpeg/bin/ffmpeg"
+          test -x "$BUNDLE/ffmpeg/bin/ffprobe"
+          test -f "$BUNDLE/ffmpeg/LICENSE.txt"
+          "$BUNDLE/ffmpeg/bin/ffmpeg" -hide_banner -version | grep -Eq -- '--enable-(gpl|nonfree)' && {
+            echo "bundled ffmpeg is not LGPL" >&2
+            exit 1
+          } || true
+          python3 scripts/smoke_bundle.py "$BUNDLE"
           "$BUNDLE/soundisle-cli" version
           mkdir -p "$RUNNER_TEMP/linux-smoke-data"
           "$BUNDLE/soundisle-core" \

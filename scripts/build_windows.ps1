@@ -34,6 +34,16 @@ if (-not $goPath) {
     exit 1
 }
 
+$pythonPath = Get-Command python -ErrorAction SilentlyContinue
+if (-not $pythonPath) {
+    $pythonPath = Get-Command python3 -ErrorAction SilentlyContinue
+}
+if (-not $pythonPath) {
+    Write-Error "python not found in PATH (required to fetch bundled ffmpeg)"
+    exit 1
+}
+$PythonExe = $pythonPath.Source
+
 # Read version from pubspec.yaml
 $pubspecPath = Join-Path $AppDir "pubspec.yaml"
 $pubspecContent = Get-Content $pubspecPath -Raw
@@ -73,6 +83,11 @@ try {
     Pop-Location
 }
 
+# Fetch the pinned LGPL ffmpeg/ffprobe pair into backend/bin/ffmpeg.
+Write-Step "Fetching bundled LGPL ffmpeg..."
+& $PythonExe (Join-Path $ScriptDir "fetch_ffmpeg.py") windows-x64
+if ($LASTEXITCODE -ne 0) { throw "Failed to fetch bundled ffmpeg" }
+
 # Build Flutter Windows release
 Write-Step "Building Flutter Windows bundle..."
 Push-Location $AppDir
@@ -95,6 +110,13 @@ Copy-Item "$BinDir\soundisle-core.exe" "$BuildDir\soundisle-core.exe" -Force
 Copy-Item "$BinDir\soundisle-cli.exe" "$BuildDir\soundisle-cli.exe" -Force
 Write-Host "  Copied soundisle-core.exe"
 Write-Host "  Copied soundisle-cli.exe"
+
+# Bundle the pinned LGPL ffmpeg/ffprobe next to the core sidecar.
+Write-Step "Bundling LGPL ffmpeg..."
+$FfmpegBundle = Join-Path $BuildDir "ffmpeg"
+if (Test-Path $FfmpegBundle) { Remove-Item $FfmpegBundle -Recurse -Force }
+Copy-Item "$RootDir\backend\bin\ffmpeg" $FfmpegBundle -Recurse -Force
+Write-Host "  Copied ffmpeg/ (bin, licenses, provenance)"
 
 # Bundle agent skill
 Write-Step "Bundling agent skill..."

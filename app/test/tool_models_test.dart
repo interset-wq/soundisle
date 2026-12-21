@@ -6,7 +6,10 @@ void main() {
   test('capabilities parse formats and decodability', () {
     final caps = ToolCapabilities.fromJson({
       'ffmpegAvailable': true,
+      'ffmpegSource': 'bundled',
       'ffmpegVersion': '9.0.2',
+      'ffprobePath': '/app/ffmpeg/bin/ffprobe',
+      'ffprobeSource': 'bundled',
       'defaultOutputDir': 'D:/Music/Toolbox',
       'outputFormats': [
         {
@@ -30,6 +33,9 @@ void main() {
     });
 
     expect(caps.ffmpegAvailable, isTrue);
+    expect(caps.usesBundledFFmpeg, isTrue);
+    expect(caps.ffmpegSourceLabel, '内置 ffmpeg');
+    expect(caps.ffprobeSource, 'bundled');
     expect(caps.output('mp3')!.lossy, isTrue);
     expect(caps.output('wav')!.available, isFalse);
     expect(caps.output('wav')!.reason, contains('编码器'));

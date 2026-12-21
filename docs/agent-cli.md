@@ -496,7 +496,7 @@ soundisle-core --headless
 ```
 
 - The core writes the discovery file as usual; CLI, MCP, and HTTP clients need no changes; queue, loop, shuffle, and `lastCommandId` have the same semantics as the desktop app, and `player_*` / `queue_*` tools work as usual.
-- mp3/flac/wav/ogg are decoded in pure Go; m4a/aac/wma/ape/opus and other containers are handed to the system `ffmpeg` to convert to PCM for playback. If ffmpeg is not installed, the reason is reported in the `error` field of player status for that track; other features such as search and download are unaffected.
+- mp3/flac/wav/ogg are decoded in pure Go; m4a/aac/wma/ape/opus and other containers are handed to ffmpeg to convert to PCM for playback. Desktop packages bundle an LGPL ffmpeg; development/headless runs fall back to `ffmpeg` on `PATH`. If none is available, the reason is reported in the `error` field of player status for that track; other features such as search and download are unaffected.
 - Without a sound card the core still starts: search, download, playlists, and the local library work as usual, and playback commands return the error reason.
 - Headless mode gives the core exclusive playback ownership; the desktop app reporting playback state receives `409`. To switch back to the UI, first stop the `--headless` core, then open the app or start the core normally.
 - Exit with `Ctrl+C` (SIGINT/SIGTERM); the core cleans up the discovery file.

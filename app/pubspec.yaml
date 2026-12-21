@@ -64,6 +64,7 @@ dependencies:
   launch_at_startup: ^0.6.0
   window_manager: ^0.7.2
   desktop_multi_window: ^0.3.1
+  desktop_drop: ^0.8.4
 
 dev_dependencies:
   flutter_test:

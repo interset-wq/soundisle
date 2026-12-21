@@ -18,13 +18,15 @@ import (
 	"github.com/gopxl/beep/v2/mp3"
 	"github.com/gopxl/beep/v2/vorbis"
 	"github.com/gopxl/beep/v2/wav"
+	"github.com/interset-wq/soundisle/backend/internal/mediaexec"
 )
 
 var errNoFFmpeg = errors.New("ffmpeg not found")
 
 // decodePath opens path with the pure-Go decoders. Formats without one (m4a,
-// aac, wma, ape, opus...) are transcoded to PCM with ffmpeg when it is
-// installed; the core never ships or downloads a decoder of its own.
+// aac, wma, ape, opus...) are transcoded to PCM with ffmpeg when available:
+// desktop packages bundle an LGPL binary next to the core, while development
+// and headless setups fall back to ffmpeg on PATH.
 func decodePath(path, dataDir string) (beep.StreamSeekCloser, beep.Format, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, beep.Format{}, errors.New("no audio file")
@@ -106,7 +108,7 @@ func detectKind(path string) string {
 // next to the playback cache so seeking through a long track does not run
 // ffmpeg again.
 func transcodeWav(path, dataDir string) (string, error) {
-	binary, err := exec.LookPath("ffmpeg")
+	binary, err := mediaexec.FFmpeg()
 	if err != nil {
 		return "", errNoFFmpeg
 	}
@@ -127,7 +129,7 @@ func transcodeWav(path, dataDir string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	partial := out + ".tmp"
-	cmd := exec.CommandContext(ctx, binary,
+	cmd := exec.CommandContext(ctx, binary.Path,
 		"-nostdin", "-y", "-i", path,
 		"-vn", "-ac", "2", "-ar", "44100", "-acodec", "pcm_s16le",
 		"-f", "wav", partial,

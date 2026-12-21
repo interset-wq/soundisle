@@ -59,6 +59,9 @@ jobs:
           test -x "$APP/Contents/MacOS/Soundisle"
           test -x "$APP/Contents/MacOS/soundisle-core"
           test -x "$APP/Contents/MacOS/soundisle-cli"
+          test -x "$APP/Contents/MacOS/ffmpeg/bin/ffmpeg"
+          test -x "$APP/Contents/MacOS/ffmpeg/bin/ffprobe"
+          test -f "$APP/Contents/MacOS/ffmpeg/COPYING.LGPLv2.1"
           test -f "$APP/Contents/MacOS/data/skills/soundisle/SKILL.md"
           codesign --verify --deep --strict "$APP"
           # Flutter release builds and our sidecars must be universal.
@@ -68,8 +71,22 @@ jobs:
           lipo -archs "$APP/Contents/MacOS/soundisle-core" | grep -q arm64
           lipo -archs "$APP/Contents/MacOS/soundisle-cli" | grep -q x86_64
           lipo -archs "$APP/Contents/MacOS/soundisle-cli" | grep -q arm64
+          lipo -archs "$APP/Contents/MacOS/ffmpeg/bin/ffmpeg" | grep -q x86_64
+          lipo -archs "$APP/Contents/MacOS/ffmpeg/bin/ffmpeg" | grep -q arm64
+          lipo -archs "$APP/Contents/MacOS/ffmpeg/bin/ffprobe" | grep -q x86_64
+          lipo -archs "$APP/Contents/MacOS/ffmpeg/bin/ffprobe" | grep -q arm64
+          "$APP/Contents/MacOS/ffmpeg/bin/ffmpeg" -hide_banner -version \
+            > "$RUNNER_TEMP/ffmpeg-version.txt"
+          head -n 3 "$RUNNER_TEMP/ffmpeg-version.txt"
+          if grep -Eq -- '--enable-(gpl|nonfree)' "$RUNNER_TEMP/ffmpeg-version.txt"; then
+            echo "bundled ffmpeg is not LGPL" >&2
+            exit 1
+          fi
           "$APP/Contents/MacOS/soundisle-cli" version
           echo "macOS bundle verified"
+
+      - name: Smoke bundle without system ffmpeg
+        run: python3 scripts/smoke_bundle.py "app/build/macos/Build/Products/Release/Soundisle.app"
 
       - name: Create checksum
         run: |

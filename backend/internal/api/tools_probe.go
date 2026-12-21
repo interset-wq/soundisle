@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/interset-wq/soundisle/backend/internal/mediaexec"
 )
 
 // Audio and video containers the toolbox accepts. The UI and the HTTP API
@@ -24,11 +26,12 @@ var (
 
 // toolFormatSpec describes one output format the tools can encode.
 type toolFormatSpec struct {
-	ID            string
-	Label         string
-	Encoder       string
-	Lossy         bool
-	SupportsCover bool
+	ID                string
+	Label             string
+	Encoder           string
+	AlternateEncoders []string
+	Lossy             bool
+	SupportsCover     bool
 }
 
 var toolOutputFormats = []toolFormatSpec{
@@ -36,7 +39,9 @@ var toolOutputFormats = []toolFormatSpec{
 	{ID: "m4a", Label: "M4A (AAC)", Encoder: "aac", Lossy: true, SupportsCover: true},
 	{ID: "flac", Label: "FLAC", Encoder: "flac", Lossy: false, SupportsCover: true},
 	{ID: "wav", Label: "WAV", Encoder: "pcm_s16le", Lossy: false, SupportsCover: false},
-	{ID: "ogg", Label: "OGG (Vorbis)", Encoder: "libvorbis", Lossy: true, SupportsCover: false},
+	// Full desktop builds ship libvorbis; the small LGPL audio builds only
+	// have FFmpeg's native vorbis encoder, which needs -strict -2.
+	{ID: "ogg", Label: "OGG (Vorbis)", Encoder: "libvorbis", AlternateEncoders: []string{"vorbis"}, Lossy: true, SupportsCover: false},
 }
 
 // Input decoders that make an extension usable. A container is available when
@@ -85,8 +90,11 @@ type ToolInputFormat struct {
 type ToolCapabilities struct {
 	FFmpegAvailable  bool               `json:"ffmpegAvailable"`
 	FFmpegPath       string             `json:"ffmpegPath,omitempty"`
+	FFmpegSource     string             `json:"ffmpegSource,omitempty"`
 	FFmpegVersion    string             `json:"ffmpegVersion,omitempty"`
 	FFprobeAvailable bool               `json:"ffprobeAvailable"`
+	FFprobePath      string             `json:"ffprobePath,omitempty"`
+	FFprobeSource    string             `json:"ffprobeSource,omitempty"`
 	OutputFormats    []ToolOutputFormat `json:"outputFormats"`
 	InputFormats     []ToolInputFormat  `json:"inputFormats"`
 	AudioInputs      []string           `json:"audioInputs"`
@@ -180,9 +188,9 @@ func probeToolCapabilities() ToolCapabilities {
 		OutputFormats: make([]ToolOutputFormat, 0, len(toolOutputFormats)),
 		InputFormats:  make([]ToolInputFormat, 0, len(toolAudioInputs)+len(toolVideoInputs)),
 	}
-	ffmpegPath, err := exec.LookPath("ffmpeg")
+	ffmpegBin, err := mediaexec.FFmpeg()
 	if err != nil {
-		caps.Message = "未找到 ffmpeg。请安装 ffmpeg 并加入 PATH 后再试；格式转换、剪辑和视频转音频需要它，编码修复不受影响。"
+		caps.Message = "未找到 ffmpeg。桌面安装包应自带内置版本；如果使用的是开发构建，请安装 ffmpeg 并加入 PATH 后再试。格式转换、剪辑和视频转音频需要它，编码修复不受影响。"
 		for _, spec := range toolOutputFormats {
 			caps.OutputFormats = append(caps.OutputFormats, ToolOutputFormat{
 				ID: spec.ID, Label: spec.Label, Encoder: spec.Encoder, Lossy: spec.Lossy,
@@ -198,23 +206,27 @@ func probeToolCapabilities() ToolCapabilities {
 		return caps
 	}
 	caps.FFmpegAvailable = true
-	caps.FFmpegPath = ffmpegPath
-	caps.FFmpegVersion = ffmpegVersion(ffmpegPath)
-	if _, err := exec.LookPath("ffprobe"); err == nil {
+	caps.FFmpegPath = ffmpegBin.Path
+	caps.FFmpegSource = ffmpegBin.Source
+	caps.FFmpegVersion = ffmpegVersion(ffmpegBin.Path)
+	if probeBin, err := mediaexec.FFprobe(); err == nil {
 		caps.FFprobeAvailable = true
+		caps.FFprobePath = probeBin.Path
+		caps.FFprobeSource = probeBin.Source
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	encoders := ffmpegCodecSet(ctx, ffmpegPath, "-encoders")
-	decoders := ffmpegCodecSet(ctx, ffmpegPath, "-decoders")
+	encoders := ffmpegCodecSet(ctx, ffmpegBin.Path, "-encoders")
+	decoders := ffmpegCodecSet(ctx, ffmpegBin.Path, "-decoders")
 
 	for _, spec := range toolOutputFormats {
 		item := ToolOutputFormat{
 			ID: spec.ID, Label: spec.Label, Encoder: spec.Encoder, Lossy: spec.Lossy,
 			SupportsCover: spec.SupportsCover,
 		}
-		if encoders[spec.Encoder] {
+		if encoder, ok := pickToolEncoder(encoders, spec); ok {
+			item.Encoder = encoder
 			item.Available = true
 		} else {
 			item.Reason = fmt.Sprintf("当前 ffmpeg 缺少 %s 编码器", spec.Encoder)
@@ -241,6 +253,20 @@ func probeToolCapabilities() ToolCapabilities {
 	addInputs(toolAudioInputs, "audio", toolInputDecoders)
 	addInputs(toolVideoInputs, "video", toolVideoDecoders)
 	return caps
+}
+
+// pickToolEncoder chooses the primary encoder when the build has it, or the
+// first documented fallback (the native vorbis encoder on small audio builds).
+func pickToolEncoder(available map[string]bool, spec toolFormatSpec) (string, bool) {
+	if available[spec.Encoder] {
+		return spec.Encoder, true
+	}
+	for _, candidate := range spec.AlternateEncoders {
+		if available[candidate] {
+			return candidate, true
+		}
+	}
+	return "", false
 }
 
 func ffmpegVersion(path string) string {
@@ -338,9 +364,9 @@ func inspectToolMedia(path string) (ToolMediaInfo, error) {
 	if err != nil || info.IsDir() {
 		return ToolMediaInfo{}, errors.New("文件不存在")
 	}
-	ffprobePath, probeErr := exec.LookPath("ffprobe")
+	probeBin, probeErr := mediaexec.FFprobe()
 	if probeErr == nil {
-		if media, err := inspectWithFFprobe(ffprobePath, abs); err == nil {
+		if media, err := inspectWithFFprobe(probeBin.Path, abs); err == nil {
 			media.Path = abs
 			if media.AudioTracks == nil {
 				media.AudioTracks = []ToolAudioTrack{}
@@ -348,14 +374,14 @@ func inspectToolMedia(path string) (ToolMediaInfo, error) {
 			return media, nil
 		}
 	}
-	ffmpegPath, ffErr := exec.LookPath("ffmpeg")
+	ffmpegBin, ffErr := mediaexec.FFmpeg()
 	if ffErr != nil {
 		if probeErr != nil {
 			return ToolMediaInfo{}, errors.New("未找到 ffmpeg")
 		}
 		return ToolMediaInfo{}, errors.New("无法读取媒体信息")
 	}
-	media, err := inspectWithFFmpeg(ffmpegPath, abs)
+	media, err := inspectWithFFmpeg(ffmpegBin.Path, abs)
 	if err != nil {
 		return ToolMediaInfo{}, err
 	}

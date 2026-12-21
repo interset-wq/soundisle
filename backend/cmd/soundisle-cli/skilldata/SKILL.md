@@ -136,7 +136,7 @@ soundisle-core --headless
 ```
 
 - The core decodes and plays audio itself; `player_*`, `queue_*`, and HTTP endpoints behave identically. Once started it is discovered automatically; do not read `core.json` or guess the port/token.
-- mp3/flac/wav/ogg work natively; m4a/aac/wma and similar formats need system `ffmpeg`. If it is missing, that track reports the reason in `player_status`'s `error`, while other tools keep working.
+- mp3/flac/wav/ogg work natively; m4a/aac/wma and similar formats need ffmpeg (desktop packages bundle an LGPL copy; PATH is the fallback). If it is missing, that track reports the reason in `player_status`'s `error`, while other tools keep working.
 - It starts even without a sound card: search, download, playlists, and library work normally, while playback commands return the error reason.
 - Headless mode owns playback exclusively; a desktop App reporting state receives 409. To return to the UI, stop the `--headless` core first.
 

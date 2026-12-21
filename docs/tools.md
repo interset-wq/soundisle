@@ -22,6 +22,8 @@ v1.1.0 (desktop):
 Later milestones reuse the engine instead of rebuilding it:
 
 - v1.2.0: HTTP / CLI / MCP surfaces and library multi-select actions;
+- v1.6.0: bundled LGPL ffmpeg for desktop, drag-and-drop file input and
+  one-click/saved job presets;
 - v2.0.0: mobile execution and a top-level destination on every platform.
 
 ## Functional requirements
@@ -80,10 +82,42 @@ Later milestones reuse the engine instead of rebuilding it:
 - Event types: `tools.queued|started|progress|done|failed|canceled` on the
   existing event hub, so SSE and long-poll clients work unchanged.
 
+### Bundled ffmpeg (v1.6.0)
+
+- Windows, Linux and macOS desktop bundles ship pinned LGPL `ffmpeg` and
+  `ffprobe` executables under `ffmpeg/bin` next to `soundisle-core`, with the
+  license and provenance files (`ffmpeg/README.txt`, `ffmpeg/LICENSE.txt` or
+  `ffmpeg/COPYING.LGPLv2.1` + `LICENSES/`). No GPL-only encoder is included.
+- Binary resolution is `SOUNDISLE_FFMPEG` override, then the bundled copy,
+  then `ffmpeg` on `PATH`; `ffprobe` prefers the sibling of the resolved
+  `ffmpeg`. `SOUNDISLE_FFPROBE` overrides the probe independently. Playback
+  decoding of non-pure-Go formats uses the same resolver.
+- The capability response reports `ffmpegSource` (`bundled`, `system`, `env`),
+  `ffmpegPath`, `ffprobePath` and `ffprobeSource`, and the toolbox header shows
+  whether the bundled LGPL binary is active.
+- Full desktop builds provide `libvorbis`; builds with only FFmpeg's native
+  `vorbis` encoder are accepted as an OGG fallback (encoded with `-strict -2`).
+- `scripts/fetch_ffmpeg.py` downloads the pinned archives, verifies SHA-256,
+  and extracts only the binaries/licenses. `scripts/smoke_bundle.py` starts the
+  core with `PATH` cleared, asserts the capability probe reports `bundled`, and
+  converts a generated WAV to MP3 in CI on Windows, Linux and macOS.
+
+### Drag and drop and job presets (v1.6.0)
+
+- Dropping files onto the toolbox window classifies them by extension. Audio
+  files follow the active convert, repair or trim tab (other tabs fall back to
+  convert); a video-only drop opens the extractor with the first video.
+  Unsupported files and extra videos are reported in an inline notice.
+- The convert tab offers built-in presets (`320k MP3（入库）`, `FLAC 无损归档`,
+  `M4A 256k`, `MP3 192k 通用`) and saves the current convert settings as a
+  named custom preset in local preferences. Presets only fill the form; the job
+  still runs through the same enqueue API, and the default output stays
+  `<library root>/Toolbox`.
+
 ## Engine and platform constraints
 
-- Transcoding needs `ffmpeg`. Desktop uses the system binary in 1.x; a bundled
-  LGPL build arrives in v1.6.0.
+- Transcoding needs `ffmpeg`. Desktop bundles ship a pinned LGPL build
+  (v1.6.0) and still accept a system binary on `PATH` as a fallback.
 - The core probes for `ffmpeg` and reports capabilities before a job starts, so
   the UI can explain the situation instead of failing mid-run.
 - Mobile has no `ffmpeg` and iOS forbids subprocesses; the pure-Go side has
@@ -98,8 +132,8 @@ Later milestones reuse the engine instead of rebuilding it:
 - Mobile: hidden until the tools run there.
 - Long jobs are not page-local spinners: follow the `UpdateService` +
   `UpdatePill` pattern so work continues after leaving the page.
-- File input uses `file_selector`; there is no `file_picker` and no drag & drop
-  until v1.6.0.
+- File input uses `file_selector`; desktop also accepts native file drops via
+  `desktop_drop` (v1.6.0).
 - Android paths are app-private, so any produced file that must be visible
   outside the app goes through `StorageBridge` into `Music/Soundisle`.
 
@@ -130,5 +164,7 @@ Implemented in v1.2.0:
   progress, working cancel and a readable failure reason.
 - Encoding repair is preview-first and reversible.
 - Missing `ffmpeg` is explained up front; the rest of the app is unaffected.
+- Windows, Linux and macOS bundles convert a generated WAV with `PATH` cleared
+  and no system ffmpeg installed (`scripts/smoke_bundle.py` in CI).
 - Every new Go and Dart file stays under 1,500 lines; the page has empty,
   loading and error states.

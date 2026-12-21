@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/tool_models.dart';
+import '../../../core/tool_presets.dart';
 import '../../../core/tools_service.dart';
 import '../../theme.dart';
 import 'toolbox_common.dart';
@@ -63,6 +64,78 @@ class _ConvertTabState extends State<ConvertTab> {
       if (!_inputs.contains(path)) _inputs.add(path);
       _refused.remove(path);
     }
+  }
+
+  bool _matchesPreset(ToolPreset preset) => preset.matches(
+    format: _format,
+    bitrateKbps: _bitrate,
+    sampleRate: _sampleRate,
+    channels: _channels,
+    outputDir: _outputDir,
+  );
+
+  void _applyPreset(ToolCapabilities? caps, ToolPreset preset) {
+    if (caps != null && caps.output(preset.format)?.available != true) return;
+    setState(() {
+      _format = preset.format;
+      _bitrate = preset.bitrateKbps;
+      _sampleRate = preset.sampleRate;
+      _channels = preset.channels;
+      _outputDir = preset.outputDir;
+      _notice = null;
+    });
+  }
+
+  Future<void> _savePreset(ToolsService tools) async {
+    final suggested = _format == 'flac'
+        ? 'FLAC 无损归档'
+        : '${_format.toUpperCase()} $_bitrate kbps';
+    final controller = TextEditingController(text: suggested);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('保存为预设'),
+        content: SizedBox(
+          width: 320,
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 40,
+            decoration: const InputDecoration(
+              labelText: '预设名称',
+              counterText: '',
+            ),
+            onSubmitted: (value) => Navigator.of(context).pop(value),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    final trimmed = name?.trim() ?? '';
+    if (!mounted || trimmed.isEmpty) return;
+    final preset = await tools.saveConvertPreset(
+      name: trimmed,
+      format: _format,
+      bitrateKbps: _bitrate,
+      sampleRate: _sampleRate,
+      channels: _channels,
+      outputDir: _outputDir,
+    );
+    if (!mounted) return;
+    setState(() {
+      _noticeTone = ToolNoticeTone.info;
+      _notice = '已保存预设「${preset.name}」。';
+    });
   }
 
   Future<void> _pick() async {
@@ -129,6 +202,14 @@ class _ConvertTabState extends State<ConvertTab> {
     final blockedReason = !ready
         ? (caps?.message.isNotEmpty == true ? caps!.message : '正在检测 ffmpeg…')
         : null;
+    final presets = tools.convertPresets;
+    ToolPreset? activePreset;
+    for (final preset in presets) {
+      if (_matchesPreset(preset)) {
+        activePreset = preset;
+        break;
+      }
+    }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
@@ -137,6 +218,45 @@ class _ConvertTabState extends State<ConvertTab> {
           ToolNotice(message: _notice!, tone: _noticeTone),
           const SizedBox(height: 12),
         ],
+        ToolPanel(
+          title: '快捷预设',
+          trailing: TextButton.icon(
+            onPressed: _busy ? null : () => _savePreset(tools),
+            icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+            label: const Text('保存当前设置', style: TextStyle(fontSize: 12)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final preset in presets)
+                    _PresetChip(
+                      preset: preset,
+                      selected: activePreset?.id == preset.id,
+                      enabled:
+                          !_busy &&
+                          (caps == null ||
+                              (caps.output(preset.format)?.available ?? false)),
+                      onTap: () => _applyPreset(caps, preset),
+                      onDelete: preset.custom && !_busy
+                          ? () => tools.deleteConvertPreset(preset.id)
+                          : null,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                activePreset?.description ??
+                    '一键套用常用参数；自定义预设会保存在本机，下次打开仍可使用。',
+                style: TextStyle(fontSize: 11.5, color: context.neutral(0.45)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         ToolPanel(
           title: '源文件',
           trailing: TextButton.icon(
@@ -308,6 +428,62 @@ class _ConvertTabState extends State<ConvertTab> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PresetChip extends StatelessWidget {
+  const _PresetChip({
+    required this.preset,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+    this.onDelete,
+  });
+
+  final ToolPreset preset;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.accent;
+    final chip = InputChip(
+      label: Text(
+        preset.name,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          color: !enabled
+              ? context.neutral(0.3)
+              : selected
+              ? accent
+              : context.neutral(0.6),
+        ),
+      ),
+      selected: selected,
+      onSelected: enabled ? (_) => onTap() : null,
+      onDeleted: onDelete,
+      deleteIcon: const Icon(Icons.close_rounded, size: 14),
+      deleteButtonTooltipMessage: '删除预设',
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      side: BorderSide(
+        color: selected ? accent.withValues(alpha: 0.32) : Colors.transparent,
+      ),
+      selectedColor: accent.withValues(alpha: 0.1),
+      backgroundColor: context.neutral(0.04),
+      disabledColor: context.neutral(0.02),
+    );
+    return Tooltip(
+      message: preset.description.isEmpty
+          ? preset.name
+          : '${preset.name}\n${preset.description}',
+      child: chip,
     );
   }
 }

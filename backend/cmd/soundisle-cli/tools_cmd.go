@@ -10,6 +10,7 @@ import (
 	"time"
 
 	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
+	"github.com/interset-wq/soundisle/backend/internal/mediaexec"
 )
 
 func printToolsUsage(w *os.File) {
@@ -99,9 +100,13 @@ func cmdToolsCapabilities(ctx context.Context, opts globalOptions, args []string
 		return printJSON(caps)
 	}
 	if !caps.FFmpegAvailable {
-		fmt.Printf("ffmpeg: unavailable (%s)\n", firstNonEmpty(caps.Message, "not found in PATH"))
+		fmt.Printf("ffmpeg: unavailable (%s)\n", firstNonEmpty(caps.Message, "not found"))
 	} else {
-		fmt.Printf("ffmpeg: %s (%s)\n", caps.FFmpegPath, caps.FFmpegVersion)
+		source := caps.FFmpegSource
+		if source == "" {
+			source = mediaexec.SourceSystem
+		}
+		fmt.Printf("ffmpeg: %s (%s, %s)\n", caps.FFmpegPath, caps.FFmpegVersion, source)
 	}
 	for _, format := range caps.OutputFormats {
 		state := "unavailable"

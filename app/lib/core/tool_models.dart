@@ -84,8 +84,11 @@ class ToolCapabilities {
   const ToolCapabilities({
     this.ffmpegAvailable = false,
     this.ffmpegPath = '',
+    this.ffmpegSource = '',
     this.ffmpegVersion = '',
     this.ffprobeAvailable = false,
+    this.ffprobePath = '',
+    this.ffprobeSource = '',
     this.outputFormats = const [],
     this.inputFormats = const [],
     this.defaultOutputDir = '',
@@ -96,8 +99,11 @@ class ToolCapabilities {
       ToolCapabilities(
         ffmpegAvailable: _bool(json, 'ffmpegAvailable'),
         ffmpegPath: _str(json, 'ffmpegPath'),
+        ffmpegSource: _str(json, 'ffmpegSource'),
         ffmpegVersion: _str(json, 'ffmpegVersion'),
         ffprobeAvailable: _bool(json, 'ffprobeAvailable'),
+        ffprobePath: _str(json, 'ffprobePath'),
+        ffprobeSource: _str(json, 'ffprobeSource'),
         outputFormats: [
           for (final item in _maps(json, 'outputFormats'))
             ToolOutputFormat.fromJson(item),
@@ -112,8 +118,11 @@ class ToolCapabilities {
 
   final bool ffmpegAvailable;
   final String ffmpegPath;
+  final String ffmpegSource;
   final String ffmpegVersion;
   final bool ffprobeAvailable;
+  final String ffprobePath;
+  final String ffprobeSource;
   final List<ToolOutputFormat> outputFormats;
   final List<ToolInputFormat> inputFormats;
   final String defaultOutputDir;
@@ -134,6 +143,15 @@ class ToolCapabilities {
     }
     return false;
   }
+
+  bool get usesBundledFFmpeg => ffmpegSource == 'bundled';
+
+  String get ffmpegSourceLabel => switch (ffmpegSource) {
+    'bundled' => '内置 ffmpeg',
+    'system' => '系统 ffmpeg',
+    'env' => '自定义 ffmpeg',
+    _ => 'ffmpeg',
+  };
 }
 
 class ToolAudioTrack {

@@ -71,7 +71,28 @@ jobs:
             Write-Error "SKILL.md not found"
             exit 1
           }
+          if (-not (Test-Path "$BuildDir\ffmpeg\bin\ffmpeg.exe")) {
+            Write-Error "bundled ffmpeg.exe not found"
+            exit 1
+          }
+          if (-not (Test-Path "$BuildDir\ffmpeg\bin\ffprobe.exe")) {
+            Write-Error "bundled ffprobe.exe not found"
+            exit 1
+          }
+          if (-not (Test-Path "$BuildDir\ffmpeg\LICENSE.txt")) {
+            Write-Error "bundled ffmpeg license not found"
+            exit 1
+          }
+          $ffmpegVersion = (& "$BuildDir\ffmpeg\bin\ffmpeg.exe" -hide_banner -version 2>&1) -join "`n"
+          if ($ffmpegVersion -match '--enable-gpl' -or $ffmpegVersion -match '--enable-nonfree') {
+            Write-Error "bundled ffmpeg is not an LGPL build"
+            exit 1
+          }
           Write-Host "Release bundle verified successfully"
+        shell: pwsh
+
+      - name: Smoke bundle without system ffmpeg
+        run: python scripts\smoke_bundle.py "app\build\windows\x64\runner\Release"
         shell: pwsh
 
       - name: Create checksum

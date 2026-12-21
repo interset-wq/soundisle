@@ -64,8 +64,9 @@ only after the previous one shipped.
 | v1.0.15 | Foundation | English agent docs, honest release pipeline, version parity |
 | v1.1.0 | Tools | Media job engine + desktop toolbox (convert / repair / trim / video→audio) |
 | v1.2.0 | Agent surfaces | `/api/tools/*`, CLI `soundisle tools`, MCP `tools`, library batch entry |
-| v1.3.0 | Platform parity | Linux, macOS and iOS assets; Android universal APK |
-| v1.4.0 | Zero-config | Bundled LGPL ffmpeg for desktop, drag & drop, tool presets |
+| v1.3.0 | UI refresh | Unified design system and visual overhaul across shell, pages and toolbox |
+| v1.4.0 | Platform parity | Linux, macOS and iOS assets; Android universal APK |
+| v1.5.0 | Zero-config | Bundled LGPL ffmpeg for desktop, drag & drop, tool presets |
 | v2.0.0 | Mobile tools | On-device encode/trim, toolbox promoted to a top-level destination everywhere |
 
 ## M0 — v1.0.15: Foundation
@@ -131,7 +132,51 @@ about what it ships.
   library/action-sheet widget tests pass. `go test ./...` and
   `flutter test` (187 tests) pass.
 
-## M3 — v1.3.0: Platform parity
+## UI is part of every release
+
+New pages, dialogs and controls must use the shared palette, typography,
+spacing and primitives introduced in M3 and include empty/loading/error states
+in light and dark themes at phone and desktop widths. A milestone is not done
+while a new surface is styled one-off. M3 is the concentrated visual overhaul;
+later milestones extend the same system instead of adding to the drift.
+
+## M3 — v1.3.0: UI refresh
+
+Turn the UI from individually patched pages into one coherent, polished app.
+
+- [ ] Visual audit of every screen in light/dark at phone, narrow desktop and
+      wide desktop sizes; record findings and the target visual direction in
+      `docs/design.md` (with screenshots).
+- [ ] Design system: tokens for color roles, typography scale, spacing, radii,
+      elevation, icon sizes and motion in `theme.dart` (and/or a dedicated
+      design-system module). Remove page-local magic numbers, raw colors and
+      especially light-theme surfaces that still hard-code dark constants.
+- [ ] Shared primitives replacing one-off widgets: buttons/icon buttons,
+      fields, chips, cards/song rows, dialogs/sheets/menus/snackbars, and
+      unified skeleton/empty/error states. Use Material 3/Cupertino widgets as
+      the base; restyle them through themes rather than hand-rolling controls.
+- [ ] Shell refresh: desktop sidebar, top bar, transport bar and queue dock;
+      mobile app bar, bottom navigation and mini player. Align destination
+      order, labels and title hierarchy across desktop and mobile.
+- [ ] Refresh core screens: home/charts, search, player/lyrics, library,
+      playlists and playlist/collection detail.
+- [ ] Refresh supporting screens: settings, toolbox, downloads, history,
+      duplicates and login.
+- [ ] Motion and interaction: consistent page/tab transitions, press/hover/
+      focus states, keyboard focus rings, reduced-motion handling, and
+      accessible hit targets (36px+ desktop, 44px+ touch).
+- [ ] Responsive checks: phone, tablet, narrow desktop and wide desktop with
+      the queue dock open/closed; no overflow at minimum supported sizes.
+- [ ] Split files that exceed the 1,500-line limit while redesigning them
+      (`player_page.dart` is already over the limit).
+- [ ] Tests: widget tests for the refreshed flows plus golden/screenshot
+      coverage for key screens in light/dark and phone/desktop sizes; update
+      existing tests instead of weakening assertions.
+- [ ] Smoke: walk through every top-level destination, search, playback,
+      queue, library batch actions and toolbox on the desktop app; verify
+      phone-width layout in widget tests.
+
+## M4 — v1.4.0: Platform parity
 
 - [ ] Linux workflow producing `soundisle-linux-x64.tar.gz` for Ubuntu 24.04
       and 26.04.
@@ -142,7 +187,7 @@ about what it ships.
   yet.
 - [ ] Signing notes per platform; every asset row has a real CI file.
 
-## M4 — v1.4.0: Zero-config
+## M5 — v1.5.0: Zero-config
 
 - [ ] Bundled LGPL ffmpeg for desktop, audited for GPL-only components.
 - [ ] System binary still accepted as a fallback.
@@ -150,7 +195,7 @@ about what it ships.
 - [ ] Job presets (for example "FLAC → 320k mp3 into the library").
 - [ ] A clean Windows and Linux VM converts a file with no ffmpeg installed.
 
-## M5 — v2.0.0: Mobile tools
+## M6 — v2.0.0: Mobile tools
 
 - [ ] Encode and trim on Android and iOS through platform codecs or a bundled
       LGPL ffmpeg, whichever fits the app-size budget.
@@ -180,10 +225,10 @@ These are settled; reopening one needs a written reason in this file.
 ## Risks
 
 - **ffmpeg licensing.** Bundling must use an LGPL build without GPL-only
-  components; the 1.4.0 milestone is where this gets audited.
+  components; the 1.5.0 milestone is where this gets audited.
 - **Android storage.** File picking on Android yields content URIs, not paths;
   the tools need a copy-into-app step or the existing `StorageBridge` export.
-- **iOS subprocess ban.** No `ffmpeg` subprocess on iOS; M5 depends on
+- **iOS subprocess ban.** No `ffmpeg` subprocess on iOS; M6 depends on
   AVFoundation or an in-process library.
 - **Queue semantics drift.** The download manager is the only job system today;
   the tools engine must reuse its shape rather than invent a second one.

@@ -22,7 +22,7 @@ const List<DesktopShortcut> desktopShortcuts = [
   DesktopShortcut('Ctrl + ← / →', '上一首 / 下一首'),
   DesktopShortcut('Ctrl + F 或 /', '搜索'),
   DesktopShortcut('Ctrl + P', '展开 / 收起播放队列'),
-  DesktopShortcut('Ctrl + 1…4', '切换 首页 / 搜索 / 音乐库 / 设置'),
+  DesktopShortcut('Ctrl + 1…5', '切换 榜单 / 我的 / 设置 / 歌单 / 工具'),
   DesktopShortcut('Alt + ←', '返回上一页'),
   DesktopShortcut('F11', '进入 / 退出全屏'),
   DesktopShortcut('? 或 F1', '打开这份快捷键列表'),
@@ -211,6 +211,7 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
     if (key == LogicalKeyboardKey.digit2) return 1;
     if (key == LogicalKeyboardKey.digit3) return 2;
     if (key == LogicalKeyboardKey.digit4) return 3;
+    if (key == LogicalKeyboardKey.digit5) return 4;
     return null;
   }
 

@@ -45,6 +45,7 @@ class AppSidebar extends StatelessWidget {
     (Icons.leaderboard_rounded, '榜单', 0),
     (Icons.queue_music_rounded, '歌单', 3),
     (Icons.library_music_rounded, '我的', 1),
+    (Icons.build_circle_rounded, '工具', 4),
   ];
 
   @override

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../core/app_state.dart';
 import '../core/platform_actions.dart';
+import '../core/tools_service.dart';
 import '../core/update_service.dart';
 import 'pages/home_page.dart';
 import 'pages/library_page.dart';
@@ -12,6 +13,7 @@ import 'pages/player_page.dart';
 import 'pages/playlists_page.dart';
 import 'pages/search_page.dart';
 import 'pages/settings/settings_shell.dart';
+import 'pages/toolbox_page.dart';
 import 'responsive.dart';
 import 'shell_navigation.dart';
 import 'widgets/agent_panel.dart';
@@ -21,6 +23,7 @@ import 'widgets/desktop_shortcuts.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/play_queue_panel.dart';
 import 'widgets/shell_top_bar.dart';
+import 'widgets/tools_pill.dart';
 import 'widgets/update_pill.dart';
 
 class AppShell extends StatefulWidget {
@@ -36,7 +39,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// rail and every `_select(n)` call site keep their meaning.
   static const List<int> _phoneTabs = [0, 3, 1, 2];
 
-  static const _titles = ['榜单', '我的', '设置', '歌单'];
+  /// Page titles in `_pages` order; the toolbox is the desktop-only fifth page.
+  static const _titles = ['榜单', '我的', '设置', '歌单', '工具'];
+
+  /// Index of the toolbox page in `_pages`, used by the sidebar and shortcuts.
+  static const _toolboxIndex = 4;
 
   final GlobalKey<SearchPageState> _searchKey = GlobalKey<SearchPageState>();
   final GlobalKey<NavigatorState> _contentNavigatorKey =
@@ -61,6 +68,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       unawaited(
         UpdateService.instance.checkOnStartup(enabled: app.autoCheckUpdates),
       );
+      // The toolbox runs on desktop only; its job loop follows the shell so a
+      // conversion started on the toolbox keeps reporting from any page.
+      if (usesDesktopShell(context)) {
+        context.read<ToolsService>().start();
+      }
     });
   }
 
@@ -174,6 +186,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               active: index == _pages.length,
               onOpenSearch: _openSearch,
             ),
+            ToolboxPage(active: index == _toolboxIndex),
           ],
         );
       },
@@ -280,6 +293,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   ),
                 ),
                 const UpdatePill(),
+                ToolsPill(onOpen: () => _select(_toolboxIndex)),
                 DesktopPlayerBar(
                   queueOpen: queueOpen,
                   onToggleQueue: () => app.setPlayQueueOpen(!queueOpen),

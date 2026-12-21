@@ -20,6 +20,7 @@ import 'core/mpris_service.dart';
 import 'core/permissions.dart';
 import 'core/player_bridge.dart';
 import 'core/player_controller.dart';
+import 'core/tools_service.dart';
 import 'core/smtc_service.dart';
 import 'ui/theme.dart';
 import 'ui/desktop_lyrics_overlay.dart';
@@ -262,6 +263,9 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
         Provider<ApiClient>.value(value: _api!),
         ChangeNotifierProvider<AppState>.value(value: _appState!),
         ChangeNotifierProvider<PlayerController>.value(value: _player!),
+        ChangeNotifierProvider<ToolsService>(
+          create: (context) => ToolsService(context.read<ApiClient>()),
+        ),
       ],
       child: const MusicApp(),
     );

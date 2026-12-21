@@ -469,6 +469,113 @@ class ApiClient {
     return TrashOutcome.fromJson(json);
   }
 
+  /// ffmpeg capabilities for the toolbox. [refresh] bypasses the core's short
+  /// probe cache, e.g. right after installing ffmpeg.
+  Future<ToolCapabilities> toolCapabilities({bool refresh = false}) async {
+    final json = await _request(
+      'GET',
+      '/api/tools/capabilities',
+      query: {if (refresh) 'refresh': '1'},
+      timeout: const Duration(seconds: 15),
+    ) as Map<String, dynamic>;
+    return ToolCapabilities.fromJson(json);
+  }
+
+  Future<ToolMediaInfo> inspectToolMedia(String path) async {
+    final json = await _request(
+      'POST',
+      '/api/tools/inspect',
+      body: {'path': path},
+      timeout: const Duration(seconds: 20),
+    ) as Map<String, dynamic>;
+    return ToolMediaInfo.fromJson(json);
+  }
+
+  Future<List<ToolJob>> toolJobs() async {
+    final json = await _request('GET', '/api/tools/jobs') as Map<String, dynamic>;
+    return [
+      for (final item in json['jobs'] as List? ?? const [])
+        ToolJob.fromJson((item as Map).cast<String, dynamic>()),
+    ];
+  }
+
+  /// [body] is the `POST /api/tools/jobs` payload: kind, inputs, outputDir and
+  /// an options map. Throws [ApiException] when every input was refused.
+  Future<ToolEnqueueResult> enqueueToolJobs(Map<String, dynamic> body) async {
+    final json = await _request(
+      'POST',
+      '/api/tools/jobs',
+      body: body,
+      timeout: const Duration(seconds: 60),
+    ) as Map<String, dynamic>;
+    return ToolEnqueueResult.fromJson(json);
+  }
+
+  Future<void> cancelToolJob(String id) async {
+    await _request('POST', '/api/tools/jobs/$id/cancel');
+  }
+
+  Future<void> retryToolJob(String id) async {
+    await _request('POST', '/api/tools/jobs/$id/retry');
+  }
+
+  Future<void> removeToolJob(String id) async {
+    await _request('DELETE', '/api/tools/jobs/$id');
+  }
+
+  Future<int> clearFinishedToolJobs() async {
+    final json = await _request('POST', '/api/tools/jobs/clear') as Map<String, dynamic>;
+    return (json['removed'] as num?)?.toInt() ?? 0;
+  }
+
+  /// Dry run of an encoding repair. Nothing is written.
+  Future<RepairPlan> repairPreview({
+    required List<String> paths,
+    List<String> ops = const [],
+    String conflict = 'skip',
+  }) async {
+    final json = await _request(
+      'POST',
+      '/api/tools/repair/preview',
+      body: {'paths': paths, 'ops': ops, 'conflict': conflict},
+      timeout: const Duration(seconds: 120),
+    ) as Map<String, dynamic>;
+    return RepairPlan.fromJson(json);
+  }
+
+  /// Applies the same request that was previewed and returns the record that
+  /// can be rolled back later.
+  Future<ToolRepairRecord> repairApply({
+    required List<String> paths,
+    List<String> ops = const [],
+    String conflict = 'skip',
+  }) async {
+    final json = await _request(
+      'POST',
+      '/api/tools/repair/apply',
+      body: {'paths': paths, 'ops': ops, 'conflict': conflict},
+      timeout: const Duration(seconds: 180),
+    ) as Map<String, dynamic>;
+    return ToolRepairRecord.fromJson((json['record'] as Map).cast<String, dynamic>());
+  }
+
+  Future<List<ToolRepairRecord>> repairRecords() async {
+    final json = await _request('GET', '/api/tools/repairs') as Map<String, dynamic>;
+    return [
+      for (final item in json['records'] as List? ?? const [])
+        ToolRepairRecord.fromJson((item as Map).cast<String, dynamic>()),
+    ];
+  }
+
+  Future<ToolRepairRecord> rollbackRepair(String id) async {
+    final json = await _request(
+      'POST',
+      '/api/tools/repairs/$id/rollback',
+      timeout: const Duration(seconds: 120),
+    ) as Map<String, dynamic>;
+    return ToolRepairRecord.fromJson((json['record'] as Map).cast<String, dynamic>());
+  }
+
   /// Groups local files that normalize to the same artist + title. The core
   /// re-scans first, so a track downloaded a minute ago is already counted.
   Future<List<DuplicateGroup>> libraryDuplicates() async {

@@ -1,203 +1,199 @@
 ---
 name: soundisle
-description: 用声屿（Soundisle）搜索、下载、整理和播放音乐时使用，适用于 soundisle MCP tools 或 soundisle-cli。包含工具选择、song 对象传递、严格下载校验、播放/队列前提、B 站元信息与失败处理。
+description: Use when searching, downloading, organizing, or playing music with Soundisle (声屿), via the soundisle MCP tools or soundisle-cli. Covers tool selection, passing song objects, strict download verification, playback/queue prerequisites, media toolbox, Bilibili metadata, and failure handling.
 ---
 
-# 声屿 Soundisle 操作指南
+# Soundisle (声屿) Operating Guide
 
-## 先选入口
+## Choose the entry point
 
-- 已配置 MCP `soundisle`：优先用 MCP tools，参数结构化、错误信息清楚。
-- 只有 CLI：用 `soundisle-cli`（发布包内为 `bundle/soundisle-cli`，下文简称 `soundisle`）。
-- 只控制桌面播放且 App 正在运行：MPRIS/媒体键也可，但 agent 优先用 `player_control`。
-- 不要手读 `core.json`、猜端口或 token；CLI/MCP 会自动发现或启动 core。
+- If MCP `soundisle` is configured: prefer MCP tools. Arguments are structured and errors are clear.
+- If only the CLI is available: use `soundisle-cli` (shipped as `bundle/soundisle-cli`; below referred to as `soundisle-cli`).
+- If you only control desktop playback and the App is running: MPRIS/media keys also work, but agents should prefer `player_control`.
+- Do not read `core.json` by hand or guess the port/token; the CLI/MCP discovers or starts the core automatically.
 
-## 用户意图 → 工具
+## User intent -> tool
 
-| 用户想要 | MCP | CLI |
+| User wants | MCP | CLI |
 | --- | --- | --- |
-| 搜歌、找版本 | `search` | `soundisle-cli search "..."` |
-| 下载 | `download` | `soundisle-cli download "..."` |
-| 看/等下载 | `downloads`、`wait_downloads` | `soundisle-cli downloads` |
-| 取消/重试/补资源 | `download_manage` | `soundisle-cli downloads cancel/retry/repair` |
-| 播放控制 | `player_status` → `player_control` | `soundisle-cli player ...` |
-| 队列 | `queue_status`、`queue_control` | `soundisle-cli queue ...` |
-| 工具箱 | `tools` | `soundisle-cli tools ...` |
-| 本地曲库 | `library`、`library_edit`、`library_cleanup` | `soundisle-cli library ...` |
-| 歌单/收藏 | `playlists` | `soundisle-cli playlists ...` |
-| 首页发现/榜单 | `discover` | `soundisle-cli discover ...` |
-| 设置 | `settings` | `soundisle-cli settings ...` |
-| 事件/进度 | `events` | `soundisle-cli events` |
-| 最近播放统计 | `history` | `soundisle-cli history ...` |
-| 导出 m3u | `export_m3u` | `soundisle-cli export m3u --collection <id\|名字>` |
-| 导入 m3u | `import_m3u` | `soundisle-cli import m3u <文件> [--create <歌单名>]` |
-| 导入文本列表 | `import_list` | `soundisle-cli import list <文件> [--create <歌单名>]` |
-| 排障/自检 | `doctor` | `soundisle-cli doctor --json` |
+| Search songs / find a version | `search` | `soundisle-cli search "..."` |
+| Download | `download` | `soundisle-cli download "..."` |
+| Inspect / wait for downloads | `downloads`, `wait_downloads` | `soundisle-cli downloads` |
+| Cancel / retry / repair downloads | `download_manage` | `soundisle-cli downloads cancel/retry/repair` |
+| Playback control | `player_status` -> `player_control` | `soundisle-cli player ...` |
+| Queue | `queue_status`, `queue_control` | `soundisle-cli queue ...` |
+| Media toolbox | `tools` | `soundisle-cli tools ...` |
+| Local library | `library`, `library_edit`, `library_cleanup` | `soundisle-cli library ...` |
+| Playlists / favorites | `playlists` | `soundisle-cli playlists ...` |
+| Home discovery / charts | `discover` | `soundisle-cli discover ...` |
+| Settings | `settings` | `soundisle-cli settings ...` |
+| Events / progress | `events` | `soundisle-cli events` |
+| Recent play history / stats | `history` | `soundisle-cli history ...` |
+| Export M3U | `export_m3u` | `soundisle-cli export m3u --collection <id\|name>` |
+| Import M3U | `import_m3u` | `soundisle-cli import m3u <file> [--create <playlist-name>]` |
+| Import a text list | `import_list` | `soundisle-cli import list <file> [--create <playlist-name>]` |
+| Troubleshooting / self-check | `doctor` | `soundisle-cli doctor --json` |
 
-## 铁律
+## Hard rules
 
-1. **song 对象必须原样传递。** `search` 返回的对象至少含 `id`、`source`、`name`、`artist`，还可能含 `extra`（B 站需要 `bvid`/`cid`）。不要根据歌名/歌手重新拼一个对象，否则下载或播放会找不到音源。
-2. **搜索默认不带 `quality`，会返回 Live/翻唱等所有版本；`download` 与 `library complete` 才默认 `studio`。** 搜歌时如需排除，显式传 `quality=studio`；不要为了“多几个结果”改成 `any`，只有用户明确要 Live、伴奏、翻唱或 Remix 时才放宽。
-3. **`extra.preview="true"` 的结果永远不要下载**，那是试听片段。只有 Apple Music、Spotify 这类只提供试听 URL 的音源会出现；B 站是视频站，上传的视频就是完整音频，永远不会是试听。标题里的「试听」只是营销词，已被清洗，不代表 `preview`。
-4. **下载后必须验证。** 用 `wait:true` 或 `wait_downloads`，确认 `status=done`、`preview=false`，并检查 `fallback`、`actualSource`、`actualBitrate`、`lossless`。失败就报告原因，不要静默换版本重试。
-5. **播放/队列控制前先看 `player_status`。** `desktop app is not connected` 表示没有播放器在跑（桌面 App 未打开，core 也没带 `--headless`），让用户开 App 或用 `soundisle-core --headless` 启动；不要循环重试。
-6. **队列索引从 0 开始。** `remove`/`jump`/`insert` 的 `index` 都是位置，不是歌曲 id。`replace` 在播放器为空时也能用，可以从零开始播放。
-7. **破坏性操作先确认。** 删除歌单、`library_cleanup apply=true`、取消下载任务等，必须先得到用户明确同意；`library_cleanup` 默认只做 dry run。移除本地歌曲优先用 `library_cleanup {action:"trash", paths:[...], apply:true}`：它把文件改名为 `*.trash`，不会硬删除，也不处理音乐目录外的路径。
-8. **先自检再猜。** 连接、播放、登录或下载目录异常时先调 `doctor`（CLI `soundisle-cli doctor --json`）；它逐项报告 health、discovery、目录写入、App 连接、音源与 cookie，不要把 warning 当失败。
-9. **不要轮询。** 用 `wait_downloads` 或 `events` 的 `since` 游标等待，不要反复调用 `downloads`。
-10. **工具箱是桌面前提。** 调 `tools` 前先 `action:"capabilities"` 确认 ffmpeg 可用和输出格式；转换/剪辑/转音频带 `wait:true` 一次拿到结果，不要循环查 `jobs`。`repair_preview` 只预览，`repair_apply` 会改名/改 `.lrc`/改 `local_meta`，必须先给用户看预览并得到确认再应用；需要撤销时用 `repair_rollback` 加记录 id。工具箱永远不会覆盖原文件，也永远不改写音频字节。
+1. **Pass song objects through unchanged.** Objects returned by `search` contain at least `id`, `source`, `name`, and `artist`, and may contain `extra` (Bilibili needs `bvid`/`cid`). Do not rebuild an object from the title/artist you saw, or download/playback cannot locate the source.
+2. **Search omits `quality` by default and returns every version, including Live/covers; `download` and `library complete` default to `studio`.** To exclude those while searching, pass `quality=studio` explicitly. Do not switch to `any` just to get "more results"; loosen it only when the user explicitly asks for Live, instrumental, cover, or Remix versions.
+3. **Never download a result with `extra.preview="true"`**; it is a preview clip. Only preview-only sources such as Apple Music and Spotify produce these. Bilibili is a video site: its uploaded video is the full audio and is never a preview. Words like "试听" (preview) in the title are marketing and are cleaned from titles; they do not mean `preview`.
+4. **Always verify after downloading.** Use `wait:true` or `wait_downloads` and confirm `status=done`, `preview=false`, then inspect `fallback`, `actualSource`, `actualBitrate`, and `lossless`. If it fails, report the reason; do not silently retry with another version.
+5. **Check `player_status` before controlling playback/queue.** `desktop app is not connected` means no player is running (the desktop App is not open and the core was not started with `--headless`). Ask the user to open the App or run `soundisle-core --headless`; do not retry in a loop.
+6. **Queue indices are zero-based.** `index` in `remove`/`jump`/`insert` is a position, not a song id. `replace` works even when the player is empty, so it can start playback from scratch.
+7. **Confirm destructive operations first.** Deleting playlists, `library_cleanup apply=true`, canceling download tasks, and similar actions require explicit user consent. `library_cleanup` is a dry run by default. To remove local songs, prefer `library_cleanup {action:"trash", paths:[...], apply:true}`: it renames files to `*.trash` rather than deleting them permanently, and it refuses paths outside the music directory.
+8. **Run a self-check before guessing.** For connection, playback, login, or download-directory problems, run `doctor` (`soundisle-cli doctor --json`). It reports health, discovery, directory writability, App connection, sources, and cookies item by item; do not treat warnings as failures.
+9. **Do not poll.** Wait with `wait_downloads` or the `since` cursor on `events` instead of repeatedly calling `downloads`.
+10. **The media toolbox is a desktop feature.** Before calling `tools`, run `action:"capabilities"` to confirm ffmpeg is available and which output formats work. For convert/trim/extract, use `wait:true` to get the result in one call instead of polling `jobs`. `repair_preview` only previews; `repair_apply` renames files/edits `.lrc`/edits `local_meta`, so always show the preview to the user and get confirmation before applying. To undo, use `repair_rollback` with the record id. The toolbox never overwrites source files and never rewrites audio bytes.
 
-## 标准流程
+## Standard workflows
 
-### 搜索并下载
+### Search and download
 
-1. `search {query, quality:"studio", limit:5}`；B 站结果的 `artist` 是 UP 主，不是歌手。
-2. 选结果时优先：歌手匹配、非试听。B 站结果没有可靠的版本标记，需要人工判断标题；不要因为标题出现过「试听」就跳过。
-3. 把选中的完整 song 对象传回：
-   - MCP：`download {songs:[song], wait:true}`
-   - CLI：`soundisle-cli download --song-json '<song>' --wait`
-4. 需要无损或码率下限时再加参数：
-   - `minBitrate` / `--min-bitrate` 是硬下限，不达标会失败并删除本次文件；
-   - `preferLossless` / `--prefer-lossless` 只影响排序，没有无损仍会用最佳有损版本。
-5. 校验任务结果；失败时把 `error`/`message` 原样告诉用户。
+1. `search {query, quality:"studio", limit:5}`. For Bilibili results, `artist` is the uploader (UP主), not the singer.
+2. Choose results by: artist match, non-preview. Bilibili results have no reliable version marker, so judge titles yourself; do not skip a result merely because its title contains "试听" (preview).
+3. Pass the selected full song object back:
+   - MCP: `download {songs:[song], wait:true}`
+   - CLI: `soundisle-cli download --song-json '<song>' --wait`
+4. Add quality constraints when needed:
+   - `minBitrate` / `--min-bitrate` is a hard floor; if it is not met, the task fails and deletes the file from this attempt.
+   - `preferLossless` / `--prefer-lossless` only affects ranking; without a lossless source it still uses the best lossy version.
+5. Verify the job result; if it fails, tell the user the `error`/`message` verbatim.
 
-### 从零播放
+### Play from scratch
 
-- MCP：`queue_control {action:"replace", songs:[...], startIndex:0, loop:"playlist"}`
-- CLI：`soundisle-cli queue replace --song-json '<song>'` 或 `soundisle-cli play "周杰伦 七里香"`
-- 编辑命令会返回 `{command, applied, queue}`（CLI 回显一行摘要），默认已经带结果，**不要再补一次 `queue_status`**；只有需要重新读盘时才用它。
+- MCP: `queue_control {action:"replace", songs:[...], startIndex:0, loop:"playlist"}`
+- CLI: `soundisle-cli queue replace --song-json '<song>'` or `soundisle-cli play "周杰伦 七里香"`
+- Queue edit commands return `{command, applied, queue}` (the CLI prints a one-line summary); the result is already included, so **do not call `queue_status` again**. Use it only when you need to re-read the queue from disk.
 
-### 队列编辑（索引从 0 开始）
+### Queue editing (zero-based indices)
 
-`queue` 列表每行带 `[N]`，那就是命令接受的位置。换歌用一条 `set`，不要 insert+remove：
+Each `queue` row carries `[N]`, which is the position accepted by commands. Use a single `set` to swap a song; do not combine insert+remove:
 
 ```bash
-soundisle-cli queue set 9 "夜曲"                 # 原位替换第 10 首
-soundisle-cli queue set 9 --song-json '<song>'   # 用 search 的完整对象
-soundisle-cli queue remove 2 5                   # 一次删多个位置
-soundisle-cli queue remove --song-id qq:1234     # 按 id 删
-soundisle-cli queue replace --songs-json batch.json        # 整批灌入（数组）
+soundisle-cli queue set 9 "Nocturne"                 # replace track 10 in place
+soundisle-cli queue set 9 --song-json '<song>'       # use the full object from search
+soundisle-cli queue remove 2 5                       # remove multiple positions at once
+soundisle-cli queue remove --song-id qq:1234         # remove by id
+soundisle-cli queue replace --songs-json batch.json  # replace whole queue (JSON array)
 soundisle-cli search "周杰伦" --json | soundisle-cli queue replace --songs-json -
 ```
 
-- `--songs-json` 接受数组、`-`（stdin）或文件，也能吃 `search --json` 的 `results`/`groups`。
-- 越界会明确报错；不要用「-1」或显示序号直接猜。
+- `--songs-json` accepts an array, `-` (stdin), or a file, and also unwraps `results`/`groups` from `search --json`.
+- Out-of-range indices fail with a clear error; do not guess using `-1` or the displayed row number.
 
-### 播放控制
+### Playback control
 
-1. `player_status` 确认有播放器在线（桌面 App 或 `--headless` 的 core）、当前歌曲与音量。
-2. `player_control {action:"play"|"pause"|"toggle"|"next"|"previous"|"stop"|"seek"|"volume", position?, volumePercent?}`。
-3. 队列为空时 `play` 会失败（`nothing is loaded...`），先 `queue_control replace` 装歌。
-4. `player_status` 的 `error` 非空表示上一首没能播放（缺少 ffmpeg、音频设备不可用等）；把原因告诉用户，不要反复重试。
+1. Use `player_status` to confirm a player is online (desktop App or core with `--headless`), along with the current song and volume.
+2. `player_control {action:"play"|"pause"|"toggle"|"next"|"previous"|"stop"|"seek"|"volume", position?, volumePercent?}`.
+3. When the queue is empty, `play` fails (`nothing is loaded...`); call `queue_control replace` first.
+4. A non-empty `error` in `player_status` means the previous track failed to play (missing ffmpeg, unavailable audio device, etc.); report the cause instead of retrying repeatedly.
 
-### 歌单与本地库
+### Playlists and local library
 
-- 歌单：先 `playlists {action:"list"}` 拿完整 id，再 `add`（可传 `query` 或 `songs`）；`favorites` 是内置收藏歌单。`query` 的每个词都必须出现在结果的歌名/歌手/专辑里，对不上会报错，此时用 `search` 返回的完整 song 对象走 `songs`，不要换关键词硬猜。
-- **普通歌单只收本地音乐**：`add` 只加 `source=local` 的曲目；找不到本地文件时先 `download` 再 `add`，不要把在线 song 对象硬塞进歌单（core 会拒绝）。`favorites` 例外，可收在线歌曲。
-- 本地库：`library` 查看/`scan=true` 重扫；`library_edit {action:"meta"|"complete"}` 修标签或补封面歌词。
-- 去重：`library_cleanup {action:"duplicates"}` 预览，得到用户确认后才 `action:"dedupe", apply:true`。
-- 隔离删除：先 `library` 拿到 `path`（或 `local:` id），再 `library_cleanup {action:"trash", paths:[...]}` 预览；用户确认后才加 `apply:true`。文件改名为 `*.trash`，可手动恢复。
-- 命令行等价：`soundisle-cli library trash <path|local:id>... [--apply]`。
+- Playlists: first call `playlists {action:"list"}` to get full ids, then `add` (accepts `query` or `songs`). `favorites` is the built-in favorites playlist. Every term in `query` must appear in the result's title/artist/album; if it does not match, call `search` and pass full song objects via `songs` instead of guessing other keywords.
+- **Regular playlists only hold local music**: `add` accepts only tracks with `source=local`. If the local file is missing, `download` first and then `add`; do not force online song objects into a playlist (the core rejects them). `favorites` is the exception and may include online songs.
+- Local library: `library` to view, `library_cleanup scan=true` to rescan; `library_edit {action:"meta"|"complete"}` to fix tags or fill in cover art and lyrics.
+- Deduplication: preview with `library_cleanup {action:"duplicates"}`; only after user confirmation run `action:"dedupe", apply:true`.
+- Trash isolation: first get `path` (or the `local:` id) from `library`, then preview with `library_cleanup {action:"trash", paths:[...]}`; after user confirmation add `apply:true`. Files are renamed to `*.trash` and can be restored manually.
+- CLI equivalent: `soundisle-cli library trash <path|local:id>... [--apply]`.
 
-### 浏览发现
+### Browse and discover
 
-`discover` 的 `recommend`/`toplists`/`category`/`hot`/`user` 返回的 song/playlist 对象可直接用于 `download`、`queue_control` 或 `playlists add`。需要登录的音源未登录时会明确报错，不要伪造结果。
+Song/playlist objects returned by `discover` actions `recommend`/`toplists`/`category`/`hot`/`user` can be passed directly to `download`, `queue_control`, or `playlists add`. Sources that need login return an explicit error when not logged in; do not fabricate results.
 
-### 媒体工具箱（桌面端）
+### Media toolbox (desktop)
 
-MCP 统一使用 `tools` 工具，`action` 枚举：`capabilities`、`inspect`、`jobs`、`convert`、`trim`、`extract`、`repair_preview`、`repair_apply`、`repairs`、`repair_rollback`、`cancel`、`retry`、`remove`、`clear`。CLI 等价命令为 `soundisle-cli tools <子命令>`。
+MCP uses a single `tools` tool with an `action` enum: `capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`. The CLI equivalent is `soundisle-cli tools <subcommand>`.
 
-1. 先 `tools {action:"capabilities"}`（CLI `soundisle-cli tools capabilities`）确认 `ffmpegAvailable`、各输出格式与默认输出目录；缺少 ffmpeg 时把 `message` 原样告诉用户，不要重试。
-2. 转换：`tools {action:"convert", inputs:["/music/a.flac"], format:"mp3", bitrateKbps:320, wait:true}`；可选 `sampleRate`、`channels`（`keep`/`mono`/`stereo`）、`outputDir`。输出写到新文件，同名自动编号，原文件与已有文件都不覆盖。
-3. 剪辑：`tools {action:"trim", inputs:["/music/a.mp3"], start:"00:30.000", end:"01:15.000", fadeInMs:500, fadeOutMs:1000, wait:true}`（也可用 `startMs`/`endMs`）；输出名为 `<原名> - 剪辑.<格式>`。
-4. 视频转音频：先 `tools {action:"inspect", path:"/video/live.mkv"}` 看 `audioTracks` 与容器标题，再 `tools {action:"extract", inputs:["/video/live.mkv"], format:"mp3", track:1, title:"演唱会 现场", wait:true}`。
-5. 编码修复：`repair_preview` 展示原始 → 修复后的逐项列表（`ops` 可选 `rename`、`lrc`、`meta`，`conflict` 为 `skip`/`number`/`abort`）；**把预览摘要给用户确认后**再 `repair_apply`。应用会返回 `record.id`，用 `repairs` 查看记录、`repair_rollback {id:"..."}` 回滚。
-6. 任务字段统一为 `id / status / progress / error / input / output`；`jobs` 可加 `status` 过滤。事件与下载一样有 `tools.queued|started|progress|done|failed|canceled`。取消/重试/移除任务前先看 `jobs` 拿 id。
+1. Start with `tools {action:"capabilities"}` (CLI `soundisle-cli tools capabilities`) to confirm `ffmpegAvailable`, output formats, and the default output directory. If ffmpeg is missing, relay `message` verbatim and do not retry.
+2. Convert: `tools {action:"convert", inputs:["/music/a.flac"], format:"mp3", bitrateKbps:320, wait:true}`; optional `sampleRate`, `channels` (`keep`/`mono`/`stereo`), `outputDir`. Output goes to a new file; collisions get numbered; neither source files nor existing files are overwritten.
+3. Trim: `tools {action:"trim", inputs:["/music/a.mp3"], start:"00:30.000", end:"01:15.000", fadeInMs:500, fadeOutMs:1000, wait:true}` (`startMs`/`endMs` also work); output is named `<name> - 剪辑.<format>`.
+4. Video to audio: first `tools {action:"inspect", path:"/video/live.mkv"}` to read `audioTracks` and the container title, then `tools {action:"extract", inputs:["/video/live.mkv"], format:"mp3", track:1, title:"Concert Live", wait:true}`.
+5. Tag/encoding repair: `repair_preview` shows the before -> after list (`ops` may include `rename`, `lrc`, `meta`; `conflict` is `skip`/`number`/`abort`). **Show the preview summary to the user and get confirmation** before `repair_apply`. Applying returns `record.id`; use `repairs` to list records and `repair_rollback {id:"..."}` to roll back.
+6. Jobs use the same fields everywhere: `id / status / progress / error / input / output`; `jobs` accepts a `status` filter. Events match downloads: `tools.queued|started|progress|done|failed|canceled`. Inspect `jobs` to get an id before canceling/retrying/removing a job.
 
-CLI 示例：
+CLI examples:
 
 ```bash
 soundisle-cli tools capabilities
 soundisle-cli tools convert a.flac --format mp3 --bitrate 320 --wait
 soundisle-cli tools trim a.mp3 --start 00:30.000 --end 01:15.000 --fade-in 0.5 --wait
-soundisle-cli tools extract live.mkv --format mp3 --track 1 --title "演唱会 现场" --wait
-soundisle-cli tools repair "music/..."           # 只预览
-soundisle-cli tools repair "music/..." --apply   # 确认后应用
+soundisle-cli tools extract live.mkv --format mp3 --track 1 --title "Concert Live" --wait
+soundisle-cli tools repair "music/..."           # preview only
+soundisle-cli tools repair "music/..." --apply   # apply after confirmation
 soundisle-cli tools repairs
 soundisle-cli tools rollback <record-id>
 ```
 
-## 无头模式（没有桌面 App）
+## Headless mode (no desktop App)
 
-`player_status` 报 `desktop app is not connected` 时说明没有播放器在跑。机器没有显示器
-（NAS、服务器）或用户只通过 agent 使用声屿时，让用户运行：
+When `player_status` reports `desktop app is not connected`, no player is running. On a machine without a display (NAS, server) or when the user only uses Soundisle through an agent, ask the user to run:
 
 ```bash
 soundisle-core --headless
 ```
 
-- core 自己解码播放，CLI/MCP 的 `player_*`、`queue_*` 与 HTTP 接口完全不变，启动后
-  会自动被发现，不要手读 `core.json` 或猜端口/token。
-- mp3/flac/wav/ogg 原生支持；m4a/aac/wma 等需要系统 `ffmpeg`，缺少时该曲目在
-  `player_status` 的 `error` 里报原因，其余工具照常可用。
-- 没有声卡也能启动：搜索、下载、歌单、曲库正常，播放命令返回错误原因。
-- 无头模式由 core 独占播放，桌面 App 上报状态会收到 409；要切回 UI 必须先停掉
-  `--headless` 的 core。
+- The core decodes and plays audio itself; `player_*`, `queue_*`, and HTTP endpoints behave identically. Once started it is discovered automatically; do not read `core.json` or guess the port/token.
+- mp3/flac/wav/ogg work natively; m4a/aac/wma and similar formats need system `ffmpeg`. If it is missing, that track reports the reason in `player_status`'s `error`, while other tools keep working.
+- It starts even without a sound card: search, download, playlists, and library work normally, while playback commands return the error reason.
+- Headless mode owns playback exclusively; a desktop App reporting state receives 409. To return to the UI, stop the `--headless` core first.
 
-## B 站结果怎么读
+## Reading Bilibili results
 
-- `name` 是原始视频标题，`artist` 与 `extra.uploader` 是 UP 主，`extra.needs_metadata` 为 `"true"`。B 站标题风格因 UP 主而异，**不再尝试从标题解析歌曲名/歌手**，避免把错误信息当成真实元数据。
-- **下载前必须让用户填写真实歌曲名和歌手**，然后用 `--song-json`/song 对象重建一首歌并设置 `extra.meta_confirmed="true"`；否则核心会拒绝下载。App 内点「下载到本地」会弹窗要求先完善信息。
-- 视频标题通常很长，直接当文件名不可用，所以不允许用未修改的标题下载。
-- **B 站没有试听片段。** 视频本身就是完整音频，`extra.preview` 恒为 `"false"`；标题中的「试听」「录音棚试听」只是营销词，不代表试听。
-- 播放页会标注「UP 主：xxx」，并可通过「原始标题」回看视频信息。不要把 UP 主当成真实歌手，也不要用标题覆盖用户填写的歌名。
+- `name` is the raw video title; `artist` and `extra.uploader` are the uploader (UP主); `extra.needs_metadata` is `"true"`. Bilibili title styles vary by uploader, so **never try to parse song title/artist from the video title**; that would mistake bad metadata for real metadata.
+- **Before downloading, the user must fill in the real song title and artist**; then rebuild the song object with `--song-json`/a song object and set `extra.meta_confirmed="true"`, otherwise the core rejects the download. Clicking "Download to local" in the App pops up a dialog asking for the missing info first.
+- Video titles are often too long to use as filenames, so downloading with an unmodified title is disallowed.
+- **Bilibili has no preview clips.** The video itself is the full audio and `extra.preview` is always `"false"`; "试听" (preview) in titles is marketing and does not mean preview.
+- The player page shows "UP主: xxx" and lets you view the original title. Do not treat the uploader as the real artist, and do not overwrite user-entered titles with the video title.
 
-## 常见错误
+## Common errors
 
-| 报错/状态 | 含义 | 正确做法 |
+| Error/status | Meaning | What to do |
 | --- | --- | --- |
-| `desktop app is not connected` | 没有播放器在跑（App 未开、core 也未带 `--headless`） | 请用户开 App 或用 `--headless` 启动 core，不要重试刷屏 |
-| `nothing is loaded in the desktop player` | 队列为空 | 先 `queue_control replace` |
-| `no trustworthy match` / `已停止下载` | 严格回退拒绝了不可信版本 | 报告原因；仅当用户明确同意时才用 `quality=any` |
-| `min bitrate` 失败 | 音源达不到硬下限 | 报告实际码率；不要擅自降低 `minBitrate` |
-| `not found` | id 写错或任务已清理 | 重新 `downloads` / `playlists list` 取 id |
-| `该平台不支持` | 音源无此能力 | 换音源或改动作，不要假设空结果 |
-| `preview=true` | 试听片段（仅 Apple/Spotify 等） | 换一个完整版结果；B 站不会出现 |
-| 目录不可写 / `cookies: 没有登录凭证` | 环境未就绪 | 先运行 `doctor`；按 hint 修目录或在 App 扫码登录 |
+| `desktop app is not connected` | No player is running (App closed and core not started with `--headless`) | Ask the user to open the App or start the core with `--headless`; do not retry in a loop |
+| `nothing is loaded in the desktop player` | Queue is empty | Call `queue_control replace` first |
+| `no trustworthy match` / `已停止下载` | Strict fallback rejected an untrustworthy version | Report the reason; use `quality=any` only with explicit user consent |
+| `min bitrate` failure | Source cannot meet the hard floor | Report the actual bitrate; do not lower `minBitrate` on your own |
+| `not found` | Wrong id or the task was cleared | Call `downloads` / `playlists list` again to get ids |
+| `该平台不支持` | Source lacks this capability | Switch source or action; do not assume empty results |
+| `preview=true` | Preview clip (Apple/Spotify etc. only) | Choose a full-version result; Bilibili never produces these |
+| Directory not writable / `cookies: 没有登录凭证` | Environment not ready | Run `doctor`; fix the directory per hint or log in by QR code in the App |
 
-## 示例
+## Examples
 
-MCP 下载：
+MCP download:
 
 ```json
 {"query":"周杰伦 七里香","quality":"studio","limit":5}
 {"songs":[{"id":"...","source":"qq","name":"七里香","artist":"周杰伦","extra":{}}],"wait":true}
 ```
 
-CLI 下载并等待：
+CLI download and wait:
 
 ```bash
 soundisle-cli search "周杰伦 七里香" --quality studio --limit 5 --json
-soundisle-cli download --song-json '<search 返回的 song>' --wait
+soundisle-cli download --song-json '<song returned by search>' --wait
 ```
 
-CLI 从零播放：
+CLI play from scratch:
 
 ```bash
 soundisle-cli queue replace "周杰伦 七里香" --loop playlist
 soundisle-cli queue
 ```
-排障：
+
+Troubleshooting:
 
 ```bash
-soundisle-cli doctor           # 人类可读
-soundisle-cli doctor --json    # agent 读取 checks[].status 与 hint
+soundisle-cli doctor           # human-readable
+soundisle-cli doctor --json    # agent reads checks[].status and hint
 ```
 
-如果只配置了 MCP、PATH 里没有 CLI，仍可通过 MCP `resources/list` 发现
-`soundisle://skill`，再用 `resources/read` 读取本指南。
+If only MCP is configured and no CLI is on PATH, the same guide is still available through MCP `resources/list` and `resources/read` for `soundisle://skill`.
 
-安装本 skill（路径按 agent 调整）：
+Installing this skill (adjust paths for your agent):
 
 ```bash
 soundisle-cli skill install --agent opencode   # ~/.config/opencode/skills/soundisle/SKILL.md

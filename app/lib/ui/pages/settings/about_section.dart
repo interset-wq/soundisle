@@ -275,8 +275,9 @@ class _AboutSectionState extends State<AboutSection> {
               ),
               const SizedBox(height: 18),
               Text(
-                '声屿是一款以 Android 为主的跨平台音乐播放器，界面参考手机自带音乐 App。'
-                '搜索、播放与曲库能力由内嵌的 Go 核心提供，不依赖云端部署。',
+                '声屿是一款 agent 友好、本地优先的跨平台音乐播放器与聚合平台：'
+                'Flutter 负责界面，内嵌 Go 核心提供本地 HTTP/JSON API，桌面端还附带 CLI、MCP 与 agent skill。'
+                '搜索、播放与曲库能力都在本地完成，不依赖云端部署。',
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.6,

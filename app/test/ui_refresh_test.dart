@@ -9,8 +9,12 @@ import 'package:soundisle/core/player_controller.dart';
 import 'package:soundisle/ui/pages/home_page.dart';
 import 'package:soundisle/ui/pages/player_page.dart';
 import 'package:soundisle/ui/theme.dart';
+import 'package:soundisle/ui/widgets/app_sidebar.dart';
 import 'package:soundisle/ui/widgets/desktop_player_bar.dart';
+import 'package:soundisle/ui/widgets/mini_player.dart';
 import 'package:soundisle/ui/widgets/play_queue_panel.dart';
+import 'package:soundisle/ui/widgets/shell_panel.dart';
+import 'package:soundisle/ui/widgets/shell_top_bar.dart';
 
 Song _song(String id, String name) => Song(
   id: id,
@@ -52,33 +56,37 @@ void main() {
     expect(dark.scaffoldBackgroundColor, AppColors.darkBackground);
     expect(light.colorScheme.onSurface.computeLuminance(), lessThan(0.1));
     expect(dark.colorScheme.onSurface.computeLuminance(), greaterThan(0.8));
-    expect(light.colorScheme.surfaceContainerLow, isNot(dark.colorScheme.surfaceContainerLow));
+    expect(
+      light.colorScheme.surfaceContainerLow,
+      isNot(dark.colorScheme.surfaceContainerLow),
+    );
     expect(light.inputDecorationTheme.filled, isTrue);
     expect(light.filledButtonTheme.style?.shape?.resolve({}), isNotNull);
   });
 
-  testWidgets('motion durations collapse when the platform disables animations', (
-    tester,
-  ) async {
-    Future<Duration> resolve(bool disabled) async {
-      late Duration result;
-      await tester.pumpWidget(
-        MediaQuery(
-          data: MediaQueryData(disableAnimations: disabled),
-          child: Builder(
-            builder: (context) {
-              result = AppMotion.resolve(context, AppMotion.normal);
-              return const SizedBox.shrink();
-            },
+  testWidgets(
+    'motion durations collapse when the platform disables animations',
+    (tester) async {
+      Future<Duration> resolve(bool disabled) async {
+        late Duration result;
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(disableAnimations: disabled),
+            child: Builder(
+              builder: (context) {
+                result = AppMotion.resolve(context, AppMotion.normal);
+                return const SizedBox.shrink();
+              },
+            ),
           ),
-        ),
-      );
-      return result;
-    }
+        );
+        return result;
+      }
 
-    expect(await resolve(false), AppMotion.normal);
-    expect(await resolve(true), Duration.zero);
-  });
+      expect(await resolve(false), AppMotion.normal);
+      expect(await resolve(true), Duration.zero);
+    },
+  );
 
   testWidgets('desktop player bar follows the light theme', (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -109,14 +117,99 @@ void main() {
 
     expect(find.text('晴天'), findsOneWidget);
     final surface = tester.widget<DecoratedBox>(
-      find.descendant(
-        of: find.byType(DesktopPlayerBar),
-        matching: find.byType(DecoratedBox),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(DesktopPlayerBar),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
     );
     final decoration = surface.decoration as BoxDecoration;
-    expect(decoration.color, AppTheme.light().colorScheme.surfaceContainerLow);
+    expect(decoration.color, AppTheme.light().colorScheme.surfaceContainer);
+    expect(decoration.border, isNotNull);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shell chrome shares one bordered Ink Glass panel surface', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    final song = _song('1', '晴天');
+    player.queue = [song];
+    player.index = 0;
+    player.current = song;
+
+    BoxDecoration panelOf(WidgetTester tester, Finder root) {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.descendant(of: root, matching: find.byType(ShellPanel)),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      return box.decoration as BoxDecoration;
+    }
+
+    final chrome = <String, Widget>{
+      'header': ShellTopBar(
+        title: '榜单',
+        sidebarCollapsed: false,
+        onToggleSidebar: () {},
+        onSearch: () {},
+        onShortcuts: () {},
+        themeMode: 'dark',
+        accentFromCover: false,
+        onThemeMode: (_) {},
+        onToggleAccentFromCover: () {},
+      ),
+      'sidebar': AppSidebar(
+        index: 0,
+        collapsed: false,
+        onSelect: (_) {},
+        onOpenAgent: () {},
+      ),
+      'queue': PlayQueuePanel(onClose: () {}),
+      'deck': DesktopPlayerBar(queueOpen: true, onToggleQueue: () {}),
+      'miniplayer': const MiniPlayer(),
+    };
+
+    for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+      for (final entry in chrome.entries) {
+        await tester.pumpWidget(_host(app, player, entry.value, theme: theme));
+        await tester.pump();
+        // Let MaterialApp's 200ms theme transition finish without waiting for
+        // continuously animating progress indicators.
+        await tester.pump(const Duration(milliseconds: 300));
+        final decoration = panelOf(
+          tester,
+          find.byType(entry.value.runtimeType),
+        );
+        expect(
+          decoration.color,
+          theme.colorScheme.surfaceContainer,
+          reason: '${entry.key} panel fill',
+        );
+        expect(decoration.border, isNotNull, reason: '${entry.key} border');
+        expect(
+          decoration.borderRadius,
+          isNotNull,
+          reason: '${entry.key} radius',
+        );
+        expect(decoration.boxShadow, isNotEmpty, reason: '${entry.key} shadow');
+        expect(tester.takeException(), isNull, reason: entry.key);
+      }
+    }
   });
 
   testWidgets('queue panel renders cleanly in light theme with search', (

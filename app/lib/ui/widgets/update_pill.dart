@@ -55,13 +55,9 @@ class _PillBody extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 9, 6, 9),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
+        decoration: context.shellPanelDecoration().copyWith(
           border: Border.all(
-            color: tone
-                ? accent.withValues(alpha: 0.35)
-                : context.subtleBorder,
+            color: tone ? accent.withValues(alpha: 0.35) : context.subtleBorder,
           ),
         ),
         child: Row(
@@ -74,7 +70,9 @@ class _PillBody extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
-                tone ? Icons.error_outline_rounded : Icons.system_update_alt_rounded,
+                tone
+                    ? Icons.error_outline_rounded
+                    : Icons.system_update_alt_rounded,
                 size: 17,
                 color: accent,
               ),
@@ -195,7 +193,9 @@ class _Progress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = service.phase == UpdatePhase.verifying ? null : service.progress;
+    final value = service.phase == UpdatePhase.verifying
+        ? null
+        : service.progress;
     final percent = value == null ? '' : '${(value * 100).round()}%';
     return Row(
       children: [

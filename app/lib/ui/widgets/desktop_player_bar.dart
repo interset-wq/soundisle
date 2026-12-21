@@ -10,6 +10,7 @@ import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
 import 'player_route.dart';
+import 'shell_panel.dart';
 
 /// Height of the desktop transport bar.
 const double kDesktopPlayerBarHeight = 90;
@@ -42,55 +43,48 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerController>();
-    final scheme = Theme.of(context).colorScheme;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        border: Border(
-          top: BorderSide(color: context.subtleBorder),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 24,
-            offset: const Offset(0, -8),
-          ),
-        ],
-      ),
-      child: SizedBox(
-        height: kDesktopPlayerBarHeight,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final side = (constraints.maxWidth * 0.21).clamp(176.0, 288.0);
-            final right = (constraints.maxWidth * 0.28).clamp(282.0, 312.0);
-            return Column(
-              children: [
-                _ProgressBar(
-                  player: player,
-                  preview: _preview,
-                  onPreview: (fraction) => setState(() => _preview = fraction),
-                ),
-                Expanded(
-                  child: Row(
-                    children: [
-                      SizedBox(width: side, child: _NowPlaying(player: player)),
-                      Expanded(child: _Transport(player: player)),
-                      SizedBox(
-                        width: right,
-                        child: _RightControls(
-                          player: player,
-                          preview: _preview,
-                          queueOpen: widget.queueOpen,
-                          onToggleQueue: widget.onToggleQueue,
-                        ),
-                      ),
-                    ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: ShellPanel(
+        child: SizedBox(
+          height: kDesktopPlayerBarHeight,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final side = (constraints.maxWidth * 0.21).clamp(176.0, 288.0);
+              final right = (constraints.maxWidth * 0.28).clamp(282.0, 312.0);
+              return Column(
+                children: [
+                  _ProgressBar(
+                    player: player,
+                    preview: _preview,
+                    onPreview: (fraction) =>
+                        setState(() => _preview = fraction),
                   ),
-                ),
-              ],
-            );
-          },
+                  Expanded(
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: side,
+                          child: _NowPlaying(player: player),
+                        ),
+                        Expanded(child: _Transport(player: player)),
+                        SizedBox(
+                          width: right,
+                          child: _RightControls(
+                            player: player,
+                            preview: _preview,
+                            queueOpen: widget.queueOpen,
+                            onToggleQueue: widget.onToggleQueue,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -171,12 +165,10 @@ class _ProgressBarState extends State<_ProgressBar> {
                   behavior: HitTestBehavior.opaque,
                   onTapDown: (details) =>
                       _seekTo(fractionAt(details.localPosition)),
-                  onHorizontalDragStart: (details) => setState(
-                    () => _drag = fractionAt(details.localPosition),
-                  ),
-                  onHorizontalDragUpdate: (details) => setState(
-                    () => _drag = fractionAt(details.localPosition),
-                  ),
+                  onHorizontalDragStart: (details) =>
+                      setState(() => _drag = fractionAt(details.localPosition)),
+                  onHorizontalDragUpdate: (details) =>
+                      setState(() => _drag = fractionAt(details.localPosition)),
                   onHorizontalDragEnd: (_) {
                     final next = _drag;
                     setState(() => _drag = null);
@@ -203,7 +195,10 @@ class _ProgressBarState extends State<_ProgressBar> {
                           alignment: Alignment.centerLeft,
                           widthFactor: value,
                           child: AnimatedContainer(
-                            duration: AppMotion.resolve(context, AppMotion.fast),
+                            duration: AppMotion.resolve(
+                              context,
+                              AppMotion.fast,
+                            ),
                             height: active ? 5 : 3,
                             decoration: BoxDecoration(
                               gradient: context.accentGradient,
@@ -223,7 +218,9 @@ class _ProgressBarState extends State<_ProgressBar> {
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.accent.withValues(alpha: 0.35),
+                                  color: AppColors.accent.withValues(
+                                    alpha: 0.35,
+                                  ),
                                   spreadRadius: 3,
                                 ),
                               ],
@@ -295,8 +292,8 @@ class _NowPlaying extends StatelessWidget {
                   song == null
                       ? '从音乐库或搜索结果开始'
                       : song.artist.isEmpty
-                          ? app.sourceName(song.source)
-                          : song.artist,
+                      ? app.sourceName(song.source)
+                      : song.artist,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: context.neutral(0.42)),
@@ -332,7 +329,7 @@ class _LikeButton extends StatelessWidget {
           showAppSnack(
             context,
             app.isFavorite(song) ? '已添加到我喜欢的音乐' : '已取消喜欢',
-            aboveBar: 100,
+            aboveBar: 112,
             duration: const Duration(milliseconds: 1500),
           );
         },
@@ -387,9 +384,7 @@ class _Transport extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: MouseRegion(
-        cursor: onTap == null
-            ? MouseCursor.defer
-            : SystemMouseCursors.click,
+        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
         child: Material(
           color: Colors.transparent,
           shape: const CircleBorder(),
@@ -448,7 +443,7 @@ class _Transport extends StatelessWidget {
                   PlaybackMode.repeatOne => '单曲循环',
                   PlaybackMode.shuffle => '随机播放',
                 },
-                aboveBar: 100,
+                aboveBar: 112,
                 duration: const Duration(milliseconds: 1500),
               );
             },
@@ -481,10 +476,7 @@ class _Transport extends StatelessWidget {
             gradient: hasSong
                 ? context.accentGradient
                 : LinearGradient(
-                    colors: [
-                      context.neutral(0.16),
-                      context.neutral(0.12),
-                    ],
+                    colors: [context.neutral(0.16), context.neutral(0.12)],
                   ),
             boxShadow: hasSong
                 ? [
@@ -509,7 +501,9 @@ class _Transport extends StatelessWidget {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: hasSong ? AppColors.onAccent : context.neutral(0.4),
+                          color: hasSong
+                              ? AppColors.onAccent
+                              : context.neutral(0.4),
                         ),
                       )
                     : Icon(
@@ -517,7 +511,9 @@ class _Transport extends StatelessWidget {
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
                         size: 26,
-                        color: hasSong ? AppColors.onAccent : context.neutral(0.3),
+                        color: hasSong
+                            ? AppColors.onAccent
+                            : context.neutral(0.3),
                       ),
               ),
             ),
@@ -623,9 +619,7 @@ class _TimePair extends StatelessWidget {
         final live = snapshot.data ?? player.position;
         final shown = preview == null
             ? live
-            : Duration(
-                milliseconds: (preview! * total.inMilliseconds).round(),
-              );
+            : Duration(milliseconds: (preview! * total.inMilliseconds).round());
         return SizedBox(
           width: 84,
           child: FittedBox(
@@ -633,10 +627,7 @@ class _TimePair extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: Row(
               children: [
-                Text(
-                  _fmt(shown),
-                  style: preview == null ? style : previewInk,
-                ),
+                Text(_fmt(shown), style: preview == null ? style : previewInk),
                 Text(' / ', style: style),
                 Text(_fmt(total), style: style),
               ],
@@ -672,8 +663,8 @@ class _VolumeControlState extends State<_VolumeControl> {
     final icon = muted
         ? Icons.volume_off_rounded
         : volume < 0.5
-            ? Icons.volume_down_rounded
-            : Icons.volume_up_rounded;
+        ? Icons.volume_down_rounded
+        : Icons.volume_up_rounded;
     return Row(
       children: [
         Tooltip(

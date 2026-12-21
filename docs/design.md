@@ -82,18 +82,31 @@ per-widget overrides.
 
 ## Shell refresh
 
+The persistent shell follows the same floating Ink Glass panel language as the
+pages: every chrome surface uses `context.shellPanelDecoration()` /
+`ShellPanel` (surface fill, 1px `subtleBorder`, rounded corners, soft shadow)
+with 12px canvas gutters between pieces. No region mixes the old borderless
+flat split-pane look with the new bordered cards.
+
 - **Desktop sidebar** (`236px` expanded / `78px` collapsed): grouped
   "发现 / 音乐库" navigation, animated pill active states, gradient Agent card,
-  theme-aware surfaces.
-- **Desktop top bar** (`60px`): brand wordmark, search pill with `Ctrl F`
-  keycap, theme popup and compact action buttons.
-- **Desktop transport bar** (`90px`): theme-aware surface, gradient progress
-  hairline, gradient circular play button, now-playing block, time/volume/queue
-  controls with tooltips preserved.
-- **Queue dock** (`340px`): header badge, search field, hover/active rows with
-  slim accent bar and drag handles.
-- **Mobile** mini player is a floating rounded capsule with gradient play
-  action; bottom navigation and headers use the same pill language.
+  all inside the shared bordered panel.
+- **Desktop top bar** (`60px`): floating bordered panel with brand wordmark,
+  toggle, search pill with `Ctrl F` keycap, theme popup and compact action
+  buttons; the search pill uses the subtle fill instead of a second white card
+  on the light panel.
+- **Desktop transport deck** (`90px`): floating bordered panel with margin from
+  the window edges; theme-aware surface, gradient progress hairline, gradient
+  circular play button, now-playing block, time/volume/queue controls with
+  tooltips preserved.
+- **Queue dock** (`340px`): floating bordered panel with header badge, search
+  field, hover/active rows with slim accent bar and drag handles; row hover
+  uses an accent tint so it stays visible on the white light panel.
+- **Update / tools pills** use the same panel fill, border, radius and shadow
+  as the deck so transient chrome does not fall back to one-off surfaces.
+- **Mobile/narrow mini player** is the same floating capsule shape and the same
+  `ShellPanel` surface (with `AppRadius.xl`), so wide and narrow windows read
+  as one application.
 
 ## Screen refresh
 
@@ -153,11 +166,12 @@ per-widget overrides.
 
 The v1.3.0 refresh was the visual baseline, not a one-time complete polish
 pass; the screen list above records what exists, not that every detail is
-finished. Settings was rebuilt in v1.3.1. From v1.4.0 on, each API change
-includes a review of the page that consumes it, and dedicated polish passes
-cover a small set of pages at a time. Each pass checks the page in light and
-dark themes at phone and desktop widths, with empty/loading/error states and
-real provider data, then updates this document and its screenshots.
+finished. Settings was rebuilt in v1.3.1 and the desktop shell chrome was
+unified on bordered floating panels in the following pass. From v1.4.0 on, each
+API change includes a review of the page that consumes it, and dedicated
+polish passes cover a small set of pages at a time. Each pass checks the page
+in light and dark themes at phone and desktop widths, with empty/loading/error
+states and real provider data, then updates this document and its screenshots.
 
 ## Motion, focus and accessibility
 
@@ -175,12 +189,13 @@ real provider data, then updates this document and its screenshots.
 ## Verification
 
 - `flutter analyze --no-fatal-infos`: no errors or warnings.
-- `flutter test`: the existing 187 tests plus `ui_refresh_test.dart` (6 tests)
+- `flutter test`: the existing 187 tests plus `ui_refresh_test.dart` (7 tests)
   and `settings_page_test.dart` (5 tests) covering light/dark surface roles,
-  reduced motion, light-theme transport bar, queue panel search, home at
-  phone/desktop widths, player page in both themes, settings search ranking,
-  settings shell at phone/desktop in light/dark, row-level search jumping across
-  sections, the empty search state and every section opening without overflow.
+  reduced motion, light-theme transport bar, shared bordered shell panels,
+  queue panel search, home at phone/desktop widths, player page in both themes,
+  settings search ranking, settings shell at phone/desktop in light/dark,
+  row-level search jumping across sections, the empty search state and every
+  section opening without overflow.
 - Manual smoke on the Windows release build walks the top-level destinations
   (charts, playlists, library, toolbox, settings), search with live results,
   playback with advancing progress and lyrics, queue collapse/reopen, library

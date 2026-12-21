@@ -26,9 +26,8 @@ class PageHeaderBar extends StatelessWidget implements PreferredSizeWidget {
   final PreferredSizeWidget? bottom;
 
   @override
-  Size get preferredSize => Size.fromHeight(
-    kToolbarHeight + (bottom?.preferredSize.height ?? 0),
-  );
+  Size get preferredSize =>
+      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
   Widget build(BuildContext context) {
@@ -49,17 +48,20 @@ class PageHeaderBar extends StatelessWidget implements PreferredSizeWidget {
           color: theme.colorScheme.onSurface,
         ),
       ),
-      actions: [
-        ...actions,
-        const SizedBox(width: 8),
-      ],
+      actions: [...actions, const SizedBox(width: 8)],
       bottom: bottom,
     );
   }
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.title, this.subtitle, this.action, this.onAction});
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.action,
+    this.onAction,
+  });
 
   final String title;
   final String? subtitle;
@@ -80,14 +82,20 @@ class SectionHeader extends StatelessWidget {
                 Text(
                   title,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                      ),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
                 ),
                 if (subtitle != null) ...[
                   const SizedBox(height: 3),
-                  Text(subtitle!, style: TextStyle(fontSize: 12.5, color: context.neutral(0.45))),
+                  Text(
+                    subtitle!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: context.neutral(0.45),
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -95,7 +103,13 @@ class SectionHeader extends StatelessWidget {
           if (action != null)
             TextButton(
               onPressed: onAction,
-              child: Text(action!, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+              child: Text(
+                action!,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
         ],
       ),
@@ -118,7 +132,10 @@ class SourceBadge extends StatelessWidget {
     final light = Theme.of(context).brightness == Brightness.light;
     final ink = light ? Color.lerp(color, Colors.black, 0.38)! : color;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 8, vertical: dense ? 2 : 3),
+      padding: EdgeInsets.symmetric(
+        horizontal: dense ? 6 : 8,
+        vertical: dense ? 2 : 3,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: light ? 0.12 : 0.16),
         borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -126,7 +143,12 @@ class SourceBadge extends StatelessWidget {
       ),
       child: Text(
         name,
-        style: TextStyle(fontSize: dense ? 9.5 : 10.5, fontWeight: FontWeight.w700, color: ink, height: 1.2),
+        style: TextStyle(
+          fontSize: dense ? 9.5 : 10.5,
+          fontWeight: FontWeight.w700,
+          color: ink,
+          height: 1.2,
+        ),
       ),
     );
   }
@@ -158,7 +180,11 @@ class SourceBadge extends StatelessWidget {
 }
 
 class SectionCard extends StatelessWidget {
-  const SectionCard({super.key, required this.child, this.padding = const EdgeInsets.all(18)});
+  const SectionCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(18),
+  });
 
   final Widget child;
   final EdgeInsets padding;
@@ -179,7 +205,13 @@ class SectionCard extends StatelessWidget {
 }
 
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, this.subtitle, this.action});
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.action,
+  });
 
   final IconData icon;
   final String title;
@@ -212,13 +244,24 @@ class EmptyState extends StatelessWidget {
               child: Icon(icon, size: 34, color: AppColors.accent),
             ),
             const SizedBox(height: 20),
-            Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.2)),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
+              ),
+            ),
             if (subtitle != null) ...[
               const SizedBox(height: 7),
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: context.neutral(0.42), height: 1.5),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: context.neutral(0.42),
+                  height: 1.5,
+                ),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 20), action!],
@@ -243,7 +286,8 @@ class LoadingList extends StatefulWidget {
   State<LoadingList> createState() => _LoadingListState();
 }
 
-class _LoadingListState extends State<LoadingList> with SingleTickerProviderStateMixin {
+class _LoadingListState extends State<LoadingList>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
@@ -259,9 +303,10 @@ class _LoadingListState extends State<LoadingList> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     // A gentle pulse reads as "loading" without the jank of a full shimmer.
     return FadeTransition(
-      opacity: Tween<double>(begin: 0.55, end: 1).animate(
-        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-      ),
+      opacity: Tween<double>(
+        begin: 0.55,
+        end: 1,
+      ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut)),
       child: (widget.columns ?? songListColumns(context)) > 1
           ? _buildGrid(context)
           : _buildList(),
@@ -383,9 +428,9 @@ double _chromeClearance(BuildContext context) {
     return 0;
   }
   if (!player.hasSong) return 0;
-  // Wide windows keep the 82px transport bar; phones and narrow windows stack a
-  // 62px capsule mini player above the tab bar.
-  return usesDesktopShell(context) ? 96 : 84;
+  // Wide windows keep the floating transport deck; phones and narrow windows
+  // stack the capsule mini player above the tab bar.
+  return usesDesktopShell(context) ? 112 : 84;
 }
 
 /// Reveals [path] in the system file manager and reports the result.
@@ -397,10 +442,7 @@ Future<void> openInFileManager(BuildContext context, String path) async {
   }
   final opened = await openDirectory(target);
   if (!context.mounted) return;
-  showAppSnack(
-    context,
-    opened ? '已在文件管理器中打开' : '无法打开目录，请手动前往：$target',
-  );
+  showAppSnack(context, opened ? '已在文件管理器中打开' : '无法打开目录，请手动前往：$target');
 }
 
 /// Round translucent back button used on top of blurred cover headers.
@@ -489,4 +531,3 @@ class _HoverLiftState extends State<HoverLift> {
     );
   }
 }
-

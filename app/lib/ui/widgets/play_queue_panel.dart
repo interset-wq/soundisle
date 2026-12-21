@@ -9,6 +9,7 @@ import '../../core/player_controller.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
+import 'shell_panel.dart';
 import 'shell_top_bar.dart' show kShellTopBarHeight;
 import 'song_tile.dart';
 
@@ -60,9 +61,11 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
     if (!_scroll.hasClients || player.index < 0) return;
     _revealed = true;
     final position = _scroll.position;
-    final target = (player.index * _rowExtent -
-            position.viewportDimension * 0.3)
-        .clamp(0.0, position.maxScrollExtent);
+    final target =
+        (player.index * _rowExtent - position.viewportDimension * 0.3).clamp(
+          0.0,
+          position.maxScrollExtent,
+        );
     _scroll.jumpTo(target);
   }
 
@@ -95,202 +98,202 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
       (sum, song) => sum + Duration(seconds: song.duration),
     );
 
-    return Container(
+    return SizedBox(
       width: widget.width,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(left: BorderSide(color: context.subtleBorder)),
-      ),
-      child: Column(
-        children: [
-          Container(
-            height: kShellTopBarHeight,
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: context.subtleBorder),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 10, 0),
-              child: Row(
-                children: [
-                  const Text(
-                    '播放队列',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.1,
-                    ),
+      child: ShellPanel(
+        child: Column(
+          children: [
+            Container(
+              height: kShellTopBarHeight,
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: context.subtleBorder.withValues(alpha: 0.65),
                   ),
-                  if (queue.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 10, 0),
+                child: Row(
+                  children: [
+                    const Text(
+                      '播放队列',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.1,
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      child: Text(
-                        '${queue.length}',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.accent,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    if (queue.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.accent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Text(
+                          '${queue.length}',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.accent,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
+                    ],
+                    const Spacer(),
+                    _PanelIconButton(
+                      icon: Icons.playlist_add_rounded,
+                      tooltip: '保存为歌单',
+                      onPressed: queue.isEmpty
+                          ? null
+                          : () => showAddToCollectionSongs(
+                              context,
+                              List<Song>.of(queue),
+                            ),
+                    ),
+                    _PanelIconButton(
+                      icon: Icons.playlist_remove_rounded,
+                      tooltip: '清空队列',
+                      onPressed: queue.isEmpty
+                          ? null
+                          : () => _confirmClear(context, player),
+                    ),
+                    _PanelIconButton(
+                      icon: Icons.last_page_rounded,
+                      tooltip: '收起播放队列 (Ctrl+P)',
+                      onPressed: widget.onClose,
                     ),
                   ],
-                  const Spacer(),
-                  _PanelIconButton(
-                    icon: Icons.playlist_add_rounded,
-                    tooltip: '保存为歌单',
-                    onPressed: queue.isEmpty
-                        ? null
-                        : () => showAddToCollectionSongs(
-                            context,
-                            List<Song>.of(queue),
-                          ),
-                  ),
-                  _PanelIconButton(
-                    icon: Icons.playlist_remove_rounded,
-                    tooltip: '清空队列',
-                    onPressed: queue.isEmpty
-                        ? null
-                        : () => _confirmClear(context, player),
-                  ),
-                  _PanelIconButton(
-                    icon: Icons.last_page_rounded,
-                    tooltip: '收起播放队列 (Ctrl+P)',
-                    onPressed: widget.onClose,
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                queue.isEmpty
-                    ? '暂无歌曲'
-                    : '${queue.length} 首'
-                          '${total <= Duration.zero ? '' : ' · ${_fmtLong(total)}'}',
-                style: TextStyle(fontSize: 11, color: context.neutral(0.42)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  queue.isEmpty
+                      ? '暂无歌曲'
+                      : '${queue.length} 首'
+                            '${total <= Duration.zero ? '' : ' · ${_fmtLong(total)}'}',
+                  style: TextStyle(fontSize: 11, color: context.neutral(0.42)),
+                ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-            child: SizedBox(
-              height: 34,
-              child: TextField(
-                controller: _search,
-                onChanged: (_) => setState(() {}),
-                style: const TextStyle(fontSize: 12.5),
-                decoration: InputDecoration(
-                  hintText: '在队列中搜索',
-                  hintStyle: TextStyle(
-                    fontSize: 12.5,
-                    color: context.neutral(0.35),
-                  ),
-                  isDense: true,
-                  filled: true,
-                  fillColor: context.subtleFill,
-                  contentPadding: EdgeInsets.zero,
-                  prefixIcon: Icon(
-                    Icons.search_rounded,
-                    size: 17,
-                    color: context.neutral(0.4),
-                  ),
-                  prefixIconConstraints: const BoxConstraints(
-                    minWidth: 32,
-                    minHeight: 32,
-                  ),
-                  suffixIcon: query.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: '清除',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () {
-                            _search.clear();
-                            setState(() {});
-                          },
-                          icon: Icon(
-                            Icons.close_rounded,
-                            size: 14,
-                            color: context.neutral(0.4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: SizedBox(
+                height: 34,
+                child: TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  style: const TextStyle(fontSize: 12.5),
+                  decoration: InputDecoration(
+                    hintText: '在队列中搜索',
+                    hintStyle: TextStyle(
+                      fontSize: 12.5,
+                      color: context.neutral(0.35),
+                    ),
+                    isDense: true,
+                    filled: true,
+                    fillColor: context.subtleFill,
+                    contentPadding: EdgeInsets.zero,
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      size: 17,
+                      color: context.neutral(0.4),
+                    ),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    suffixIcon: query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: '清除',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () {
+                              _search.clear();
+                              setState(() {});
+                            },
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 14,
+                              color: context.neutral(0.4),
+                            ),
                           ),
-                        ),
-                  suffixIconConstraints: const BoxConstraints(
-                    minWidth: 32,
-                    minHeight: 32,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    borderSide: BorderSide(color: context.subtleBorder),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    borderSide: BorderSide(
-                      color: AppColors.accent.withValues(alpha: 0.65),
+                    suffixIconConstraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      borderSide: BorderSide(color: context.subtleBorder),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      borderSide: BorderSide(
+                        color: AppColors.accent.withValues(alpha: 0.65),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: queue.isEmpty
-                ? const EmptyState(
-                    icon: Icons.queue_music_rounded,
-                    title: '播放队列是空的',
-                    subtitle: '播放歌曲后会出现在这里，\n之后可以拖动调整顺序。',
-                  )
-                : entries.isEmpty
-                ? Center(
-                    child: Text(
-                      '没有匹配的歌曲',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.neutral(0.42),
+            Expanded(
+              child: queue.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.queue_music_rounded,
+                      title: '播放队列是空的',
+                      subtitle: '播放歌曲后会出现在这里，\n之后可以拖动调整顺序。',
+                    )
+                  : entries.isEmpty
+                  ? Center(
+                      child: Text(
+                        '没有匹配的歌曲',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.neutral(0.42),
+                        ),
                       ),
-                    ),
-                  )
-                : query.isEmpty
-                ? _reorderableList(context, player, app, entries)
-                : _plainList(context, player, app, entries),
-          ),
-          if (queue.length > 1 && query.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.drag_indicator_rounded,
-                    size: 14,
-                    color: context.neutral(0.3),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '拖动可调整播放顺序',
-                    style: TextStyle(
-                      fontSize: 10.5,
+                    )
+                  : query.isEmpty
+                  ? _reorderableList(context, player, app, entries)
+                  : _plainList(context, player, app, entries),
+            ),
+            if (queue.length > 1 && query.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.drag_indicator_rounded,
+                      size: 14,
                       color: context.neutral(0.3),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Text(
+                      '拖动可调整播放顺序',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: context.neutral(0.3),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -454,15 +457,14 @@ class _QueueRowState extends State<_QueueRow> {
           color: active
               ? AppColors.accent.withValues(alpha: 0.12)
               : _hover
-              ? Theme.of(context).colorScheme.surfaceContainerHigh
-                  .withValues(alpha: 0.55)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.05)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.md),
           child: InkWell(
             mouseCursor: SystemMouseCursors.click,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            hoverColor: Theme.of(context).colorScheme.surfaceContainerHigh
-                .withValues(alpha: 0.55),
+            hoverColor: Theme.of(context).colorScheme.primary
+                .withValues(alpha: 0.05),
             onTap: widget.onPlay,
             child: SizedBox(
               height: 48,
@@ -487,9 +489,7 @@ class _QueueRowState extends State<_QueueRow> {
                       style: TextStyle(
                         fontSize: 11,
                         fontFeatures: const [FontFeature.tabularFigures()],
-                        color: active
-                            ? AppColors.accent
-                            : context.neutral(0.3),
+                        color: active ? AppColors.accent : context.neutral(0.3),
                       ),
                     ),
                   ),

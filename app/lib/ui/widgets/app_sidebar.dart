@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'shell_panel.dart';
 
 /// Sidebar widths for the wide desktop shell.
 const double kSidebarExpandedWidth = 236;
@@ -43,91 +44,96 @@ class AppSidebar extends StatelessWidget {
       duration: AppMotion.resolve(context, AppMotion.normal),
       curve: AppMotion.curve,
       width: collapsed ? kSidebarCollapsedWidth : kSidebarExpandedWidth,
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
+      child: ShellPanel(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  collapsed ? 10 : 12,
+                  12,
+                  collapsed ? 10 : 12,
+                  12,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!collapsed) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12, bottom: 8),
+                        child: Text(
+                          '发现',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.72,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    for (var i = 0; i < _destinations.length; i++) ...[
+                      if (i == 2 && !collapsed) ...[
+                        const SizedBox(height: 10),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 12, bottom: 8),
+                          child: Text(
+                            '音乐库',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.1,
+                              color: scheme.onSurfaceVariant.withValues(
+                                alpha: 0.72,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      _NavItem(
+                        icon: _destinations[i].$1,
+                        label: _destinations[i].$2,
+                        selected: index == _destinations[i].$3,
+                        collapsed: collapsed,
+                        onTap: () => onSelect(_destinations[i].$3),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            Padding(
               padding: EdgeInsets.fromLTRB(
                 collapsed ? 10 : 12,
-                12,
+                0,
                 collapsed ? 10 : 12,
                 12,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!collapsed) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(left: 12, bottom: 8),
-                      child: Text(
-                        '发现',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.1,
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
-                        ),
-                      ),
-                    ),
-                  ],
-                  for (var i = 0; i < _destinations.length; i++) ...[
-                    if (i == 2 && !collapsed) ...[
-                      const SizedBox(height: 10),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 12, bottom: 8),
-                        child: Text(
-                          '音乐库',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.1,
-                            color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
-                          ),
-                        ),
-                      ),
-                    ],
-                    _NavItem(
-                      icon: _destinations[i].$1,
-                      label: _destinations[i].$2,
-                      selected: index == _destinations[i].$3,
-                      collapsed: collapsed,
-                      onTap: () => onSelect(_destinations[i].$3),
-                    ),
-                  ],
+                  _DeckButton(
+                    icon: Icons.auto_awesome_rounded,
+                    label: collapsed ? null : 'Agent',
+                    subtitle: collapsed ? null : 'CLI · MCP · Skill',
+                    tooltip: 'Agent 接入',
+                    onTap: onOpenAgent,
+                  ),
+                  const SizedBox(height: 8),
+                  _NavItem(
+                    icon: Icons.settings_rounded,
+                    label: '设置',
+                    selected: index == 2,
+                    collapsed: collapsed,
+                    onTap: () => onSelect(2),
+                  ),
                 ],
               ),
             ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              collapsed ? 10 : 12,
-              0,
-              collapsed ? 10 : 12,
-              12,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _DeckButton(
-                  icon: Icons.auto_awesome_rounded,
-                  label: collapsed ? null : 'Agent',
-                  subtitle: collapsed ? null : 'CLI · MCP · Skill',
-                  tooltip: 'Agent 接入',
-                  onTap: onOpenAgent,
-                ),
-                const SizedBox(height: 8),
-                _NavItem(
-                  icon: Icons.settings_rounded,
-                  label: '设置',
-                  selected: index == 2,
-                  collapsed: collapsed,
-                  onTap: () => onSelect(2),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -163,8 +169,8 @@ class _NavItemState extends State<_NavItem> {
     final Color fill = selected
         ? scheme.primary.withValues(alpha: 0.14)
         : _hover
-            ? scheme.onSurface.withValues(alpha: 0.05)
-            : Colors.transparent;
+        ? scheme.onSurface.withValues(alpha: 0.05)
+        : Colors.transparent;
     final Color ink = selected
         ? scheme.primary
         : scheme.onSurfaceVariant.withValues(alpha: _hover ? 1 : 0.9);
@@ -200,7 +206,9 @@ class _NavItemState extends State<_NavItem> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13.5,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                           color: selected ? scheme.onSurface : ink,
                         ),
                       ),
@@ -337,8 +345,9 @@ class _DeckButtonState extends State<_DeckButton> {
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w500,
-                                      color: scheme.onSurfaceVariant
-                                          .withValues(alpha: 0.8),
+                                      color: scheme.onSurfaceVariant.withValues(
+                                        alpha: 0.8,
+                                      ),
                                     ),
                                   ),
                               ],

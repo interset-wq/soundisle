@@ -235,87 +235,95 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           // the collapsed rail regardless of the saved preference.
           final canExpandSidebar =
               MediaQuery.sizeOf(context).width >= kSidebarAutoCollapseWidth;
-          final sidebarCollapsed =
-              app.sidebarCollapsed ?? !canExpandSidebar;
+          final sidebarCollapsed = app.sidebarCollapsed ?? !canExpandSidebar;
           shell = Scaffold(
             body: Column(
               children: [
                 Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          children: [
-                            // Doubao-style header: a quiet strip above the
-                            // rail and content. It is the brand cell plus a
-                            // centred destination title and the window
-                            // actions, with no search field - search is a
-                            // destination of its own. The docked player
-                            // brings its own top bar, so it opts out. The
-                            // header stops at the queue dock so its actions
-                            // ride the content column and the title stays
-                            // centred over the content, not the window.
-                            if (!app.nowPlayingOpen)
-                              ShellTopBar(
-                    title: _titles[index],
-                    sidebarCollapsed: sidebarCollapsed,
-                    onToggleSidebar: canExpandSidebar
-                        ? () => app.setSidebarCollapsed(!sidebarCollapsed)
-                        : null,
-                    onSearch: _openSearch,
-                    onShortcuts: () => showDesktopShortcutHelp(context),
-                    themeMode: app.settings.themeMode,
-                    accentFromCover: app.accentFromCover,
-                    onThemeMode: app.setThemeMode,
-                    onToggleAccentFromCover: () =>
-                        app.setAccentFromCover(!app.accentFromCover),
-                  ),
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  SafeArea(
-                        right: false,
-                        child: AppSidebar(
-                          index: index,
-                          collapsed: sidebarCollapsed,
-                          onSelect: _select,
-                          onOpenAgent: () => AgentPanel.show(context),
-                        ),
-                      ),
-                      const VerticalDivider(width: 1),
-                      Expanded(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Navigator(
-                              key: _contentNavigatorKey,
-                              onGenerateRoute: (_) => MaterialPageRoute(
-                                builder: (_) => _tabsView(),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              // Doubao-style header: a quiet strip above the
+                              // rail and content. It is the brand cell plus a
+                              // centred destination title and the window
+                              // actions, with no search field - search is a
+                              // destination of its own. The docked player
+                              // brings its own top bar, so it opts out. The
+                              // header stops at the queue dock so its actions
+                              // ride the content column and the title stays
+                              // centred over the content, not the window.
+                              if (!app.nowPlayingOpen) ...[
+                                ShellTopBar(
+                                  title: _titles[index],
+                                  sidebarCollapsed: sidebarCollapsed,
+                                  onToggleSidebar: canExpandSidebar
+                                      ? () => app.setSidebarCollapsed(
+                                          !sidebarCollapsed,
+                                        )
+                                      : null,
+                                  onSearch: _openSearch,
+                                  onShortcuts: () =>
+                                      showDesktopShortcutHelp(context),
+                                  themeMode: app.settings.themeMode,
+                                  accentFromCover: app.accentFromCover,
+                                  onThemeMode: app.setThemeMode,
+                                  onToggleAccentFromCover: () => app
+                                      .setAccentFromCover(!app.accentFromCover),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              Expanded(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    AppSidebar(
+                                      index: index,
+                                      collapsed: sidebarCollapsed,
+                                      onSelect: _select,
+                                      onOpenAgent: () =>
+                                          AgentPanel.show(context),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          Navigator(
+                                            key: _contentNavigatorKey,
+                                            onGenerateRoute: (_) =>
+                                                MaterialPageRoute(
+                                                  builder: (_) => _tabsView(),
+                                                ),
+                                          ),
+                                          // The now-playing view lives above
+                                          // the tab content so the rail, docked
+                                          // queue and transport bar stay usable,
+                                          // like MusicPlayer2's main window.
+                                          if (app.nowPlayingOpen)
+                                            const PlayerPage(inShell: true),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            // The now-playing view lives above the tab
-                            // content so the rail, docked queue and
-                            // transport bar stay usable, like
-                            // MusicPlayer2's main window.
-                            if (app.nowPlayingOpen)
-                              const PlayerPage(inShell: true),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (queueOpen) ...[
-                        const VerticalDivider(width: 1),
-                        PlayQueuePanel(
-                          onClose: () => app.setPlayQueueOpen(false),
-                        ),
+                        if (queueOpen) ...[
+                          const SizedBox(width: 12),
+                          PlayQueuePanel(
+                            onClose: () => app.setPlayQueueOpen(false),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
                 const UpdatePill(),
@@ -410,10 +418,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         // view can open search results and other detail pages without covering
         // the rail, the docked queue or the transport bar.
         final Widget shellBody = wide
-            ? ShellNavigation(
-                navigatorKey: _contentNavigatorKey,
-                child: shell,
-              )
+            ? ShellNavigation(navigatorKey: _contentNavigatorKey, child: shell)
             : shell;
         final Widget body = DesktopShortcuts(
           onSearch: _openSearch,

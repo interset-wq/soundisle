@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'app_sidebar.dart' show kSidebarCollapsedWidth, kSidebarExpandedWidth;
 import 'brand_mark.dart';
+import 'shell_panel.dart';
 
 /// Quiet 60px strip across the top of the window. The brand sits in its own
 /// cell over the rail, the content column carries the destination title, and
@@ -39,65 +40,65 @@ class ShellTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brandWidth =
-        sidebarCollapsed ? kSidebarCollapsedWidth : kSidebarExpandedWidth;
+    final brandWidth = sidebarCollapsed
+        ? kSidebarCollapsedWidth
+        : kSidebarExpandedWidth;
     final scheme = Theme.of(context).colorScheme;
     final compact = MediaQuery.sizeOf(context).width < 1020;
-    return Container(
+    return SizedBox(
       height: kShellTopBarHeight,
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: Border(
-          bottom: BorderSide(color: context.subtleBorder.withValues(alpha: 0.7)),
-        ),
-      ),
-      child: Row(
-        children: [
-          SizedBox(width: brandWidth, child: _brand(context)),
-          Container(width: 1, color: context.subtleBorder.withValues(alpha: 0.7)),
-          const SizedBox(width: 8),
-          _IconAction(
-            icon: Icons.view_sidebar_rounded,
-            tooltip: sidebarCollapsed ? '展开侧栏' : '收起侧栏',
-            onTap: onToggleSidebar,
-            dim: onToggleSidebar == null,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
-                  color: scheme.onSurface.withValues(alpha: 0.9),
+      child: ShellPanel(
+        child: Row(
+          children: [
+            SizedBox(width: brandWidth, child: _brand(context)),
+            Container(
+              width: 1,
+              color: context.subtleBorder.withValues(alpha: 0.65),
+            ),
+            const SizedBox(width: 8),
+            _IconAction(
+              icon: Icons.view_sidebar_rounded,
+              tooltip: sidebarCollapsed ? '展开侧栏' : '收起侧栏',
+              onTap: onToggleSidebar,
+              dim: onToggleSidebar == null,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                    color: scheme.onSurface.withValues(alpha: 0.9),
+                  ),
                 ),
               ),
             ),
-          ),
-          Tooltip(
-            message: '搜索 (Ctrl F)',
-            child: _SearchPill(compact: compact, onTap: onSearch),
-          ),
-          const SizedBox(width: 6),
-          _IconAction(
-            icon: Icons.keyboard_alt_outlined,
-            tooltip: '键盘快捷键 (F1)',
-            onTap: onShortcuts,
-          ),
-          const SizedBox(width: 2),
-          _ThemeAction(
-            themeMode: themeMode,
-            accentFromCover: accentFromCover,
-            onThemeMode: onThemeMode,
-            onToggleAccentFromCover: onToggleAccentFromCover,
-          ),
-          const SizedBox(width: 12),
-        ],
+            Tooltip(
+              message: '搜索 (Ctrl F)',
+              child: _SearchPill(compact: compact, onTap: onSearch),
+            ),
+            const SizedBox(width: 6),
+            _IconAction(
+              icon: Icons.keyboard_alt_outlined,
+              tooltip: '键盘快捷键 (F1)',
+              onTap: onShortcuts,
+            ),
+            const SizedBox(width: 2),
+            _ThemeAction(
+              themeMode: themeMode,
+              accentFromCover: accentFromCover,
+              onThemeMode: onThemeMode,
+              onToggleAccentFromCover: onToggleAccentFromCover,
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
       ),
     );
   }
@@ -174,13 +175,13 @@ class _SearchPillState extends State<_SearchPill> {
         width: widget.compact ? 68 : 184,
         decoration: BoxDecoration(
           color: _hover
-              ? scheme.surfaceContainerHigh
-              : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
+              ? scheme.primary.withValues(alpha: 0.08)
+              : context.subtleFill,
           borderRadius: radius,
           border: Border.all(
             color: _hover
                 ? scheme.primary.withValues(alpha: 0.35)
-                : context.subtleBorder.withValues(alpha: 0.8),
+                : context.subtleBorder,
           ),
         ),
         child: Material(
@@ -189,7 +190,9 @@ class _SearchPillState extends State<_SearchPill> {
             borderRadius: radius,
             onTap: widget.onTap,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: widget.compact ? 0 : 12),
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.compact ? 0 : 12,
+              ),
               child: Row(
                 mainAxisAlignment: widget.compact
                     ? MainAxisAlignment.center
@@ -210,7 +213,9 @@ class _SearchPillState extends State<_SearchPill> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
+                          color: scheme.onSurfaceVariant.withValues(
+                            alpha: 0.85,
+                          ),
                         ),
                       ),
                     ),
@@ -379,7 +384,8 @@ class _MenuRow extends StatelessWidget {
             ),
           ),
         ),
-        if (selected) Icon(Icons.check_rounded, size: 16, color: scheme.primary),
+        if (selected)
+          Icon(Icons.check_rounded, size: 16, color: scheme.primary),
       ],
     );
   }
@@ -410,7 +416,9 @@ class _IconActionState extends State<_IconAction> {
     final scheme = Theme.of(context).colorScheme;
     final enabled = widget.onTap != null && !widget.dim;
     final ink = enabled
-        ? (widget.dim ? scheme.onSurface.withValues(alpha: 0.28) : scheme.onSurfaceVariant.withValues(alpha: _hover ? 1 : 0.82))
+        ? (widget.dim
+              ? scheme.onSurface.withValues(alpha: 0.28)
+              : scheme.onSurfaceVariant.withValues(alpha: _hover ? 1 : 0.82))
         : scheme.onSurface.withValues(alpha: 0.24);
     return Tooltip(
       message: widget.tooltip,

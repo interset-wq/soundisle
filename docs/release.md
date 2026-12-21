@@ -68,8 +68,8 @@ do not drop each other's entries.
 
 - `scripts/build_mobile_core.sh ios` runs `gomobile bind` to produce
   `app/ios/Frameworks/MusicCore.xcframework`; the Xcode project links the
-  static XCFramework into Runner (no embed phase), and `AppDelegate.swift`
-  starts the embedded loopback core.
+  static XCFramework into Runner with `-ObjC` (no embed phase), and
+  `AppDelegate.swift` starts the embedded loopback core.
 - CI builds with `flutter build ios --release --no-codesign` and packs
   `Payload/Runner.app` into `soundisle-ios.ipa`, so no Apple Developer
   certificate is stored in the repository or required for the asset to exist.

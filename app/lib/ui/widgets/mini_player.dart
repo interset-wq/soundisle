@@ -38,23 +38,24 @@ class MiniPlayer extends StatelessWidget {
     // A floating capsule rather than a bar welded to the tab bar: on a phone the
     // bottom bar already reads as chrome, and two stacked bars look like a
     // desktop window squeezed onto a phone.
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
           border: Border.all(color: context.subtleBorder),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.24),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
+              blurRadius: 22,
+              offset: const Offset(0, 8),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.xl),
           child: Material(
             type: MaterialType.transparency,
             child: SwipeInkWell(
@@ -81,7 +82,7 @@ class MiniPlayer extends StatelessWidget {
                           : (pos / total).clamp(0.0, 1.0);
                       return LinearProgressIndicator(
                         value: value,
-                        minHeight: 2,
+                        minHeight: 2.5,
                         backgroundColor: context.neutral(0.07),
                         valueColor: AlwaysStoppedAnimation(
                           AppColors.accent,
@@ -90,17 +91,17 @@ class MiniPlayer extends StatelessWidget {
                     },
                   ),
                   SizedBox(
-                    height: 62,
+                    height: 64,
                     child: Row(
                       children: [
                         const SizedBox(width: 10),
                         CoverArt(
                           url: cover,
-                          size: 42,
-                          radius: 8,
+                          size: 46,
+                          radius: 12,
                           seed: song.name,
                         ),
-                        const SizedBox(width: 11),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -114,8 +115,8 @@ class MiniPlayer extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
                                         letterSpacing: -0.1,
                                       ),
                                     ),
@@ -149,8 +150,8 @@ class MiniPlayer extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: context.neutral(0.45),
+                                  fontSize: 11,
+                                  color: context.neutral(0.48),
                                 ),
                               ),
                             ],
@@ -183,7 +184,8 @@ class MiniPlayer extends StatelessWidget {
                         ),
                         _MiniButton(
                           tooltip: player.playing ? '暂停' : '播放',
-                          size: 38,
+                          size: 40,
+                          filled: true,
                           onTap: () => player.toggle(),
                           child: player.loading
                               ? const SizedBox(
@@ -191,13 +193,15 @@ class MiniPlayer extends StatelessWidget {
                                   height: 18,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
+                                    color: Colors.white,
                                   ),
                                 )
                               : Icon(
                                   player.playing
                                       ? Icons.pause_rounded
                                       : Icons.play_arrow_rounded,
-                                  size: 27,
+                                  size: 25,
+                                  color: Colors.white,
                                 ),
                         ),
                         _MiniButton(
@@ -229,25 +233,40 @@ class _MiniButton extends StatelessWidget {
     required this.tooltip,
     required this.onTap,
     required this.child,
-    this.size = 34,
+    this.size = 36,
+    this.filled = false,
   });
 
   final String tooltip;
   final VoidCallback onTap;
   final Widget child;
   final double size;
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
       child: ClickCursor(
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: size,
-            height: size,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: filled
+              ? BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: context.accentGradient,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.accent.withValues(alpha: 0.28),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                )
+              : null,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
             child: Center(child: child),
           ),
         ),

@@ -5,13 +5,8 @@ import '../theme.dart';
 import 'mini_player.dart';
 
 /// The shared frame for every pushed page (downloads, playlists, collections,
-/// charts).
-///
-/// Before this existed each page assembled its own `AppBar`, bottom mini player
-/// and `ContentFrame`, so they disagreed on paddings, title sizes and whether a
-/// back button appeared at all. The frame is shell-aware: inside the desktop
-/// shell it only draws a compact 44px action row, because the sidebar, dock and
-/// transport bar already provide the surrounding chrome.
+/// charts). Inside the desktop shell it only draws a compact action row,
+/// because the sidebar, dock and transport bar already provide the chrome.
 class PageScaffold extends StatelessWidget {
   const PageScaffold({
     super.key,
@@ -34,7 +29,7 @@ class PageScaffold extends StatelessWidget {
 
   final Widget? floatingActionButton;
 
-  /// 30x30 icon buttons, right aligned in the head row.
+  /// 34x34 icon buttons, right aligned in the head row.
   final List<Widget> actions;
 
   /// A control row (filters, segmented tabs) pinned under the heading.
@@ -46,8 +41,8 @@ class PageScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inShell = usesDesktopShell(context);
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      // The shell owns the transport bar; a phone-sized route needs its own.
       bottomNavigationBar: inShell ? null : const PageMiniPlayer(),
       floatingActionButton: floatingActionButton,
       body: SafeArea(
@@ -55,27 +50,28 @@ class PageScaffold extends StatelessWidget {
         child: Column(
           children: [
             SizedBox(
-              height: 44,
+              height: 48,
               child: Row(
                 children: [
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   if (Navigator.of(context).canPop())
                     IconButton(
                       tooltip: '返回',
                       onPressed: () => Navigator.of(context).maybePop(),
                       visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        Icons.arrow_back_rounded,
-                        size: 18,
-                        color: context.neutral(0.6),
+                      style: IconButton.styleFrom(
+                        backgroundColor: scheme.surfaceContainerHigh
+                            .withValues(alpha: 0.7),
+                        foregroundColor: scheme.onSurface,
                       ),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
                     ),
                   const Spacer(),
                   for (final action in actions) ...[
                     action,
-                    const SizedBox(width: 2),
+                    const SizedBox(width: 4),
                   ],
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                 ],
               ),
             ),
@@ -87,30 +83,30 @@ class PageScaffold extends StatelessWidget {
                   children: [
                     if (header != null)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
                         child: header,
                       )
                     else
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 2, 24, 14),
+                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               title,
                               style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.3,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.6,
                               ),
                             ),
                             if (subtitle != null && subtitle!.isNotEmpty) ...[
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 5),
                               Text(
                                 subtitle!,
                                 style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: context.neutral(0.4),
+                                  fontSize: 12.5,
+                                  color: context.neutral(0.42),
                                 ),
                               ),
                             ],
@@ -119,7 +115,7 @@ class PageScaffold extends StatelessWidget {
                       ),
                     if (toolbar != null)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: toolbar,
@@ -137,8 +133,7 @@ class PageScaffold extends StatelessWidget {
   }
 }
 
-/// A quiet 30px icon button for the head row. Thin wrapper over the built-in
-/// [IconButton] so hover/press/focus states come from Material.
+/// A quiet 34px icon button for the head row.
 class HeadAction extends StatelessWidget {
   const HeadAction({
     super.key,
@@ -157,16 +152,12 @@ class HeadAction extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onTap,
       visualDensity: VisualDensity.compact,
-      icon: Icon(icon, size: 18, color: context.neutral(0.6)),
+      icon: Icon(icon, size: 18, color: context.neutral(0.62)),
     );
   }
 }
 
-/// A 30px pill used by the pages' filter rows, so downloads, playlists and
-/// charts stop using three different chip heights.
-///
-/// Built on the built-in [ChoiceChip]: hover, press and focus states come from
-/// Material instead of being hand-drawn here.
+/// A 34px pill used by filter rows so every page uses one chip height.
 class PagePill extends StatelessWidget {
   const PagePill({
     super.key,
@@ -184,6 +175,7 @@ class PagePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accent;
+    final ink = selected ? AppColors.onAccent : context.neutral(0.58);
     return ChoiceChip(
       label: Row(
         mainAxisSize: MainAxisSize.min,
@@ -191,9 +183,9 @@ class PagePill extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? accent : context.neutral(0.58),
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: ink,
             ),
           ),
           if (count != null) ...[
@@ -204,8 +196,8 @@ class PagePill extends StatelessWidget {
                 fontSize: 11,
                 fontFeatures: const [FontFeature.tabularFigures()],
                 color: selected
-                    ? accent.withValues(alpha: 0.75)
-                    : context.neutral(0.32),
+                    ? AppColors.onAccent.withValues(alpha: 0.78)
+                    : context.neutral(0.36),
               ),
             ),
           ],
@@ -217,12 +209,12 @@ class PagePill extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
       side: BorderSide(
-        color: selected ? accent.withValues(alpha: 0.32) : Colors.transparent,
+        color: selected ? Colors.transparent : context.subtleBorder,
       ),
-      selectedColor: accent.withValues(alpha: 0.1),
-      backgroundColor: context.neutral(0.04),
+      selectedColor: accent,
+      backgroundColor: context.subtleFill,
     );
   }
 }

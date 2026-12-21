@@ -299,18 +299,6 @@ class _SettingsPageState extends State<SettingsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (wide)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Text(
-                  '设置 · ${_section.label}',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    letterSpacing: 0.3,
-                    color: context.neutral(0.38),
-                  ),
-                ),
-              ),
             _buildSection(),
           ],
         ),

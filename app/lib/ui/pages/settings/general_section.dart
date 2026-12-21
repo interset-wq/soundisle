@@ -257,16 +257,17 @@ class _ThemeCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: AppMotion.resolve(context, AppMotion.normal),
+            curve: AppMotion.curve,
             height: compact ? 52 : 66,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
                 color: selected
                     ? AppColors.accent
-                    : context.neutral(0.08),
-                width: selected ? 1.4 : 1,
+                    : context.subtleBorder,
+                width: selected ? 1.6 : 1,
               ),
             ),
             child: preview,
@@ -311,9 +312,9 @@ class _MiniWindow extends StatelessWidget {
         _ink = const Color(0xFFFFFFFF);
 
   const _MiniWindow.light()
-      : _background = const Color(0xFFF6F7F9),
-        _surface = const Color(0xFFFFFFFF),
-        _ink = const Color(0xFF000000);
+      : _background = AppColors.lightBackground,
+        _surface = AppColors.lightSurface,
+        _ink = const Color(0xFF171B28);
 
   final Color _background;
   final Color _surface;

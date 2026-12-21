@@ -46,16 +46,16 @@ class SettingsPaneHeader extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 20,
+                    fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
+                    letterSpacing: -0.5,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     height: 1.45,
                     color: context.neutral(0.45),
                   ),
@@ -116,30 +116,26 @@ class SettingsNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = selected ? AppColors.accent : context.neutral(0.62);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 3),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           onTap: onTap,
-          child: Container(
-            height: 34,
+          child: AnimatedContainer(
+            duration: AppMotion.resolve(context, AppMotion.fast),
+            curve: AppMotion.curve,
+            height: 36,
             decoration: BoxDecoration(
               color: selected
-                  ? AppColors.accent.withValues(alpha: 0.09)
+                  ? AppColors.accent.withValues(alpha: 0.13)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(7),
-              border: Border(
-                left: BorderSide(
-                  color: selected ? AppColors.accent : Colors.transparent,
-                  width: 2,
-                ),
-              ),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 11),
             child: Row(
               children: [
-                Icon(icon, size: 15, color: ink),
+                Icon(icon, size: 16, color: ink),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
@@ -149,7 +145,9 @@ class SettingsNavItem extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? context.neutral(0.92) : context.neutral(0.66),
+                      color: selected
+                          ? AppColors.accent
+                          : context.neutral(0.66),
                     ),
                   ),
                 ),
@@ -220,8 +218,8 @@ class SettingsSectionCard extends StatelessWidget {
         ),
         Container(
           decoration: BoxDecoration(
-            color: context.subtleFill,
-            borderRadius: BorderRadius.circular(10),
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(color: context.subtleBorder),
           ),
           clipBehavior: Clip.antiAlias,
@@ -230,7 +228,11 @@ class SettingsSectionCard extends StatelessWidget {
             children: [
               for (var i = 0; i < children.length; i++) ...[
                 if (i > 0)
-                  Divider(height: 1, thickness: 1, color: context.neutral(0.05)),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: context.subtleBorder.withValues(alpha: 0.7),
+                  ),
                 children[i],
               ],
             ],
@@ -336,25 +338,27 @@ class SettingsSwitch extends StatelessWidget {
         child: Opacity(
           opacity: enabled ? 1 : 0.4,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOut,
-            width: 32,
-            height: 18,
-            padding: const EdgeInsets.all(2),
+            duration: AppMotion.resolve(context, const Duration(milliseconds: 160)),
+            curve: AppMotion.curve,
+            width: 38,
+            height: 22,
+            padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(9),
-              color: value ? AppColors.accent : context.neutral(0.12),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              color: value
+                  ? AppColors.accent
+                  : context.neutral(0.14),
             ),
             child: AnimatedAlign(
-              duration: const Duration(milliseconds: 140),
-              curve: Curves.easeOut,
+              duration: AppMotion.resolve(context, const Duration(milliseconds: 160)),
+              curve: AppMotion.curve,
               alignment: value ? Alignment.centerRight : Alignment.centerLeft,
               child: Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
+                width: 16,
+                height: 16,
+                decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  color: value ? AppColors.onAccent : context.neutral(0.55),
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -512,7 +516,7 @@ class SettingsSegmented<T> extends StatelessWidget {
                     ? null
                     : () => onChanged!(segment.value),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
+                  duration: AppMotion.resolve(context, const Duration(milliseconds: 120)),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 9,
                     vertical: 5,

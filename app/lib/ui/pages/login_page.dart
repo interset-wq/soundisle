@@ -163,13 +163,18 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 children: [
                   Container(
-                    width: 58,
-                    height: 58,
+                    width: 60,
+                    height: 60,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      gradient: LinearGradient(
-                        colors: [AppColors.accent, AppColors.accentAlt],
-                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      gradient: context.accentGradient,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.accent.withValues(alpha: 0.30),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
                     ),
                     child: const Icon(
                       Icons.qr_code_scanner_rounded,
@@ -181,15 +186,16 @@ class _LoginPageState extends State<LoginPage> {
                   Text(
                     _succeeded ? '登录成功' : '使用 ${widget.name} App 扫码',
                     style: const TextStyle(
-                      fontSize: 18,
+                      fontSize: 22,
                       fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     _succeeded ? 'Cookie 已保存，正在返回…' : '扫码后请在手机端确认登录',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 12.5,
                       color: context.neutral(0.45),
                     ),
                   ),
@@ -203,7 +209,7 @@ class _LoginPageState extends State<LoginPage> {
                         height: 272,
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
                           border: Border.all(
                             color: Colors.black.withValues(
                               alpha: dark ? 0 : 0.06,
@@ -270,8 +276,8 @@ class _LoginPageState extends State<LoginPage> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: context.neutral(0.04),
-                      borderRadius: BorderRadius.circular(10),
+                      color: context.subtleFill,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       border: Border.all(color: context.subtleBorder),
                     ),
                     child: Row(

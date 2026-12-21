@@ -142,46 +142,56 @@ class _PlaylistPageState extends State<PlaylistPage>
         children: [
           CoverArt(
             url: cover,
-            size: 96,
-            radius: 10,
+            size: 108,
+            radius: 22,
             seed: widget.name,
             icon: widget.type == 'album'
                 ? Icons.album_rounded
                 : Icons.queue_music_rounded,
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 18),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.4,
-                    color: AppColors.accent,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.13),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      color: AppColors.accent,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(
                   widget.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    height: 1.15,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    height: 1.18,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 7),
                 Text(
                   meta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: context.neutral(0.42)),
+                  style: TextStyle(fontSize: 12, color: context.neutral(0.45)),
                 ),
               ],
             ),
@@ -189,22 +199,20 @@ class _PlaylistPageState extends State<PlaylistPage>
         ],
       ),
       toolbar: SizedBox(
-        height: 30,
+        height: 38,
         child: FilledButton.icon(
           onPressed: _songs.isEmpty
               ? null
               : () => playSongList(context, _songs, 0),
           style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
             textStyle: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
+            shape: const StadiumBorder(),
           ),
-          icon: const Icon(Icons.play_arrow_rounded, size: 17),
+          icon: const Icon(Icons.play_arrow_rounded, size: 19),
           label: Text('播放全部 ${_songs.length}'),
         ),
       ),

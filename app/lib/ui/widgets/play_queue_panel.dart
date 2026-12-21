@@ -97,45 +97,49 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
 
     return Container(
       width: widget.width,
-      color: Theme.of(context).colorScheme.surface,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        border: Border(left: BorderSide(color: context.subtleBorder)),
+      ),
       child: Column(
         children: [
           Container(
             height: kShellTopBarHeight,
             decoration: BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: context.neutral(0.055)),
+                bottom: BorderSide(color: context.subtleBorder),
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
+              padding: const EdgeInsets.fromLTRB(16, 0, 10, 0),
               child: Row(
                 children: [
                   const Text(
                     '播放队列',
                     style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.1,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.1,
                     ),
                   ),
                   if (queue.isNotEmpty) ...[
-                    const SizedBox(width: 7),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1,
+                        horizontal: 7,
+                        vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: context.neutral(0.06),
-                        borderRadius: BorderRadius.circular(5),
+                        color: AppColors.accent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Text(
                         '${queue.length}',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w700,
-                          color: context.neutral(0.55),
+                          color: AppColors.accent,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -168,7 +172,7 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -176,36 +180,36 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
                     ? '暂无歌曲'
                     : '${queue.length} 首'
                           '${total <= Duration.zero ? '' : ' · ${_fmtLong(total)}'}',
-                style: TextStyle(fontSize: 10.5, color: context.neutral(0.4)),
+                style: TextStyle(fontSize: 11, color: context.neutral(0.42)),
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
             child: SizedBox(
-              height: 32,
+              height: 34,
               child: TextField(
                 controller: _search,
                 onChanged: (_) => setState(() {}),
-                style: const TextStyle(fontSize: 12),
+                style: const TextStyle(fontSize: 12.5),
                 decoration: InputDecoration(
                   hintText: '在队列中搜索',
                   hintStyle: TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     color: context.neutral(0.35),
                   ),
                   isDense: true,
                   filled: true,
-                  fillColor: context.neutral(0.045),
+                  fillColor: context.subtleFill,
                   contentPadding: EdgeInsets.zero,
                   prefixIcon: Icon(
                     Icons.search_rounded,
-                    size: 16,
+                    size: 17,
                     color: context.neutral(0.4),
                   ),
                   prefixIconConstraints: const BoxConstraints(
-                    minWidth: 30,
-                    minHeight: 30,
+                    minWidth: 32,
+                    minHeight: 32,
                   ),
                   suffixIcon: query.isEmpty
                       ? null
@@ -223,21 +227,21 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
                           ),
                         ),
                   suffixIconConstraints: const BoxConstraints(
-                    minWidth: 30,
-                    minHeight: 30,
+                    minWidth: 32,
+                    minHeight: 32,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                     borderSide: BorderSide.none,
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: context.neutral(0.05)),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    borderSide: BorderSide(color: context.subtleBorder),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                     borderSide: BorderSide(
-                      color: AppColors.accent.withValues(alpha: 0.55),
+                      color: AppColors.accent.withValues(alpha: 0.65),
                     ),
                   ),
                 ),
@@ -267,20 +271,20 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
           ),
           if (queue.length > 1 && query.isEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 9),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: Row(
                 children: [
                   Icon(
                     Icons.drag_indicator_rounded,
-                    size: 13,
-                    color: context.neutral(0.26),
+                    size: 14,
+                    color: context.neutral(0.3),
                   ),
-                  const SizedBox(width: 3),
+                  const SizedBox(width: 4),
                   Text(
                     '拖动可调整播放顺序',
                     style: TextStyle(
-                      fontSize: 10,
-                      color: context.neutral(0.26),
+                      fontSize: 10.5,
+                      color: context.neutral(0.3),
                     ),
                   ),
                 ],
@@ -398,9 +402,12 @@ class _PanelIconButton extends StatelessWidget {
       onPressed: onPressed,
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-      iconSize: 17,
-      color: context.neutral(0.6),
+      constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+      iconSize: 18,
+      style: IconButton.styleFrom(
+        foregroundColor: context.neutral(0.55),
+        hoverColor: AppColors.accent.withValues(alpha: 0.08),
+      ),
       icon: Icon(icon),
     );
   }
@@ -442,40 +449,43 @@ class _QueueRowState extends State<_QueueRow> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 1),
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Material(
           color: active
-              ? AppColors.accent.withValues(alpha: 0.09)
+              ? AppColors.accent.withValues(alpha: 0.12)
               : _hover
-              ? context.neutral(0.045)
+              ? Theme.of(context).colorScheme.surfaceContainerHigh
+                  .withValues(alpha: 0.55)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: InkWell(
             mouseCursor: SystemMouseCursors.click,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            hoverColor: Theme.of(context).colorScheme.surfaceContainerHigh
+                .withValues(alpha: 0.55),
             onTap: widget.onPlay,
             child: SizedBox(
               height: 48,
               child: Row(
                 children: [
-                  // A 2px accent bar is the cheapest "this is playing" cue and
+                  // A slim accent bar is the cheapest "this is playing" cue and
                   // survives the row tint disappearing under the cursor.
                   Container(
-                    width: 2,
+                    width: 3,
                     height: 20,
-                    margin: const EdgeInsets.only(left: 4, right: 4),
+                    margin: const EdgeInsets.only(left: 5, right: 4),
                     decoration: BoxDecoration(
                       color: active ? AppColors.accent : Colors.transparent,
-                      borderRadius: BorderRadius.circular(1),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                   ),
                   SizedBox(
-                    width: 16,
+                    width: 18,
                     child: Text(
                       '${widget.index + 1}',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 11,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         color: active
                             ? AppColors.accent
@@ -486,11 +496,11 @@ class _QueueRowState extends State<_QueueRow> {
                   const SizedBox(width: 7),
                   CoverArt(
                     url: widget.coverUrl,
-                    size: 32,
-                    radius: 6,
+                    size: 34,
+                    radius: 9,
                     seed: widget.song.name,
                   ),
-                  const SizedBox(width: 9),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -501,9 +511,9 @@ class _QueueRowState extends State<_QueueRow> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 12.5,
                             fontWeight: active
-                                ? FontWeight.w600
+                                ? FontWeight.w700
                                 : FontWeight.w500,
                             color: active ? AppColors.accent : null,
                           ),
@@ -516,8 +526,8 @@ class _QueueRowState extends State<_QueueRow> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10,
-                            color: context.neutral(0.4),
+                            fontSize: 10.5,
+                            color: context.neutral(0.42),
                           ),
                         ),
                       ],
@@ -527,9 +537,9 @@ class _QueueRowState extends State<_QueueRow> {
                   Text(
                     widget.song.duration > 0 ? widget.song.durationText : '',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 10.5,
                       fontFeatures: const [FontFeature.tabularFigures()],
-                      color: context.neutral(0.3),
+                      color: context.neutral(0.32),
                     ),
                   ),
                   SizedBox(

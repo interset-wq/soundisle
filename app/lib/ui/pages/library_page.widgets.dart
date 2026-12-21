@@ -78,20 +78,20 @@ class _GroupHeader extends StatelessWidget {
         mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
         child: Container(
-          height: 40,
-          padding: const EdgeInsets.only(left: 8, right: 6),
+          height: 42,
+          padding: const EdgeInsets.only(left: 10, right: 8),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: context.neutral(0.04))),
+            border: Border(bottom: BorderSide(color: context.subtleBorder)),
           ),
           child: Row(
             children: [
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Icon(
                 expanded
                     ? Icons.keyboard_arrow_down_rounded
                     : Icons.keyboard_arrow_right_rounded,
-                size: 17,
-                color: context.neutral(0.35),
+                size: 18,
+                color: AppColors.accent,
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -100,8 +100,8 @@ class _GroupHeader extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
                     color: selecting && selectedCount > 0
                         ? AppColors.accent
                         : null,
@@ -196,10 +196,10 @@ class _ArtistGroupHeader extends StatelessWidget {
         mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
         child: Container(
-          height: 56,
+          height: 58,
           padding: const EdgeInsets.only(left: 8, right: 6),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: context.neutral(0.04))),
+            border: Border(bottom: BorderSide(color: context.subtleBorder)),
           ),
           child: Row(
             children: [
@@ -209,15 +209,15 @@ class _ArtistGroupHeader extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.accent.withValues(alpha: 0.14),
+                  gradient: context.accentGradient,
                 ),
                 alignment: Alignment.center,
                 child: Text(
                   initial,
                   style: TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.accent,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.onAccent,
                   ),
                 ),
               ),
@@ -807,7 +807,7 @@ class _NewCollectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       mouseCursor: SystemMouseCursors.click,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       onTap: onTap,
       child: Column(
         children: [
@@ -815,21 +815,25 @@ class _NewCollectionCard extends StatelessWidget {
             aspectRatio: 1,
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                color: context.neutral(0.04),
+                borderRadius: BorderRadius.circular(20),
+                color: context.subtleFill,
                 border: Border.all(color: context.subtleBorder),
               ),
               child: Icon(
                 Icons.add_rounded,
                 size: 30,
-                color: context.neutral(0.32),
+                color: context.neutral(0.38),
               ),
             ),
           ),
           const SizedBox(height: 8),
           Text(
             '新建歌单',
-            style: TextStyle(fontSize: 12, color: context.neutral(0.5)),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: context.neutral(0.55),
+            ),
           ),
         ],
       ),

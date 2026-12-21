@@ -30,7 +30,7 @@ class PlaylistCard extends StatelessWidget {
       width: width,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         hoverColor: context.neutral(0.055),
         onTap: onTap,
         child: Column(
@@ -41,7 +41,7 @@ class PlaylistCard extends StatelessWidget {
                 CoverArt(
                   url: cover,
                   size: width,
-                  radius: 16,
+                  radius: 20,
                   seed: playlist.name,
                   icon: Icons.queue_music_rounded,
                 ),
@@ -61,19 +61,20 @@ class PlaylistCard extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.1,
                 height: 1.3,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               playlist.creator.isEmpty
                   ? app.sourceName(playlist.source)
                   : playlist.creator,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10.5, color: context.neutral(0.4)),
+              style: TextStyle(fontSize: 11, color: context.neutral(0.42)),
             ),
           ],
         ),
@@ -127,7 +128,7 @@ class CollectionCard extends StatelessWidget {
       width: width,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         hoverColor: context.neutral(0.055),
         onTap: onTap,
         child: Column(
@@ -138,7 +139,7 @@ class CollectionCard extends StatelessWidget {
                 CoverArt(
                   url: cover,
                   size: width,
-                  radius: 16,
+                  radius: 20,
                   seed: collection.name,
                   icon: collection.isFavorites
                       ? Icons.favorite_rounded
@@ -168,12 +169,12 @@ class CollectionCard extends StatelessWidget {
               collection.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, letterSpacing: -0.1),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               '${collection.songs.length} 首歌曲',
-              style: TextStyle(fontSize: 10.5, color: context.neutral(0.4)),
+              style: TextStyle(fontSize: 11, color: context.neutral(0.42)),
             ),
           ],
         ),
@@ -202,17 +203,13 @@ class TopListCard extends StatelessWidget {
       width: width,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [context.neutral(0.07), context.neutral(0.025)],
-            ),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
             border: Border.all(color: context.subtleBorder),
           ),
           child: Row(

@@ -231,25 +231,53 @@ class _HomePageState extends State<HomePage> {
       SliverPadding(
         padding: EdgeInsets.fromLTRB(horizontal, phone ? 4 : 12, horizontal, 0),
         sliver: SliverToBoxAdapter(
-          child: !usesDesktopShell(context)
-              // The phone bar owns the shuffle/refresh actions; only the
-              // source chips stay in the content.
-              ? chips
-              : inlineBar
-                  ? Row(
-                      children: [
-                        Expanded(child: chips),
-                        const SizedBox(width: 16),
-                        bar,
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        bar,
-                        const SizedBox(height: 12),
-                        chips,
-                      ],
-                    ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (usesDesktopShell(context))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Row(
+                    children: [
+                      Text(
+                        '发现音乐',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '各音源实时榜单',
+                        style: TextStyle(fontSize: 12.5, color: context.neutral(0.42)),
+                      ),
+                    ],
+                  ),
+                ),
+              if (!usesDesktopShell(context))
+                // The phone bar owns the shuffle/refresh actions; only the
+                // source chips stay in the content.
+                chips
+              else if (inlineBar)
+                Row(
+                  children: [
+                    Expanded(child: chips),
+                    const SizedBox(width: 16),
+                    bar,
+                  ],
+                )
+              else
+                Column(
+                  children: [
+                    bar,
+                    const SizedBox(height: 12),
+                    chips,
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
       if (_loading && _charts.isEmpty)

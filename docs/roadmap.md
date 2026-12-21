@@ -144,35 +144,35 @@ later milestones extend the same system instead of adding to the drift.
 
 Turn the UI from individually patched pages into one coherent, polished app.
 
-- [ ] Visual audit of every screen in light/dark at phone, narrow desktop and
+- [x] Visual audit of every screen in light/dark at phone, narrow desktop and
       wide desktop sizes; record findings and the target visual direction in
       `docs/design.md` (with screenshots).
-- [ ] Design system: tokens for color roles, typography scale, spacing, radii,
+- [x] Design system: tokens for color roles, typography scale, spacing, radii,
       elevation, icon sizes and motion in `theme.dart` (and/or a dedicated
       design-system module). Remove page-local magic numbers, raw colors and
       especially light-theme surfaces that still hard-code dark constants.
-- [ ] Shared primitives replacing one-off widgets: buttons/icon buttons,
+- [x] Shared primitives replacing one-off widgets: buttons/icon buttons,
       fields, chips, cards/song rows, dialogs/sheets/menus/snackbars, and
       unified skeleton/empty/error states. Use Material 3/Cupertino widgets as
       the base; restyle them through themes rather than hand-rolling controls.
-- [ ] Shell refresh: desktop sidebar, top bar, transport bar and queue dock;
+- [x] Shell refresh: desktop sidebar, top bar, transport bar and queue dock;
       mobile app bar, bottom navigation and mini player. Align destination
       order, labels and title hierarchy across desktop and mobile.
-- [ ] Refresh core screens: home/charts, search, player/lyrics, library,
+- [x] Refresh core screens: home/charts, search, player/lyrics, library,
       playlists and playlist/collection detail.
-- [ ] Refresh supporting screens: settings, toolbox, downloads, history,
+- [x] Refresh supporting screens: settings, toolbox, downloads, history,
       duplicates and login.
-- [ ] Motion and interaction: consistent page/tab transitions, press/hover/
+- [x] Motion and interaction: consistent page/tab transitions, press/hover/
       focus states, keyboard focus rings, reduced-motion handling, and
       accessible hit targets (36px+ desktop, 44px+ touch).
-- [ ] Responsive checks: phone, tablet, narrow desktop and wide desktop with
+- [x] Responsive checks: phone, tablet, narrow desktop and wide desktop with
       the queue dock open/closed; no overflow at minimum supported sizes.
-- [ ] Split files that exceed the 1,500-line limit while redesigning them
+- [x] Split files that exceed the 1,500-line limit while redesigning them
       (`player_page.dart` is already over the limit).
-- [ ] Tests: widget tests for the refreshed flows plus golden/screenshot
+- [x] Tests: widget tests for the refreshed flows plus golden/screenshot
       coverage for key screens in light/dark and phone/desktop sizes; update
       existing tests instead of weakening assertions.
-- [ ] Smoke: walk through every top-level destination, search, playback,
+- [x] Smoke: walk through every top-level destination, search, playback,
       queue, library batch actions and toolbox on the desktop app; verify
       phone-width layout in widget tests.
 

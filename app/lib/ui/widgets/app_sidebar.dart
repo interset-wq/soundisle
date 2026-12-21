@@ -2,28 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Sidebar widths. The wide form is the one the mockups describe; the narrow
-/// one is the old rail, kept because windows between 920 and 1180 cannot give
-/// 236px to the sidebar and still show a usable grid.
+/// Sidebar widths for the wide desktop shell.
 const double kSidebarExpandedWidth = 236;
 const double kSidebarCollapsedWidth = 78;
 
 /// Below this window width the sidebar is forced into the collapsed rail.
-///
-/// 236 sidebar + 340 queue + a usable grid needs roughly this much; the
-/// Windows build at 150% scaling reaches it only when maximised on a 1080p
-/// panel, which is exactly when the extra labels are worth their width.
 const double kSidebarAutoCollapseWidth = 1120;
 
 /// Persistent navigation column for the wide desktop shell.
 ///
-/// Expanded: 34px nav rows with a 2px accent edge and a bottom block holding
-/// the deck (agent) above 设置. Collapsed: the same content as 46px icon
-/// targets inside a 78px rail. The brand lives in the window header, which
-/// spans this column, so the rail starts straight at the destinations.
-///
-/// The rail's collapse control lives in the header's toolbar, on the content
-/// side of the divider, so this column holds only the destinations.
+/// Destinations are soft rounded pills with an accent-tinted active state.
+/// The Agent entry lives in a subtle card above Settings so the shell reads as
+/// navigation first and tooling second.
 class AppSidebar extends StatelessWidget {
   const AppSidebar({
     super.key,
@@ -39,8 +29,6 @@ class AppSidebar extends StatelessWidget {
   final VoidCallback onOpenAgent;
 
   /// Destinations in rail order, each pointing at its page index in the shell.
-  /// Kept explicit so the visual order (榜单 · 歌单 · 音乐库) can differ
-  /// from the page order without a second mapping table.
   static const _destinations = <(IconData, String, int)>[
     (Icons.leaderboard_rounded, '榜单', 0),
     (Icons.queue_music_rounded, '歌单', 3),
@@ -50,19 +38,55 @@ class AppSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final scheme = Theme.of(context).colorScheme;
+    return AnimatedContainer(
+      duration: AppMotion.resolve(context, AppMotion.normal),
+      curve: AppMotion.curve,
       width: collapsed ? kSidebarCollapsedWidth : kSidebarExpandedWidth,
-      color: Theme.of(context).colorScheme.surface,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Column(
         children: [
-          const SizedBox(height: 10),
           Expanded(
             child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: collapsed ? 0 : 12),
+              padding: EdgeInsets.fromLTRB(
+                collapsed ? 10 : 12,
+                12,
+                collapsed ? 10 : 12,
+                12,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var i = 0; i < _destinations.length; i++)
+                  if (!collapsed) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 8),
+                      child: Text(
+                        '发现',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.1,
+                          color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
+                        ),
+                      ),
+                    ),
+                  ],
+                  for (var i = 0; i < _destinations.length; i++) ...[
+                    if (i == 2 && !collapsed) ...[
+                      const SizedBox(height: 10),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12, bottom: 8),
+                        child: Text(
+                          '音乐库',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                            color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
+                          ),
+                        ),
+                      ),
+                    ],
                     _NavItem(
                       icon: _destinations[i].$1,
                       label: _destinations[i].$2,
@@ -70,17 +94,29 @@ class AppSidebar extends StatelessWidget {
                       collapsed: collapsed,
                       onTap: () => onSelect(_destinations[i].$3),
                     ),
+                  ],
                 ],
               ),
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(collapsed ? 0 : 12, 0, collapsed ? 0 : 12, 10),
+            padding: EdgeInsets.fromLTRB(
+              collapsed ? 10 : 12,
+              0,
+              collapsed ? 10 : 12,
+              12,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _deck(context),
-                const SizedBox(height: 6),
+                _DeckButton(
+                  icon: Icons.auto_awesome_rounded,
+                  label: collapsed ? null : 'Agent',
+                  subtitle: collapsed ? null : 'CLI · MCP · Skill',
+                  tooltip: 'Agent 接入',
+                  onTap: onOpenAgent,
+                ),
+                const SizedBox(height: 8),
                 _NavItem(
                   icon: Icons.settings_rounded,
                   label: '设置',
@@ -93,15 +129,6 @@ class AppSidebar extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _deck(BuildContext context) {
-    return _DeckButton(
-      icon: Icons.smart_toy_rounded,
-      label: collapsed ? null : 'Agent',
-      tooltip: 'Agent 接入',
-      onTap: onOpenAgent,
     );
   }
 }
@@ -130,107 +157,99 @@ class _NavItemState extends State<_NavItem> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final selected = widget.selected;
+    final radius = BorderRadius.circular(AppRadius.md);
     final Color fill = selected
-        ? AppColors.accent.withValues(alpha: 0.09)
+        ? scheme.primary.withValues(alpha: 0.14)
         : _hover
-        ? context.neutral(0.05)
-        : Colors.transparent;
+            ? scheme.onSurface.withValues(alpha: 0.05)
+            : Colors.transparent;
     final Color ink = selected
-        ? AppColors.accent
-        : context.neutral(_hover ? 0.86 : 0.62);
+        ? scheme.primary
+        : scheme.onSurfaceVariant.withValues(alpha: _hover ? 1 : 0.9);
 
-    final Widget content;
-    if (widget.collapsed) {
-      content = Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Center(
-          child: Material(
-            color: fill,
-            borderRadius: BorderRadius.circular(9),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(9),
-              onTap: widget.onTap,
-              child: SizedBox(
-                width: 46,
-                height: 34,
-                child: Icon(widget.icon, size: 19, color: ink),
-              ),
-            ),
-          ),
+    final Widget button = AnimatedContainer(
+      duration: AppMotion.resolve(context, AppMotion.fast),
+      height: widget.collapsed ? 44 : 42,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: radius,
+        border: Border.all(
+          color: selected
+              ? scheme.primary.withValues(alpha: 0.26)
+              : Colors.transparent,
         ),
-      );
-    } else {
-      content = Padding(
-        padding: const EdgeInsets.only(bottom: 2),
-        child: Material(
-          color: fill,
-          borderRadius: BorderRadius.circular(8),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: widget.onTap,
-            child: SizedBox(
-              height: 34,
-              child: Row(
-                children: [
-                  // 2px accent edge, inset like the mockup's nav rows.
-                  Container(
-                    width: 2,
-                    height: 16,
-                    margin: const EdgeInsets.only(right: 9),
-                    decoration: BoxDecoration(
-                      color: selected ? AppColors.accent : Colors.transparent,
-                      borderRadius: BorderRadius.circular(1),
-                    ),
-                  ),
-                  Icon(widget.icon, size: 18, color: ink),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                        color: ink,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: widget.onTap,
+          child: widget.collapsed
+              ? Center(child: Icon(widget.icon, size: 20, color: ink))
+              : Row(
+                  children: [
+                    const SizedBox(width: 12),
+                    Icon(widget.icon, size: 19, color: ink),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected ? scheme.onSurface : ink,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+                    if (selected)
+                      Container(
+                        width: 6,
+                        height: 6,
+                        margin: const EdgeInsets.only(right: 12),
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
+                ),
         ),
-      );
-    }
+      ),
+    );
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: Tooltip(
-        message: widget.collapsed ? widget.label : '',
-        waitDuration: const Duration(milliseconds: 400),
-        child: content,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: Tooltip(
+          message: widget.collapsed ? widget.label : '',
+          waitDuration: const Duration(milliseconds: 400),
+          child: button,
+        ),
       ),
     );
   }
 }
 
-/// The deck's single Agent entry. With a label it spans the sidebar (31px
-/// tall, hairline, 12px label); without one it is a 30px square, which is all
-/// 78px of rail can hold.
+/// The deck's single Agent entry: a soft card with a small gradient spark icon.
 class _DeckButton extends StatefulWidget {
   const _DeckButton({
     required this.icon,
     required this.label,
+    required this.subtitle,
     required this.tooltip,
     required this.onTap,
   });
 
   final IconData icon;
   final String? label;
+  final String? subtitle;
   final String tooltip;
   final VoidCallback onTap;
 
@@ -243,55 +262,105 @@ class _DeckButtonState extends State<_DeckButton> {
 
   @override
   Widget build(BuildContext context) {
-    final iconInk = context.neutral(_hover ? 0.85 : 0.55);
-    final labelInk = context.neutral(_hover ? 0.9 : 0.72);
-
+    final scheme = Theme.of(context).colorScheme;
     final labelled = widget.label != null;
+    final radius = BorderRadius.circular(AppRadius.lg);
     return Tooltip(
       message: widget.tooltip,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
-        child: Material(
-          color: _hover ? context.neutral(0.05) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: widget.onTap,
-            child: Container(
-              height: 31,
-              width: labelled ? null : 30,
-              decoration: BoxDecoration(
-                border: Border.all(color: context.neutral(_hover ? 0.13 : 0.08)),
-                borderRadius: BorderRadius.circular(8),
-              ),
+        child: AnimatedContainer(
+          duration: AppMotion.resolve(context, AppMotion.fast),
+          height: labelled ? 58 : 44,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: _hover
+                  ? scheme.primary.withValues(alpha: 0.35)
+                  : context.subtleBorder,
+            ),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                scheme.primary.withValues(alpha: _hover ? 0.16 : 0.1),
+                scheme.secondary.withValues(alpha: _hover ? 0.12 : 0.06),
+              ],
+            ),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: widget.onTap,
               child: labelled
-                  // The deck is a single full-width row, so the icon and label
-                  // take the nav rows' 11px indent instead of centring.
                   ? Padding(
-                      padding: const EdgeInsets.only(left: 11, right: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Row(
                         children: [
-                          Icon(widget.icon, size: 15, color: iconInk),
-                          const SizedBox(width: 7),
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              gradient: context.accentGradient,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                            ),
+                            child: Icon(
+                              widget.icon,
+                              size: 17,
+                              color: AppColors.onAccent,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: Text(
-                              widget.label!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: labelInk,
-                              ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.label!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                if (widget.subtitle != null)
+                                  Text(
+                                    widget.subtitle!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w500,
+                                      color: scheme.onSurfaceVariant
+                                          .withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     )
                   : Center(
-                      child: Icon(widget.icon, size: 15, color: iconInk),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          gradient: context.accentGradient,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: Icon(
+                          widget.icon,
+                          size: 17,
+                          color: AppColors.onAccent,
+                        ),
+                      ),
                     ),
             ),
           ),

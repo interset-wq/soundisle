@@ -39,8 +39,8 @@ class PillChip extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 12.5,
-          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-          color: selected ? AppColors.onAccent : context.neutral(0.45),
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+          color: selected ? AppColors.onAccent : context.neutral(0.55),
         ),
       ),
       selected: selected,
@@ -48,16 +48,18 @@ class PillChip extends StatelessWidget {
       showCheckmark: false,
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 13),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
       side: BorderSide(
         color: selected ? Colors.transparent : context.subtleBorder,
       ),
       labelStyle: TextStyle(
-        color: selected ? AppColors.onAccent : context.neutral(0.45),
+        color: selected ? AppColors.onAccent : context.neutral(0.55),
       ),
       selectedColor: AppColors.accent,
-      backgroundColor: context.subtleFill,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.72),
     );
   }
 }
@@ -112,7 +114,7 @@ class _PillRowState extends State<PillRow> {
     if (widget.items.isEmpty) return const SizedBox.shrink();
     final background = Theme.of(context).scaffoldBackgroundColor;
     return SizedBox(
-      height: 32,
+      height: 36,
       child: Stack(
         children: [
           ListView.separated(

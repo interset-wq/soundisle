@@ -4,16 +4,10 @@ import '../theme.dart';
 import 'app_sidebar.dart' show kSidebarCollapsedWidth, kSidebarExpandedWidth;
 import 'brand_mark.dart';
 
-/// Quiet 48px strip across the top of the window, in the spirit of Doubao's
-/// desktop header: the brand sits in its own cell over the rail, the content
-/// area gets a small centred title with the window actions pinned right, and
-/// nothing else competes for attention.
-///
-/// Search is an icon action, not a permanent text field: a text box in the
-/// header competed with the page's own input and stole width from every page.
-/// Height of the shell header. The queue dock matches it so the two top
-/// rows line up.
-const double kShellTopBarHeight = 48;
+/// Quiet 60px strip across the top of the window. The brand sits in its own
+/// cell over the rail, the content column carries the destination title, and
+/// the right side keeps search and appearance actions within reach.
+const double kShellTopBarHeight = 60;
 
 class ShellTopBar extends StatelessWidget {
   const ShellTopBar({
@@ -47,16 +41,20 @@ class ShellTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final brandWidth =
         sidebarCollapsed ? kSidebarCollapsedWidth : kSidebarExpandedWidth;
+    final scheme = Theme.of(context).colorScheme;
+    final compact = MediaQuery.sizeOf(context).width < 1020;
     return Container(
       height: kShellTopBarHeight,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(bottom: BorderSide(color: context.neutral(0.055))),
+        color: Theme.of(context).scaffoldBackgroundColor,
+        border: Border(
+          bottom: BorderSide(color: context.subtleBorder.withValues(alpha: 0.7)),
+        ),
       ),
       child: Row(
         children: [
           SizedBox(width: brandWidth, child: _brand(context)),
-          Container(width: 1, color: context.neutral(0.055)),
+          Container(width: 1, color: context.subtleBorder.withValues(alpha: 0.7)),
           const SizedBox(width: 8),
           _IconAction(
             icon: Icons.view_sidebar_rounded,
@@ -64,65 +62,194 @@ class ShellTopBar extends StatelessWidget {
             onTap: onToggleSidebar,
             dim: onToggleSidebar == null,
           ),
+          const SizedBox(width: 6),
           Expanded(
-            child: Center(
+            child: Align(
+              alignment: Alignment.centerLeft,
               child: Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
-                  color: context.neutral(0.62),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                  color: scheme.onSurface.withValues(alpha: 0.9),
                 ),
               ),
             ),
           ),
-          _IconAction(
-            icon: Icons.search_rounded,
-            tooltip: '搜索 (Ctrl F)',
-            onTap: onSearch,
+          Tooltip(
+            message: '搜索 (Ctrl F)',
+            child: _SearchPill(compact: compact, onTap: onSearch),
           ),
+          const SizedBox(width: 6),
           _IconAction(
-            icon: Icons.keyboard_rounded,
+            icon: Icons.keyboard_alt_outlined,
             tooltip: '键盘快捷键 (F1)',
             onTap: onShortcuts,
           ),
+          const SizedBox(width: 2),
           _ThemeAction(
             themeMode: themeMode,
             accentFromCover: accentFromCover,
             onThemeMode: onThemeMode,
             onToggleAccentFromCover: onToggleAccentFromCover,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
         ],
       ),
     );
   }
 
-  /// The logo alone when the rail is narrow: centring it keeps it on the same
-  /// column as the nav icons below, which a chevron sharing the cell broke.
+  /// Brand cell above the rail: mark plus wordmark when expanded, mark only
+  /// when collapsed so it stays aligned with the nav icons below.
   Widget _brand(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     if (sidebarCollapsed) {
-      return const Center(child: BrandMark(size: 30, radius: 10));
+      return const Center(child: BrandMark(size: 32, radius: 11));
     }
     return Padding(
-      padding: const EdgeInsets.only(left: 14, right: 6),
+      padding: const EdgeInsets.only(left: 16, right: 8),
       child: Row(
         children: [
-          const BrandMark(size: 26, radius: 9),
-          const SizedBox(width: 9),
-          Text(
-            '声屿',
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-              color: context.neutral(0.92),
+          const BrandMark(size: 32, radius: 11),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '声屿',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                Text(
+                  'Soundisle',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.7,
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SearchPill extends StatefulWidget {
+  const _SearchPill({required this.compact, required this.onTap});
+
+  final bool compact;
+  final VoidCallback onTap;
+
+  @override
+  State<_SearchPill> createState() => _SearchPillState();
+}
+
+class _SearchPillState extends State<_SearchPill> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(AppRadius.pill);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedContainer(
+        duration: AppMotion.fast,
+        height: 34,
+        width: widget.compact ? 68 : 184,
+        decoration: BoxDecoration(
+          color: _hover
+              ? scheme.surfaceContainerHigh
+              : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
+          borderRadius: radius,
+          border: Border.all(
+            color: _hover
+                ? scheme.primary.withValues(alpha: 0.35)
+                : context.subtleBorder.withValues(alpha: 0.8),
+          ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: widget.onTap,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: widget.compact ? 0 : 12),
+              child: Row(
+                mainAxisAlignment: widget.compact
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.search_rounded,
+                    size: 17,
+                    color: _hover ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  if (!widget.compact) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '搜索歌曲、歌手或歌单',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _KeyCap(label: 'Ctrl F'),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KeyCap extends StatelessWidget {
+  const _KeyCap({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: context.subtleBorder),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.2,
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+        ),
       ),
     );
   }
@@ -151,23 +278,30 @@ class _ThemeAction extends StatefulWidget {
 class _ThemeActionState extends State<_ThemeAction> {
   bool _hover = false;
 
-  static const _modes = <(String, String)>[
-    ('system', '跟随系统'),
-    ('light', '浅色'),
-    ('dark', '深色'),
+  static const _modes = <(String, String, IconData)>[
+    ('system', '跟随系统', Icons.brightness_auto_rounded),
+    ('light', '浅色', Icons.light_mode_rounded),
+    ('dark', '深色', Icons.dark_mode_rounded),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final ink = widget.accentFromCover
-        ? AppColors.accent
-        : context.neutral(_hover ? 0.85 : 0.52);
+        ? scheme.primary
+        : scheme.onSurfaceVariant.withValues(alpha: _hover ? 1 : 0.82);
     return PopupMenuButton<String>(
       tooltip: '配色',
       position: PopupMenuPosition.under,
-      offset: const Offset(0, 6),
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      offset: const Offset(0, 8),
+      menuPadding: const EdgeInsets.all(6),
+      color: scheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: context.subtleBorder),
+      ),
       onSelected: (value) {
         if (value == 'accent') {
           widget.onToggleAccentFromCover();
@@ -181,6 +315,7 @@ class _ThemeActionState extends State<_ThemeAction> {
             value: mode.$1,
             height: 38,
             child: _MenuRow(
+              icon: mode.$3,
               label: mode.$2,
               selected: widget.themeMode == mode.$1,
             ),
@@ -190,24 +325,23 @@ class _ThemeActionState extends State<_ThemeAction> {
           value: 'accent',
           height: 38,
           child: _MenuRow(
+            icon: Icons.palette_outlined,
             label: '强调色跟随封面',
             selected: widget.accentFromCover,
           ),
         ),
       ],
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: _hover ? context.neutral(0.06) : Colors.transparent,
-            borderRadius: BorderRadius.circular(7),
-          ),
-          child: Icon(Icons.palette_outlined, size: 17, color: ink),
+      child: AnimatedContainer(
+        duration: AppMotion.fast,
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: _hover
+              ? scheme.onSurface.withValues(alpha: 0.07)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
+        child: Icon(Icons.palette_outlined, size: 18, color: ink),
       ),
     );
   }
@@ -215,34 +349,37 @@ class _ThemeActionState extends State<_ThemeAction> {
 
 class _MenuRow extends StatelessWidget {
   const _MenuRow({
+    required this.icon,
     required this.label,
     required this.selected,
   });
 
+  final IconData icon;
   final String label;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
-        SizedBox(
-          width: 18,
-          child: selected
-              ? Icon(Icons.check_rounded, size: 15, color: AppColors.accent)
-              : null,
+        Icon(
+          icon,
+          size: 17,
+          color: selected ? scheme.primary : scheme.onSurfaceVariant,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         Expanded(
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: context.neutral(selected ? 0.92 : 0.72),
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? scheme.primary : scheme.onSurface,
             ),
           ),
         ),
+        if (selected) Icon(Icons.check_rounded, size: 16, color: scheme.primary),
       ],
     );
   }
@@ -270,30 +407,33 @@ class _IconActionState extends State<_IconAction> {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = widget.onTap != null;
-    final Color ink;
-    if (!enabled || widget.dim) {
-      ink = context.neutral(0.22);
-    } else {
-      ink = context.neutral(_hover ? 0.85 : 0.52);
-    }
-    final radius = BorderRadius.circular(7);
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = widget.onTap != null && !widget.dim;
+    final ink = enabled
+        ? (widget.dim ? scheme.onSurface.withValues(alpha: 0.28) : scheme.onSurfaceVariant.withValues(alpha: _hover ? 1 : 0.82))
+        : scheme.onSurface.withValues(alpha: 0.24);
     return Tooltip(
       message: widget.tooltip,
       child: MouseRegion(
         cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
-        child: Material(
-          color: _hover && enabled ? context.neutral(0.06) : Colors.transparent,
-          borderRadius: radius,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: widget.onTap,
-            child: SizedBox(
-              width: 30,
-              height: 30,
-              child: Icon(widget.icon, size: 17, color: ink),
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: _hover && enabled
+                ? scheme.onSurface.withValues(alpha: 0.07)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              onTap: enabled ? widget.onTap : null,
+              child: Icon(widget.icon, size: 18, color: ink),
             ),
           ),
         ),

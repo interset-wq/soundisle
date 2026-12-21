@@ -96,63 +96,65 @@ class _ChartSpotlight extends StatelessWidget {
         return ClickCursor(
           child: Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
             child: InkWell(
               onTap: onPlay,
               onSecondaryTap: () => showSongActions(context, song),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
               hoverColor: AppColors.accent.withValues(alpha: 0.06),
               child: ConstrainedBox(
                 // On a stacked layout the row would otherwise stretch the whole
                 // column and leave a lake of empty space before the play button.
                 constraints: const BoxConstraints(maxWidth: 820),
                 child: Container(
-                padding: EdgeInsets.fromLTRB(tight ? 12 : 16, 12, tight ? 8 : 14, 12),
+                padding: EdgeInsets.fromLTRB(tight ? 14 : 18, 16, tight ? 10 : 16, 16),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.accent.withValues(alpha: 0.22)),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  border: Border.all(color: AppColors.accent.withValues(alpha: 0.24)),
                   gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                     colors: [
-                      AppColors.accent.withValues(alpha: 0.18),
-                      AppColors.accent.withValues(alpha: 0.03),
+                      AppColors.accent.withValues(alpha: 0.22),
+                      AppColors.accentAlt.withValues(alpha: 0.10),
+                      Theme.of(context).colorScheme.surfaceContainerLow.withValues(alpha: 0.9),
                     ],
+                    stops: const [0, 0.55, 1],
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.accent.withValues(alpha: 0.10),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
                 child: Row(
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'NO.',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                            color: AppColors.accent.withValues(alpha: 0.8),
-                          ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        '#1',
+                        style: TextStyle(
+                          fontSize: tight ? 12 : 13,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                          color: AppColors.accent,
                         ),
-                        Text(
-                          '1',
-                          style: TextStyle(
-                            fontSize: tight ? 28 : 36,
-                            height: 0.95,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.accent,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                    SizedBox(width: tight ? 10 : 14),
+                    SizedBox(width: tight ? 10 : 16),
                     CoverArt(
                       url: app.api.coverUrl(song.cover, source: song.source),
                       size: coverSize,
-                      radius: 10,
+                      radius: 16,
                       seed: song.name,
                     ),
-                    SizedBox(width: tight ? 10 : 14),
+                    SizedBox(width: tight ? 12 : 16),
                     Expanded(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -163,34 +165,52 @@ class _ChartSpotlight extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: tight ? 14 : 16,
+                              fontSize: tight ? 15 : 18,
                               fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
                               height: 1.2,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 5),
                           Text(
                             [song.artist, if (song.album.isNotEmpty) song.album].join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, color: context.neutral(0.55)),
+                            style: TextStyle(fontSize: 12.5, color: context.neutral(0.55)),
                           ),
                         ],
                       ),
                     ),
-                    SizedBox(width: tight ? 4 : 10),
-                    IconButton.filled(
-                      onPressed: onPlay,
-                      tooltip: '播放全部',
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.accent,
-                        foregroundColor: AppColors.onAccent,
-                        minimumSize: Size.square(tight ? 36 : 40),
-                        padding: EdgeInsets.all(tight ? 6 : 8),
-                      ),
-                      icon: Icon(
-                        playing ? Icons.graphic_eq_rounded : Icons.play_arrow_rounded,
-                        size: tight ? 20 : 24,
+                    SizedBox(width: tight ? 6 : 12),
+                    Tooltip(
+                      message: '播放全部',
+                      child: Container(
+                        width: tight ? 40 : 46,
+                        height: tight ? 40 : 46,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: context.accentGradient,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.accent.withValues(alpha: 0.32),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: onPlay,
+                            child: Icon(
+                              playing ? Icons.graphic_eq_rounded : Icons.play_arrow_rounded,
+                              size: tight ? 22 : 25,
+                              color: AppColors.onAccent,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -228,16 +248,16 @@ class _RankRow extends StatelessWidget {
     final app = context.watch<AppState>();
     final top = rank <= 3;
     return Material(
-      color: selected ? AppColors.accent.withValues(alpha: 0.08) : Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
+      color: selected ? AppColors.accent.withValues(alpha: 0.10) : Colors.transparent,
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         hoverColor: context.neutral(0.05),
         onTap: () => playSongList(context, queue, index),
         onSecondaryTap: () => showSongActions(context, song),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 5, 4, 5),
+          padding: const EdgeInsets.fromLTRB(10, 7, 4, 7),
           child: Row(
             children: [
               SizedBox(
@@ -246,21 +266,21 @@ class _RankRow extends StatelessWidget {
                   '$rank',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: top ? 14 : 12.5,
                     fontWeight: top ? FontWeight.w800 : FontWeight.w600,
                     color: top ? AppColors.accent : context.neutral(0.32),
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 10),
               CoverArt(
                 url: app.api.coverUrl(song.cover, source: song.source),
-                size: 36,
-                radius: 7,
+                size: 42,
+                radius: 11,
                 seed: song.name,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -403,61 +423,82 @@ class _ChartCard extends StatelessWidget {
         ? chart.updateFrequency
         : (chart.trackCount > 0 ? '${chart.trackCount} 首' : source);
     return ClickCursor(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CoverArt(
-                    url: app.api.coverUrl(chart.cover, source: chart.source),
-                    size: double.infinity,
-                    radius: 0,
-                    seed: chart.name,
-                    icon: Icons.leaderboard_rounded,
-                  ),
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: onTap,
-                      hoverColor: Colors.black.withValues(alpha: 0.12),
-                      child: Container(
-                        alignment: Alignment.bottomRight,
-                        padding: const EdgeInsets.all(8),
-                        child: Icon(
-                          Icons.play_circle_fill_rounded,
-                          size: 26,
-                          color: Colors.white.withValues(alpha: 0.9),
-                          shadows: const [
-                            Shadow(color: Colors.black54, blurRadius: 8),
-                          ],
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: context.subtleBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CoverArt(
+                      url: app.api.coverUrl(chart.cover, source: chart.source),
+                      size: double.infinity,
+                      radius: 0,
+                      seed: chart.name,
+                      icon: Icons.leaderboard_rounded,
+                    ),
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: onTap,
+                        hoverColor: Colors.black.withValues(alpha: 0.12),
+                        child: Container(
+                          alignment: Alignment.bottomRight,
+                          padding: const EdgeInsets.all(8),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 19,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ),
                     ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    chart.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: -0.1),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: context.neutral(0.42)),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            chart.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            detail,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: context.neutral(0.4)),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -500,9 +541,9 @@ class _HeroBlock extends StatelessWidget {
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       child: SizedBox(
-        height: 210,
+        height: 232,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -580,9 +621,10 @@ class _HeroBlock extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: 27,
                       fontWeight: FontWeight.w800,
-                      height: 1.25,
+                      letterSpacing: -0.5,
+                      height: 1.2,
                       color: Colors.white,
                     ),
                   ),
@@ -1063,28 +1105,39 @@ class _HotSection extends StatelessWidget {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _Head(
-          title: '热门歌曲',
-          action: '播放全部',
-          onAction: onPlayAll,
-        ),
-        if (!twoColumn)
-          ...List.generate(songs.length, row)
-        else
-          for (var i = 0; i < songs.length; i += 2)
-            Row(
-              children: [
-                Expanded(child: row(i)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: i + 1 < songs.length ? row(i + 1) : const SizedBox(),
-                ),
-              ],
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: context.subtleBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: _Head(
+              title: '热门歌曲',
+              action: '播放全部',
+              onAction: onPlayAll,
             ),
-      ],
+          ),
+          if (!twoColumn)
+            ...List.generate(songs.length, row)
+          else
+            for (var i = 0; i < songs.length; i += 2)
+              Row(
+                children: [
+                  Expanded(child: row(i)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: i + 1 < songs.length ? row(i + 1) : const SizedBox(),
+                  ),
+                ],
+              ),
+        ],
+      ),
     );
   }
 }
@@ -1115,11 +1168,11 @@ class _HotSongRow extends StatelessWidget {
     final albumLine = [song.artist, if (song.album.isNotEmpty) song.album]
         .join(' · ');
     return Material(
-      color: active ? context.neutral(0.07) : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
+      color: active ? AppColors.accent.withValues(alpha: 0.10) : Colors.transparent,
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         hoverColor: context.neutral(0.05),
         onTap: () => playSongList(context, queue, index),
         onSecondaryTap: () => showSongActions(context, song),
@@ -1128,23 +1181,23 @@ class _HotSongRow extends StatelessWidget {
           child: Row(
             children: [
               SizedBox(
-                width: 30,
+                width: 28,
                 child: Text(
                   '$rank',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: context.neutral(0.45),
+                    fontSize: 13,
+                    fontWeight: rank <= 3 ? FontWeight.w800 : FontWeight.w600,
+                    color: rank <= 3 ? AppColors.accent : context.neutral(0.45),
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               CoverArt(
                 url: app.api.coverUrl(song.cover, source: song.source),
-                size: 44,
-                radius: 8,
+                size: 46,
+                radius: 12,
                 seed: song.name,
               ),
               const SizedBox(width: 12),

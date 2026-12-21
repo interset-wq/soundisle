@@ -291,29 +291,29 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
             children: [
               _searchHeader(context),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
                 child: TabBar(
                 controller: _tabController,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicator: BoxDecoration(
-                  color: context.neutral(0.08),
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
-                indicatorPadding: EdgeInsets.zero,
+                indicatorPadding: const EdgeInsets.symmetric(horizontal: 2),
                 splashFactory: NoSplash.splashFactory,
                 overlayColor: const WidgetStatePropertyAll(Colors.transparent),
                 dividerColor: Colors.transparent,
-                labelColor: Theme.of(context).colorScheme.onSurface,
-                unselectedLabelColor: context.neutral(0.45),
-                labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                labelColor: AppColors.accent,
+                unselectedLabelColor: context.neutral(0.48),
+                labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                 unselectedLabelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
-                labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+                labelPadding: const EdgeInsets.symmetric(horizontal: 16),
                 tabs: const [
-                  Tab(height: 30, text: '单曲'),
-                  Tab(height: 30, text: '歌单'),
-                  Tab(height: 30, text: '专辑'),
+                  Tab(height: 34, text: '单曲'),
+                  Tab(height: 34, text: '歌单'),
+                  Tab(height: 34, text: '专辑'),
                 ],
               ),
               ),
@@ -349,8 +349,9 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
             child: Container(
               height: 46,
               decoration: BoxDecoration(
-                color: context.neutral(0.075),
-                borderRadius: BorderRadius.circular(15),
+                color: Theme.of(context).colorScheme.surfaceContainerHigh
+                    .withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(color: context.subtleBorder),
               ),
               child: TextField(
@@ -392,20 +393,33 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
           Semantics(
             button: true,
             label: '搜索',
-            child: Material(
-              color: AppColors.accent,
-              borderRadius: BorderRadius.circular(8),
-              child: InkWell(
-                mouseCursor: SystemMouseCursors.click,
-                onTap: () => _submit(_controller.text),
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 38,
-                  height: 38,
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 18,
-                    color: AppColors.onAccent,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: context.accentGradient,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.accent.withValues(alpha: 0.28),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  onTap: () => _submit(_controller.text),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 19,
+                      color: AppColors.onAccent,
+                    ),
                   ),
                 ),
               ),
@@ -467,9 +481,12 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
                 InputChip(
                   label: Text(item),
                   avatar: Icon(Icons.history_rounded, size: 14, color: context.neutral(0.4)),
-                  labelStyle: TextStyle(fontSize: 12, color: context.neutral(0.72)),
-                  backgroundColor: context.neutral(0.055),
-                  side: BorderSide.none,
+                  labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: context.neutral(0.72)),
+                  backgroundColor: context.subtleFill,
+                  side: BorderSide(color: context.subtleBorder),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+                  ),
                   deleteIcon: Icon(Icons.close_rounded, size: 14, color: context.neutral(0.4)),
                   deleteIconColor: context.neutral(0.4),
                   onDeleted: () => _removeHistory(item),
@@ -516,9 +533,12 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
             for (final item in _suggestions)
               ActionChip(
                 label: Text(item),
-                labelStyle: const TextStyle(fontSize: 12),
-                backgroundColor: context.neutral(0.05),
+                labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: context.neutral(0.78)),
+                backgroundColor: context.subtleFill,
                 side: BorderSide(color: context.subtleBorder),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+                ),
                 onPressed: () {
                   _controller.text = item;
                   _submit(item);
@@ -530,11 +550,16 @@ class SearchPageState extends State<SearchPage> with SingleTickerProviderStateMi
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             gradient: LinearGradient(
-              colors: [AppColors.accent.withValues(alpha: 0.14), AppColors.accentAlt.withValues(alpha: 0.06)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.accent.withValues(alpha: 0.14),
+                AppColors.accentAlt.withValues(alpha: 0.06),
+              ],
             ),
-            border: Border.all(color: context.subtleBorder),
+            border: Border.all(color: AppColors.accent.withValues(alpha: 0.18)),
           ),
           child: Row(
             children: [
@@ -773,24 +798,26 @@ class _HotRowState extends State<_HotRow> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Container(
-          height: 46,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: _hover ? context.neutral(0.03) : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            color: _hover
+                ? Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.55)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: Row(
             children: [
               SizedBox(
-                width: 24,
+                width: 26,
                 child: Text(
                   '${widget.index + 1}',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: top ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: 12.5,
+                    fontWeight: top ? FontWeight.w800 : FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                    color: top ? AppColors.accent : context.neutral(0.3),
+                    color: top ? AppColors.accent : context.neutral(0.32),
                   ),
                 ),
               ),
@@ -805,7 +832,7 @@ class _HotRowState extends State<_HotRow> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -858,17 +885,18 @@ class _AggregatedSongRow extends StatelessWidget {
     final song = entry.song;
     final app = context.watch<AppState>();
     return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.md),
       onTap: () => playSongList(context, songs, index),
       onLongPress: () => showSongActions(context, song),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 5, 8, 5),
+        padding: const EdgeInsets.fromLTRB(16, 6, 10, 6),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             CoverArt(
               url: app.api.coverUrl(song.cover, source: song.source),
-              size: 44,
-              radius: 8,
+              size: 46,
+              radius: 12,
               seed: song.key,
             ),
             const SizedBox(width: 12),
@@ -881,8 +909,9 @@ class _AggregatedSongRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.1,
                       height: 1.3,
                     ),
                   ),

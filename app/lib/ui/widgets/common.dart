@@ -36,12 +36,23 @@ class PageHeaderBar extends StatelessWidget implements PreferredSizeWidget {
     return SliverAppBar(
       pinned: true,
       centerTitle: false,
-      backgroundColor: theme.scaffoldBackgroundColor,
-      // No tint at rest; a subtle surface tint once content scrolls
-      // underneath keeps the header readable without a hard divider.
-      scrolledUnderElevation: 2,
-      title: Text(title),
-      actions: actions,
+      backgroundColor: theme.scaffoldBackgroundColor.withValues(alpha: 0.94),
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      titleSpacing: 20,
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 21,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+          color: theme.colorScheme.onSurface,
+        ),
+      ),
+      actions: [
+        ...actions,
+        const SizedBox(width: 8),
+      ],
       bottom: bottom,
     );
   }
@@ -58,7 +69,7 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 12, 10),
+      padding: const EdgeInsets.fromLTRB(24, 24, 16, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -66,10 +77,17 @@ class SectionHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                      ),
+                ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(subtitle!, style: TextStyle(fontSize: 12, color: context.neutral(0.45))),
+                  const SizedBox(height: 3),
+                  Text(subtitle!, style: TextStyle(fontSize: 12.5, color: context.neutral(0.45))),
                 ],
               ],
             ),
@@ -77,7 +95,7 @@ class SectionHeader extends StatelessWidget {
           if (action != null)
             TextButton(
               onPressed: onAction,
-              child: Text(action!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              child: Text(action!, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
             ),
         ],
       ),
@@ -100,15 +118,15 @@ class SourceBadge extends StatelessWidget {
     final light = Theme.of(context).brightness == Brightness.light;
     final ink = light ? Color.lerp(color, Colors.black, 0.38)! : color;
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: dense ? 5 : 7, vertical: dense ? 1 : 2),
+      padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 8, vertical: dense ? 2 : 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: light ? 0.12 : 0.16),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: ink.withValues(alpha: 0.4), width: 0.7),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: ink.withValues(alpha: 0.28), width: 0.8),
       ),
       child: Text(
         name,
-        style: TextStyle(fontSize: dense ? 9 : 10, fontWeight: FontWeight.w700, color: ink, height: 1.2),
+        style: TextStyle(fontSize: dense ? 9.5 : 10.5, fontWeight: FontWeight.w700, color: ink, height: 1.2),
       ),
     );
   }
@@ -140,18 +158,19 @@ class SourceBadge extends StatelessWidget {
 }
 
 class SectionCard extends StatelessWidget {
-  const SectionCard({super.key, required this.child, this.padding = const EdgeInsets.all(16)});
+  const SectionCard({super.key, required this.child, this.padding = const EdgeInsets.all(18)});
 
   final Widget child;
   final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: context.subtleFill,
-        borderRadius: BorderRadius.circular(8),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: context.subtleBorder),
       ),
       child: child,
@@ -176,25 +195,33 @@ class EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 78,
-              height: 78,
+              width: 84,
+              height: 84,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: context.neutral(0.05),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppColors.accent.withValues(alpha: 0.18),
+                    AppColors.accentAlt.withValues(alpha: 0.10),
+                  ],
+                ),
+                border: Border.all(color: context.subtleBorder),
               ),
-              child: Icon(icon, size: 34, color: context.neutral(0.35)),
+              child: Icon(icon, size: 34, color: AppColors.accent),
             ),
-            const SizedBox(height: 18),
-            Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 20),
+            Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.2)),
             if (subtitle != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 7),
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: context.neutral(0.42), height: 1.5),
               ),
             ],
-            if (action != null) ...[const SizedBox(height: 18), action!],
+            if (action != null) ...[const SizedBox(height: 20), action!],
           ],
         ),
       ),
@@ -358,7 +385,7 @@ double _chromeClearance(BuildContext context) {
   if (!player.hasSong) return 0;
   // Wide windows keep the 82px transport bar; phones and narrow windows stack a
   // 62px capsule mini player above the tab bar.
-  return usesDesktopShell(context) ? 88 : 84;
+  return usesDesktopShell(context) ? 96 : 84;
 }
 
 /// Reveals [path] in the system file manager and reports the result.

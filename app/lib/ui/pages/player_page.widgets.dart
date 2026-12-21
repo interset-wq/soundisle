@@ -115,8 +115,9 @@ class _QueueSheetState extends State<_QueueSheet> {
                             const Text(
                               '播放队列',
                               style: TextStyle(
-                                fontSize: 17,
+                                fontSize: 20,
                                 fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -200,12 +201,12 @@ class _QueueSheetState extends State<_QueueSheet> {
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Material(
                           color: active
-                              ? AppColors.accent.withValues(alpha: 0.10)
+                              ? AppColors.accent.withValues(alpha: 0.12)
                               : Colors.transparent,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                           child: ListTile(
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                             ),
                             leading: SizedBox(
                               width: 26,

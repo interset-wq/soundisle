@@ -34,14 +34,15 @@ class SongTableHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(
-      fontSize: 10.5,
-      letterSpacing: 0.3,
-      color: context.neutral(0.3),
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.4,
+      color: context.neutral(0.38),
     );
     // 表头无边框：行本身用圆角悬浮样式，通栏分隔线反而显乱。
     return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
           SizedBox(
@@ -131,14 +132,22 @@ class _SongTableRowState extends State<SongTableRow> {
         onLongPress: widget.onLongPress,
         child: Container(
           height: kSongRowExtent,
-          margin: const EdgeInsets.symmetric(vertical: 4),
+          margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: BoxDecoration(
             color: selected
-                ? accent.withValues(alpha: 0.07)
-                : (_hover ? context.neutral(0.04) : Colors.transparent),
-            borderRadius: BorderRadius.circular(10),
+                ? accent.withValues(alpha: 0.12)
+                : (_hover
+                    ? Theme.of(context).colorScheme.surfaceContainerHigh
+                        .withValues(alpha: 0.55)
+                    : Colors.transparent),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: selected
+                  ? accent.withValues(alpha: 0.25)
+                  : Colors.transparent,
+            ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
               SizedBox(
@@ -180,11 +189,11 @@ class _SongTableRowState extends State<SongTableRow> {
                   children: [
                     CoverArt(
                       url: widget.coverUrl,
-                      size: 44,
-                      radius: 11,
+                      size: 46,
+                      radius: 12,
                       seed: widget.song.name,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,8 +204,8 @@ class _SongTableRowState extends State<SongTableRow> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
                               color: widget.playing ? accent : null,
                             ),
                           ),
@@ -209,7 +218,7 @@ class _SongTableRowState extends State<SongTableRow> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11.5,
-                              color: context.neutral(0.45),
+                              color: context.neutral(0.48),
                             ),
                           ),
                         ],

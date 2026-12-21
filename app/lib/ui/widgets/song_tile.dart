@@ -61,13 +61,13 @@ class SongTile extends StatelessWidget {
     final cover = api.coverUrl(song.cover, source: song.source);
     return Material(
       color: selected
-          ? AppColors.accent.withValues(alpha: 0.09)
+          ? AppColors.accent.withValues(alpha: 0.12)
           : Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
-        borderRadius: BorderRadius.circular(14),
-        hoverColor: context.neutral(0.06),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        hoverColor: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.55),
         onTap:
             onTap ?? () => playSongList(context, queue ?? [song], index ?? 0),
         onLongPress: onLongPress,
@@ -82,11 +82,11 @@ class SongTile extends StatelessWidget {
               if (showCover) ...[
                 CoverArt(
                   url: cover,
-                  size: dense ? 44 : 52,
-                  radius: 11,
+                  size: dense ? 46 : 54,
+                  radius: 13,
                   seed: song.name,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 13),
               ],
               Expanded(
                 child: Column(
@@ -101,8 +101,9 @@ class SongTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: dense ? 13.5 : 14.5,
-                              fontWeight: FontWeight.w600,
+                              fontSize: dense ? 14 : 15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.1,
                               color: selected ? AppColors.accent : null,
                             ),
                           ),

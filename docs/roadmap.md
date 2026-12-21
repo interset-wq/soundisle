@@ -323,6 +323,10 @@ fewer and lower-quality rows than the provider returned.
   produced a 146.57 MB zip whose extracted bundle passed the same clean-`PATH`
   smoke (`ffmpeg n9.1-55-g7b14643730`, output MP3 15,717 bytes). `flutter test`
   (214 tests) and `go test ./...` pass.
+- Release v1.6.0 tag workflows all passed (Checks `50802409967`, Android
+  `50802410456`, Windows `50802410478`, Linux `50802410436`, macOS
+  `50802410403`, iOS `50802410520`), and the published release carries all
+  platform assets plus the six-key `update.json`.
 
 ## M7 — v2.0.0: Mobile tools
 

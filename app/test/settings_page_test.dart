@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -51,8 +53,19 @@ void main() {
     final theme = searchSettingsEntries('深色');
     expect(theme.first.id, 'theme');
 
-    final desktopOnly = searchSettingsEntries('桌面歌词');
-    expect(desktopOnly.map((entry) => entry.id), contains('desktop_lyrics'));
+    final desktopOnly = searchSettingsEntries('键盘快捷键');
+    expect(desktopOnly.map((entry) => entry.id), contains('shortcuts'));
+
+    // Windows-only entries stay hidden in search on other platforms.
+    final desktopLyrics = searchSettingsEntries('桌面歌词');
+    if (Platform.isWindows) {
+      expect(
+        desktopLyrics.map((entry) => entry.id),
+        contains('desktop_lyrics'),
+      );
+    } else {
+      expect(desktopLyrics, isEmpty);
+    }
     expect(searchSettingsEntries('zzzz-no-such-setting'), isEmpty);
     expect(
       kSettingsSearchEntries.map((entry) => entry.id).toSet().length,

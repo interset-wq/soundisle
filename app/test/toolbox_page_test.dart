@@ -288,6 +288,35 @@ void main() {
     expect(options['channels'], 'keep');
   });
 
+  testWidgets('saving the current conversion settings adds a custom preset', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      switch (request.url.path) {
+        case '/api/tools/capabilities':
+          return _json(_capabilities());
+        case '/api/tools/jobs':
+          return _json({'jobs': <Object>[]});
+        case '/api/tools/repairs':
+          return _json({'records': <Object>[]});
+        default:
+          return _json({'error': 'not found'}, 404);
+      }
+    });
+
+    final tools = await _pumpToolbox(tester, client);
+    await tester.tap(find.text('保存当前设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('保存为预设'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '我的播客预设');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(tools.convertPresets.where((p) => p.custom), hasLength(1));
+    expect(find.text('我的播客预设'), findsOneWidget);
+    expect(find.textContaining('已保存预设「我的播客预设」'), findsOneWidget);
+  });
+
   testWidgets('dropping audio routes to the current tool and reports ignores', (
     tester,
   ) async {

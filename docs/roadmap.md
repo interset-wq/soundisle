@@ -297,11 +297,32 @@ fewer and lower-quality rows than the provider returned.
 
 ## M6 — v1.6.0: Zero-config
 
-- [ ] Bundled LGPL ffmpeg for desktop, audited for GPL-only components.
-- [ ] System binary still accepted as a fallback.
-- [ ] Drag files onto the toolbox window.
-- [ ] Job presets (for example "FLAC → 320k mp3 into the library").
-- [ ] A clean Windows and Linux VM converts a file with no ffmpeg installed.
+- [x] Bundled LGPL ffmpeg for desktop, audited for GPL-only components.
+      Windows/Linux use the pinned BtbN `lgpl` build and macOS uses the
+      universal lipo merge of the `dfloresc` `lgpl` archives; CI audits the
+      version configuration, rejects x264/x265/xvid encoders, and the license,
+      provenance and corresponding-source URLs ship in `ffmpeg/README.txt`.
+- [x] System binary still accepted as a fallback. Resolution is
+      `SOUNDISLE_FFMPEG` override, bundled copy, then `PATH`; `ffprobe` follows
+      its ffmpeg sibling. The capability response reports `ffmpegSource`,
+      `ffprobePath` and `ffprobeSource`.
+- [x] Drag files onto the toolbox window. Audio routes to convert/repair/trim
+      according to the active tab, video-only drops open the extractor, and
+      unsupported/extra files surface an inline notice.
+- [x] Job presets (for example "FLAC → 320k mp3 into the library"). The convert
+      tab ships `320k MP3（入库）`, `FLAC 无损归档`, `M4A 256k` and
+      `MP3 192k 通用`, and saves named custom presets in local preferences;
+      applying a preset fills the form without bypassing the job API.
+- [x] A clean Windows and Linux VM converts a file with no ffmpeg installed.
+      CI runs `scripts/smoke_bundle.py` on fresh Windows, Linux and macOS
+      bundles with `PATH` cleared and `SOUNDISLE_FFMPEG` unset; the core reports
+      the bundled copy, converts a generated WAV to MP3 and validates it with
+      `ffprobe`. The Linux asset is also verified on Ubuntu 26.04.
+- Smoke (CI `workflow_dispatch`, 2026-12-21): Windows `50798413707`, Linux
+  `50798421228` and macOS `50798429397` all passed; local Windows bundle build
+  produced a 146.57 MB zip whose extracted bundle passed the same clean-`PATH`
+  smoke (`ffmpeg n9.1-55-g7b14643730`, output MP3 15,717 bytes). `flutter test`
+  (214 tests) and `go test ./...` pass.
 
 ## M7 — v2.0.0: Mobile tools
 
@@ -320,8 +341,9 @@ These are settled; reopening one needs a written reason in this file.
   tools can run there. No disabled buttons.
 - **Encoding repair scope in 1.x**: rename files, fix `.lrc`, fix `local_meta`.
   Tag rewriting is a 2.x decision and needs a tag writer dependency.
-- **ffmpeg**: system binary on desktop in 1.x, probed and reported up front;
-  bundled in 1.6.0; never required for search, playback or download.
+- **ffmpeg**: bundled LGPL build on desktop since v1.6.0 (pinned, audited,
+  source/license shipped), with system `PATH` as fallback; never required for
+  search, playback or download.
 - **Search ranking is additive**: raw provider rows are never filtered,
   reordered, overwritten or truncated in the relay. The core may wrap and add
   fields (including a derived ranked list or display helpers), but never drops
@@ -338,8 +360,12 @@ These are settled; reopening one needs a written reason in this file.
 
 ## Risks
 
-- **ffmpeg licensing.** Bundling must use an LGPL build without GPL-only
-  components; the 1.6.0 milestone is where this gets audited.
+- **ffmpeg licensing.** Desktop bundles use pinned LGPL-only builds (BtbN
+  `lgpl` on Windows/Linux and `dfloresc` `lgpl` on macOS, no
+  `--enable-gpl`/`--enable-nonfree`/x264/x265). CI runs the binaries under a
+  clear-`PATH` conversion smoke and audits the encoder list; provenance and
+  corresponding-source URLs ship in `resources/ffmpeg/README.txt`. Refresh the
+  pins deliberately and re-audit whenever upgrading.
 - **Data-fidelity debt.** Pre-v1.1 handlers rewrite or drop provider data
   (search ranking/mutation is the clearest case). Each milestone must shrink
   the list; no new handler may add to it.

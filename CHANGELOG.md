@@ -2,6 +2,18 @@
 
 本文件记录用户可见与发布流程相关的变化；版本号与 `app/pubspec.yaml` 一致。
 
+## 1.6.0
+
+### 开箱即用
+
+- Windows、Linux 与 macOS 桌面包内置固定版本的 LGPL `ffmpeg` / `ffprobe`（位于随包 `ffmpeg/` 目录），格式转换、剪辑、视频转音频以及 m4a/aac/wma 等格式的解码播放不再要求用户自行安装 ffmpeg；仍支持通过 `SOUNDISLE_FFMPEG` 覆盖或回退到系统 `PATH` 中的 ffmpeg。
+- 工具箱顶部显示当前使用「内置 ffmpeg」还是「系统 ffmpeg」；能力探测接口新增 `ffmpegSource`、`ffprobePath`、`ffprobeSource`，CLI 的 `tools capabilities` 同步展示来源。
+- 仅有 FFmpeg 原生 `vorbis` 编码器的构建也可输出 OGG（自动使用 `-strict -2`），完整构建仍优先使用 `libvorbis`。
+- 内置 FFmpeg 的版本、下载地址、SHA-256 与对应源码记录在 `resources/ffmpeg/README.txt`，随包附带 LGPL 许可与来源说明；CI 校验构建未启用 GPL/非自由组件并拒绝 x264/x265 等 GPL 编码器。
+- 直接把音频或视频文件拖到工具箱窗口即可添加：音频进入当前格式转换/编码修复/剪辑标签（其余标签回到格式转换），视频自动进入「视频转音频」并读取第一条视频信息；不支持的文件会给出提示。
+- 格式转换新增快捷预设：「320k MP3（入库）」「FLAC 无损归档」「M4A 256k」「MP3 192k 通用」，可一键套用；支持把当前转换设置保存为自定义预设（保存在本机，可删除）。
+- 发布工作流新增无系统 ffmpeg 的干净环境冒烟：清空 `PATH` 并启动内置核心，确认能力探测使用内置二进制、生成测试音频转为 MP3 并用 `ffprobe` 校验输出。
+
 ## 1.5.0
 
 ### 平台对齐

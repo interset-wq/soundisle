@@ -209,7 +209,7 @@ states and real provider data, then updates this document and its screenshots.
 ## Verification
 
 - `flutter analyze --no-fatal-infos`: no errors or warnings.
-- `flutter test`: 213 tests, including `ui_refresh_test.dart` (7 tests),
+- `flutter test`: 214 tests, including `ui_refresh_test.dart` (7 tests),
   `settings_page_test.dart` (5 tests), `search_fidelity_test.dart` (5 tests),
   `search_page_test.dart` (3 tests), `download_task_test.dart`,
   `playlists_page_test.dart` and `api_client_test.dart` covering light/dark

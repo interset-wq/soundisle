@@ -90,37 +90,10 @@ class _ConvertTabState extends State<ConvertTab> {
     final suggested = _format == 'flac'
         ? 'FLAC 无损归档'
         : '${_format.toUpperCase()} $_bitrate kbps';
-    final controller = TextEditingController(text: suggested);
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('保存为预设'),
-        content: SizedBox(
-          width: 320,
-          child: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLength: 40,
-            decoration: const InputDecoration(
-              labelText: '预设名称',
-              counterText: '',
-            ),
-            onSubmitted: (value) => Navigator.of(context).pop(value),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('保存'),
-          ),
-        ],
-      ),
+      builder: (_) => _SavePresetDialog(initialName: suggested),
     );
-    controller.dispose();
     final trimmed = name?.trim() ?? '';
     if (!mounted || trimmed.isEmpty) return;
     final preset = await tools.saveConvertPreset(
@@ -426,6 +399,57 @@ class _ConvertTabState extends State<ConvertTab> {
               style: const TextStyle(fontSize: 12.5),
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SavePresetDialog extends StatefulWidget {
+  const _SavePresetDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_SavePresetDialog> createState() => _SavePresetDialogState();
+}
+
+class _SavePresetDialogState extends State<_SavePresetDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('保存为预设'),
+      content: SizedBox(
+        width: 320,
+        child: TextField(
+          controller: _controller,
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(
+            labelText: '预设名称',
+            counterText: '',
+          ),
+          onSubmitted: (value) => Navigator.of(context).pop(value),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('保存'),
         ),
       ],
     );

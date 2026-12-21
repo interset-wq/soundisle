@@ -111,8 +111,18 @@ func TestToolFailureReportsReason(t *testing.T) {
 	if job.Status != ToolStatusFailed || job.ErrorKind == "" || job.Error == "" {
 		t.Fatalf("expected a readable failure, got %+v", job)
 	}
-	if _, err := m.Retry(job.ID); err != nil {
+	retried, err := m.Retry(job.ID)
+	if err != nil {
 		t.Fatalf("failed job must be retryable: %v", err)
+	}
+	if retried.Status != ToolStatusQueued {
+		t.Fatalf("retried job should be queued, got %+v", retried)
+	}
+	// Wait for the retried run to finish before TempDir cleanup so the worker
+	// and ffmpeg no longer hold files under the test directory.
+	again := waitTool(t, m, job.ID, ToolStatusFailed, ToolStatusDone)
+	if again.Status != ToolStatusFailed || again.Error == "" {
+		t.Fatalf("retried job should fail again with a reason, got %+v", again)
 	}
 }
 

@@ -113,8 +113,37 @@ per-widget overrides.
   avatars, accent-tinted group headers, updated collection/new-playlist cards.
 - **Playlists / detail**: playlist/album header with accent type pill, 108px
   artwork, pill "播放全部" button; shared playlist cards.
-- **Settings**: 24px pane titles, pill nav items, rounded section cards,
-  refreshed switches and theme preview cards matching the new palettes.
+- **Settings**: rebuilt as a six-section control centre (通用 / 播放 / 音源与账号 /
+  音乐库与下载 / 系统与集成 / 关于与更新). The old page mixed About, updates,
+  desktop integration and keyboard shortcuts into 通用, and its search only
+  filtered category names. Now:
+  - Every meaningful control has a search index entry; searching matches titles,
+    subtitles, category names and bilingual keywords, shows a result list with
+    section breadcrumbs, and tapping a result switches section and scrolls its
+    anchored row into view.
+  - Shared primitives were lifted into a consistent surface system: 44px pane
+    icon tiles, 26px headings, 18px cards with soft shadows, 42px nav pills,
+    58px rows, 44×26 switches, 40px segmented controls, pill chips, status
+    badges, card footers and action buttons. `Switch.adaptive` in sources was
+    replaced by the shared switch.
+  - 通用 is now appearance (larger theme preview cards with a mock sidebar, top
+    bar and content card) and interaction only; the placeholder "still designing"
+    note was removed.
+  - 播放 uses chip presets plus a ten-band vertical equaliser (ten bands in a row
+    on wide cards, two rows of five on narrow ones), short crossfade segments and
+    a status badge for an active sleep timer.
+  - 音源与账号 adds source avatars, uniform switches, status badges and a
+    rebuilt account action sheet; 音乐库与下载 exposes the previously hidden
+    download quality setting (`best` / `high` / `lossless`) and stops overwriting
+    it with `best` when directory settings are saved.
+  - 系统与集成 groups Windows startup/desktop lyrics, Android notifications,
+    desktop keyboard shortcuts and local-core diagnostics by platform instead of
+    burying them in 通用; 关于与更新 gets a brand hero card, update card, Star
+    card and open-source links.
+  - Wide layouts use a 236px category column with live search; narrow layouts
+    keep the pinned category chip strip and switch to a scrollable result list.
+    Shared widgets use `AppRadius`/`AppSpace`/`AppMotion` and theme-aware roles
+    throughout.
 - **Toolbox**: rounded `ToolPanel` surfaces and `ToolNotice` banners shared
   across all tabs.
 - **Downloads, history, duplicates, login**: updated through shared cards,
@@ -137,9 +166,11 @@ per-widget overrides.
 
 - `flutter analyze --no-fatal-infos`: no errors or warnings.
 - `flutter test`: the existing 187 tests plus `ui_refresh_test.dart` (6 tests)
-  covering light and dark surface roles, reduced motion, light-theme transport
-  bar, queue panel search, home at phone/desktop widths and player page in both
-  themes.
+  and `settings_page_test.dart` (5 tests) covering light/dark surface roles,
+  reduced motion, light-theme transport bar, queue panel search, home at
+  phone/desktop widths, player page in both themes, settings search ranking,
+  settings shell at phone/desktop in light/dark, row-level search jumping across
+  sections, the empty search state and every section opening without overflow.
 - Manual smoke on the Windows release build walks the top-level destinations
   (charts, playlists, library, toolbox, settings), search with live results,
   playback with advancing progress and lyrics, queue collapse/reopen, library
@@ -150,5 +181,6 @@ per-widget overrides.
   - `home-dark-desktop.png` — home/charts, dark, queue dock open
   - `home-light-desktop.png` — home/charts, light, queue dock open
   - `library-light-desktop.png` — library/local table, light
-  - `settings-light-desktop.png` — settings/general, light
+  - `settings-light-desktop.png` — settings/general, light, redesigned shell
+  - `settings-dark-desktop.png` — settings/general, dark, redesigned shell
   - `player-light-desktop.png` — player with desktop lyric pane, light

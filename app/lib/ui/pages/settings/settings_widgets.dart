@@ -5,18 +5,18 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 
 /// Width of the category column inside the settings page. The app shell's
-/// navigation rail sits outside this widget, so 196 here is only the settings
+/// navigation rail sits outside this widget, so 236 here is only the settings
 /// sub-navigation.
-const double kSettingsNavWidth = 196;
+const double kSettingsNavWidth = 236;
 
 /// Below this page width the category column collapses into a chip strip.
-/// The nav column is useful only when roughly 560px of content still fits next
+/// The nav column is useful only when roughly 620px of content still fits next
 /// to it, and the shell may have a docked queue taking another 340px.
-const double kSettingsNavBreakpoint = 760;
+const double kSettingsNavBreakpoint = 860;
 
 /// Settings content never gets wider than this; on a maximized window the
 /// extra space goes to the page background instead of stretching the rows.
-const double kSettingsMaxContent = 720;
+const double kSettingsMaxContent = 760;
 
 /// Page title, one-line description and an optional page-level action such as
 /// "重置本页". Sections own their header so each one can describe itself.
@@ -25,56 +25,77 @@ class SettingsPaneHeader extends StatelessWidget {
     super.key,
     required this.title,
     required this.subtitle,
+    this.icon,
     this.action,
   });
 
   final String title;
   final String subtitle;
+  final IconData? icon;
   final Widget? action;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.45,
-                    color: context.neutral(0.45),
-                  ),
-                ),
-              ],
+    final accent = AppColors.accent;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (icon != null) ...[
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  accent.withValues(alpha: 0.18),
+                  AppColors.accentAlt.withValues(alpha: 0.12),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: accent.withValues(alpha: 0.22)),
             ),
+            child: Icon(icon, size: 22, color: accent),
           ),
-          if (action != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 12, top: 2),
-              child: action!,
-            ),
+          const SizedBox(width: 14),
         ],
-      ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
+                  height: 1.15,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.5,
+                  color: context.neutral(0.48),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (action != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 12, top: 4),
+            child: action!,
+          ),
+      ],
     );
   }
 }
 
-/// Small caps label above the category list ("个人 / 内容 / 系统").
+/// Small caps label above the category list ("偏好 / 内容 / 应用").
 class SettingsNavGroupLabel extends StatelessWidget {
   const SettingsNavGroupLabel(this.label, {super.key});
 
@@ -83,14 +104,14 @@ class SettingsNavGroupLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 16, 10, 6),
+      padding: const EdgeInsets.fromLTRB(12, 18, 12, 7),
       child: Text(
         label,
         style: TextStyle(
           fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.1,
-          color: context.neutral(0.32),
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.2,
+          color: context.neutral(0.34),
         ),
       ),
     );
@@ -114,44 +135,65 @@ class SettingsNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = selected ? AppColors.accent : context.neutral(0.62);
+    final scheme = Theme.of(context).colorScheme;
+    final accent = AppColors.accent;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: AppMotion.resolve(context, AppMotion.fast),
-            curve: AppMotion.curve,
-            height: 36,
-            decoration: BoxDecoration(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+          color: selected ? accent.withValues(alpha: 0.12) : Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            side: BorderSide(
               color: selected
-                  ? AppColors.accent.withValues(alpha: 0.13)
+                  ? accent.withValues(alpha: 0.24)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 11),
-            child: Row(
-              children: [
-                Icon(icon, size: 16, color: ink),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected
-                          ? AppColors.accent
-                          : context.neutral(0.66),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            hoverColor: scheme.primary.withValues(alpha: 0.05),
+            child: SizedBox(
+              height: 42,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 11),
+                child: Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 18,
+                      color: selected ? accent : context.neutral(0.5),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: selected ? accent : context.neutral(0.68),
+                        ),
+                      ),
+                    ),
+                    if (selected)
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -161,31 +203,48 @@ class SettingsNavItem extends StatelessWidget {
 }
 
 /// A titled group of rows. Rows are separated by hairlines; the card itself is
-/// a 10px-radius surface, matching the rest of the new UI.
+/// a rounded, theme-aware surface.
 class SettingsSectionCard extends StatelessWidget {
   const SettingsSectionCard({
     super.key,
     required this.title,
     this.subtitle,
+    this.icon,
     this.action,
     required this.children,
   });
 
   final String title;
   final String? subtitle;
+  final IconData? icon;
   final Widget? action;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = AppColors.accent;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(2, 20, 2, 8),
+          padding: const EdgeInsets.fromLTRB(4, 24, 4, 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              if (icon != null) ...[
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: dark ? 0.16 : 0.1),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Icon(icon, size: 15, color: accent),
+                ),
+                const SizedBox(width: 9),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,9 +252,9 @@ class SettingsSectionCard extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.1,
                       ),
                     ),
                     if (subtitle != null) ...[
@@ -203,39 +262,55 @@ class SettingsSectionCard extends StatelessWidget {
                       Text(
                         subtitle!,
                         style: TextStyle(
-                          fontSize: 11,
-                          height: 1.4,
-                          color: context.neutral(0.4),
+                          fontSize: 12,
+                          height: 1.45,
+                          color: context.neutral(0.46),
                         ),
                       ),
                     ],
                   ],
                 ),
               ),
-              ?action,
+              if (action != null) ...[const SizedBox(width: 10), action!],
             ],
           ),
         ),
-        Container(
+        DecoratedBox(
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: context.subtleBorder),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: context.subtleBorder.withValues(alpha: 0.7),
-                  ),
-                children[i],
-              ],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? 0.16 : 0.035),
+                blurRadius: 20,
+                offset: const Offset(0, 7),
+              ),
             ],
+          ),
+          child: Material(
+            color: scheme.surfaceContainer,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              side: BorderSide(
+                color: context.subtleBorder.withValues(alpha: dark ? 1 : 0.9),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: 16,
+                      endIndent: 16,
+                      color: context.subtleBorder.withValues(alpha: 0.65),
+                    ),
+                  children[i],
+                ],
+              ],
+            ),
           ),
         ),
       ],
@@ -244,7 +319,7 @@ class SettingsSectionCard extends StatelessWidget {
 }
 
 /// Base row: title on the left, optional one-line description under it, and a
-/// control on the right. Minimum height 44 so tap targets stay comfortable.
+/// control on the right. Minimum height 58 so tap targets stay comfortable.
 class SettingsRow extends StatelessWidget {
   const SettingsRow({
     super.key,
@@ -267,20 +342,18 @@ class SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.transparent,
+      color: tint ?? Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        hoverColor: scheme.primary.withValues(alpha: 0.045),
         child: Container(
-          color: tint,
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: EdgeInsets.fromLTRB(14, dense ? 7 : 9, 12, dense ? 7 : 9),
+          constraints: BoxConstraints(minHeight: dense ? 50 : 58),
+          padding: EdgeInsets.fromLTRB(16, dense ? 8 : 11, 14, dense ? 8 : 11),
           child: Row(
             children: [
-              if (leading != null) ...[
-                leading!,
-                const SizedBox(width: 11),
-              ],
+              if (leading != null) ...[leading!, const SizedBox(width: 12)],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,19 +362,19 @@ class SettingsRow extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         height: 1.3,
                       ),
                     ),
                     if (subtitle != null) ...[
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
                         subtitle!,
                         style: TextStyle(
-                          fontSize: 11,
-                          height: 1.35,
-                          color: context.neutral(0.45),
+                          fontSize: 12,
+                          height: 1.45,
+                          color: context.neutral(0.48),
                         ),
                       ),
                     ],
@@ -321,7 +394,7 @@ class SettingsRow extends StatelessWidget {
   }
 }
 
-/// 32x18 pill switch, the only boolean control in settings.
+/// 44x26 pill switch, the only boolean control in settings.
 class SettingsSwitch extends StatelessWidget {
   const SettingsSwitch({super.key, required this.value, this.onChanged});
 
@@ -331,34 +404,62 @@ class SettingsSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onChanged != null;
+    final scheme = Theme.of(context).colorScheme;
+    final motion = AppMotion.resolve(
+      context,
+      const Duration(milliseconds: 180),
+    );
     return Semantics(
       toggled: value,
+      enabled: enabled,
+      button: true,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: enabled ? () => onChanged!(!value) : null,
         child: Opacity(
-          opacity: enabled ? 1 : 0.4,
+          opacity: enabled ? 1 : 0.42,
           child: AnimatedContainer(
-            duration: AppMotion.resolve(context, const Duration(milliseconds: 160)),
+            duration: motion,
             curve: AppMotion.curve,
-            width: 38,
-            height: 22,
+            width: 44,
+            height: 26,
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.pill),
-              color: value
-                  ? AppColors.accent
-                  : context.neutral(0.14),
+              color: value ? AppColors.accent : context.neutral(0.16),
+              boxShadow: value
+                  ? [
+                      BoxShadow(
+                        color: AppColors.accent.withValues(alpha: 0.32),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]
+                  : [
+                      BoxShadow(
+                        color: scheme.shadow.withValues(alpha: 0.06),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
             ),
             child: AnimatedAlign(
-              duration: AppMotion.resolve(context, const Duration(milliseconds: 160)),
+              duration: motion,
               curve: AppMotion.curve,
               alignment: value ? Alignment.centerRight : Alignment.centerLeft,
               child: Container(
-                width: 16,
-                height: 16,
+                width: 20,
+                height: 20,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x24000000),
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -417,13 +518,18 @@ class SettingsValue extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.right,
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
               color: color ?? context.neutral(0.5),
             ),
           ),
         ),
         const SizedBox(width: 4),
-        Icon(Icons.chevron_right_rounded, size: 17, color: context.neutral(0.32)),
+        Icon(
+          Icons.chevron_right_rounded,
+          size: 18,
+          color: context.neutral(0.34),
+        ),
       ],
     );
   }
@@ -436,8 +542,6 @@ class SettingsSegment<T> {
   final String label;
 }
 
-/// Compact segmented control. 2-3 mutually exclusive options live at the end of
-/// a row; anything longer belongs in a chip set or a picker.
 /// 标题/副标题一行，控件独占下一行通栏：分段选择、按钮组这类横向控件
 /// 不必挤进 trailing，窄窗口时天然不会溢出。
 class SettingsControlRow extends StatelessWidget {
@@ -455,30 +559,30 @@ class SettingsControlRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 9, 12, 9),
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 13.5,
               fontWeight: FontWeight.w600,
               height: 1.3,
             ),
           ),
           if (subtitle != null) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               subtitle!,
               style: TextStyle(
-                fontSize: 11,
-                height: 1.35,
-                color: context.neutral(0.45),
+                fontSize: 12,
+                height: 1.45,
+                color: context.neutral(0.48),
               ),
             ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 11),
           control,
         ],
       ),
@@ -500,52 +604,72 @@ class SettingsSegmented<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: context.neutral(0.045),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: context.subtleBorder),
-      ),
-      child: Row(
-        children: [
-          for (final segment in segments)
-            Expanded(
-              child: GestureDetector(
-                onTap: onChanged == null || segment.value == value
-                    ? null
-                    : () => onChanged!(segment.value),
-                child: AnimatedContainer(
-                  duration: AppMotion.resolve(context, const Duration(milliseconds: 120)),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
+    final accent = AppColors.accent;
+    final enabled = onChanged != null;
+    final motion = AppMotion.resolve(context, AppMotion.fast);
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: context.subtleFill,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: context.subtleBorder),
+        ),
+        child: Row(
+          children: [
+            for (final segment in segments)
+              Expanded(
+                child: Semantics(
+                  selected: segment.value == value,
+                  button: true,
+                  child: Material(
                     color: segment.value == value
-                        ? AppColors.accent.withValues(alpha: 0.16)
+                        ? accent.withValues(alpha: 0.15)
                         : Colors.transparent,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    segment.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: segment.value == value
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: segment.value == value
-                          ? AppColors.accent
-                          : context.neutral(0.58),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: !enabled || segment.value == value
+                          ? null
+                          : () => onChanged!(segment.value),
+                      child: AnimatedContainer(
+                        duration: motion,
+                        curve: AppMotion.curve,
+                        height: 34,
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          border: Border.all(
+                            color: segment.value == value
+                                ? accent.withValues(alpha: 0.3)
+                                : Colors.transparent,
+                          ),
+                        ),
+                        child: Text(
+                          segment.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: segment.value == value
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: segment.value == value
+                                ? accent
+                                : context.neutral(0.6),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -580,8 +704,9 @@ class SettingsSliderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onChanged != null;
+    final accent = AppColors.accent;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -590,34 +715,40 @@ class SettingsSliderRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: enabled
-                      ? AppColors.accent.withValues(alpha: 0.12)
+                      ? accent.withValues(alpha: 0.12)
                       : context.neutral(0.06),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text(
                   valueLabel,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: enabled ? AppColors.accent : context.neutral(0.4),
+                    color: enabled ? accent : context.neutral(0.4),
                   ),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 4),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-              inactiveTrackColor: context.neutral(0.12),
+              trackHeight: 4,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+              inactiveTrackColor: context.neutral(0.13),
+              thumbColor: enabled ? accent : context.neutral(0.35),
+              activeTrackColor: enabled ? accent : context.neutral(0.25),
             ),
             child: Slider(
               min: min,
@@ -631,7 +762,11 @@ class SettingsSliderRow extends StatelessWidget {
           if (hint != null)
             Text(
               hint!,
-              style: TextStyle(fontSize: 10.5, height: 1.4, color: context.neutral(0.38)),
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: context.neutral(0.44),
+              ),
             ),
         ],
       ),
@@ -639,7 +774,8 @@ class SettingsSliderRow extends StatelessWidget {
   }
 }
 
-/// Multi-select chip used for the default search sources.
+/// Multi-select chip used for search sources, equaliser presets and other
+/// option groups that would be cramped in a segmented control.
 class SettingsChip extends StatelessWidget {
   const SettingsChip({
     super.key,
@@ -657,34 +793,44 @@ class SettingsChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accent;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? accent.withValues(alpha: 0.14) : context.neutral(0.045),
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(
-            color: selected ? accent.withValues(alpha: 0.4) : context.subtleBorder,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (leading != null) ...[
-              leading!,
-              const SizedBox(width: 6),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? accent : context.neutral(0.62),
-              ),
+    final bg = selected
+        ? accent.withValues(alpha: 0.14)
+        : Theme.of(context).brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: 0.045)
+        : Colors.black.withValues(alpha: 0.03);
+    final border = selected
+        ? accent.withValues(alpha: 0.42)
+        : context.subtleBorder;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: bg,
+        shape: StadiumBorder(side: BorderSide(color: border)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 6)],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? accent : context.neutral(0.64),
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 5),
+                  Icon(Icons.check_rounded, size: 14, color: accent),
+                ],
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -693,7 +839,11 @@ class SettingsChip extends StatelessWidget {
 
 /// Small muted paragraph for caveats that do not deserve their own row.
 class SettingsNote extends StatelessWidget {
-  const SettingsNote(this.text, {super.key, this.icon = Icons.info_outline_rounded});
+  const SettingsNote(
+    this.text, {
+    super.key,
+    this.icon = Icons.info_outline_rounded,
+  });
 
   final String text;
   final IconData icon;
@@ -701,16 +851,20 @@ class SettingsNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 13, color: context.neutral(0.3)),
-          const SizedBox(width: 6),
+          Icon(icon, size: 15, color: context.neutral(0.36)),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: TextStyle(fontSize: 10.5, height: 1.5, color: context.neutral(0.36)),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: context.neutral(0.46),
+              ),
             ),
           ),
         ],
@@ -719,7 +873,7 @@ class SettingsNote extends StatelessWidget {
   }
 }
 
-/// Monospace snippet with a copy button. The agent page is mostly these.
+/// Monospace snippet with a copy button.
 class SettingsCodeBlock extends StatelessWidget {
   const SettingsCodeBlock({super.key, required this.text, this.maxLines = 10});
 
@@ -729,10 +883,10 @@ class SettingsCodeBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(11, 9, 4, 9),
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
       decoration: BoxDecoration(
-        color: context.neutral(0.045),
-        borderRadius: BorderRadius.circular(8),
+        color: context.subtleFill,
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: context.subtleBorder),
       ),
       child: Row(
@@ -744,8 +898,8 @@ class SettingsCodeBlock extends StatelessWidget {
               maxLines: maxLines,
               style: TextStyle(
                 fontFamily: 'monospace',
-                fontSize: 11.5,
-                height: 1.5,
+                fontSize: 12,
+                height: 1.55,
                 color: context.neutral(0.78),
               ),
             ),
@@ -753,12 +907,156 @@ class SettingsCodeBlock extends StatelessWidget {
           IconButton(
             tooltip: '复制',
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.copy_rounded, size: 16),
+            iconSize: 17,
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: text));
               if (context.mounted) showAppSnack(context, '已复制');
             },
+            icon: const Icon(Icons.copy_rounded),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tiny status pill used for counts ("4 / 9") and states ("已登录").
+enum SettingsBadgeTone { neutral, accent, success, warning, danger }
+
+class SettingsBadge extends StatelessWidget {
+  const SettingsBadge({
+    super.key,
+    required this.label,
+    this.tone = SettingsBadgeTone.neutral,
+    this.icon,
+  });
+
+  final String label;
+  final SettingsBadgeTone tone;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final color = switch (tone) {
+      SettingsBadgeTone.accent => AppColors.accent,
+      SettingsBadgeTone.success =>
+        dark ? const Color(0xFF54D68C) : const Color(0xFF158A52),
+      SettingsBadgeTone.warning =>
+        dark ? const Color(0xFFFFB454) : const Color(0xFF9A5B00),
+      SettingsBadgeTone.danger =>
+        dark ? const Color(0xFFFF7A8A) : const Color(0xFFC02A3C),
+      SettingsBadgeTone.neutral => context.neutral(0.56),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(
+          alpha: tone == SettingsBadgeTone.neutral ? 0.08 : 0.12,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(
+          color: color.withValues(
+            alpha: tone == SettingsBadgeTone.neutral ? 0.12 : 0.22,
+          ),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Compact text button used in card footers ("全选", "恢复默认", "归零").
+class SettingsActionButton extends StatelessWidget {
+  const SettingsActionButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.accent;
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: accent,
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        minimumSize: const Size(0, 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: accent),
+            const SizedBox(width: 5),
+          ],
+          Text(label),
+        ],
+      ),
+    );
+  }
+}
+
+/// Footer row inside a settings card: hint text plus compact actions.
+class SettingsCardFooter extends StatelessWidget {
+  const SettingsCardFooter({super.key, this.hint, this.actions = const []});
+
+  final String? hint;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hint != null)
+            Text(
+              hint!,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: context.neutral(0.42),
+              ),
+            ),
+          if (actions.isNotEmpty) ...[
+            if (hint != null) const SizedBox(height: 6),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 4,
+              runSpacing: 4,
+              children: actions,
+            ),
+          ],
         ],
       ),
     );
@@ -783,46 +1081,96 @@ class SettingsDangerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final red = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFFF7A8A)
-        : const Color(0xFFC02A3C);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final red = dark ? const Color(0xFFFF7A8A) : const Color(0xFFC02A3C);
     return Container(
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+      margin: const EdgeInsets.only(top: 24),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 15),
       decoration: BoxDecoration(
-        color: red.withValues(alpha: 0.045),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: red.withValues(alpha: 0.28)),
+        color: red.withValues(alpha: dark ? 0.07 : 0.045),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: red.withValues(alpha: 0.26)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: red),
+          Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 17, color: red),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: red,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           Text(
             body,
-            style: TextStyle(fontSize: 11, height: 1.45, color: context.neutral(0.48)),
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.5,
+              color: context.neutral(0.52),
+            ),
           ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton(
-              onPressed: onPressed,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: red,
-                side: BorderSide(color: red.withValues(alpha: 0.5)),
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: red,
+              side: BorderSide(color: red.withValues(alpha: 0.45)),
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              minimumSize: const Size(0, 36),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
-              child: Text(actionLabel, style: const TextStyle(fontSize: 11.5)),
+            ),
+            child: Text(
+              actionLabel,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Soft rounded icon tile used by settings rows for platform/source marks.
+class SettingsGlyph extends StatelessWidget {
+  const SettingsGlyph({
+    super.key,
+    required this.icon,
+    this.color,
+    this.size = 32,
+  });
+
+  final IconData icon;
+  final Color? color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = color ?? AppColors.accent;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: tone.withValues(alpha: 0.18)),
+      ),
+      child: Icon(icon, size: size * 0.52, color: tone),
     );
   }
 }

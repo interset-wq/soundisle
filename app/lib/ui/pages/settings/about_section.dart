@@ -1,20 +1,18 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/app_state.dart';
-import '../../../core/backend.dart';
-import '../../../core/permissions.dart';
 import '../../../core/update_checker.dart';
 import '../../../core/update_service.dart';
 import '../../theme.dart';
 import '../../widgets/brand_mark.dart';
 import '../../widgets/common.dart';
+import 'settings_nav.dart';
 import 'settings_widgets.dart';
 
 const _repoUrl = 'https://github.com/interset-wq/soundisle';
@@ -22,7 +20,7 @@ const _issuesUrl = '$_repoUrl/issues';
 const _releasesUrl = '$_repoUrl/releases';
 const _licenseUrl = '$_repoUrl/blob/main/LICENSE';
 
-/// 关于与更新：版本、更新、通知、诊断与开源信息各自成段，不再堆在一张卡里。
+/// 关于与更新：版本、更新与开源信息。
 class AboutSection extends StatefulWidget {
   const AboutSection({super.key});
 
@@ -33,7 +31,6 @@ class AboutSection extends StatefulWidget {
 class _AboutSectionState extends State<AboutSection> {
   String _appVersion = '';
   String _coreVersion = '';
-  NotificationStatus? _notificationStatus;
 
   @override
   void initState() {
@@ -54,12 +51,10 @@ class _AboutSectionState extends State<AboutSection> {
       final health = await api.health();
       coreVersion = '${health['version'] ?? ''}';
     } catch (_) {}
-    final status = await AppPermissions.notificationStatus();
     if (!mounted) return;
     setState(() {
       _appVersion = appVersion;
       _coreVersion = coreVersion;
-      _notificationStatus = status;
     });
   }
 
@@ -67,169 +62,162 @@ class _AboutSectionState extends State<AboutSection> {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = AppColors.accent;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _versionCard(context),
-        SettingsSectionCard(
-          title: '关于',
-          subtitle: '版本、更新与通知。',
-          children: [
-            _UpdateBlock(versionLabel: _versionLabel),
-            SettingsSwitchRow(
-              title: '启动时检查更新',
-              subtitle: '每天最多一次；查不到不会提示，发现新版才亮出更新条',
-              value: context.watch<AppState>().autoCheckUpdates,
-              onChanged: context.read<AppState>().setAutoCheckUpdates,
-            ),
-            if (_notificationStatus != null)
-              SettingsRow(
-                title: '播放通知',
-                subtitle: _notificationStatus!.label,
-                leading: Icon(
-                  _notificationStatus!.enabled
-                      ? Icons.notifications_active_rounded
-                      : Icons.notifications_off_rounded,
-                  size: 17,
-                  color: _notificationColor(context),
-                ),
-                trailing: IconButton(
-                  tooltip: '刷新通知状态',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.refresh_rounded, size: 17),
-                  onPressed: () async {
-                    final status = await AppPermissions.notificationStatus();
-                    if (!mounted) return;
-                    setState(() => _notificationStatus = status);
-                  },
-                ),
-                onTap: AppPermissions.openChannelSettings,
-              ),
-            if (_notificationStatus != null)
-              SettingsRow(
-                title: '发送测试通知',
-                subtitle: '不播放音乐，只验证权限与渠道是否正常',
-                trailing: const SettingsValue(text: '发送'),
-                onTap: _sendTestNotification,
-              ),
-            SettingsRow(
-              title: '本地音乐核心',
-              subtitle: context.read<ApiClient>().baseUrl,
-              trailing: const SettingsValue(text: '复制'),
-              onTap: () async {
-                await _copy(context, context.read<ApiClient>().baseUrl, '核心地址已复制');
-              },
-            ),
-            SettingsRow(
-              title: '数据目录',
-              subtitle: BackendService.instance.handle?.dataDir ?? '—',
-              trailing: const SettingsValue(text: '复制'),
-              onTap: () async {
-                final dir = BackendService.instance.handle?.dataDir ?? '';
-                if (dir.isEmpty) return;
-                await _copy(context, dir, '数据目录已复制');
-              },
-            ),
-          ],
+        const SettingsPaneHeader(
+          icon: Icons.info_outline_rounded,
+          title: '关于与更新',
+          subtitle: '版本、更新与开源信息。声屿以 agent 友好、本地优先为目标。',
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 20),
+        Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  accent.withValues(alpha: dark ? 0.2 : 0.12),
+                  AppColors.accentAlt.withValues(alpha: dark ? 0.12 : 0.07),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              border: Border.all(color: accent.withValues(alpha: 0.24)),
+            ),
+            child: InkWell(
+              onTap: () => _showAboutSheet(context),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 14, 18),
+                child: Row(
+                  children: [
+                    const BrandMark(size: 52, radius: 15),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            '声屿 Soundisle',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '版本 $_versionLabel · 核心 ${_coreVersion.isEmpty ? '—' : _coreVersion}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: context.neutral(0.55),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'agent 友好、本地优先的音乐播放器与聚合平台',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              height: 1.4,
+                              color: context.neutral(0.48),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: context.neutral(0.4),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        SettingsAnchor(
+          id: 'update_check',
+          child: SettingsSectionCard(
+            icon: Icons.system_update_alt_rounded,
+            title: '更新',
+            subtitle: '发现新版本时在应用内下载并校验安装包',
+            children: [
+              _UpdateBlock(versionLabel: _versionLabel),
+              SettingsAnchor(
+                id: 'auto_update',
+                child: SettingsSwitchRow(
+                  title: '启动时检查更新',
+                  subtitle: '每天最多一次；查不到不会提示，发现新版才亮出更新条',
+                  leading: const SettingsGlyph(icon: Icons.update_rounded),
+                  value: context.watch<AppState>().autoCheckUpdates,
+                  onChanged: context.read<AppState>().setAutoCheckUpdates,
+                ),
+              ),
+            ],
+          ),
+        ),
         _starCard(context),
-        SettingsSectionCard(
-          title: '开源与反馈',
-          subtitle: '声屿以 AGPL-3.0 开源，欢迎参与改进',
-          children: [
-            SettingsRow(
-              title: 'GitHub 仓库',
-              subtitle: 'interset-wq/soundisle',
-              trailing: const SettingsValue(text: '打开'),
-              onTap: () => _openUrl(_repoUrl),
-            ),
-            SettingsRow(
-              title: '问题反馈',
-              subtitle: '报告 Bug、提出功能建议',
-              trailing: const SettingsValue(text: '打开'),
-              onTap: () => _openUrl(_issuesUrl),
-            ),
-            SettingsRow(
-              title: '版本发布',
-              subtitle: '查看更新日志与历史版本',
-              trailing: const SettingsValue(text: 'GitHub'),
-              onTap: () => _openUrl(_releasesUrl),
-            ),
-            SettingsRow(
-              title: '开源许可',
-              subtitle: 'AGPL-3.0',
-              trailing: const SettingsValue(text: '查看'),
-              onTap: () => _openUrl(_licenseUrl),
-            ),
-            SettingsRow(
-              title: '第三方许可',
-              subtitle: 'Flutter · just_audio · music-lib 等',
-              trailing: const SettingsValue(text: '查看'),
-              onTap: _showLicenses,
-            ),
-          ],
+        SettingsAnchor(
+          id: 'links',
+          child: SettingsSectionCard(
+            icon: Icons.code_rounded,
+            title: '开源与反馈',
+            subtitle: '声屿以 AGPL-3.0 开源，欢迎参与改进',
+            children: [
+              SettingsRow(
+                title: 'GitHub 仓库',
+                subtitle: 'interset-wq/soundisle',
+                leading: const SettingsGlyph(icon: Icons.code_rounded),
+                trailing: const SettingsValue(text: '打开'),
+                onTap: () => _openUrl(_repoUrl),
+              ),
+              SettingsRow(
+                title: '问题反馈',
+                subtitle: '报告 Bug、提出功能建议',
+                leading: const SettingsGlyph(icon: Icons.bug_report_outlined),
+                trailing: const SettingsValue(text: '打开'),
+                onTap: () => _openUrl(_issuesUrl),
+              ),
+              SettingsRow(
+                title: '版本发布',
+                subtitle: '查看更新日志与历史版本',
+                leading: const SettingsGlyph(icon: Icons.history_rounded),
+                trailing: const SettingsValue(text: 'GitHub'),
+                onTap: () => _openUrl(_releasesUrl),
+              ),
+              SettingsAnchor(
+                id: 'licenses',
+                child: SettingsRow(
+                  title: '开源许可',
+                  subtitle: 'AGPL-3.0',
+                  leading: const SettingsGlyph(
+                    icon: Icons.description_outlined,
+                  ),
+                  trailing: const SettingsValue(text: '查看'),
+                  onTap: () => _openUrl(_licenseUrl),
+                ),
+              ),
+              SettingsRow(
+                title: '第三方许可',
+                subtitle: 'Flutter · just_audio · music-lib 等',
+                leading: const SettingsGlyph(
+                  icon: Icons.library_books_outlined,
+                ),
+                trailing: const SettingsValue(text: '查看'),
+                onTap: _showLicenses,
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 24),
       ],
-    );
-  }
-
-  Widget _versionCard(BuildContext context) {
-    final service = UpdateService.instance;
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: () => _showAboutSheet(context),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-        decoration: BoxDecoration(
-          color: context.subtleFill,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: context.subtleBorder),
-        ),
-      child: Row(
-        children: [
-          const BrandMark(size: 40, radius: 10),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '声屿 Soundisle',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '版本 $_versionLabel · 核心 ${_coreVersion.isEmpty ? '—' : _coreVersion}',
-                  style: TextStyle(fontSize: 11, color: context.neutral(0.45)),
-                ),
-              ],
-            ),
-          ),
-          ListenableBuilder(
-            listenable: service,
-            builder: (context, _) {
-              final busy = service.busy;
-              return TextButton(
-                onPressed: busy ? null : service.check,
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                child: busy
-                    ? const SizedBox(
-                        width: 13,
-                        height: 13,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('检查更新', style: TextStyle(fontSize: 11.5)),
-              );
-            },
-          ),
-        ],
-        ),
-      ),
     );
   }
 
@@ -241,96 +229,104 @@ class _AboutSectionState extends State<AboutSection> {
       isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 500),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const BrandMark(size: 54, radius: 14),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          '声屿 Soundisle',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                          ),
+                  Row(
+                    children: [
+                      const BrandMark(size: 54, radius: 15),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '声屿 Soundisle',
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '版本 ${_appVersion.isEmpty ? '—' : _appVersion} · 核心 ${_coreVersion.isEmpty ? '—' : _coreVersion}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: context.neutral(0.5),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '版本 ${_appVersion.isEmpty ? '—' : _appVersion} · 核心 ${_coreVersion.isEmpty ? '—' : _coreVersion}',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: context.neutral(0.5),
-                          ),
-                        ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    '声屿是一款 agent 友好、本地优先的跨平台音乐播放器与聚合平台：'
+                    'Flutter 负责界面，内嵌 Go 核心提供本地 HTTP/JSON API，桌面端还附带 CLI、MCP 与 agent skill。'
+                    '搜索、播放与曲库能力都在本地完成，不依赖云端部署。',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.6,
+                      color: context.neutral(0.7),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Text(
-                '声屿是一款 agent 友好、本地优先的跨平台音乐播放器与聚合平台：'
-                'Flutter 负责界面，内嵌 Go 核心提供本地 HTTP/JSON API，桌面端还附带 CLI、MCP 与 agent skill。'
-                '搜索、播放与曲库能力都在本地完成，不依赖云端部署。',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.6,
-                  color: context.neutral(0.7),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '项目以 AGPL-3.0 开源，欢迎提交 Issue 或 Pull Request。',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.6,
-                  color: context.neutral(0.7),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
+                  const SizedBox(height: 10),
+                  Text(
+                    '项目以 AGPL-3.0 开源，欢迎提交 Issue 或 Pull Request。',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.6,
+                      color: context.neutral(0.7),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _openUrl(_repoUrl),
+                          icon: const Icon(Icons.code_rounded, size: 17),
+                          label: const Text('仓库'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _openUrl(_issuesUrl),
+                          icon: const Icon(Icons.bug_report_outlined, size: 17),
+                          label: const Text('反馈'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _openUrl(_licenseUrl),
+                          icon: const Icon(
+                            Icons.description_outlined,
+                            size: 17,
+                          ),
+                          label: const Text('许可'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
                       onPressed: () => _openUrl(_repoUrl),
-                      icon: const Icon(Icons.code_rounded, size: 17),
-                      label: const Text('仓库'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _openUrl(_issuesUrl),
-                      icon: const Icon(Icons.bug_report_outlined, size: 17),
-                      label: const Text('反馈'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _openUrl(_licenseUrl),
-                      icon: const Icon(Icons.description_outlined, size: 17),
-                      label: const Text('许可'),
+                      icon: const Icon(Icons.star_rounded, size: 19),
+                      label: const Text('在 GitHub 点个 Star'),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () => _openUrl(_repoUrl),
-                  icon: const Icon(Icons.star_rounded, size: 19),
-                  label: const Text('在 GitHub 点个 Star'),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -339,80 +335,62 @@ class _AboutSectionState extends State<AboutSection> {
 
   Widget _starCard(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(15, 13, 12, 13),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        gradient: LinearGradient(
-          colors: [
-            AppColors.accent.withValues(alpha: dark ? 0.16 : 0.1),
-            AppColors.accentAlt.withValues(alpha: dark ? 0.12 : 0.06),
+    final accent = AppColors.accent;
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          gradient: LinearGradient(
+            colors: [
+              accent.withValues(alpha: dark ? 0.16 : 0.1),
+              AppColors.accentAlt.withValues(alpha: dark ? 0.12 : 0.06),
+            ],
+          ),
+          border: Border.all(color: accent.withValues(alpha: 0.22)),
+        ),
+        child: Row(
+          children: [
+            SettingsGlyph(icon: Icons.star_rounded, color: accent, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '喜欢声屿？',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '在 GitHub 点个 Star，让更多人发现它',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: context.neutral(0.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: () => _openUrl(_repoUrl),
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+                minimumSize: const Size(0, 36),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: const Text('去 Star'),
+            ),
           ],
         ),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.22)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.star_rounded, size: 18, color: AppColors.accent),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '喜欢声屿？',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '在 GitHub 点个 Star，让更多人发现它',
-                  style: TextStyle(fontSize: 10.5, color: context.neutral(0.5)),
-                ),
-              ],
-            ),
-          ),
-          TextButton(
-            onPressed: () => _openUrl(_repoUrl),
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-            ),
-            child: const Text('去 Star', style: TextStyle(fontSize: 11.5)),
-          ),
-        ],
       ),
     );
-  }
-
-  Future<void> _copy(BuildContext context, String text, String message) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (context.mounted) showAppSnack(context, message);
-  }
-
-  Future<void> _sendTestNotification() async {
-    final result = await AppPermissions.sendTestNotification();
-    if (!mounted) return;
-    final message = switch (result) {
-      'posted' => '测试通知已发送，请下拉通知栏查看',
-      'permission' => '通知权限未开启，请在系统设置中允许「声屿」通知',
-      'app_disabled' => '系统已关闭「声屿」通知，请点按「播放通知」去开启',
-      'channel_disabled' => '「通知测试」渠道被关闭，请在通知设置中重新允许',
-      _ => '无法发送测试通知，请检查系统通知设置',
-    };
-    showAppSnack(context, message);
-    final status = await AppPermissions.notificationStatus();
-    if (!mounted) return;
-    setState(() => _notificationStatus = status);
-  }
-
-  Color _notificationColor(BuildContext context) {
-    final status = _notificationStatus;
-    if (status == null) return context.neutral(0.4);
-    if (!status.enabled) return Colors.redAccent;
-    if (!status.channelEnabled || status.channelImportance <= 0) {
-      return const Color(0xFFFFB02E);
-    }
-    return const Color(0xFF54D68C);
   }
 
   void _showLicenses() {
@@ -431,7 +409,10 @@ class _AboutSectionState extends State<AboutSection> {
   Future<void> _openUrl(String url) async {
     var ok = false;
     try {
-      ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      ok = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
     } catch (_) {}
     if (!ok && mounted) {
       showAppSnack(context, '无法打开链接，请检查是否安装了浏览器');
@@ -496,10 +477,11 @@ class _UpdateBlockState extends State<_UpdateBlock> {
           subtitle: _service.phase == UpdatePhase.checking
               ? '正在获取最新版本…'
               : (_service.notice ?? '当前版本 ${widget.versionLabel}'),
+          leading: const SettingsGlyph(icon: Icons.refresh_rounded),
           trailing: _service.phase == UpdatePhase.checking
               ? const SizedBox(
-                  width: 15,
-                  height: 15,
+                  width: 16,
+                  height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const SettingsValue(text: '检查'),
@@ -528,14 +510,12 @@ class _UpdateBlockState extends State<_UpdateBlock> {
           title: verifying
               ? '正在校验更新包'
               : '正在下载 ${_service.release?.version ?? ''}',
-          subtitle: verifying
-              ? '校验大小与 SHA-256，通过后即可安装'
-              : _downloadMeta(),
+          subtitle: verifying ? '校验大小与 SHA-256，通过后即可安装' : _downloadMeta(),
           body: ClipRRect(
             borderRadius: BorderRadius.circular(3),
             child: LinearProgressIndicator(
               value: progress,
-              minHeight: 4,
+              minHeight: 5,
               backgroundColor: context.neutral(0.08),
               valueColor: AlwaysStoppedAnimation<Color>(AppColors.accent),
             ),
@@ -569,7 +549,10 @@ class _UpdateBlockState extends State<_UpdateBlock> {
           body: const SizedBox.shrink(),
           actions: [
             if (needsPermission)
-              _PrimaryAction(label: '去系统设置', onTap: _service.openInstallSettings)
+              _PrimaryAction(
+                label: '去系统设置',
+                onTap: _service.openInstallSettings,
+              )
             else
               _PrimaryAction(label: '重试', onTap: _service.retry),
             _SecondaryAction(label: '关闭', onTap: _service.dismiss),
@@ -649,7 +632,7 @@ class _UpdateBlockState extends State<_UpdateBlock> {
                   child: Text(
                     text,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 11.5,
                       height: 1.5,
                       fontWeight: heading ? FontWeight.w700 : FontWeight.w400,
                       color: context.neutral(heading ? 0.72 : 0.5),
@@ -685,23 +668,15 @@ class _UpdatePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: tone.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, size: 17, color: tone),
-              ),
-              const SizedBox(width: 11),
+              SettingsGlyph(icon: icon, color: tone, size: 34),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -709,17 +684,17 @@ class _UpdatePanel extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       subtitle,
                       style: TextStyle(
-                        fontSize: 11,
-                        height: 1.4,
-                        color: context.neutral(0.45),
+                        fontSize: 12,
+                        height: 1.45,
+                        color: context.neutral(0.48),
                       ),
                     ),
                   ],
@@ -727,17 +702,10 @@ class _UpdatePanel extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 11),
+          const SizedBox(height: 12),
           body,
-          const SizedBox(height: 11),
-          Row(
-            children: [
-              for (var i = 0; i < actions.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                actions[i],
-              ],
-            ],
-          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: actions),
         ],
       ),
     );
@@ -756,11 +724,11 @@ class _PrimaryAction extends StatelessWidget {
       onPressed: onTap,
       style: FilledButton.styleFrom(
         visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        minimumSize: const Size(0, 32),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        padding: const EdgeInsets.symmetric(horizontal: 15),
+        minimumSize: const Size(0, 36),
+        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
       ),
-      child: Text(label, style: const TextStyle(fontSize: 12)),
+      child: Text(label),
     );
   }
 }
@@ -777,12 +745,12 @@ class _SecondaryAction extends StatelessWidget {
       onPressed: onTap,
       style: TextButton.styleFrom(
         visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        minimumSize: const Size(0, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        minimumSize: const Size(0, 36),
         foregroundColor: context.neutral(0.6),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
       ),
-      child: Text(label, style: const TextStyle(fontSize: 12)),
+      child: Text(label),
     );
   }
 }

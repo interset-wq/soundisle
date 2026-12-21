@@ -1,17 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import 'about_section.dart';
 import 'general_section.dart';
 import 'library_section.dart';
 import 'playback_section.dart';
 import 'settings_nav.dart';
 import 'settings_widgets.dart';
 import 'sources_section.dart';
+import 'system_section.dart';
 
-/// 设置页：分类导航 + 单页内容。
+/// 设置页：分类导航 + 单页内容，支持按具体设置项搜索并跳转。
 ///
-/// Wide windows get the 196px category column; narrow windows turn it into a
+/// Wide windows get the 236px category column; narrow windows turn it into a
 /// horizontal strip. The sections themselves only render content, so the same
 /// widget works in both layouts.
 class SettingsPage extends StatefulWidget {
@@ -55,15 +59,61 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) _select(request);
   }
 
+  bool get _searching => _query.trim().isNotEmpty;
+
+  List<SettingsSearchEntry> get _results => searchSettingsEntries(_query);
+
   void _select(SettingsSection section) {
-    if (section == _section) return;
-    setState(() => _section = section);
-    if (_query.isNotEmpty) {
-      _search.clear();
-      setState(() => _query = '');
-    }
+    final hadQuery = _query.isNotEmpty;
+    if (section == _section && !hadQuery) return;
+    if (hadQuery) _search.clear();
+    setState(() {
+      _section = section;
+      _query = '';
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       if (_pageScroll.hasClients) _pageScroll.jumpTo(0);
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    });
+  }
+
+  void _applyQuery(String value) {
+    setState(() => _query = value);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+      if (_pageScroll.hasClients) _pageScroll.jumpTo(0);
+    });
+  }
+
+  void _clearSearch() {
+    _search.clear();
+    _applyQuery('');
+  }
+
+  /// Jumps from a search result to the matching section and scrolls its row
+  /// into view once the section has laid out.
+  void _openResult(SettingsSearchEntry entry) {
+    final duration = AppMotion.resolve(context, AppMotion.slow);
+    _search.clear();
+    setState(() {
+      _query = '';
+      _section = entry.section;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future<void>.delayed(kSettingsJumpDelay);
+      if (!mounted) return;
+      final target = SettingsAnchors.keyFor(entry.id).currentContext;
+      if (target == null) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          target,
+          duration: duration,
+          curve: AppMotion.curve,
+          alignment: 0.08,
+        ),
+      );
     });
   }
 
@@ -89,11 +139,15 @@ class _SettingsPageState extends State<SettingsPage> {
                         thickness: 1,
                         color: context.subtleBorder,
                       ),
-                      Expanded(child: _content(wide: true)),
+                      Expanded(
+                        child: _searching
+                            ? _wideSearchResults()
+                            : _wideContent(),
+                      ),
                     ],
                   )
-                // 窄屏和榜单/歌单/曲库一致：普通 PageHeaderBar + 钉住的
-                // 分类条，全部内容收进一个滚动流，不再套 AppBar + 内层滚动。
+                // 窄屏和榜单/歌单/曲库一致：普通 PageHeaderBar + 分类条，
+                // 全部内容收进一个滚动流，不再套 AppBar + 内层滚动。
                 : CustomScrollView(
                     controller: _pageScroll,
                     physics: const AlwaysScrollableScrollPhysics(
@@ -112,14 +166,44 @@ class _SettingsPageState extends State<SettingsPage> {
                           const SizedBox(width: 4),
                         ],
                       ),
-                      SliverToBoxAdapter(child: _searchField()),
-                      SliverPersistentHeader(
-                        pinned: true,
-                        delegate: _SettingsChipStripDelegate(
-                          child: _tabStrip(),
+                      SliverToBoxAdapter(child: _searchField(compact: false)),
+                      if (_searching)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: kSettingsMaxContent,
+                                ),
+                                child: _resultsBody(),
+                              ),
+                            ),
+                          ),
+                        )
+                      else ...[
+                        SliverPersistentHeader(
+                          pinned: true,
+                          delegate: _SettingsChipStripDelegate(
+                            child: _tabStrip(),
+                          ),
                         ),
-                      ),
-                      SliverToBoxAdapter(child: _content(wide: false)),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: kSettingsMaxContent,
+                                ),
+                                child: _buildSection(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
           ),
@@ -129,126 +213,109 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _nav() {
-    final hits = _hits;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _searchField(),
+        _searchField(compact: true),
         Expanded(
-          child: hits == null
-              ? ListView(
-                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
-                  children: [
-                    for (final entry in kSettingsGroups.entries) ...[
-                      SettingsNavGroupLabel(entry.key),
-                      for (final section in entry.value)
-                        SettingsNavItem(
-                          icon: section.icon,
-                          label: section.label,
-                          selected: section == _section,
-                          onTap: () => _select(section),
-                        ),
-                    ],
-                  ],
-                )
-              : hits.isEmpty
-              ? Center(
-                  child: Text(
-                    '没有匹配的设置',
-                    style: TextStyle(fontSize: 12, color: context.neutral(0.3)),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(10, 2, 10, 16),
+            children: [
+              for (final entry in kSettingsGroups.entries) ...[
+                SettingsNavGroupLabel(entry.key),
+                for (final section in entry.value)
+                  SettingsNavItem(
+                    icon: section.icon,
+                    label: section.label,
+                    selected: section == _section,
+                    onTap: () => _select(section),
                   ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
-                  children: [
-                    for (final section in hits)
-                      SettingsNavItem(
-                        icon: section.icon,
-                        label: section.label,
-                        selected: section == _section,
-                        onTap: () => _select(section),
-                      ),
-                  ],
+              ],
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          child: Row(
+            children: [
+              Icon(
+                Icons.cloud_done_outlined,
+                size: 14,
+                color: context.neutral(0.34),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '更改会即时保存',
+                  style: TextStyle(fontSize: 11, color: context.neutral(0.38)),
                 ),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
 
-  /// Typing narrows the nav; if the open category is no longer in the results
-  /// the page jumps to the first hit, otherwise the chips and the content
-  /// disagree (one chip "播放" while the body still shows "通用").
-  void _applyQuery(String value) {
-    setState(() {
-      _query = value;
-      final hits = _hits;
-      if (hits != null && hits.isNotEmpty && !hits.contains(_section)) {
-        _section = hits.first;
-      }
-    });
-  }
-
-  /// Matched categories, or null when the box is empty (show the normal nav).
-  ///
-  /// Matching is `contains`, not fuzzy: the vocabulary is small enough that a
-  /// substring hit is what the user meant, and it keeps the ranking predictable.
-  List<SettingsSection>? get _hits {
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return null;
-    return [
-      for (final entry in kSettingsGroups.entries)
-        for (final section in entry.value)
-          if (section.label.toLowerCase().contains(q) ||
-              (kSettingsSectionKeywords[section] ?? const []).any(
-                (word) => word.toLowerCase().contains(q),
-              ))
-            section,
-    ];
-  }
-
-  Widget _searchField() {
+  Widget _searchField({required bool compact}) {
+    final scheme = Theme.of(context).colorScheme;
+    final accent = AppColors.accent;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      padding: EdgeInsets.fromLTRB(
+        compact ? 12 : 16,
+        compact ? 12 : 8,
+        compact ? 12 : 16,
+        10,
+      ),
       child: SizedBox(
-        height: 34,
+        height: compact ? 38 : 42,
         child: TextField(
           controller: _search,
           onChanged: _applyQuery,
-          style: const TextStyle(fontSize: 12.5),
-          cursorHeight: 14,
+          textInputAction: TextInputAction.search,
+          style: const TextStyle(fontSize: 13),
+          cursorHeight: 15,
           decoration: InputDecoration(
             isDense: true,
             filled: true,
-            fillColor: context.subtleFill,
-            hintText: '搜索设置',
-            hintStyle: TextStyle(fontSize: 12.5, color: context.neutral(0.28)),
-            contentPadding: const EdgeInsets.symmetric(vertical: 9),
+            fillColor: scheme.surfaceContainer,
+            hintText: compact ? '搜索设置' : '搜索设置项，例如“音质”“主题”',
+            hintStyle: TextStyle(fontSize: 12.5, color: context.neutral(0.38)),
+            contentPadding: const EdgeInsets.symmetric(vertical: 8),
             prefixIcon: Icon(
               Icons.search_rounded,
-              size: 16,
-              color: context.neutral(0.32),
+              size: 18,
+              color: context.neutral(0.42),
             ),
-            prefixIconConstraints: const BoxConstraints(minWidth: 32),
+            prefixIconConstraints: const BoxConstraints(minWidth: 38),
             suffixIcon: _query.isEmpty
                 ? null
                 : IconButton(
+                    tooltip: '清除搜索',
                     icon: Icon(
                       Icons.close_rounded,
-                      size: 15,
-                      color: context.neutral(0.4),
+                      size: 16,
+                      color: context.neutral(0.45),
                     ),
-                    splashRadius: 12,
-                    onPressed: () {
-                      _search.clear();
-                      setState(() => _query = '');
-                    },
+                    onPressed: _clearSearch,
                   ),
             suffixIconConstraints: const BoxConstraints(
-              minWidth: 30,
-              minHeight: 30,
+              minWidth: 34,
+              minHeight: 34,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide(color: context.subtleBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide(
+                color: accent.withValues(alpha: 0.8),
+                width: 1.4,
+              ),
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               borderSide: BorderSide.none,
             ),
           ),
@@ -258,30 +325,25 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _tabStrip() {
-    // Chips follow the search box on narrow layouts, so the same query filters
-    // here instead of only in the nav column.
-    final sections = _hits ?? [
+    final accent = AppColors.accent;
+    final sections = [
       for (final entry in kSettingsGroups.entries) ...entry.value,
     ];
-    if (sections.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-        child: Text(
-          '没有匹配的设置',
-          style: TextStyle(fontSize: 12.5, color: context.neutral(0.3)),
-        ),
-      );
-    }
     return ListView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       children: [
         for (final section in sections)
           Padding(
-            padding: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.only(right: 8),
             child: SettingsChip(
               label: section.label,
               selected: section == _section,
+              leading: Icon(
+                section.icon,
+                size: 15,
+                color: section == _section ? accent : context.neutral(0.46),
+              ),
               onTap: () => _select(section),
             ),
           ),
@@ -289,33 +351,120 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _content({required bool wide}) {
-    final body = Align(
-      // Centre the capped column: with the queue dock closed a wide window
-      // leaves ~600px of empty space on the right when this sticks left.
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: kSettingsMaxContent),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildSection(),
-          ],
+  Widget _wideContent() {
+    return SingleChildScrollView(
+      controller: _scroll,
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(30, 22, 30, 120),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kSettingsMaxContent),
+          child: _buildSection(),
         ),
       ),
     );
-    if (wide) {
-      return SingleChildScrollView(
-        controller: _scroll,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(26, 20, 26, 120),
-        child: body,
+  }
+
+  Widget _wideSearchResults() {
+    return SingleChildScrollView(
+      controller: _scroll,
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(30, 22, 30, 120),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kSettingsMaxContent),
+          child: _resultsBody(),
+        ),
+      ),
+    );
+  }
+
+  Widget _resultsBody() {
+    final results = _results;
+    if (results.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 28),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(24, 34, 24, 30),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            border: Border.all(color: context.subtleBorder),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: AppColors.accent.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.search_off_rounded,
+                  size: 26,
+                  color: AppColors.accent,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                '没有找到匹配的设置',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '换个关键词试试，例如“主题”“音质”或“更新”。',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.5,
+                  color: context.neutral(0.48),
+                ),
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton(
+                onPressed: _clearSearch,
+                child: const Text('清除搜索'),
+              ),
+            ],
+          ),
+        ),
       );
     }
-    // 窄屏内容已并入外层 CustomScrollView，不再自带滚动体。
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-      child: body,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '找到 ${results.length} 项设置',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              SettingsActionButton(
+                label: '清除搜索',
+                icon: Icons.close_rounded,
+                onPressed: _clearSearch,
+              ),
+            ],
+          ),
+        ),
+        for (var i = 0; i < results.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          _SearchResultTile(
+            entry: results[i],
+            onTap: () => _openResult(results[i]),
+          ),
+        ],
+      ],
     );
   }
 
@@ -325,7 +474,73 @@ class _SettingsPageState extends State<SettingsPage> {
       SettingsSection.playback => const PlaybackSection(),
       SettingsSection.sources => const SourcesSection(),
       SettingsSection.library => const LibrarySection(),
+      SettingsSection.system => const SystemSection(),
+      SettingsSection.about => const AboutSection(),
     };
+  }
+}
+
+class _SearchResultTile extends StatelessWidget {
+  const _SearchResultTile({required this.entry, required this.onTap});
+
+  final SettingsSearchEntry entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainer,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: context.subtleBorder),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: scheme.primary.withValues(alpha: 0.045),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: Row(
+            children: [
+              SettingsGlyph(icon: entry.section.icon, size: 34),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.title,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${entry.section.label} · ${entry.subtitle}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: context.neutral(0.48),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: context.neutral(0.32),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -336,10 +551,10 @@ class _SettingsChipStripDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
 
   @override
-  double get minExtent => 46;
+  double get minExtent => 52;
 
   @override
-  double get maxExtent => 46;
+  double get maxExtent => 52;
 
   @override
   Widget build(
@@ -347,13 +562,18 @@ class _SettingsChipStripDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return SizedBox(
-      height: 46,
+    return Container(
+      height: 52,
       width: double.infinity,
-      child: ColoredBox(
+      decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
-        child: child,
+        border: Border(
+          bottom: BorderSide(
+            color: context.subtleBorder.withValues(alpha: 0.55),
+          ),
+        ),
       ),
+      child: child,
     );
   }
 

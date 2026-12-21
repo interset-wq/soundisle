@@ -50,7 +50,13 @@ func (s *Service) handleToolJobs(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(result.Jobs) == 0 {
-			writeJSON(w, http.StatusUnprocessableEntity, result)
+			message := "所选文件都无法处理"
+			if len(result.Rejected) > 0 {
+				message += "：" + result.Rejected[0].Reason
+			}
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+				"error": message, "jobs": result.Jobs, "rejected": result.Rejected,
+			})
 			return
 		}
 		writeJSON(w, http.StatusAccepted, result)

@@ -78,11 +78,11 @@ jobs:
         env:
           ARCHIVE: ${{ steps.build.outputs.archive }}
         run: |
-          if (-not $ARCHIVE) {
+          if (-not $env:ARCHIVE) {
             Write-Error "Build step did not report an archive name"
             exit 1
           }
-          $archivePath = Join-Path "dist" $ARCHIVE
+          $archivePath = Join-Path "dist" $env:ARCHIVE
           if (-not (Test-Path $archivePath)) {
             Write-Error "Archive not found: $archivePath"
             exit 1
@@ -91,7 +91,7 @@ jobs:
           # Calculate SHA256
           $hash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLower()
           $hashFile = "$archivePath.sha256"
-          "$hash  $ARCHIVE" | Out-File -FilePath $hashFile -Encoding ascii
+          "$hash  $env:ARCHIVE" | Out-File -FilePath $hashFile -Encoding ascii
 
           Write-Host "SHA256: $hash"
           Get-Content $hashFile
@@ -111,14 +111,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ARCHIVE: ${{ steps.build.outputs.archive }}
         run: |
-          if (-not $ARCHIVE) {
+          if (-not $env:ARCHIVE) {
             Write-Error "Build step did not report an archive name"
             exit 1
           }
 
           # Publish through the shared script. It runs under Git Bash, so pass
           # repository-relative paths instead of Windows absolute paths.
-          bash scripts/publish_release.sh "dist/$ARCHIVE" "dist/$ARCHIVE.sha256"
+          bash scripts/publish_release.sh "dist/$env:ARCHIVE" "dist/$env:ARCHIVE.sha256"
         shell: pwsh
 
       - name: Upload Windows package to summary
@@ -126,10 +126,10 @@ jobs:
         env:
           ARCHIVE: ${{ steps.build.outputs.archive }}
         run: |
-          $archivePath = Join-Path "dist" $ARCHIVE
+          $archivePath = Join-Path "dist" $env:ARCHIVE
           $sizeMb = [math]::Round((Get-Item $archivePath).Length / 1MB, 2)
           echo "### Windows x64" >> $env:GITHUB_STEP_SUMMARY
           echo "" >> $env:GITHUB_STEP_SUMMARY
-          echo "Artifact: \`$ARCHIVE\`" >> $env:GITHUB_STEP_SUMMARY
+          echo "Artifact: ``$env:ARCHIVE``" >> $env:GITHUB_STEP_SUMMARY
           echo "Size: $sizeMb MB" >> $env:GITHUB_STEP_SUMMARY
         shell: pwsh

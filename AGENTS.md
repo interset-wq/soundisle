@@ -55,7 +55,11 @@ text quoting users).
 - Vendoring or forking is allowed — the maintainer creates the fork. Record the
   fork URL and reason in the commit message and `NOTICE`.
 - Forbit use `gh` wiithout approval; keep manual invocations under 10
-  calls per minute. 
+  calls per minute.
+- Use the `personal_github` MCP sparingly: only for targeted GitHub data that
+  local git or public web sources cannot provide. Batch reads, avoid parallel
+  bursts, polling or bulk pagination, and spread calls out so GitHub rate
+  limits and account risk controls are never triggered. 
 
 ## Refactoring
 

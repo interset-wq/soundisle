@@ -125,6 +125,87 @@ void main() {
     },
   );
 
+  test('Detail, download, collection and history models keep extra fields', () {
+    final detail = DetailResponse.fromJson({
+      'type': 'playlist',
+      'source': 'qq',
+      'playlist': {
+        'id': 'p1',
+        'name': '歌单',
+        'source': '',
+        'provider_future': 'kept',
+      },
+      'songs': [
+        {
+          'id': 's1',
+          'name': '晴天',
+          'artist': '周杰伦',
+          'source': '',
+          'extra': {'provider_only': 'yes'},
+        },
+      ],
+    });
+    expect(detail.source, 'qq');
+    expect(detail.songs.single.source, 'qq');
+    expect(detail.songs.single.raw['source'], '');
+    expect(detail.playlist!.raw['provider_future'], 'kept');
+
+    final task = DownloadTask.fromJson({
+      'id': 'dl_1',
+      'name': '晴天',
+      'artist': '周杰伦',
+      'status': 'done',
+      'total': 10,
+      'received': 10,
+      'actualExt': 'flac',
+      'actualBitrate': 892,
+      'lossless': true,
+      'preview': false,
+      'reused': true,
+      'createdAt': '2026-12-21T10:00:00Z',
+      'updatedAt': '2026-12-21T10:01:00Z',
+      'finishedAt': '2026-12-21T10:01:00Z',
+      'partial': 'x.part',
+      'dir': 'D:/Music',
+      'minBitrate': 320,
+      'preferLossless': true,
+      'song': {'id': 's1', 'name': '晴天', 'artist': '周杰伦', 'source': 'qq'},
+      'provider_future': {'a': 1},
+    });
+    expect(task.actualExt, 'flac');
+    expect(task.actualBitrate, 892);
+    expect(task.lossless, isTrue);
+    expect(task.reused, isTrue);
+    expect(task.dir, 'D:/Music');
+    expect(task.minBitrate, 320);
+    expect(task.preferLossless, isTrue);
+    expect(task.song?.source, 'qq');
+    expect(task.songKey, 'qq\u0000s1');
+    expect(task.createdAt, isNotNull);
+    expect(task.finishedAt, isNotNull);
+    expect(task.raw['provider_future'], {'a': 1});
+
+    final collection = Collection.fromJson({
+      'id': 'c1',
+      'name': '收藏',
+      'createdAt': '2026-12-21T10:00:00Z',
+      'updatedAt': '2026-12-21T10:01:00Z',
+      'provider_future': 'kept',
+      'songs': [],
+    });
+    expect(collection.createdAt, isNotNull);
+    expect(collection.raw['provider_future'], 'kept');
+
+    final stat = HistoryStat.fromJson({
+      'name': '晴天',
+      'artist': '周杰伦',
+      'playCount': 3,
+      'lastPlayedAt': '2026-12-21T10:00:00Z',
+      'provider_future': 'kept',
+    });
+    expect(stat.raw['provider_future'], 'kept');
+  });
+
   test(
     'SearchResponse keeps raw groups plus additive results and metadata',
     () {

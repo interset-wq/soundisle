@@ -17,9 +17,9 @@ type HistoryResponse struct {
 
 // HistoryStatsResponse mirrors GET /api/stats.
 type HistoryStatsResponse struct {
-	TotalPlays  int                    `json:"totalPlays"`
-	UniqueSongs int                    `json:"uniqueSongs"`
-	Top         []coreapi.HistoryStat  `json:"top"`
+	TotalPlays  int                   `json:"totalPlays"`
+	UniqueSongs int                   `json:"uniqueSongs"`
+	Top         []coreapi.HistoryStat `json:"top"`
 }
 
 func (a *API) History(ctx context.Context, limit int) (HistoryResponse, error) {
@@ -73,7 +73,7 @@ func cmdHistory(ctx context.Context, opts globalOptions, args []string) int {
 			song := e.Song
 			artist, name, source := "", "", ""
 			if song != nil {
-				artist, name, source = song.Artist, song.Name, song.Source
+				artist, name, source = songDisplayArtist(*song), songDisplayName(*song), song.Source
 			}
 			fmt.Printf("%3d. %s - %s  [%s %s]\n", i+1, artist, name, source, e.PlayedAt.Format("2006-01-02 15:04"))
 		}

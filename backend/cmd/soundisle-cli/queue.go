@@ -332,7 +332,8 @@ func loadSongsJSON(raw string) ([]model.Song, error) {
 			Songs   []model.Song `json:"songs"`
 			Queue   []model.Song `json:"queue"`
 			Groups  []struct {
-				Songs []model.Song `json:"songs"`
+				Source string       `json:"source"`
+				Songs  []model.Song `json:"songs"`
 			} `json:"groups"`
 		}
 		if wrapErr := json.Unmarshal(data, &wrapper); wrapErr != nil {
@@ -347,7 +348,12 @@ func loadSongsJSON(raw string) ([]model.Song, error) {
 			songs = wrapper.Queue
 		default:
 			for _, group := range wrapper.Groups {
-				songs = append(songs, group.Songs...)
+				for _, song := range group.Songs {
+					if strings.TrimSpace(song.Source) == "" {
+						song.Source = group.Source
+					}
+					songs = append(songs, song)
+				}
 			}
 		}
 	}

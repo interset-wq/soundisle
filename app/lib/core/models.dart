@@ -312,7 +312,10 @@ class TopList {
   final Map<String, String> extra;
   final Map<String, dynamic> raw;
 
-  factory TopList.fromJson(Map<String, dynamic> json) {
+  factory TopList.fromJson(
+    Map<String, dynamic> json, {
+    String fallbackSource = '',
+  }) {
     final rawExtra = json['extra'];
     final extra = <String, String>{};
     if (rawExtra is Map) {
@@ -320,6 +323,7 @@ class TopList {
         if (value != null) extra['$key'] = '$value';
       });
     }
+    final rawSource = '${json['source'] ?? ''}'.trim();
     return TopList(
       id: '${json['id'] ?? ''}',
       name: '${json['name'] ?? ''}',
@@ -328,7 +332,7 @@ class TopList {
       updateFrequency: '${json['update_frequency'] ?? ''}',
       trackCount: (json['track_count'] as num?)?.toInt() ?? 0,
       playCount: (json['play_count'] as num?)?.toInt() ?? 0,
-      source: '${json['source'] ?? ''}',
+      source: rawSource.isEmpty ? fallbackSource : rawSource,
       link: '${json['link'] ?? ''}',
       extra: extra,
       raw: Map<String, dynamic>.from(json),
@@ -358,7 +362,10 @@ class PlaylistCategory {
   final Map<String, String> extra;
   final Map<String, dynamic> raw;
 
-  factory PlaylistCategory.fromJson(Map<String, dynamic> json) {
+  factory PlaylistCategory.fromJson(
+    Map<String, dynamic> json, {
+    String fallbackSource = '',
+  }) {
     final rawExtra = json['extra'];
     final extra = <String, String>{};
     if (rawExtra is Map) {
@@ -366,11 +373,12 @@ class PlaylistCategory {
         if (value != null) extra['$key'] = '$value';
       });
     }
+    final rawSource = '${json['source'] ?? ''}'.trim();
     return PlaylistCategory(
       id: '${json['id'] ?? ''}',
       name: '${json['name'] ?? ''}',
       group: '${json['group'] ?? ''}',
-      source: '${json['source'] ?? ''}',
+      source: rawSource.isEmpty ? fallbackSource : rawSource,
       count: (json['count'] as num?)?.toInt() ?? 0,
       hot: json['hot'] == true,
       extra: extra,
@@ -394,15 +402,23 @@ class TopListGroup {
   final String error;
   final Map<String, dynamic> raw;
 
-  factory TopListGroup.fromJson(Map<String, dynamic> json) => TopListGroup(
-    source: '${json['source'] ?? ''}',
-    name: '${json['name'] ?? ''}',
-    lists: (json['lists'] as List? ?? const [])
-        .map((e) => TopList.fromJson((e as Map).cast<String, dynamic>()))
-        .toList(),
-    error: '${json['error'] ?? ''}',
-    raw: Map<String, dynamic>.from(json),
-  );
+  factory TopListGroup.fromJson(Map<String, dynamic> json) {
+    final source = '${json['source'] ?? ''}';
+    return TopListGroup(
+      source: source,
+      name: '${json['name'] ?? ''}',
+      lists: (json['lists'] as List? ?? const [])
+          .map(
+            (e) => TopList.fromJson(
+              (e as Map).cast<String, dynamic>(),
+              fallbackSource: source,
+            ),
+          )
+          .toList(),
+      error: '${json['error'] ?? ''}',
+      raw: Map<String, dynamic>.from(json),
+    );
+  }
 }
 
 class CategoryGroup {
@@ -420,17 +436,23 @@ class CategoryGroup {
   final String error;
   final Map<String, dynamic> raw;
 
-  factory CategoryGroup.fromJson(Map<String, dynamic> json) => CategoryGroup(
-    source: '${json['source'] ?? ''}',
-    name: '${json['name'] ?? ''}',
-    categories: (json['categories'] as List? ?? const [])
-        .map(
-          (e) => PlaylistCategory.fromJson((e as Map).cast<String, dynamic>()),
-        )
-        .toList(),
-    error: '${json['error'] ?? ''}',
-    raw: Map<String, dynamic>.from(json),
-  );
+  factory CategoryGroup.fromJson(Map<String, dynamic> json) {
+    final source = '${json['source'] ?? ''}';
+    return CategoryGroup(
+      source: source,
+      name: '${json['name'] ?? ''}',
+      categories: (json['categories'] as List? ?? const [])
+          .map(
+            (e) => PlaylistCategory.fromJson(
+              (e as Map).cast<String, dynamic>(),
+              fallbackSource: source,
+            ),
+          )
+          .toList(),
+      error: '${json['error'] ?? ''}',
+      raw: Map<String, dynamic>.from(json),
+    );
+  }
 }
 
 class SourceInfo {
@@ -446,6 +468,7 @@ class SourceInfo {
     this.userPlaylist = false,
     this.qrLogin = false,
     this.note = '',
+    this.raw = const {},
   });
 
   final String id;
@@ -459,6 +482,7 @@ class SourceInfo {
   final bool userPlaylist;
   final bool qrLogin;
   final String note;
+  final Map<String, dynamic> raw;
 
   factory SourceInfo.fromJson(Map<String, dynamic> json) => SourceInfo(
     id: '${json['id'] ?? ''}',
@@ -472,6 +496,7 @@ class SourceInfo {
     userPlaylist: json['userPlaylist'] == true,
     qrLogin: json['qrLogin'] == true,
     note: '${json['note'] ?? ''}',
+    raw: Map<String, dynamic>.from(json),
   );
 }
 
@@ -568,28 +593,56 @@ class SearchResponse {
 class DetailResponse {
   const DetailResponse({
     this.type = '',
+    this.source = '',
     this.playlist,
     this.song,
     this.songs = const [],
+    this.raw = const {},
   });
 
   final String type;
+
+  /// Additive provider source context from the core; used as a fallback when a
+  /// relayed provider row kept an empty raw `source` field.
+  final String source;
   final Playlist? playlist;
   final Song? song;
   final List<Song> songs;
+  final Map<String, dynamic> raw;
 
-  factory DetailResponse.fromJson(Map<String, dynamic> json) => DetailResponse(
-    type: '${json['type'] ?? ''}',
-    playlist: json['playlist'] is Map
-        ? Playlist.fromJson((json['playlist'] as Map).cast<String, dynamic>())
-        : null,
-    song: json['song'] is Map
-        ? Song.fromJson((json['song'] as Map).cast<String, dynamic>())
-        : null,
-    songs: (json['songs'] as List? ?? const [])
-        .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
-        .toList(),
-  );
+  factory DetailResponse.fromJson(
+    Map<String, dynamic> json, {
+    String fallbackSource = '',
+  }) {
+    final source = '${json['source'] ?? ''}'.trim().isNotEmpty
+        ? '${json['source']}'
+        : fallbackSource;
+    return DetailResponse(
+      type: '${json['type'] ?? ''}',
+      source: source,
+      playlist: json['playlist'] is Map
+          ? Playlist.fromJson(
+              (json['playlist'] as Map).cast<String, dynamic>(),
+              fallbackSource: source,
+            )
+          : null,
+      song: json['song'] is Map
+          ? Song.fromJson(
+              (json['song'] as Map).cast<String, dynamic>(),
+              fallbackSource: source,
+            )
+          : null,
+      songs: (json['songs'] as List? ?? const [])
+          .map(
+            (e) => Song.fromJson(
+              (e as Map).cast<String, dynamic>(),
+              fallbackSource: source,
+            ),
+          )
+          .toList(),
+      raw: Map<String, dynamic>.from(json),
+    );
+  }
 }
 
 class Collection {
@@ -599,6 +652,9 @@ class Collection {
     this.cover = '',
     this.isFavorites = false,
     this.songs = const [],
+    this.createdAt,
+    this.updatedAt,
+    this.raw = const {},
   });
 
   final String id;
@@ -606,6 +662,9 @@ class Collection {
   final String cover;
   final bool isFavorites;
   final List<Song> songs;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final Map<String, dynamic> raw;
 
   factory Collection.fromJson(Map<String, dynamic> json) => Collection(
     id: '${json['id'] ?? ''}',
@@ -615,6 +674,9 @@ class Collection {
     songs: (json['songs'] as List? ?? const [])
         .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
         .toList(),
+    createdAt: DateTime.tryParse('${json['createdAt'] ?? ''}')?.toLocal(),
+    updatedAt: DateTime.tryParse('${json['updatedAt'] ?? ''}')?.toLocal(),
+    raw: Map<String, dynamic>.from(json),
   );
 }
 
@@ -626,6 +688,11 @@ class DownloadEnqueueResult {
     required this.queued,
     required this.skipped,
     this.needsMetadata = 0,
+    this.total = 0,
+    this.minBitrate = 0,
+    this.preferLossless = false,
+    this.tasks = const [],
+    this.raw = const {},
   });
 
   final int queued;
@@ -634,6 +701,11 @@ class DownloadEnqueueResult {
   /// Bilibili entries held back because their video title is not reliable song
   /// metadata.
   final int needsMetadata;
+  final int total;
+  final int minBitrate;
+  final bool preferLossless;
+  final List<DownloadTask> tasks;
+  final Map<String, dynamic> raw;
 }
 
 class DownloadTask {
@@ -657,6 +729,20 @@ class DownloadTask {
     this.actualSource = '',
     this.actualName = '',
     this.actualArtist = '',
+    this.actualExt = '',
+    this.actualBitrate = 0,
+    this.lossless = false,
+    this.preview = false,
+    this.reused = false,
+    this.createdAt,
+    this.updatedAt,
+    this.finishedAt,
+    this.partial = '',
+    this.dir = '',
+    this.minBitrate = 0,
+    this.preferLossless = false,
+    this.song,
+    this.raw = const {},
   });
 
   final String id;
@@ -686,6 +772,22 @@ class DownloadTask {
   final String actualSource;
   final String actualName;
   final String actualArtist;
+  final String actualExt;
+  final int actualBitrate;
+  final bool lossless;
+  final bool preview;
+  final bool reused;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final DateTime? finishedAt;
+  final String partial;
+  final String dir;
+  final int minBitrate;
+  final bool preferLossless;
+
+  /// Full song object the task belongs to, when the core included it.
+  final Song? song;
+  final Map<String, dynamic> raw;
 
   double get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : 0;
 
@@ -708,11 +810,27 @@ class DownloadTask {
     actualSource: '${json['actualSource'] ?? ''}',
     actualName: '${json['actualName'] ?? ''}',
     actualArtist: '${json['actualArtist'] ?? ''}',
+    actualExt: '${json['actualExt'] ?? ''}',
+    actualBitrate: (json['actualBitrate'] as num?)?.toInt() ?? 0,
+    lossless: json['lossless'] == true,
+    preview: json['preview'] == true,
+    reused: json['reused'] == true,
+    createdAt: DateTime.tryParse('${json['createdAt'] ?? ''}')?.toLocal(),
+    updatedAt: DateTime.tryParse('${json['updatedAt'] ?? ''}')?.toLocal(),
+    finishedAt: DateTime.tryParse('${json['finishedAt'] ?? ''}')?.toLocal(),
+    partial: '${json['partial'] ?? ''}',
+    dir: '${json['dir'] ?? ''}',
+    minBitrate: (json['minBitrate'] as num?)?.toInt() ?? 0,
+    preferLossless: json['preferLossless'] == true,
+    song: json['song'] is Map
+        ? Song.fromJson((json['song'] as Map).cast<String, dynamic>())
+        : null,
     songKey: () {
       final song = json['song'];
       if (song is! Map) return '';
       return '${song['source'] ?? ''}\u0000${song['id'] ?? ''}';
     }(),
+    raw: Map<String, dynamic>.from(json),
   );
 }
 
@@ -740,12 +858,14 @@ class AppSettings {
     this.loudnessTarget = -14,
     this.preferredQuality = 'best',
     this.musicDirs = const [],
+    this.raw = const {},
   });
 
   final String downloadDir;
   final String filenameTemplate;
   final List<String> defaultSearch;
   final String themeMode;
+  final Map<String, dynamic> raw;
 
   /// Platforms the user keeps switched on. Everything that picks a source —
   /// home charts, playlist shelves, search, downloads — reads this list, so a
@@ -802,6 +922,7 @@ class AppSettings {
     musicDirs: (json['musicDirs'] as List? ?? const [])
         .map((e) => '$e')
         .toList(),
+    raw: Map<String, dynamic>.from(json),
   );
 }
 
@@ -818,10 +939,15 @@ String parsePreferredQuality(Object? raw) {
 /// One row of the core's play history: which song started, and when.
 @immutable
 class PlayHistoryEntry {
-  const PlayHistoryEntry({required this.song, required this.playedAt});
+  const PlayHistoryEntry({
+    required this.song,
+    required this.playedAt,
+    this.raw = const {},
+  });
 
   final Song song;
   final DateTime playedAt;
+  final Map<String, dynamic> raw;
 
   factory PlayHistoryEntry.fromJson(Map<String, dynamic> json) {
     final rawSong = json["song"];
@@ -832,6 +958,7 @@ class PlayHistoryEntry {
       playedAt:
           DateTime.tryParse("${json["playedAt"] ?? ""}")?.toLocal() ??
           DateTime.fromMillisecondsSinceEpoch(0),
+      raw: Map<String, dynamic>.from(json),
     );
   }
 }
@@ -846,6 +973,7 @@ class HistoryStat {
     this.playCount = 0,
     required this.lastPlayedAt,
     this.song,
+    this.raw = const {},
   });
 
   final String name;
@@ -857,6 +985,7 @@ class HistoryStat {
   /// Full song object of the most recent play; lets the ranked list be queued
   /// directly. Null on histories recorded before this field existed.
   final Song? song;
+  final Map<String, dynamic> raw;
 
   String get key => "$source:$name:$artist";
 
@@ -871,6 +1000,7 @@ class HistoryStat {
     song: json["song"] is Map
         ? Song.fromJson((json["song"] as Map).cast<String, dynamic>())
         : null,
+    raw: Map<String, dynamic>.from(json),
   );
 }
 
@@ -881,11 +1011,13 @@ class PlaybackStats {
     this.totalPlays = 0,
     this.uniqueSongs = 0,
     this.top = const [],
+    this.raw = const {},
   });
 
   final int totalPlays;
   final int uniqueSongs;
   final List<HistoryStat> top;
+  final Map<String, dynamic> raw;
 
   factory PlaybackStats.fromJson(Map<String, dynamic> json) => PlaybackStats(
     totalPlays: (json["totalPlays"] as num?)?.toInt() ?? 0,
@@ -893,6 +1025,7 @@ class PlaybackStats {
     top: (json["top"] as List? ?? const [])
         .map((e) => HistoryStat.fromJson((e as Map).cast<String, dynamic>()))
         .toList(),
+    raw: Map<String, dynamic>.from(json),
   );
 }
 

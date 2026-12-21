@@ -170,6 +170,14 @@ flat split-pane look with the new bordered cards.
   across all tabs.
 - **Downloads, history, duplicates, login**: updated through shared cards,
   tiles, buttons, inputs and dialogs; login QR card/icon follow the tokens.
+- **Data-fidelity audit** (v1.4.0): detail/list relays keep raw provider rows
+  untouched and return additive `source` context; `DownloadTask`,
+  `DownloadEnqueueResult`, `PlayInfo`, QR login and history models retain every
+  backend field plus raw JSON. Consuming pages (`search`, `downloads`,
+  `history`, `playlists`/detail and `login`) were reviewed against the
+  expanded models and keep their shared Ink Glass primitives in light/dark at
+  phone/desktop widths; CLI `history` and grouped `--songs-json` use display
+  helpers and group source context without rewriting provider objects.
 
 ## Progressive refresh
 
@@ -198,19 +206,22 @@ states and real provider data, then updates this document and its screenshots.
 ## Verification
 
 - `flutter analyze --no-fatal-infos`: no errors or warnings.
-- `flutter test`: the existing 187 tests plus `ui_refresh_test.dart` (7 tests),
-  `settings_page_test.dart` (5 tests), `search_fidelity_test.dart` (4 tests)
-  and `search_page_test.dart` (3 tests) covering light/dark surface roles,
-  reduced motion, light-theme transport bar, shared bordered shell panels,
-  queue panel search, home at phone/desktop widths, player page in both themes,
-  settings search ranking, settings shell at phone/desktop in light/dark,
-  row-level search jumping across sections, the empty search state, every
-  section opening without overflow, raw/derived search model round-trips, and
-  the refreshed search page in light/dark at phone/desktop with aggregation,
-  raw source rows and partial-source errors.
+- `flutter test`: 207 tests, including `ui_refresh_test.dart` (7 tests),
+  `settings_page_test.dart` (5 tests), `search_fidelity_test.dart` (5 tests),
+  `search_page_test.dart` (3 tests), `download_task_test.dart`,
+  `playlists_page_test.dart` and `api_client_test.dart` covering light/dark
+  surface roles, reduced motion, light-theme transport bar, shared bordered
+  shell panels, queue panel search, home at phone/desktop widths, player page
+  in both themes, settings search ranking, settings shell at phone/desktop in
+  light/dark, row-level search jumping across sections, the empty search state,
+  every section opening without overflow, raw/derived search model
+  round-trips, expanded QR/download/detail/play models, and the refreshed
+  search page in light/dark at phone/desktop with aggregation, raw source rows
+  and partial-source errors.
 - `go test ./...`: includes `search_fidelity_test.go` in the API and CLI
   packages, comparing raw provider fixtures field for field through HTTP and
-  MCP JSON, plus derived ranking preview rules.
+  MCP JSON, plus derived ranking preview rules and the additive detail relay
+  audit (`TestDetailRelaysLeaveRawProviderFieldsUntouched`).
 - Manual smoke on the Windows release build walks the top-level destinations
   (charts, playlists, library, toolbox, settings), search with live results,
   playback with advancing progress and lyrics, queue collapse/reopen, library

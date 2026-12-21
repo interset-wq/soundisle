@@ -906,17 +906,21 @@ func (s *Service) notifyCollectionChanged(id string) {
 type qrSessionResponse struct {
 	Source   string            `json:"source"`
 	Key      string            `json:"key"`
-	ImageURL string            `json:"imageUrl"`
 	URL      string            `json:"url"`
+	ImageURL string            `json:"imageUrl"`
+	State    string            `json:"state,omitempty"`
 	Expires  int64             `json:"expiresAt"`
 	Extra    map[string]string `json:"extra,omitempty"`
 }
 
 type qrResultResponse struct {
-	Source  string `json:"source"`
-	Status  string `json:"status"`
-	Message string `json:"message"`
-	Cookie  string `json:"cookie,omitempty"`
+	Source  string            `json:"source"`
+	Key     string            `json:"key,omitempty"`
+	Status  string            `json:"status"`
+	Message string            `json:"message"`
+	Cookie  string            `json:"cookie,omitempty"`
+	Cookies map[string]string `json:"cookies,omitempty"`
+	Extra   map[string]string `json:"extra,omitempty"`
 }
 
 func (s *Service) qrProvider(source, loginType string) (interface {
@@ -963,8 +967,9 @@ func (s *Service) handleLoginCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, qrSessionResponse{
-		Source: session.Source, Key: session.Key, ImageURL: session.ImageURL,
-		URL: session.URL, Expires: session.ExpiresAt, Extra: session.Extra,
+		Source: session.Source, Key: session.Key, URL: session.URL,
+		ImageURL: session.ImageURL, State: session.State,
+		Expires: session.ExpiresAt, Extra: session.Extra,
 	})
 }
 
@@ -990,8 +995,9 @@ func (s *Service) handleLoginCheck(w http.ResponseWriter, r *http.Request) {
 		_ = s.Store.SetCookie(source, result.Cookie)
 	}
 	writeJSON(w, http.StatusOK, qrResultResponse{
-		Source: result.Source, Status: string(result.Status),
+		Source: result.Source, Key: result.Key, Status: string(result.Status),
 		Message: result.Message, Cookie: result.Cookie,
+		Cookies: result.Cookies, Extra: result.Extra,
 	})
 }
 

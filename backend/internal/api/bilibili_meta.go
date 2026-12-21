@@ -31,7 +31,17 @@ func cleanBilibiliSongs(songs []model.Song, _ string) []model.Song {
 // keeping every raw provider field (Name, Artist, Album and Extra keys)
 // unchanged. Display fields live in Extra and never overwrite provider keys.
 func cleanBilibiliSong(song *model.Song) {
-	if song == nil || song.Source != "bilibili" {
+	if song == nil {
+		return
+	}
+	cleanBilibiliSongFor(song, song.Source)
+}
+
+// cleanBilibiliSongFor is cleanBilibiliSong with an explicit provider source so
+// relay endpoints can decorate rows whose raw Source field is empty without
+// rewriting that field.
+func cleanBilibiliSongFor(song *model.Song, source string) {
+	if song == nil || source != "bilibili" {
 		return
 	}
 	if song.Extra != nil && song.Extra["meta_cleaned"] == "true" {

@@ -35,7 +35,10 @@ type SearchResponse struct {
 }
 
 type DetailResponse struct {
-	Type     string          `json:"type"`
+	Type string `json:"type"`
+	// Source is additive provider context for clients when a relayed row keeps
+	// an empty provider Source field.
+	Source   string          `json:"source,omitempty"`
 	Playlist *model.Playlist `json:"playlist,omitempty"`
 	Song     *model.Song     `json:"song,omitempty"`
 	Songs    []model.Song    `json:"songs"`
@@ -209,8 +212,8 @@ func (s *Service) PlaylistSongs(source, id string) (DetailResponse, error) {
 	if err != nil {
 		return DetailResponse{}, err
 	}
-	normalizeSongSources(songs, source)
-	return DetailResponse{Type: "playlist", Songs: songs, Playlist: &model.Playlist{ID: id, Source: source}}, nil
+	decorateRelaySongs(songs, source)
+	return DetailResponse{Type: "playlist", Source: source, Songs: songs, Playlist: &model.Playlist{ID: id, Source: source}}, nil
 }
 
 func (s *Service) AlbumSongs(source, id string) (DetailResponse, error) {
@@ -225,18 +228,18 @@ func (s *Service) AlbumSongs(source, id string) (DetailResponse, error) {
 	if err != nil {
 		return DetailResponse{}, err
 	}
-	normalizeSongSources(songs, source)
-	return DetailResponse{Type: "album", Songs: songs, Playlist: &model.Playlist{ID: id, Source: source}}, nil
+	decorateRelaySongs(songs, source)
+	return DetailResponse{Type: "album", Source: source, Songs: songs, Playlist: &model.Playlist{ID: id, Source: source}}, nil
 }
 
-func normalizeSongSources(songs []model.Song, source string) {
+// decorateRelaySongs adds only additive product metadata (Bilibili display
+// helpers). Raw provider fields, including an empty Source, stay unchanged.
+func decorateRelaySongs(songs []model.Song, source string) {
+	if source != "bilibili" {
+		return
+	}
 	for i := range songs {
-		if songs[i].Source == "" {
-			songs[i].Source = source
-		}
-		if source == "bilibili" {
-			cleanBilibiliSong(&songs[i])
-		}
+		cleanBilibiliSongFor(&songs[i], source)
 	}
 }
 
@@ -298,7 +301,7 @@ func (s *Service) TopListSongs(source, id string) ([]model.Song, error) {
 	if err != nil {
 		return nil, err
 	}
-	normalizeSongSources(songs, source)
+	decorateRelaySongs(songs, source)
 	return songs, nil
 }
 
@@ -366,11 +369,6 @@ func (s *Service) CategoryPlaylists(source, categoryID string, page, limit int) 
 	if err != nil {
 		return nil, err
 	}
-	for i := range lists {
-		if lists[i].Source == "" {
-			lists[i].Source = source
-		}
-	}
 	return lists, nil
 }
 
@@ -385,11 +383,6 @@ func (s *Service) Recommend(source string) ([]model.Playlist, error) {
 	lists, err := p.recommend()
 	if err != nil {
 		return nil, err
-	}
-	for i := range lists {
-		if lists[i].Source == "" {
-			lists[i].Source = source
-		}
 	}
 	return lists, nil
 }
@@ -409,7 +402,7 @@ func (s *Service) HotSongs(source string, limit int) ([]model.Song, error) {
 	if err != nil {
 		return nil, err
 	}
-	normalizeSongSources(songs, source)
+	decorateRelaySongs(songs, source)
 	return songs, nil
 }
 
@@ -483,11 +476,6 @@ func (s *Service) UserPlaylists(source string) ([]model.Playlist, error) {
 	if err != nil {
 		return nil, err
 	}
-	for i := range lists {
-		if lists[i].Source == "" {
-			lists[i].Source = source
-		}
-	}
 	return lists, nil
 }
 
@@ -544,12 +532,9 @@ func (s *Service) ParseLink(link string) (DetailResponse, error) {
 		ParsePlaylist(string) (*model.Playlist, []model.Song, error)
 	}); ok {
 		if pl, songs, err := pi.ParsePlaylist(link); err == nil && pl != nil {
-			if pl.Source == "" {
-				pl.Source = source
-			}
-			normalizeSongSources(songs, source)
+			decorateRelaySongs(songs, source)
 			if len(songs) > 0 {
-				return DetailResponse{Type: "playlist", Playlist: pl, Songs: songs}, nil
+				return DetailResponse{Type: "playlist", Source: source, Playlist: pl, Songs: songs}, nil
 			}
 		}
 	}
@@ -557,12 +542,9 @@ func (s *Service) ParseLink(link string) (DetailResponse, error) {
 		ParseAlbum(string) (*model.Playlist, []model.Song, error)
 	}); ok {
 		if al, songs, err := ai.ParseAlbum(link); err == nil && al != nil {
-			if al.Source == "" {
-				al.Source = source
-			}
-			normalizeSongSources(songs, source)
+			decorateRelaySongs(songs, source)
 			if len(songs) > 0 {
-				return DetailResponse{Type: "album", Playlist: al, Songs: songs}, nil
+				return DetailResponse{Type: "album", Source: source, Playlist: al, Songs: songs}, nil
 			}
 		}
 	}
@@ -570,13 +552,10 @@ func (s *Service) ParseLink(link string) (DetailResponse, error) {
 		Parse(string) (*model.Song, error)
 	}); ok {
 		if song, err := si.Parse(link); err == nil && song != nil {
-			if song.Source == "" {
-				song.Source = source
-			}
-			if source == "bilibili" {
-				cleanBilibiliSong(song)
-			}
-			return DetailResponse{Type: "song", Song: song, Songs: []model.Song{*song}}, nil
+			dec := []model.Song{*song}
+			decorateRelaySongs(dec, source)
+			*song = dec[0]
+			return DetailResponse{Type: "song", Source: source, Song: song, Songs: []model.Song{*song}}, nil
 		}
 	}
 	return DetailResponse{}, fmt.Errorf("无法解析该 %s 链接", source)

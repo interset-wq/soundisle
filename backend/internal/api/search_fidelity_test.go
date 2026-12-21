@@ -194,3 +194,117 @@ func TestSearchRelaysRawProviderRowsUnchanged(t *testing.T) {
 		t.Fatal("search mutated the provider's playlist fixtures")
 	}
 }
+
+func TestDetailRelaysLeaveRawProviderFieldsUntouched(t *testing.T) {
+	service, err := NewService(t.TempDir(), "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawSong := model.Song{
+		ID: "s1", Name: "晴天", Artist: "周杰伦", Album: "叶惠美",
+		Source: "", Extra: map[string]string{"provider_only": "yes"},
+		IsInvalid: true,
+	}
+	rawList := model.Playlist{
+		ID: "p1", Name: "歌单", Source: "",
+		Extra: map[string]string{"provider_only": "list"},
+	}
+	service.providerHook = func(source string) (*provider, error) {
+		return &provider{
+			id: source, name: "测试源",
+			listSongs:     func(string) ([]model.Song, error) { return []model.Song{rawSong}, nil },
+			albumSongs:    func(string) ([]model.Song, error) { return []model.Song{rawSong}, nil },
+			topListSongs:  func(string) ([]model.Song, error) { return []model.Song{rawSong}, nil },
+			hotSongs:      func(int) ([]model.Song, error) { return []model.Song{rawSong}, nil },
+			catPlaylists:  func(string, int, int) ([]model.Playlist, error) { return []model.Playlist{rawList}, nil },
+			recommend:     func() ([]model.Playlist, error) { return []model.Playlist{rawList}, nil },
+			userPlaylists: func(int, int) ([]model.Playlist, error) { return []model.Playlist{rawList}, nil },
+		}, nil
+	}
+
+	assertSong := func(label string, songs []model.Song, fallback string) {
+		t.Helper()
+		if len(songs) != 1 {
+			t.Fatalf("%s returned %d songs", label, len(songs))
+		}
+		got := songs[0]
+		if got.Source != "" || got.Extra["provider_only"] != "yes" || !got.IsInvalid {
+			t.Fatalf("%s rewrote raw song fields: %#v", label, got)
+		}
+		if got.Name != rawSong.Name || got.Artist != rawSong.Artist || got.Album != rawSong.Album {
+			t.Fatalf("%s rewrote raw song metadata: %#v", label, got)
+		}
+		if fallback != "" && fallback != "qq" {
+			t.Fatalf("%s fallback mismatch: %q", label, fallback)
+		}
+	}
+	detail, err := service.PlaylistSongs("qq", "p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.Source != "qq" {
+		t.Fatalf("playlist detail source context = %q", detail.Source)
+	}
+	assertSong("playlist", detail.Songs, "qq")
+	detail, err = service.AlbumSongs("qq", "a1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSong("album", detail.Songs, "qq")
+	songs, err := service.TopListSongs("qq", "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSong("toplist", songs, "qq")
+	songs, err = service.HotSongs("qq", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSong("hot", songs, "qq")
+	lists, err := service.CategoryPlaylists("qq", "c1", 1, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lists) != 1 || lists[0].Source != "" || lists[0].Extra["provider_only"] != "list" {
+		t.Fatalf("category playlists rewrote raw fields: %#v", lists)
+	}
+	lists, err = service.Recommend("qq")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lists) != 1 || lists[0].Source != "" || lists[0].Extra["provider_only"] != "list" {
+		t.Fatalf("recommend rewrote raw fields: %#v", lists)
+	}
+	lists, err = service.UserPlaylists("qq")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lists) != 1 || lists[0].Source != "" || lists[0].Extra["provider_only"] != "list" {
+		t.Fatalf("user playlists rewrote raw fields: %#v", lists)
+	}
+
+	// Bilibili detail rows keep raw fields and gain only additive display keys,
+	// even when the provider left Source empty.
+	service.providerHook = func(source string) (*provider, error) {
+		return &provider{
+			id: source, name: "哔哩哔哩",
+			listSongs: func(string) ([]model.Song, error) {
+				return []model.Song{{
+					ID: "BV1|1", Name: "<em>晴天</em>", Artist: "UP主",
+					Album: "BV1", Source: "bilibili",
+				}}, nil
+			},
+		}, nil
+	}
+	detail, err = service.PlaylistSongs("bilibili", "p1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	song := detail.Songs[0]
+	if song.Name != "<em>晴天</em>" || song.Album != "BV1" {
+		t.Fatalf("bilibili raw fields changed: %#v", song)
+	}
+	if song.Extra["display_name"] != "晴天" || song.Extra["needs_metadata"] != "true" {
+		t.Fatalf("bilibili display fields missing: %#v", song.Extra)
+	}
+}

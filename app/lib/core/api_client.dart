@@ -24,6 +24,9 @@ class PlayInfo {
     this.fallbackName = '',
     this.fallbackArtist = '',
     this.fallbackCover = '',
+    this.source = '',
+    this.expiresIn = 0,
+    this.raw = const {},
   });
 
   final String url;
@@ -36,6 +39,9 @@ class PlayInfo {
   final String fallbackName;
   final String fallbackArtist;
   final String fallbackCover;
+  final String source;
+  final int expiresIn;
+  final Map<String, dynamic> raw;
 
   bool get fallback => fallbackSource.isNotEmpty;
 }
@@ -52,25 +58,48 @@ class CoreEvent {
 class QrSession {
   const QrSession({
     required this.key,
+    this.source = '',
     this.imageUrl = '',
     this.url = '',
+    this.state = '',
     this.expiresAt,
+    this.extra = const {},
+    this.raw = const {},
   });
 
   final String key;
+  final String source;
   final String imageUrl;
   final String url;
+  final String state;
 
   /// When the QR code stops working, in local time. Null when the platform
   /// does not report an expiry.
   final DateTime? expiresAt;
+  final Map<String, String> extra;
+  final Map<String, dynamic> raw;
 }
 
 class QrStatus {
-  const QrStatus({required this.status, this.message = ''});
+  const QrStatus({
+    required this.status,
+    this.source = '',
+    this.key = '',
+    this.message = '',
+    this.cookie = '',
+    this.cookies = const {},
+    this.extra = const {},
+    this.raw = const {},
+  });
 
   final String status;
+  final String source;
+  final String key;
   final String message;
+  final String cookie;
+  final Map<String, String> cookies;
+  final Map<String, String> extra;
+  final Map<String, dynamic> raw;
 
   bool get success => status == 'success';
   bool get terminal => success || status == 'expired' || status == 'failed';
@@ -78,7 +107,7 @@ class QrStatus {
 
 class ApiClient {
   ApiClient({required this.baseUrl, required this.token, http.Client? client})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
 
   final String baseUrl;
   final String token;
@@ -86,9 +115,9 @@ class ApiClient {
   String _coverToken = '';
 
   Map<String, String> get _headers => {
-        'X-Music-Token': token,
-        'Accept': 'application/json',
-      };
+    'X-Music-Token': token,
+    'Accept': 'application/json',
+  };
 
   /// Loads the read-only credential used in cover URLs. MPRIS and Android
   /// media metadata expose those URLs, so they must never contain the main
@@ -97,7 +126,8 @@ class ApiClient {
   Future<void> ensureCoverToken() async {
     if (_coverToken.isNotEmpty) return;
     try {
-      final json = await _request('GET', '/api/cover/token') as Map<String, dynamic>;
+      final json =
+          await _request('GET', '/api/cover/token') as Map<String, dynamic>;
       _coverToken = '${json['token'] ?? ''}';
     } catch (_) {
       // Keep the app usable even if the core is older or temporarily busy.
@@ -117,29 +147,49 @@ class ApiClient {
         values[key] = '$value';
       }
     });
-    return Uri.parse('$baseUrl$path').replace(queryParameters: values.isEmpty ? null : values);
+    return Uri.parse('$baseUrl$path')
+        .replace(queryParameters: values.isEmpty ? null : values);
   }
 
-  Future<dynamic> _request(String method, String path,
-      {Map<String, dynamic>? query, Object? body, Duration timeout = const Duration(seconds: 45)}) async {
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Map<String, dynamic>? query,
+    Object? body,
+    Duration timeout = const Duration(seconds: 45),
+  }) async {
     final uri = _uri(path, query);
     late http.Response response;
     try {
       switch (method) {
         case 'POST':
           response = await _client
-              .post(uri, headers: {..._headers, 'Content-Type': 'application/json'}, body: jsonEncode(body))
+              .post(
+                uri,
+                headers: {..._headers, 'Content-Type': 'application/json'},
+                body: jsonEncode(body),
+              )
               .timeout(timeout);
         case 'PUT':
           response = await _client
-              .put(uri, headers: {..._headers, 'Content-Type': 'application/json'}, body: jsonEncode(body))
+              .put(
+                uri,
+                headers: {..._headers, 'Content-Type': 'application/json'},
+                body: jsonEncode(body),
+              )
               .timeout(timeout);
         case 'PATCH':
           response = await _client
-              .patch(uri, headers: {..._headers, 'Content-Type': 'application/json'}, body: jsonEncode(body))
+              .patch(
+                uri,
+                headers: {..._headers, 'Content-Type': 'application/json'},
+                body: jsonEncode(body),
+              )
               .timeout(timeout);
         case 'DELETE':
-          response = await _client.delete(uri, headers: _headers).timeout(timeout);
+          response = await _client
+              .delete(uri, headers: _headers)
+              .timeout(timeout);
         default:
           response = await _client.get(uri, headers: _headers).timeout(timeout);
       }
@@ -156,18 +206,23 @@ class ApiClient {
       }
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = decoded is Map && decoded['error'] != null ? '${decoded['error']}' : '请求失败 (${response.statusCode})';
+      final message = decoded is Map && decoded['error'] != null
+          ? '${decoded['error']}'
+          : '请求失败 (${response.statusCode})';
       throw ApiException(response.statusCode, message);
     }
     return decoded;
   }
 
-  Future<({List<SourceInfo> sources, List<String> defaults})> fetchSources() async {
+  Future<({List<SourceInfo> sources, List<String> defaults})>
+  fetchSources() async {
     final json = await _request('GET', '/api/sources') as Map<String, dynamic>;
     final sources = (json['sources'] as List? ?? const [])
         .map((e) => SourceInfo.fromJson((e as Map).cast<String, dynamic>()))
         .toList();
-    final defaults = (json['defaults'] as List? ?? const []).map((e) => '$e').toList();
+    final defaults = (json['defaults'] as List? ?? const [])
+        .map((e) => '$e')
+        .toList();
     return (sources: sources, defaults: defaults);
   }
 
@@ -182,7 +237,11 @@ class ApiClient {
   }
 
   Future<AppSettings> updateSettings(Map<String, dynamic> patch) async {
-    final json = await _request('PUT', '/api/settings', body: patch) as Map<String, dynamic>;
+    final json = await _request(
+      'PUT',
+      '/api/settings',
+      body: patch,
+    ) as Map<String, dynamic>;
     return AppSettings.fromJson(json);
   }
 
@@ -192,86 +251,150 @@ class ApiClient {
     required List<String> sources,
     int limit = 30,
   }) async {
-    final json = await _request('GET', '/api/search', query: {
-      'q': query,
-      'type': type,
-      'sources': sources,
-      'limit': limit,
-    }, timeout: const Duration(seconds: 40)) as Map<String, dynamic>;
+    final json = await _request(
+      'GET',
+      '/api/search',
+      query: {'q': query, 'type': type, 'sources': sources, 'limit': limit},
+      timeout: const Duration(seconds: 40),
+    ) as Map<String, dynamic>;
     return SearchResponse.fromJson(json);
   }
 
   Future<DetailResponse> playlist(String source, String id) async {
-    final json = await _request('GET', '/api/playlist', query: {'source': source, 'id': id}) as Map<String, dynamic>;
-    return DetailResponse.fromJson(json);
+    final json = await _request(
+      'GET',
+      '/api/playlist',
+      query: {'source': source, 'id': id},
+    ) as Map<String, dynamic>;
+    return DetailResponse.fromJson(json, fallbackSource: source);
   }
 
   Future<DetailResponse> album(String source, String id) async {
-    final json = await _request('GET', '/api/album', query: {'source': source, 'id': id}) as Map<String, dynamic>;
-    return DetailResponse.fromJson(json);
+    final json = await _request(
+      'GET',
+      '/api/album',
+      query: {'source': source, 'id': id},
+    ) as Map<String, dynamic>;
+    return DetailResponse.fromJson(json, fallbackSource: source);
   }
 
   Future<DetailResponse> parseLink(String link) async {
-    final json = await _request('GET', '/api/parse', query: {'url': link}, timeout: const Duration(seconds: 60)) as Map<String, dynamic>;
+    final json = await _request(
+      'GET',
+      '/api/parse',
+      query: {'url': link},
+      timeout: const Duration(seconds: 60),
+    ) as Map<String, dynamic>;
     return DetailResponse.fromJson(json);
   }
 
   Future<List<TopListGroup>> topLists({List<String> sources = const []}) async {
-    final json = await _request('GET', '/api/toplists', query: {
-      'sources': sources,
-    }, timeout: const Duration(seconds: 45)) as Map<String, dynamic>;
+    final json = await _request(
+      'GET',
+      '/api/toplists',
+      query: {'sources': sources},
+      timeout: const Duration(seconds: 45),
+    ) as Map<String, dynamic>;
     return (json['groups'] as List? ?? const [])
         .map((e) => TopListGroup.fromJson((e as Map).cast<String, dynamic>()))
         .toList();
   }
 
-  Future<List<CategoryGroup>> categories({List<String> sources = const []}) async {
-    final json = await _request('GET', '/api/categories', query: {
-      'sources': sources,
-    }, timeout: const Duration(seconds: 45)) as Map<String, dynamic>;
+  Future<List<CategoryGroup>> categories({
+    List<String> sources = const [],
+  }) async {
+    final json = await _request(
+      'GET',
+      '/api/categories',
+      query: {'sources': sources},
+      timeout: const Duration(seconds: 45),
+    ) as Map<String, dynamic>;
     return (json['groups'] as List? ?? const [])
         .map((e) => CategoryGroup.fromJson((e as Map).cast<String, dynamic>()))
         .toList();
   }
 
   Future<List<Song>> toplistSongs(String source, String id) async {
-    final json = await _request('GET', '/api/toplist', query: {'source': source, 'id': id}) as Map<String, dynamic>;
+    final json = await _request(
+      'GET',
+      '/api/toplist',
+      query: {'source': source, 'id': id},
+    ) as Map<String, dynamic>;
     return (json['songs'] as List? ?? const [])
-        .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
+        .map(
+          (e) => Song.fromJson(
+            (e as Map).cast<String, dynamic>(),
+            fallbackSource: source,
+          ),
+        )
         .toList();
   }
 
-  Future<List<Playlist>> categoryPlaylists(String source, String id, {int page = 1, int limit = 30}) async {
-    final json = await _request('GET', '/api/category', query: {
-      'source': source,
-      'id': id,
-      'page': page,
-      'limit': limit,
-    }) as Map<String, dynamic>;
+  Future<List<Playlist>> categoryPlaylists(
+    String source,
+    String id, {
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final json = await _request(
+      'GET',
+      '/api/category',
+      query: {'source': source, 'id': id, 'page': page, 'limit': limit},
+    ) as Map<String, dynamic>;
     return (json['playlists'] as List? ?? const [])
-        .map((e) => Playlist.fromJson((e as Map).cast<String, dynamic>()))
+        .map(
+          (e) => Playlist.fromJson(
+            (e as Map).cast<String, dynamic>(),
+            fallbackSource: source,
+          ),
+        )
         .toList();
   }
 
   Future<List<Playlist>> recommend(String source) async {
-    final json = await _request('GET', '/api/recommend', query: {'source': source}, timeout: const Duration(seconds: 30)) as Map<String, dynamic>;
+    final json = await _request(
+      'GET',
+      '/api/recommend',
+      query: {'source': source},
+      timeout: const Duration(seconds: 30),
+    ) as Map<String, dynamic>;
     return (json['playlists'] as List? ?? const [])
-        .map((e) => Playlist.fromJson((e as Map).cast<String, dynamic>()))
+        .map(
+          (e) => Playlist.fromJson(
+            (e as Map).cast<String, dynamic>(),
+            fallbackSource: source,
+          ),
+        )
         .toList();
   }
 
   Future<List<Song>> hotSongs(String source, {int limit = 20}) async {
-    final json = await _request('GET', '/api/hot', query: {'source': source, 'limit': limit}) as Map<String, dynamic>;
+    final json = await _request(
+      'GET',
+      '/api/hot',
+      query: {'source': source, 'limit': limit},
+    ) as Map<String, dynamic>;
     return (json['songs'] as List? ?? const [])
-        .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
+        .map(
+          (e) => Song.fromJson(
+            (e as Map).cast<String, dynamic>(),
+            fallbackSource: source,
+          ),
+        )
         .toList();
   }
 
   /// Recent plays recorded by the core, newest first.
   Future<List<PlayHistoryEntry>> history({int limit = 120}) async {
-    final json = await _request("GET", "/api/history", query: {"limit": limit}) as Map<String, dynamic>;
+    final json = await _request(
+      "GET",
+      "/api/history",
+      query: {"limit": limit},
+    ) as Map<String, dynamic>;
     return (json["history"] as List? ?? const [])
-        .map((e) => PlayHistoryEntry.fromJson((e as Map).cast<String, dynamic>()))
+        .map(
+          (e) => PlayHistoryEntry.fromJson((e as Map).cast<String, dynamic>()),
+        )
         .toList();
   }
 
@@ -309,10 +432,7 @@ class ApiClient {
     final json = await _request(
       "POST",
       "/api/import/m3u",
-      body: {
-        "path": ?path,
-        "content": ?content,
-      },
+      body: {"path": ?path, "content": ?content},
     ) as Map<String, dynamic>;
     return M3UImport(
       name: (json["name"] as String?) ?? '',
@@ -328,19 +448,38 @@ class ApiClient {
   }
 
   Future<List<Playlist>> userPlaylists(String source) async {
-    final json = await _request('GET', '/api/user_playlists', query: {'source': source}) as Map<String, dynamic>;
+    final json = await _request(
+      'GET',
+      '/api/user_playlists',
+      query: {'source': source},
+    ) as Map<String, dynamic>;
     return (json['playlists'] as List? ?? const [])
-        .map((e) => Playlist.fromJson((e as Map).cast<String, dynamic>()))
+        .map(
+          (e) => Playlist.fromJson(
+            (e as Map).cast<String, dynamic>(),
+            fallbackSource: source,
+          ),
+        )
         .toList();
   }
 
   Future<String> lyric(Song song) async {
-    final json = await _request('POST', '/api/lyric', body: {'song': song.toJson()}, timeout: const Duration(seconds: 30)) as Map<String, dynamic>;
+    final json = await _request(
+      'POST',
+      '/api/lyric',
+      body: {'song': song.toJson()},
+      timeout: const Duration(seconds: 30),
+    ) as Map<String, dynamic>;
     return '${json['lrc'] ?? ''}';
   }
 
   Future<PlayInfo> play(Song song) async {
-    final json = await _request('POST', '/api/play', body: {'song': song.toJson()}, timeout: const Duration(minutes: 4)) as Map<String, dynamic>;
+    final json = await _request(
+      'POST',
+      '/api/play',
+      body: {'song': song.toJson()},
+      timeout: const Duration(minutes: 4),
+    ) as Map<String, dynamic>;
     final path = '${json['url'] ?? ''}';
     if (path.isEmpty) throw ApiException(0, '平台没有返回可播放地址');
     return PlayInfo(
@@ -351,56 +490,82 @@ class ApiClient {
       fallbackName: '${json['resolvedName'] ?? ''}',
       fallbackArtist: '${json['resolvedArtist'] ?? ''}',
       fallbackCover: '${json['resolvedCover'] ?? ''}',
+      source: '${json['source'] ?? ''}',
+      expiresIn: (json['expiresIn'] as num?)?.toInt() ?? 0,
+      raw: Map<String, dynamic>.from(json),
     );
   }
 
   Future<List<Collection>> collections() async {
-    final json = await _request('GET', '/api/collections') as Map<String, dynamic>;
+    final json =
+        await _request('GET', '/api/collections') as Map<String, dynamic>;
     return (json['collections'] as List? ?? const [])
         .map((e) => Collection.fromJson((e as Map).cast<String, dynamic>()))
         .toList();
   }
 
   Future<Collection> collection(String id) async {
-    final json = await _request('GET', '/api/collections/$id') as Map<String, dynamic>;
+    final json =
+        await _request('GET', '/api/collections/$id') as Map<String, dynamic>;
     return Collection.fromJson(json);
   }
 
   Future<Collection> createCollection(String name) async {
-    final json = await _request('POST', '/api/collections', body: {'name': name}) as Map<String, dynamic>;
+    final json = await _request(
+      'POST',
+      '/api/collections',
+      body: {'name': name},
+    ) as Map<String, dynamic>;
     return Collection.fromJson(json);
   }
 
   Future<Collection> renameCollection(String id, String name) async {
-    final json = await _request('PATCH', '/api/collections/$id', body: {'name': name}) as Map<String, dynamic>;
+    final json = await _request(
+      'PATCH',
+      '/api/collections/$id',
+      body: {'name': name},
+    ) as Map<String, dynamic>;
     return Collection.fromJson(json);
   }
 
-  Future<void> deleteCollection(String id) => _request('DELETE', '/api/collections/$id');
+  Future<void> deleteCollection(String id) =>
+      _request('DELETE', '/api/collections/$id');
 
   Future<Collection> addSongs(String id, List<Song> songs) async {
-    final json = await _request('POST', '/api/collections/$id/songs',
-        body: {'songs': songs.map((e) => e.toJson()).toList()}) as Map<String, dynamic>;
+    final json = await _request(
+      'POST',
+      '/api/collections/$id/songs',
+      body: {'songs': songs.map((e) => e.toJson()).toList()},
+    ) as Map<String, dynamic>;
     return Collection.fromJson(json);
   }
 
   Future<Collection> removeSong(String id, Song song) async {
-    final json = await _request('DELETE', '/api/collections/$id/songs', query: {
-      'source': song.source,
-      'id': song.id,
-    }) as Map<String, dynamic>;
+    final json = await _request(
+      'DELETE',
+      '/api/collections/$id/songs',
+      query: {'source': song.source, 'id': song.id},
+    ) as Map<String, dynamic>;
     return Collection.fromJson(json);
   }
 
   Future<List<Song>> library({String query = ''}) async {
-    final json = await _request('GET', '/api/library', query: {'q': query, 'limit': 500}) as Map<String, dynamic>;
+    final json = await _request(
+      'GET',
+      '/api/library',
+      query: {'q': query, 'limit': 500},
+    ) as Map<String, dynamic>;
     return (json['songs'] as List? ?? const [])
         .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
         .toList();
   }
 
   Future<List<Song>> rescanLibrary() async {
-    final json = await _request('POST', '/api/library/scan', timeout: const Duration(seconds: 90)) as Map<String, dynamic>;
+    final json = await _request(
+      'POST',
+      '/api/library/scan',
+      timeout: const Duration(seconds: 90),
+    ) as Map<String, dynamic>;
     return (json['songs'] as List? ?? const [])
         .map((e) => Song.fromJson((e as Map).cast<String, dynamic>()))
         .toList();
@@ -411,7 +576,11 @@ class ApiClient {
   /// file name.
   Future<Song?> inspectLocalFile(String path) async {
     try {
-      final json = await _request('GET', '/api/library/inspect', query: {'path': path}) as Map<String, dynamic>;
+      final json = await _request(
+        'GET',
+        '/api/library/inspect',
+        query: {'path': path},
+      ) as Map<String, dynamic>;
       final raw = json['song'];
       if (raw is! Map) return null;
       return Song.fromJson(raw.cast<String, dynamic>());
@@ -446,8 +615,11 @@ class ApiClient {
         if ((song.extra['path'] ?? '').isNotEmpty) song.extra['path']!,
     ];
     if (paths.isEmpty) return 0;
-    final json = await _request('POST', '/api/library/delete', body: {'paths': paths})
-        as Map<String, dynamic>;
+    final json = await _request(
+      'POST',
+      '/api/library/delete',
+      body: {'paths': paths},
+    ) as Map<String, dynamic>;
     return (json['deleted'] as num?)?.toInt() ?? 0;
   }
 
@@ -493,7 +665,8 @@ class ApiClient {
   }
 
   Future<List<ToolJob>> toolJobs() async {
-    final json = await _request('GET', '/api/tools/jobs') as Map<String, dynamic>;
+    final json =
+        await _request('GET', '/api/tools/jobs') as Map<String, dynamic>;
     return [
       for (final item in json['jobs'] as List? ?? const [])
         ToolJob.fromJson((item as Map).cast<String, dynamic>()),
@@ -525,7 +698,8 @@ class ApiClient {
   }
 
   Future<int> clearFinishedToolJobs() async {
-    final json = await _request('POST', '/api/tools/jobs/clear') as Map<String, dynamic>;
+    final json =
+        await _request('POST', '/api/tools/jobs/clear') as Map<String, dynamic>;
     return (json['removed'] as num?)?.toInt() ?? 0;
   }
 
@@ -557,11 +731,14 @@ class ApiClient {
       body: {'paths': paths, 'ops': ops, 'conflict': conflict},
       timeout: const Duration(seconds: 180),
     ) as Map<String, dynamic>;
-    return ToolRepairRecord.fromJson((json['record'] as Map).cast<String, dynamic>());
+    return ToolRepairRecord.fromJson(
+      (json['record'] as Map).cast<String, dynamic>(),
+    );
   }
 
   Future<List<ToolRepairRecord>> repairRecords() async {
-    final json = await _request('GET', '/api/tools/repairs') as Map<String, dynamic>;
+    final json =
+        await _request('GET', '/api/tools/repairs') as Map<String, dynamic>;
     return [
       for (final item in json['records'] as List? ?? const [])
         ToolRepairRecord.fromJson((item as Map).cast<String, dynamic>()),
@@ -574,7 +751,9 @@ class ApiClient {
       '/api/tools/repairs/$id/rollback',
       timeout: const Duration(seconds: 120),
     ) as Map<String, dynamic>;
-    return ToolRepairRecord.fromJson((json['record'] as Map).cast<String, dynamic>());
+    return ToolRepairRecord.fromJson(
+      (json['record'] as Map).cast<String, dynamic>(),
+    );
   }
 
   /// Groups local files that normalize to the same artist + title. The core
@@ -601,12 +780,11 @@ class ApiClient {
   }) async {
     final path = song.extra['path'] ?? '';
     if (path.isEmpty) throw ApiException(0, '缺少本地文件路径');
-    final json = await _request('PATCH', '/api/library/meta', body: {
-      'path': path,
-      'name': name,
-      'artist': artist,
-      'album': album,
-    }) as Map<String, dynamic>;
+    final json = await _request(
+      'PATCH',
+      '/api/library/meta',
+      body: {'path': path, 'name': name, 'artist': artist, 'album': album},
+    ) as Map<String, dynamic>;
     return Song.fromJson((json['song'] as Map).cast<String, dynamic>());
   }
 
@@ -653,8 +831,10 @@ class ApiClient {
     return (events: events, cursor: cursor);
   }
 
-  Future<({List<DownloadTask> tasks, Set<String> downloaded})> downloads() async {
-    final json = await _request('GET', '/api/downloads') as Map<String, dynamic>;
+  Future<({List<DownloadTask> tasks, Set<String> downloaded})>
+  downloads() async {
+    final json =
+        await _request('GET', '/api/downloads') as Map<String, dynamic>;
     final tasks = (json['tasks'] as List? ?? const [])
         .map((e) => DownloadTask.fromJson((e as Map).cast<String, dynamic>()))
         .toList();
@@ -684,18 +864,29 @@ class ApiClient {
       queued: (json['total'] as num?)?.toInt() ?? 0,
       skipped: (json['skipped'] as num?)?.toInt() ?? 0,
       needsMetadata: (json['needsMetadata'] as num?)?.toInt() ?? 0,
+      total: (json['total'] as num?)?.toInt() ?? 0,
+      minBitrate: (json['minBitrate'] as num?)?.toInt() ?? 0,
+      preferLossless: json['preferLossless'] == true,
+      tasks: (json['tasks'] as List? ?? const [])
+          .map((e) => DownloadTask.fromJson((e as Map).cast<String, dynamic>()))
+          .toList(),
+      raw: Map<String, dynamic>.from(json),
     );
   }
 
-  Future<void> removeDownload(String id) => _request('DELETE', '/api/downloads/$id');
+  Future<void> removeDownload(String id) =>
+      _request('DELETE', '/api/downloads/$id');
 
-  Future<void> retryDownload(String id) => _request('POST', '/api/downloads/$id/retry');
+  Future<void> retryDownload(String id) =>
+      _request('POST', '/api/downloads/$id/retry');
 
-  Future<void> repairDownload(String id) => _request('POST', '/api/downloads/$id/repair');
+  Future<void> repairDownload(String id) =>
+      _request('POST', '/api/downloads/$id/repair');
 
   /// Queues asset repair for every finished download missing lyrics/cover.
   Future<int> repairMissingDownloads() async {
-    final json = await _request('POST', '/api/downloads/repair') as Map<String, dynamic>;
+    final json =
+        await _request('POST', '/api/downloads/repair') as Map<String, dynamic>;
     return (json['queued'] as num?)?.toInt() ?? 0;
   }
 
@@ -707,35 +898,75 @@ class ApiClient {
   }
 
   Future<void> setCookie(String source, String value) async {
-    await _request('PUT', '/api/cookies', body: {'source': source, 'value': value});
+    await _request(
+      'PUT',
+      '/api/cookies',
+      body: {'source': source, 'value': value},
+    );
   }
 
   Future<QrSession> loginCreate(String source, {String type = ''}) async {
-    final json =
-        await _request('POST', '/api/login/$source/create', query: {
-          if (type.isNotEmpty) 'type': type,
-        }, timeout: const Duration(seconds: 30))
-        as Map<String, dynamic>;
+    final json = await _request(
+      'POST',
+      '/api/login/$source/create',
+      query: {if (type.isNotEmpty) 'type': type},
+      timeout: const Duration(seconds: 30),
+    ) as Map<String, dynamic>;
     final expires = json['expiresAt'];
+    final rawExtra = json['extra'];
+    final extra = <String, String>{};
+    if (rawExtra is Map) {
+      rawExtra.forEach((key, value) {
+        if (value != null) extra['$key'] = '$value';
+      });
+    }
     return QrSession(
       key: '${json['key'] ?? ''}',
+      source: '${json['source'] ?? ''}',
       imageUrl: '${json['imageUrl'] ?? ''}',
       url: '${json['url'] ?? ''}',
+      state: '${json['state'] ?? ''}',
       // The core forwards the platform's Unix seconds.
       expiresAt: expires is num && expires > 0
           ? DateTime.fromMillisecondsSinceEpoch(expires.toInt() * 1000)
           : null,
+      extra: extra,
+      raw: Map<String, dynamic>.from(json),
     );
   }
 
   /// Polls a pending QR login. The backend registers this route as POST, so a
   /// GET is answered with 405 and scanning would never complete.
-  Future<QrStatus> loginCheck(String source, String key, {String type = ''}) async {
-    final json = await _request('POST', '/api/login/$source/check', query: {
-      'key': key,
-      if (type.isNotEmpty) 'type': type,
-    }) as Map<String, dynamic>;
-    return QrStatus(status: '${json['status'] ?? ''}', message: '${json['message'] ?? ''}');
+  Future<QrStatus> loginCheck(
+    String source,
+    String key, {
+    String type = '',
+  }) async {
+    final json = await _request(
+      'POST',
+      '/api/login/$source/check',
+      query: {'key': key, if (type.isNotEmpty) 'type': type},
+    ) as Map<String, dynamic>;
+    Map<String, String> stringMap(Object? raw) {
+      final map = <String, String>{};
+      if (raw is Map) {
+        raw.forEach((key, value) {
+          if (value != null) map['$key'] = '$value';
+        });
+      }
+      return map;
+    }
+
+    return QrStatus(
+      status: '${json['status'] ?? ''}',
+      source: '${json['source'] ?? ''}',
+      key: '${json['key'] ?? ''}',
+      message: '${json['message'] ?? ''}',
+      cookie: '${json['cookie'] ?? ''}',
+      cookies: stringMap(json['cookies']),
+      extra: stringMap(json['extra']),
+      raw: Map<String, dynamic>.from(json),
+    );
   }
 
   /// Reports playback state so the core, CLI and MCP tools can inspect it.
@@ -745,17 +976,15 @@ class ApiClient {
 
   /// Long-polls for transport commands queued by the core. The returned cursor
   /// must be passed back on the next call so no command is applied twice.
-  Future<({int cursor, List<Map<String, dynamic>> commands})> pollPlayerCommands({
+  Future<({int cursor, List<Map<String, dynamic>> commands})>
+  pollPlayerCommands({
     required int since,
     Duration timeout = const Duration(seconds: 20),
   }) async {
     final json = await _request(
       'GET',
       '/api/player/commands',
-      query: {
-        'since': since,
-        'timeout': timeout.inSeconds,
-      },
+      query: {'since': since, 'timeout': timeout.inSeconds},
       timeout: timeout + const Duration(seconds: 10),
     ) as Map<String, dynamic>;
     final raw = json['commands'];
@@ -765,7 +994,10 @@ class ApiClient {
         if (item is Map) commands.add(item.cast<String, dynamic>());
       }
     }
-    return (cursor: (json['cursor'] as num?)?.toInt() ?? since, commands: commands);
+    return (
+      cursor: (json['cursor'] as num?)?.toInt() ?? since,
+      commands: commands,
+    );
   }
 
   /// Tells the core this player window is gone so commands stop being queued.

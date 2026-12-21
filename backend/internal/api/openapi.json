@@ -432,6 +432,14 @@
           "preferLossless": {
             "type": "boolean"
           },
+          "reused": {
+            "type": "boolean",
+            "description": "True when an existing identical file was adopted instead of downloading again."
+          },
+          "dir": {
+            "type": "string",
+            "description": "Folder this task writes its file into."
+          },
           "repairing": {
             "type": "boolean"
           }
@@ -1645,6 +1653,10 @@
                     },
                     "skipped": {
                       "type": "integer"
+                    },
+                    "needsMetadata": {
+                      "type": "integer",
+                      "description": "Bilibili entries held back because their video title is not reliable song metadata."
                     },
                     "minBitrate": {
                       "type": "integer"

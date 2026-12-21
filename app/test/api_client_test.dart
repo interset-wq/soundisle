@@ -13,7 +13,15 @@ void main() {
     final client = MockClient((request) async {
       seen = request;
       return http.Response(
-        jsonEncode({'status': 'waiting', 'message': '等待扫码'}),
+        jsonEncode({
+          'source': 'bilibili',
+          'key': 'key-1',
+          'status': 'waiting',
+          'message': '等待扫码',
+          'cookie': '',
+          'cookies': {'SESSDATA': 'x'},
+          'extra': {'hint': 'kept'},
+        }),
         200,
         headers: {'content-type': 'application/json'},
       );
@@ -30,6 +38,11 @@ void main() {
     expect(seen.url.path, '/api/login/bilibili/check');
     expect(seen.url.queryParameters['key'], 'key-1');
     expect(status.status, 'waiting');
+    expect(status.source, 'bilibili');
+    expect(status.key, 'key-1');
+    expect(status.cookies['SESSDATA'], 'x');
+    expect(status.extra['hint'], 'kept');
+    expect(status.raw['source'], 'bilibili');
   });
 
   test('loginCreate keeps the platform expiry', () async {
@@ -37,9 +50,12 @@ void main() {
     final client = MockClient((request) async {
       return http.Response(
         jsonEncode({
+          'source': 'qq',
           'key': 'k',
+          'state': 'wx-state',
           'imageUrl': 'https://example.test/qr.png',
           'expiresAt': expires.millisecondsSinceEpoch ~/ 1000,
+          'extra': {'platform': 'wx'},
         }),
         200,
         headers: {'content-type': 'application/json'},
@@ -54,6 +70,10 @@ void main() {
     final session = await api.loginCreate('qq', type: 'wx');
 
     expect(session.key, 'k');
+    expect(session.source, 'qq');
+    expect(session.state, 'wx-state');
+    expect(session.extra['platform'], 'wx');
+    expect(session.raw['state'], 'wx-state');
     expect(session.expiresAt, isNotNull);
     expect(
       session.expiresAt!.difference(expires).inSeconds.abs(),

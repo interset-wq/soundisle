@@ -256,16 +256,16 @@ fewer and lower-quality rows than the provider returned.
       rows or fields, and is refreshed to the current Ink Glass style in the
       same change: light/dark, phone/desktop, loading/empty/error and
       partial-source states, source errors and counts.
-- [ ] Audit every provider-facing API and model for dropped or rewritten
+- [x] Audit every provider-facing API and model for dropped or rewritten
       fields: search, playlist/album/top-list/category/recommend/hot/
       user-playlist detail, link parsing, lyrics, auth/account data,
       downloads and playback metadata. Fix Go JSON structs, CLI, MCP and
       Flutter models (for example missing `is_invalid`, `play_count`, `extra`
       and unknown payload fields; keep raw JSON alongside narrowed models).
-- [ ] Fidelity tests: Go fixtures compare `music-lib` -> API JSON field for
+- [x] Fidelity tests: Go fixtures compare `music-lib` -> API JSON field for
       field; Flutter tests round-trip unknown/`extra` fields; CLI and MCP JSON
       assertions cover the same fixtures.
-- [ ] Each API touched in this milestone updates its consuming page to the
+- [x] Each API touched in this milestone updates its consuming page to the
       current UI style and records the page in `docs/design.md`.
 - Smoke: search several providers and compare raw API rows with `music-lib`
       output; play/download from search; verify no field loss through core ->

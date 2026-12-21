@@ -148,3 +148,98 @@ func TestToolCancelQueuedJobAndRejectBadRequests(t *testing.T) {
 		t.Fatalf("cancel = %+v, %v", canceled, err)
 	}
 }
+
+func TestToolProbeListsRequiredFormats(t *testing.T) {
+	requireFFmpeg(t)
+	caps := probeToolCapabilities()
+	if !caps.FFmpegAvailable || caps.FFmpegPath == "" || caps.FFmpegVersion == "" {
+		t.Fatalf("ffmpeg capability probe = %+v", caps)
+	}
+	outputs := map[string]bool{}
+	for _, format := range caps.OutputFormats {
+		outputs[format.ID] = true
+	}
+	for _, id := range []string{"mp3", "m4a", "flac", "wav", "ogg"} {
+		if !outputs[id] {
+			t.Fatalf("output format %s missing from probe: %+v", id, caps.OutputFormats)
+		}
+	}
+	inputs := map[string]bool{}
+	for _, format := range caps.InputFormats {
+		inputs[format.Ext] = true
+	}
+	for _, ext := range []string{"mp3", "m4a", "aac", "flac", "wav", "ogg", "opus", "wma", "ape"} {
+		if !inputs[ext] {
+			t.Fatalf("input format %s missing from probe: %+v", ext, caps.InputFormats)
+		}
+	}
+}
+
+func TestToolTrimWritesClipWithFades(t *testing.T) {
+	requireFFmpeg(t)
+	m, _, root := newRepairTestManager(t)
+	input := filepath.Join(root, "tone.wav")
+	makeTone(t, input, 4)
+	outDir := filepath.Join(root, "out")
+
+	result, err := m.Enqueue(ToolEnqueueRequest{Kind: "trim", Inputs: []string{input}, OutputDir: outDir,
+		Options: ToolOptions{Format: "wav", StartMs: 1000, EndMs: 3000, FadeInMs: 200, FadeOutMs: 300}})
+	if err != nil || len(result.Jobs) != 1 {
+		t.Fatalf("enqueue = %+v, %v", result, err)
+	}
+	job := waitTool(t, m, result.Jobs[0].ID, ToolStatusDone, ToolStatusFailed)
+	if job.Status != ToolStatusDone {
+		t.Fatalf("trim failed: %s (%s)", job.Error, job.ErrorKind)
+	}
+	if got := filepath.Base(job.Output); got != "tone - 剪辑.wav" {
+		t.Fatalf("trim output name = %q", got)
+	}
+	if duration := probeDurationMs(job.Output); duration < 1800 || duration > 2300 {
+		t.Fatalf("trimmed duration = %d ms, want about 2000", duration)
+	}
+	if _, err := os.Stat(input); err != nil {
+		t.Fatalf("original was removed: %v", err)
+	}
+}
+
+func TestToolExtractSelectsTrackAndRejectsMissingTrack(t *testing.T) {
+	requireFFmpeg(t)
+	m, _, root := newRepairTestManager(t)
+	input := filepath.Join(root, "concert.mkv")
+	cmd := exec.Command("ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+		"-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+		"-f", "lavfi", "-i", "sine=frequency=880:duration=2",
+		"-map", "0:a", "-map", "1:a", "-c:a", "aac", input)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("make mkv: %v: %s", err, out)
+	}
+	info, err := m.Inspect(input)
+	if err != nil || len(info.AudioTracks) != 2 {
+		t.Fatalf("inspect = %+v, %v", info, err)
+	}
+	outDir := filepath.Join(root, "out")
+	result, err := m.Enqueue(ToolEnqueueRequest{Kind: "extract", Inputs: []string{input}, OutputDir: outDir,
+		Options: ToolOptions{Format: "mp3", Track: 1, Title: "演唱会 现场"}})
+	if err != nil || len(result.Jobs) != 1 {
+		t.Fatalf("enqueue = %+v, %v", result, err)
+	}
+	job := waitTool(t, m, result.Jobs[0].ID, ToolStatusDone, ToolStatusFailed)
+	if job.Status != ToolStatusDone {
+		t.Fatalf("extract failed: %s (%s)", job.Error, job.ErrorKind)
+	}
+	if got := filepath.Base(job.Output); got != "演唱会 现场.mp3" {
+		t.Fatalf("extract output name = %q", got)
+	}
+	if duration := probeDurationMs(job.Output); duration < 1700 || duration > 2300 {
+		t.Fatalf("extracted duration = %d ms, want about 2000", duration)
+	}
+
+	bad, err := m.Enqueue(ToolEnqueueRequest{Kind: "extract", Inputs: []string{input}, OutputDir: outDir,
+		Options: ToolOptions{Format: "mp3", Track: 9}})
+	if err != nil {
+		t.Fatalf("enqueue missing track: %v", err)
+	}
+	if len(bad.Jobs) != 0 || len(bad.Rejected) != 1 {
+		t.Fatalf("missing track should be rejected: %+v", bad)
+	}
+}

@@ -159,3 +159,54 @@ func TestRepairRejectsUnknownOperation(t *testing.T) {
 		t.Fatal("unknown op must be rejected")
 	}
 }
+
+func TestRepairFixesLocalMetaAndRollsBack(t *testing.T) {
+	m, lib, root := newRepairTestManager(t)
+	audio := filepath.Join(root, "song.mp3")
+	writeFakeAudio(t, audio, 64)
+	if _, err := lib.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	brokenName := mojibake(t, "断桥残雪")
+	brokenArtist := mojibake(t, "许嵩")
+	brokenAlbum := mojibake(t, "自定义")
+	if _, err := lib.UpdateMeta(audio, brokenName, brokenArtist, brokenAlbum); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(audio)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := RepairRequest{Paths: []string{audio}, Ops: []string{"meta"}}
+	plan, err := m.RepairPreview(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Pending != 3 {
+		t.Fatalf("meta preview = %+v", plan)
+	}
+	record, _, err := m.RepairApply(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta, ok := lib.metaFor(audio)
+	if !ok || meta.Name != "断桥残雪" || meta.Artist != "许嵩" || meta.Album != "自定义" {
+		t.Fatalf("meta after repair = %+v (ok=%v)", meta, ok)
+	}
+	after, err := os.ReadFile(audio)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatal("meta repair must not rewrite audio bytes")
+	}
+
+	if _, err := m.RepairRollback(record.ID); err != nil {
+		t.Fatal(err)
+	}
+	restored, ok := lib.metaFor(audio)
+	if !ok || restored.Name != brokenName || restored.Artist != brokenArtist || restored.Album != brokenAlbum {
+		t.Fatalf("meta after rollback = %+v (ok=%v)", restored, ok)
+	}
+}

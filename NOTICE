@@ -1,9 +1,43 @@
-Soundisle notices
+Soundisle (声屿)
+Copyright (C) 2026 interset-wq
 
-Third-party assets
-------------------
-app/assets/icons/sources/*.svg
-  Derived from myMusic platform provider icons (ic_provider_*.xml vector drawables).
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See the LICENSE file for the full text.
+
+Third-party components
+----------------------
+
+- music-lib — music source adapters and lyrics.
+  Copyright (C) guohuiyuan and contributors.
+  AGPL-3.0 — https://github.com/guohuiyuan/music-lib
+
+- Flutter — https://github.com/flutter/flutter (BSD-3-Clause)
+
+- just_audio, just_audio_background, audio_session — MIT / Apache-2.0
+  https://github.com/ryanheise/just_audio
+
+- media_kit — MIT — https://github.com/media-kit/media-kit
+
+- FFmpeg / ffprobe (bundled LGPL desktop builds) — FFmpeg is LGPL-2.1-or-later
+  (macOS build) or LGPL-3.0-or-later (BtbN Windows/Linux LGPL build); linked
+  libraries retain their own permissive/LGPL licenses. No GPL-only components
+  are included. Source and build provenance are recorded in
+  `resources/ffmpeg/README.txt` and shipped next to the binaries in
+  `ffmpeg/README.txt`. https://ffmpeg.org/
+
+- Go standard library and golang.org/x packages — BSD-3-Clause
+  https://go.dev/
+
+- Other Dart packages retain their respective licenses; see app/pubspec.lock
+  and the package metadata for details.
+
+
+- myMusic provider source icons (converted to SVG for Soundisle).
   Source: https://github.com/mytv-android/myMusic
-  Used as platform source icons in Soundisle settings.
-  Please see the upstream myMusic repository for license and attribution details.
+  Used for platform source icons under app/assets/icons/sources/.
+  See the upstream myMusic repository for license and attribution details.
+Soundisle does not host or distribute any music. Playback resolves streams from
+third-party services at runtime; users are responsible for complying with the
+terms and copyright laws of those services in their jurisdiction.

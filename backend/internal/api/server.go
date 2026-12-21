@@ -36,6 +36,7 @@ type Service struct {
 	History    *HistoryStore
 	Events     *EventHub
 	Loudness   *LoudnessAnalyzer
+	Tools      *ToolJobManager
 	startedAt  time.Time
 
 	// Headless is set when the core owns audio playback itself (--headless)
@@ -61,6 +62,7 @@ func NewService(dataDir, authToken string) (*Service, error) {
 	}
 	s.downloadEvents = newDownloadEventPublisher(s.Events)
 	s.Downloads.SetNotifier(s.downloadEvents.handle)
+	s.Tools = NewToolJobManager(store, library, s.Events)
 	_, _ = library.Scan()
 	return s, nil
 }
@@ -120,6 +122,17 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/library/duplicates", s.handleLibraryDuplicates)
 	mux.HandleFunc("POST /api/library/dedupe", s.handleLibraryDedupe)
 	mux.HandleFunc("POST /api/library/trash", s.handleLibraryTrash)
+	mux.HandleFunc("GET /api/tools/capabilities", s.handleToolCapabilities)
+	mux.HandleFunc("POST /api/tools/inspect", s.handleToolInspect)
+	mux.HandleFunc("GET /api/tools/jobs", s.handleToolJobs)
+	mux.HandleFunc("POST /api/tools/jobs", s.handleToolJobs)
+	mux.HandleFunc("POST /api/tools/jobs/clear", s.handleToolJobClear)
+	mux.HandleFunc("DELETE /api/tools/jobs/{id}", s.handleToolJob)
+	mux.HandleFunc("POST /api/tools/jobs/{id}/{action}", s.handleToolJobAction)
+	mux.HandleFunc("POST /api/tools/repair/preview", s.handleToolRepairPreview)
+	mux.HandleFunc("POST /api/tools/repair/apply", s.handleToolRepairApply)
+	mux.HandleFunc("GET /api/tools/repairs", s.handleToolRepairs)
+	mux.HandleFunc("POST /api/tools/repairs/{id}/rollback", s.handleToolRepairRollback)
 	mux.HandleFunc("POST /api/download", s.handleDownload)
 	mux.HandleFunc("GET /api/downloads", s.handleDownloads)
 	mux.HandleFunc("DELETE /api/downloads/{id}", s.handleDeleteDownload)

@@ -81,6 +81,16 @@ CREATE TABLE IF NOT EXISTS ratings (
 	key TEXT PRIMARY KEY,
 	value INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS tool_jobs (
+	id TEXT PRIMARY KEY,
+	position INTEGER NOT NULL,
+	data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tool_repairs (
+	id TEXT PRIMARY KEY,
+	created_at INTEGER NOT NULL,
+	data TEXT NOT NULL
+);
 `
 
 // legacyJSONFiles lists the per-domain JSON sidecars written before the SQLite

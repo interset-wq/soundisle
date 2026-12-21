@@ -128,6 +128,11 @@ if ($LASTEXITCODE -ne 0 -and -not $?) { throw "Failed to create archive" }
 $archiveSize = (Get-Item $ArchivePath).Length / 1MB
 Write-Step "Built: $ArchivePath ($([math]::Round($archiveSize, 2)) MB)"
 
+# Hand the exact file name to the workflow so later steps never have to guess it.
+if ($env:GITHUB_OUTPUT) {
+    [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "archive=$ArchiveName`n")
+}
+
 Write-Host ""
 Write-Host "Build complete!"
 Write-Host "Distribution: $ArchivePath"

@@ -2,7 +2,6 @@ name: Android APK
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -42,7 +41,7 @@ jobs:
               echo "::error::Missing ANDROID_KEYSTORE_BASE64. Configure the four signing secrets before publishing."
               exit 1
             fi
-            echo "::warning::Signing secrets not configured; main-branch build uses the debug key."
+            echo "::warning::Signing secrets not configured; this workflow_dispatch build uses the debug key."
             exit 0
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/soundisle-release.jks"

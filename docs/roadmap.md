@@ -38,7 +38,7 @@ Before tagging any version, all of these must be true:
 - [ ] An agent-run smoke pass on every platform being shipped: search → play →
       download → local library scan, plus whatever the milestone added.
 - [ ] `CHANGELOG.md` has a user-facing Chinese entry for the version.
-- [ ] The tree is clean, the branch is merged into `main`, and the tag matches
+- [ ] The tree is clean, all changes are on `main`, and the tag matches
       `app/pubspec.yaml`.
 - [ ] `gh` usage stays under 10 manual calls per minute (see `AGENTS.md`).
 

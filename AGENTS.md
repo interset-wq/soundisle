@@ -65,16 +65,13 @@ consistently followed these rules yet. The `music-lib` fidelity rule and the
 
 ## Git workflow
 
-Never commit directly to `main` (docs included); `main` only receives merges.
-Working branches stay local.
+Commit and push directly to `main` (docs included); do not create working
+branches. If a branch already exists, merge it into `main` and delete it.
 
-1. `git checkout -b <type>/<short-slug>` from up-to-date `main` (`type`: feat,
-   fix, docs, chore, refactor…).
+1. Pull `main` up to date before starting.
 2. Change, format Go and Dart, stage only task files.
 3. Commit `<type>: <english summary>`; repeat 2–3 as needed.
-4. `git checkout main && git merge --no-ff <branch>`.
-5. `git push origin main`.
-6. `git branch -d <branch>`.
+4. `git push origin main`.
 
 Commit and push without asking.
 

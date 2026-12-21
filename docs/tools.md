@@ -1,6 +1,6 @@
 # In-app tools: conversion, encoding repair, trimming, video→audio
 
-Status: requirements agreed, implementation starts in v1.1.0.
+Status: implemented in v1.1.0 (desktop).
 Schedule and versions: [`roadmap.md`](roadmap.md). Rules: [`AGENTS.md`](../AGENTS.md).
 
 ## Why

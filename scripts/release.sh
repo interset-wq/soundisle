@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
-# Release a version: run the gate, bump the build number, merge to main, tag
-# vX.Y.Z and push.
+# Release a version: run the gate, bump the build number on main, tag vX.Y.Z
+# and push.
 #
 #   ./scripts/release.sh <X.Y.Z>
 #
 # Must run from a clean main branch. The script:
 #   1. requires a CHANGELOG.md entry for X.Y.Z and X.Y.Z newer than the current
 #      app/pubspec.yaml version;
-#   2. creates release/vX.Y.Z, bumps app/pubspec.yaml to X.Y.Z+(N+1) and syncs
-#      the Go core/CLI and OpenAPI version through scripts/sync_version.sh;
+#   2. bumps app/pubspec.yaml to X.Y.Z+(N+1) and syncs the Go core/CLI and
+#      OpenAPI version through scripts/sync_version.sh;
 #   3. runs the automated gate: go test ./... in backend/, then
 #      flutter pub get, flutter analyze and flutter test in app/;
-#   4. commits, merges --no-ff into main, creates annotated tag vX.Y.Z and
-#      pushes main and the tag atomically;
-#   5. deletes the local release branch.
+#   4. commits to main, creates annotated tag vX.Y.Z and pushes main and the
+#      tag atomically.
 #
 # Agent-owned gate items outside this script (the music-lib upstream check and
 # the platform smoke pass) are described in docs/roadmap.md.
@@ -36,7 +35,6 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   usage
 fi
 TAG="v$VERSION"
-BRANCH="release/$TAG"
 
 for tool in git go flutter; do
   if ! command -v "$tool" >/dev/null 2>&1; then
@@ -65,10 +63,6 @@ fi
 REMOTE_TAG="$(git ls-remote --tags origin "refs/tags/$TAG")"
 if [[ -n "$REMOTE_TAG" ]]; then
   echo "tag $TAG already exists on origin" >&2
-  exit 1
-fi
-if git rev-parse -q --verify "refs/heads/$BRANCH" >/dev/null; then
-  echo "branch $BRANCH already exists; delete it before releasing" >&2
   exit 1
 fi
 
@@ -107,7 +101,6 @@ fi
 NEW_BUILD=$((10#$CURRENT_BUILD + 1))
 
 echo "==> Preparing $TAG (version $VERSION, build $NEW_BUILD)"
-git checkout -q -b "$BRANCH"
 
 PUBSPEC_TMP="$(mktemp)"
 trap 'rm -f "$PUBSPEC_TMP"' EXIT
@@ -127,17 +120,12 @@ echo "==> Running Flutter gate"
   flutter test
 )
 
-echo "==> Committing version bump"
+echo "==> Committing version bump to main"
 git add app/pubspec.yaml backend/internal/appversion/version.go backend/internal/api/openapi.json
 git commit -q -m "chore: release $TAG"
-
-echo "==> Merging $BRANCH into main"
-git checkout -q main
-git merge --no-ff -q "$BRANCH" -m "Merge branch '$BRANCH'"
 git tag -a "$TAG" -m "Soundisle $TAG"
 
 echo "==> Pushing main and $TAG"
 git push --atomic origin main "refs/tags/$TAG"
-git branch -d "$BRANCH"
 
 echo "released $TAG"

@@ -92,20 +92,24 @@ about what it ships.
 
 ## M1 — v1.1.0: Tools (desktop)
 
-- [ ] Media job engine in the core: queue, progress, cancel, retry,
+- [x] Media job engine in the core: queue, progress, cancel, retry,
       persistence, `tools.*` events on the existing event hub.
-- [ ] Capability probe: whether `ffmpeg` exists, which encoders and decoders
+- [x] Capability probe: whether `ffmpeg` exists, which encoders and decoders
       are usable, surfaced before a job starts.
-- [ ] Toolbox page reachable from the desktop sidebar; no entry on mobile.
-- [ ] Audio format conversion with bitrate, sample rate and channel options.
-- [ ] Encoding repair: preview list, rename, `.lrc` rewrite, `local_meta`
+- [x] Toolbox page reachable from the desktop sidebar; no entry on mobile.
+- [x] Audio format conversion with bitrate, sample rate and channel options.
+- [x] Encoding repair: preview list, rename, `.lrc` rewrite, `local_meta`
       correction, rollback record. Audio bytes untouched.
-- [ ] Trimmer with typed and draggable range, preview, optional fades.
-- [ ] Video → audio with track selection and library-compatible naming.
-- [ ] Empty, loading, error and partial-failure states for every tool.
-- [ ] Go tests for the engine and probes; widget tests for the page.
-- [ ] Smoke: convert a 20-file folder, cancel mid-queue, restart the app and
-      see the same job list, repair a GBK-named album and roll it back.
+- [x] Trimmer with typed and draggable range, preview, optional fades.
+- [x] Video → audio with track selection and library-compatible naming.
+- [x] Empty, loading, error and partial-failure states for every tool.
+- [x] Go tests for the engine and probes; widget tests for the page.
+- [x] Smoke (Windows, core HTTP API, ffmpeg 9.0.2, 2026-12-21): convert a
+      20-file folder, cancel mid-queue (running + queued), restart and see the
+      same 29 jobs, repair a GBK-named album and roll it back with audio bytes
+      and `.lrc` bytes verified. Default output folder is `Soundisle/Toolbox`;
+      the default download folder moved from `Music/声屿` to
+      `Music/Soundisle` with legacy migration.
 
 ## M2 — v1.2.0: Agent surfaces and library batch
 

@@ -107,8 +107,11 @@ def main() -> int:
         "assets": assets,
         "notes": read_notes(args.notes_file),
     }
-    json.dump(manifest, sys.stdout, ensure_ascii=False, indent=2)
-    sys.stdout.write("\n")
+    # Windows runners default stdout to a legacy code page (cp1252), which
+    # cannot encode Chinese notes or titles. Always emit UTF-8 bytes so the
+    # manifest is identical on every platform.
+    payload = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+    sys.stdout.buffer.write(payload.encode("utf-8"))
     return 0
 
 

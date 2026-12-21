@@ -137,8 +137,9 @@ about what it ships.
       and 26.04.
 - [ ] macOS workflow producing `soundisle-macos.dmg`.
 - [ ] iOS workflow producing `soundisle-ios.ipa`.
-- [ ] Android universal APK verified on 32-bit ARM and x86_64 devices or
-      emulators.
+- Deferred: manual Android universal APK verification on 32-bit ARM and
+  x86_64 devices or emulators; no suitable hardware or emulator is available
+  yet.
 - [ ] Signing notes per platform; every asset row has a real CI file.
 
 ## M4 — v1.4.0: Zero-config

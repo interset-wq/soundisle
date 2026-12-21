@@ -49,6 +49,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _contentNavigatorKey =
       GlobalKey<NavigatorState>();
   final ValueNotifier<int> _index = ValueNotifier<int>(0);
+  ToolsService? _tools;
+  int _seenToolboxRequest = 0;
 
   late final List<Widget> _pages = <Widget>[
     HomePage(onOpenSearch: _openSearch, onOpenLibrary: () => _select(1)),
@@ -77,10 +79,34 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tools = context.read<ToolsService>();
+    if (!identical(_tools, tools)) {
+      _tools?.removeListener(_onToolsChanged);
+      _tools = tools..addListener(_onToolsChanged);
+      _seenToolboxRequest = tools.openRequest?.token ?? 0;
+    }
+  }
+
+  @override
   void dispose() {
+    _tools?.removeListener(_onToolsChanged);
     WidgetsBinding.instance.removeObserver(this);
     _index.dispose();
     super.dispose();
+  }
+
+  /// A page (currently the library) asked the toolbox to open with files.
+  void _onToolsChanged() {
+    final tools = _tools;
+    if (!mounted || tools == null) return;
+    final request = tools.openRequest;
+    if (request == null || request.token == _seenToolboxRequest) return;
+    _seenToolboxRequest = request.token;
+    if (usesDesktopShell(context) && _index.value != _toolboxIndex) {
+      _select(_toolboxIndex);
+    }
   }
 
   /// Desktop users often add files from the file manager and switch back.

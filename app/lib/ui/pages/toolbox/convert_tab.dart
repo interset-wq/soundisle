@@ -13,7 +13,9 @@ const _sampleRateOptions = [0, 44100, 48000, 96000];
 /// 格式转换: pick audio files, choose the target container and encoder
 /// options, and queue one job per file.
 class ConvertTab extends StatefulWidget {
-  const ConvertTab({super.key});
+  const ConvertTab({super.key, this.request});
+
+  final ToolboxOpenRequest? request;
 
   @override
   State<ConvertTab> createState() => _ConvertTabState();
@@ -30,6 +32,38 @@ class _ConvertTabState extends State<ConvertTab> {
   bool _busy = false;
   String? _notice;
   ToolNoticeTone _noticeTone = ToolNoticeTone.info;
+  int _seenRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final request = widget.request;
+    if (request != null) {
+      _seenRequest = request.token;
+      _addInputs(request.paths);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ConvertTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final request = widget.request;
+    if (request != null && request.token != _seenRequest) {
+      _seenRequest = request.token;
+      setState(() {
+        _addInputs(request.paths);
+        _notice = null;
+      });
+    }
+  }
+
+  void _addInputs(Iterable<String> paths) {
+    for (final path in paths) {
+      if (path.trim().isEmpty) continue;
+      if (!_inputs.contains(path)) _inputs.add(path);
+      _refused.remove(path);
+    }
+  }
 
   Future<void> _pick() async {
     final picked = await pickToolFiles(extensions: kToolAudioExts, label: '音频');

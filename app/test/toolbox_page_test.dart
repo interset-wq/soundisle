@@ -45,7 +45,7 @@ http.Response _json(Object body, [int status = 200]) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-Future<void> _pumpToolbox(
+Future<ToolsService> _pumpToolbox(
   WidgetTester tester,
   http.Client client, {
   bool active = true,
@@ -82,6 +82,7 @@ Future<void> _pumpToolbox(
   );
   await tester.pump();
   await tester.pump();
+  return tools;
 }
 
 void main() {
@@ -171,5 +172,48 @@ void main() {
 
     expect(calls, 0);
     expect(find.text('还没有选择文件'), findsNothing);
+  });
+
+  testWidgets('library prefill seeds files and switches to the requested tab', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      switch (request.url.path) {
+        case '/api/tools/capabilities':
+          return _json(_capabilities());
+        case '/api/tools/jobs':
+          return _json({'jobs': <Object>[]});
+        case '/api/tools/repairs':
+          return _json({'records': <Object>[]});
+        case '/api/tools/inspect':
+          return _json({
+            'path': r'D:\Music\song.mp3',
+            'title': 'song',
+            'durationMs': 60000,
+            'audioTracks': <Object>[],
+          });
+        default:
+          return _json({'error': 'not found'}, 404);
+      }
+    });
+
+    final tools = await _pumpToolbox(tester, client);
+    tools.openToolbox(
+      paths: [r'D:\Music\one.mp3', r'D:\Music\two.flac'],
+      tab: 0,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('one.mp3'), findsOneWidget);
+    expect(find.text('two.flac'), findsOneWidget);
+
+    tools.openToolbox(paths: [r'D:\Music\song.mp3'], tab: 1);
+    await tester.pumpAndSettle();
+    expect(find.text('选择要修复的歌曲'), findsNothing);
+    expect(find.text('已选择 1 个文件'), findsOneWidget);
+
+    tools.openToolbox(paths: [r'D:\Music\song.mp3'], tab: 2);
+    await tester.pumpAndSettle();
+    expect(find.text('song.mp3'), findsOneWidget);
+    expect(find.textContaining('时长'), findsOneWidget);
   });
 }

@@ -1078,3 +1078,137 @@ Future<String?> askCollectionName(BuildContext context) async {
   controller.dispose();
   return result;
 }
+
+/// Multi-select header shown above the local library while rows are picked.
+class LibrarySelectionToolbar extends StatelessWidget {
+  const LibrarySelectionToolbar({
+    super.key,
+    required this.count,
+    required this.hasSongs,
+    required this.allSelected,
+    required this.onExit,
+    required this.onToggleAll,
+  });
+
+  final int count;
+  final bool hasSongs;
+  final bool allSelected;
+  final VoidCallback onExit;
+  final VoidCallback onToggleAll;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: '退出多选',
+            onPressed: onExit,
+            icon: const Icon(Icons.close_rounded),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              count == 0 ? '请选择歌曲' : '已选 $count 首',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+          ),
+          TextButton(
+            onPressed: hasSongs ? onToggleAll : null,
+            child: Text(allSelected ? '取消全选' : '全选'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bottom action bar for the local library selection.
+class LibraryBatchBar extends StatelessWidget {
+  const LibraryBatchBar({
+    super.key,
+    required this.enabled,
+    required this.showToolbox,
+    required this.onPlay,
+    required this.onQueue,
+    required this.onCollection,
+    required this.onToolbox,
+    required this.onDelete,
+  });
+
+  final bool enabled;
+  final bool showToolbox;
+  final VoidCallback onPlay;
+  final VoidCallback onQueue;
+  final VoidCallback onCollection;
+  final VoidCallback onToolbox;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        border: Border(top: BorderSide(color: context.subtleBorder)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 20,
+            offset: const Offset(0, -8),
+          ),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _BatchAction(
+                    icon: Icons.play_arrow_rounded,
+                    label: '播放',
+                    onTap: enabled ? onPlay : null,
+                  ),
+                ),
+                Expanded(
+                  child: _BatchAction(
+                    icon: Icons.queue_play_next_rounded,
+                    label: '加入队列',
+                    onTap: enabled ? onQueue : null,
+                  ),
+                ),
+                Expanded(
+                  child: _BatchAction(
+                    icon: Icons.playlist_add_rounded,
+                    label: '加入歌单',
+                    onTap: enabled ? onCollection : null,
+                  ),
+                ),
+                if (showToolbox)
+                  Expanded(
+                    child: _BatchAction(
+                      icon: Icons.auto_fix_high_rounded,
+                      label: '工具箱',
+                      onTap: enabled ? onToolbox : null,
+                    ),
+                  ),
+                Expanded(
+                  child: _BatchAction(
+                    icon: Icons.delete_outline_rounded,
+                    label: '删除',
+                    color: Colors.redAccent,
+                    onTap: enabled ? onDelete : null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

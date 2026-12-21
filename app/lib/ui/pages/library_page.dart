@@ -18,6 +18,7 @@ import '../widgets/m3u_export.dart';
 import '../widgets/m3u_import.dart';
 import '../widgets/pills.dart';
 import '../widgets/download_tile.dart';
+import '../widgets/local_toolbox_sheet.dart';
 import '../widgets/song_table.dart';
 import '../widgets/media_cards.dart';
 import '../widgets/song_tile.dart';
@@ -389,6 +390,11 @@ class _LocalTabState extends State<_LocalTab> {
     }
   }
 
+  Future<void> _openToolboxForLibrary(List<Song> picked) async {
+    final paths = localToolboxPaths(picked);
+    if (paths.isEmpty) return showAppSnack(context, '选中的歌曲没有本地文件');
+    await showLocalToolboxSheet(context, paths, onChoose: _exitSelection);
+  }
   Future<void> _deleteSelected(
     AppState app,
     PlayerController player,
@@ -442,13 +448,42 @@ class _LocalTabState extends State<_LocalTab> {
     final picked = _selectedSongs(songs);
     final allSelected = songs.isNotEmpty && picked.length == songs.length;
     final wide = usesDesktopShell(context);
-    // The phone shell pins only the large title and the tab strip; everything
-    // below them scrolls as one flow, so the toolbar and chips no longer eat
-    // half the viewport. The wide shell keeps the fixed column layout.
+    final selectionBar = LibrarySelectionToolbar(
+      count: picked.length,
+      hasSongs: songs.isNotEmpty,
+      allSelected: allSelected,
+      onExit: _exitSelection,
+      onToggleAll: () => setState(() {
+        if (allSelected) {
+          _selected.clear();
+        } else {
+          _selected.addAll(songs.map((song) => song.key));
+        }
+      }),
+    );
+    final batchBar = LibraryBatchBar(
+      enabled: picked.isNotEmpty,
+      showToolbox: wide,
+      onPlay: () {
+        final queue = List<Song>.of(picked);
+        _exitSelection();
+        playSongList(context, queue, 0);
+      },
+      onQueue: () {
+        for (final song in picked) {
+          player.addToQueue(song);
+        }
+        _exitSelection();
+        showAppSnack(context, '已加入 ${picked.length} 首到播放队列');
+      },
+      onCollection: () => showAddToCollectionSongs(context, picked),
+      onToolbox: () => _openToolboxForLibrary(picked),
+      onDelete: () => _deleteSelected(app, player, picked),
+    );
+    // The phone shell pins only the large title and the tab strip.
     final middle = wide
         ? <Widget>[
-            if (_selecting)
-              _selectionToolbar(songs, picked, allSelected)
+            if (_selecting) selectionBar
             // 空库不画工具条：那一行只会写「0 首歌曲」，和下面的空态重复一遍，
             // 还把动作并排摆两处。标题、计数、入口全部交给空态自己说。
             else if (allSongs.isNotEmpty)
@@ -462,10 +497,10 @@ class _LocalTabState extends State<_LocalTab> {
                   ? _songTable(songs, player)
                   : _groupedList(songs, player),
             ),
-            if (_selecting) _batchBar(app, player, picked),
+            if (_selecting) batchBar,
           ]
         : <Widget>[
-            if (_selecting) _selectionToolbar(songs, picked, allSelected),
+            if (_selecting) selectionBar,
             // Keep the search field above the nested scroll view: placing it
             // in an inner sliver let autofocus scroll it behind the pinned
             // header/tab strip (and clip it when the keyboard opened).
@@ -484,7 +519,7 @@ class _LocalTabState extends State<_LocalTab> {
                 ],
               ),
             ),
-            if (_selecting) _batchBar(app, player, picked),
+            if (_selecting) batchBar,
           ];
     return RefreshIndicator(
       onRefresh: app.refreshLibrary,
@@ -1457,124 +1492,6 @@ class _LocalTabState extends State<_LocalTab> {
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _selectionToolbar(
-    List<Song> songs,
-    List<Song> picked,
-    bool allSelected,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: '退出多选',
-            onPressed: _exitSelection,
-            icon: const Icon(Icons.close_rounded),
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Text(
-              picked.isEmpty ? '请选择歌曲' : '已选 ${picked.length} 首',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-          ),
-          TextButton(
-            onPressed: songs.isEmpty
-                ? null
-                : () => setState(() {
-                    if (allSelected) {
-                      _selected.clear();
-                    } else {
-                      _selected.addAll(songs.map((song) => song.key));
-                    }
-                  }),
-            child: Text(allSelected ? '取消全选' : '全选'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _batchBar(AppState app, PlayerController player, List<Song> picked) {
-    final enabled = picked.isNotEmpty;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(top: BorderSide(color: context.subtleBorder)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, -8),
-          ),
-        ],
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _BatchAction(
-                    icon: Icons.play_arrow_rounded,
-                    label: '播放',
-                    onTap: enabled
-                        ? () {
-                            final songs = List<Song>.of(picked);
-                            _exitSelection();
-                            playSongList(context, songs, 0);
-                          }
-                        : null,
-                  ),
-                ),
-                Expanded(
-                  child: _BatchAction(
-                    icon: Icons.queue_play_next_rounded,
-                    label: '加入队列',
-                    onTap: enabled
-                        ? () {
-                            for (final song in picked) {
-                              player.addToQueue(song);
-                            }
-                            _exitSelection();
-                            showAppSnack(
-                              context,
-                              '已加入 ${picked.length} 首到播放队列',
-                            );
-                          }
-                        : null,
-                  ),
-                ),
-                Expanded(
-                  child: _BatchAction(
-                    icon: Icons.playlist_add_rounded,
-                    label: '加入歌单',
-                    onTap: enabled
-                        ? () => showAddToCollectionSongs(context, picked)
-                        : null,
-                  ),
-                ),
-                Expanded(
-                  child: _BatchAction(
-                    icon: Icons.delete_outline_rounded,
-                    label: '删除',
-                    color: Colors.redAccent,
-                    onTap: enabled
-                        ? () => _deleteSelected(app, player, picked)
-                        : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/api_client.dart';
 import '../../../core/app_state.dart';
 import '../../../core/tool_models.dart';
+import '../../../core/tools_service.dart';
 import '../../theme.dart';
 import 'toolbox_common.dart';
 
@@ -22,7 +23,9 @@ const _conflictLabels = {
 /// 编码修复: choose files (or the whole library), preview every rename and
 /// rewrite, apply the reviewed batch, and roll any applied batch back.
 class RepairTab extends StatefulWidget {
-  const RepairTab({super.key});
+  const RepairTab({super.key, this.request});
+
+  final ToolboxOpenRequest? request;
 
   @override
   State<RepairTab> createState() => _RepairTabState();
@@ -41,13 +44,36 @@ class _RepairTabState extends State<RepairTab> {
   bool _recordsLoaded = false;
   String? _recordsError;
   String? _rollingBack;
+  int _seenRequest = 0;
 
   @override
   void initState() {
     super.initState();
+    final request = widget.request;
+    if (request != null) {
+      _seenRequest = request.token;
+      _addPaths(request.paths);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadRecords();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant RepairTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final request = widget.request;
+    if (request != null && request.token != _seenRequest) {
+      _seenRequest = request.token;
+      _changed(() => _addPaths(request.paths));
+    }
+  }
+
+  void _addPaths(Iterable<String> paths) {
+    for (final path in paths) {
+      if (path.trim().isEmpty) continue;
+      if (!_paths.contains(path)) _paths.add(path);
+    }
   }
 
   ApiClient get _api => context.read<ApiClient>();

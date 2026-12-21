@@ -10,9 +10,11 @@ import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../core/platform_actions.dart';
 import '../pages/playlist_page.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
+import 'local_toolbox_sheet.dart';
 
 
 import 'bilibili_meta_dialog.dart';
@@ -404,6 +406,22 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                         showLocalAssetsSheet(pageContext, song);
                       },
                     ),
+                    if (usesDesktopShell(pageContext))
+                      ListTile(
+                        leading: const Icon(Icons.build_circle_outlined),
+                        title: const Text('用工具箱处理'),
+                        subtitle: const Text(
+                          '转换格式、剪辑或修复编码，输出到 Soundisle/Toolbox',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          showLocalToolboxSheet(
+                            pageContext,
+                            localToolboxPaths([song]),
+                          );
+                        },
+                      ),
                     if (canOpenDirectories && song.link.isNotEmpty)
                       ListTile(
                         leading: const Icon(Icons.folder_open_rounded),

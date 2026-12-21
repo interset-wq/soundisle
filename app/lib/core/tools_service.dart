@@ -5,6 +5,21 @@ import 'package:flutter/foundation.dart';
 import 'api_client.dart';
 import 'tool_models.dart';
 
+/// A request from another page (the library) to bring the toolbox forward with
+/// files preselected on a specific tab. [token] increments on every request so
+/// the toolbox can tell a new request from an unchanged one.
+class ToolboxOpenRequest {
+  const ToolboxOpenRequest({
+    required this.paths,
+    required this.tab,
+    required this.token,
+  });
+
+  final List<String> paths;
+  final int tab;
+  final int token;
+}
+
 /// App-side state for the desktop toolbox: the ffmpeg probe, the job queue and
 /// the `tools.*` event stream. Lives across pages so a conversion keeps going
 /// while the user browses, and the shell pill reports it.
@@ -22,9 +37,12 @@ class ToolsService extends ChangeNotifier {
   bool _started = false;
   bool _disposed = false;
   int _cursor = 0;
+  int _openToken = 0;
+  ToolboxOpenRequest? _openRequest;
   final Map<String, Completer<ToolJob>> _finishWaiters = {};
 
   List<ToolJob> get jobs => _jobs;
+  ToolboxOpenRequest? get openRequest => _openRequest;
   bool get jobsLoaded => _jobsLoaded;
   String? get jobsError => _jobsError;
   ToolCapabilities? get capabilities => _capabilities;
@@ -48,6 +66,22 @@ class ToolsService extends ChangeNotifier {
     if (running.isEmpty) return null;
     return running.fold<double>(0, (sum, job) => sum + job.progress) /
         running.length;
+  }
+
+  /// Asks the shell to switch to the toolbox page and the tabs to prefill
+  /// [paths]. Safe to call before the toolbox was ever opened.
+  void openToolbox({required List<String> paths, required int tab}) {
+    final filtered = [
+      for (final path in paths)
+        if (path.trim().isNotEmpty) path,
+    ];
+    if (filtered.isEmpty) return;
+    _openRequest = ToolboxOpenRequest(
+      paths: List.unmodifiable(filtered),
+      tab: tab,
+      token: ++_openToken,
+    );
+    _emit();
   }
 
   /// Starts the event loop once. Safe to call from several pages.

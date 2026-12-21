@@ -29,6 +29,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
 
   int _tab = 0;
   bool _opened = false;
+  int _seenRequest = 0;
 
   @override
   void initState() {
@@ -54,6 +55,11 @@ class _ToolboxPageState extends State<ToolboxPage> {
   Widget build(BuildContext context) {
     if (!widget.active && !_opened) return const SizedBox.shrink();
     final tools = context.watch<ToolsService>();
+    final request = tools.openRequest;
+    if (request != null && request.token != _seenRequest) {
+      _seenRequest = request.token;
+      _tab = request.tab.clamp(0, _labels.length - 1);
+    }
     final caps = tools.capabilities;
     final probing =
         tools.capabilitiesLoading ||
@@ -98,12 +104,12 @@ class _ToolboxPageState extends State<ToolboxPage> {
           Expanded(
             child: IndexedStack(
               index: _tab,
-              children: const [
-                ConvertTab(),
-                RepairTab(),
-                TrimTab(),
-                ExtractTab(),
-                JobsTab(),
+              children: [
+                ConvertTab(request: request?.tab == 0 ? request : null),
+                RepairTab(request: request?.tab == 1 ? request : null),
+                TrimTab(request: request?.tab == 2 ? request : null),
+                const ExtractTab(),
+                const JobsTab(),
               ],
             ),
           ),

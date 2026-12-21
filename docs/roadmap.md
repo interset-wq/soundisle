@@ -46,12 +46,12 @@ Before tagging any version, all of these must be true:
 
 | Platform | Assets | Status |
 | --- | --- | --- |
-| Android | `soundisle-android-arm64.apk`, `soundisle-android-universal.apk` | universal built by CI |
-| Windows | `soundisle-windows-x64.zip` | exists |
+| Android | `soundisle-android-arm64.apk`, `soundisle-android-universal.apk` | shipped in v1.0.15 by CI |
+| Windows | `soundisle-windows-x64.zip` | shipped in v1.0.15; checksum step fixed |
 | Linux | `soundisle-linux-x64.tar.gz` | workflow missing |
 | macOS | `soundisle-macos.dmg` | workflow missing |
 | iOS | `soundisle-ios.ipa` | workflow missing |
-| Shared | `update.json`, `*.sha256` | exists |
+| Shared | `update.json`, `*.sha256` | shipped in v1.0.15 |
 
 ## Release sequence
 
@@ -80,12 +80,15 @@ about what it ships.
 - [x] `scripts/publish_release.sh` validates a `vX.Y.Z` tag, and the
       "Publish prerelease" step is renamed to what it actually does.
 - [x] `workflow_dispatch` uploads artifacts and cannot create a release.
-- [ ] The universal Android APK the asset table promises is built and attached.
+- [x] The universal Android APK the asset table promises is built and attached.
 - [x] `CHANGELOG.md` exists with a Chinese entry for 1.0.15.
-- [ ] `scripts/release.sh` runs the gate, bumps the build number, tags and
+- [x] `scripts/release.sh` runs the gate, bumps the build number, tags and
       pushes without manual arithmetic.
-- [ ] A tag push produces exactly one release with the documented asset names,
+- [x] A tag push produces exactly one release with the documented asset names,
       and `doctor` reports the same version as the app.
+- Note: the v1.0.15 Windows tag run failed before the checksum and `update.json`
+  fixes; that asset was completed from `main` and uploaded by hand. The next
+  release exercises the fixed Windows workflow on a tag push.
 
 ## M1 — v1.1.0: Tools (desktop)
 

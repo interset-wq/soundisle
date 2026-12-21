@@ -74,7 +74,7 @@ case "$TARGET" in
     mkdir -p "$(dirname "$OUT")"
     rm -rf "$OUT"
     gomobile bind \
-      -target=ios/arm64,ios/amd64 \
+      -target=ios \
       -o "$OUT" \
       ./mobile
     echo "built $OUT"

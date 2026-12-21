@@ -1,0 +1,209 @@
+name: Linux desktop
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Keep CI on the same Flutter release the project is developed against.
+  FLUTTER_VERSION: "3.50.2"
+
+jobs:
+  build:
+    # Build the published tarball on the oldest supported LTS so its glibc
+    # baseline runs on both Ubuntu 24.04 and 26.04.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache-dependency-path: backend/go.sum
+
+      # The jni FFI plugin is pulled in transitively; give it a stable JDK.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libasound2-dev \
+            libappindicator3-dev libmpv2
+
+      - name: Go tests
+        working-directory: backend
+        run: go test ./...
+
+      - name: Flutter analyze and test
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Build Linux release
+        run: ./scripts/build_linux.sh
+
+      - name: Verify release bundle
+        run: |
+          set -euo pipefail
+          ARCHIVE="dist/soundisle-linux-x64.tar.gz"
+          test -f "$ARCHIVE"
+          rm -rf "$RUNNER_TEMP/linux-bundle"
+          mkdir -p "$RUNNER_TEMP/linux-bundle"
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/linux-bundle"
+          BUNDLE="$RUNNER_TEMP/linux-bundle/bundle"
+          test -x "$BUNDLE/soundisle"
+          test -x "$BUNDLE/soundisle-core"
+          test -x "$BUNDLE/soundisle-cli"
+          test -f "$BUNDLE/data/fonts/DroidSansFallbackFull.ttf"
+          test -f "$BUNDLE/data/skills/soundisle/SKILL.md"
+          "$BUNDLE/soundisle-cli" version
+          if ldd "$BUNDLE/soundisle-core" | grep "not found"; then
+            echo "soundisle-core has unresolved shared libraries" >&2
+            exit 1
+          fi
+          echo "Linux bundle verified"
+
+      - name: Smoke core health endpoint
+        run: |
+          set -euo pipefail
+          BUNDLE="$RUNNER_TEMP/linux-bundle/bundle"
+          mkdir -p "$RUNNER_TEMP/linux-smoke-data"
+          "$BUNDLE/soundisle-core" \
+            --addr 127.0.0.1:17831 \
+            --token smoke \
+            --data-dir "$RUNNER_TEMP/linux-smoke-data" \
+            --json > "$RUNNER_TEMP/core.log" 2>&1 &
+          CORE_PID=$!
+          trap 'kill "$CORE_PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 40); do
+            if curl -fsS -H "X-Music-Token: smoke" \
+              http://127.0.0.1:17831/api/v1/health >/dev/null; then
+              echo "core health ok"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          cat "$RUNNER_TEMP/core.log" >&2
+          echo "core did not become healthy" >&2
+          exit 1
+
+      - name: Create checksum
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum soundisle-linux-x64.tar.gz \
+            > soundisle-linux-x64.tar.gz.sha256)
+          cat dist/soundisle-linux-x64.tar.gz.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soundisle-linux-x64
+          path: |
+            dist/soundisle-linux-x64.tar.gz
+            dist/soundisle-linux-x64.tar.gz.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          ./scripts/publish_release.sh
+          dist/soundisle-linux-x64.tar.gz
+          dist/soundisle-linux-x64.tar.gz.sha256
+
+      - name: Upload Linux package to summary
+        if: success()
+        run: |
+          size=$(du -h dist/soundisle-linux-x64.tar.gz | cut -f1)
+          {
+            echo "### Linux x64 (Ubuntu 24.04 build)"
+            echo ""
+            echo "Artifact: \`soundisle-linux-x64.tar.gz\`"
+            echo "Size: $size"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  verify-2604:
+    # Build and smoke-test the same sources on Ubuntu 26.04 so the asset is
+    # verified on both supported LTS releases.
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libasound2-dev \
+            libappindicator3-dev libmpv2
+
+      - name: Build Linux release
+        run: ./scripts/build_linux.sh
+
+      - name: Verify release bundle on Ubuntu 26.04
+        run: |
+          set -euo pipefail
+          ARCHIVE="dist/soundisle-linux-x64.tar.gz"
+          test -f "$ARCHIVE"
+          rm -rf "$RUNNER_TEMP/linux-bundle"
+          mkdir -p "$RUNNER_TEMP/linux-bundle"
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/linux-bundle"
+          BUNDLE="$RUNNER_TEMP/linux-bundle/bundle"
+          test -x "$BUNDLE/soundisle"
+          test -x "$BUNDLE/soundisle-core"
+          test -x "$BUNDLE/soundisle-cli"
+          test -f "$BUNDLE/data/fonts/DroidSansFallbackFull.ttf"
+          test -f "$BUNDLE/data/skills/soundisle/SKILL.md"
+          "$BUNDLE/soundisle-cli" version
+          mkdir -p "$RUNNER_TEMP/linux-smoke-data"
+          "$BUNDLE/soundisle-core" \
+            --addr 127.0.0.1:17832 \
+            --token smoke \
+            --data-dir "$RUNNER_TEMP/linux-smoke-data" \
+            --json > "$RUNNER_TEMP/core.log" 2>&1 &
+          CORE_PID=$!
+          trap 'kill "$CORE_PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 40); do
+            if curl -fsS -H "X-Music-Token: smoke" \
+              http://127.0.0.1:17832/api/v1/health >/dev/null; then
+              echo "Ubuntu 26.04 bundle smoke ok"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          cat "$RUNNER_TEMP/core.log" >&2
+          echo "core did not become healthy" >&2
+          exit 1

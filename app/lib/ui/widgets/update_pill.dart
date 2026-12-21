@@ -135,7 +135,11 @@ class _PillBody extends StatelessWidget {
       case UpdatePhase.ready:
         return (
           '更新包已就绪 $version',
-          Platform.isAndroid ? '点「安装」唤起系统安装器' : '点「打开目录」解压覆盖旧版本',
+          Platform.isAndroid
+              ? '点「安装」唤起系统安装器'
+              : Platform.isMacOS
+              ? '点「打开目录」后将 DMG 中的 Soundisle 拖入「应用程序」'
+              : '点「打开目录」解压覆盖旧版本',
         );
       case UpdatePhase.error:
         return ('更新没有完成', service.error ?? '请稍后重试');

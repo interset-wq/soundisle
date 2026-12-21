@@ -99,9 +99,9 @@ Before tagging any version, all of these must be true:
 | --- | --- | --- |
 | Android | `soundisle-android-arm64.apk`, `soundisle-android-universal.apk` | shipped in v1.0.15 by CI |
 | Windows | `soundisle-windows-x64.zip` | shipped in v1.0.15; checksum step fixed |
-| Linux | `soundisle-linux-x64.tar.gz` | workflow missing |
-| macOS | `soundisle-macos.dmg` | workflow missing |
-| iOS | `soundisle-ios.ipa` | workflow missing |
+| Linux | `soundisle-linux-x64.tar.gz` | built by `linux.yml`; verified on 24.04 and 26.04 |
+| macOS | `soundisle-macos.dmg` | built by `macos.yml` (universal, ad-hoc signed) |
+| iOS | `soundisle-ios.ipa` | built by `ios.yml` (unsigned; see `docs/release.md`) |
 | Shared | `update.json`, `*.sha256` | shipped in v1.0.15 |
 
 ## Release sequence
@@ -278,14 +278,17 @@ fewer and lower-quality rows than the provider returned.
 
 ## M5 — v1.5.0: Platform parity
 
-- [ ] Linux workflow producing `soundisle-linux-x64.tar.gz` for Ubuntu 24.04
+- [x] Linux workflow producing `soundisle-linux-x64.tar.gz` for Ubuntu 24.04
       and 26.04.
-- [ ] macOS workflow producing `soundisle-macos.dmg`.
-- [ ] iOS workflow producing `soundisle-ios.ipa`.
+- [x] macOS workflow producing `soundisle-macos.dmg`.
+- [x] iOS workflow producing `soundisle-ios.ipa`.
 - Deferred: manual Android universal APK verification on 32-bit ARM and
   x86_64 devices or emulators; no suitable hardware or emulator is available
   yet.
-- [ ] Signing notes per platform; every asset row has a real CI file.
+- [x] Signing notes per platform; every asset row has a real CI file.
+- `docs/release.md` records build and signing notes per platform plus the
+  `update.json` keys; the updater parses `macos` (DMG) and `ios` entries in
+  addition to Android, Windows and Linux.
 
 ## M6 — v1.6.0: Zero-config
 

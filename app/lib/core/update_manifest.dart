@@ -107,14 +107,20 @@ class UpdateManifest {
     required bool windows,
     required bool linux,
     required bool arm64,
+    bool macos = false,
+    bool ios = false,
   }) {
     final keys = android
         ? [if (arm64) 'android-arm64', 'android-universal', 'android']
         : windows
-            ? ['windows-x64', 'windows']
-            : linux
-                ? ['linux-x64', 'linux']
-                : const <String>[];
+        ? ['windows-x64', 'windows']
+        : linux
+        ? ['linux-x64', 'linux']
+        : macos
+        ? ['macos', 'macos-universal']
+        : ios
+        ? ['ios']
+        : const <String>[];
     for (final key in keys) {
       final asset = assets[key];
       if (asset != null) return asset;
@@ -158,13 +164,18 @@ String platformAssetKey({
   required bool windows,
   required bool linux,
   required bool arm64,
+  bool macos = false,
+  bool ios = false,
 }) {
   if (android) return arm64 ? 'android-arm64' : 'android-universal';
   if (windows) return 'windows-x64';
   if (linux) return 'linux-x64';
+  if (macos) return 'macos';
+  if (ios) return 'ios';
   return 'unknown';
 }
 
 /// 当前是否 64 位 ARM，用来在安卓上挑 arm64 包。
-bool get isArm64 => Platform.version.contains('arm64') ||
+bool get isArm64 =>
+    Platform.version.contains('arm64') ||
     Platform.environment['PROCESSOR_ARCHITECTURE']?.toLowerCase() == 'arm64';

@@ -1,0 +1,107 @@
+name: iOS IPA
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Keep CI on the same Flutter release the project is developed against.
+  FLUTTER_VERSION: "3.50.2"
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache-dependency-path: backend/go.sum
+
+      # The jni FFI plugin is pulled in transitively; give it a stable JDK.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Initialize gomobile
+        run: gomobile init
+
+      - name: Go tests
+        working-directory: backend
+        run: go test ./...
+
+      - name: Build unsigned iOS IPA
+        run: ./scripts/build_ios.sh
+
+      - name: Verify IPA contents
+        run: |
+          set -euo pipefail
+          IPA="dist/soundisle-ios.ipa"
+          test -f "$IPA"
+          rm -rf "$RUNNER_TEMP/ios-ipa"
+          mkdir -p "$RUNNER_TEMP/ios-ipa"
+          unzip -q "$IPA" -d "$RUNNER_TEMP/ios-ipa"
+          APP="$RUNNER_TEMP/ios-ipa/Payload/Runner.app"
+          test -x "$APP/Runner"
+          test -d "$APP/Frameworks/App.framework"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" \
+            "$APP/Info.plist" | grep -qx "app.soundisle.music"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" \
+            "$APP/Info.plist"
+          # MusicCore is a static xcframework linked into Runner, so it must
+          # not appear as an embedded dynamic framework.
+          ! otool -L "$APP/Runner" | grep -qi "MusicCore.framework"
+          echo "iOS IPA verified (unsigned; see docs/release.md for signing)"
+
+      - name: Create checksum
+        run: |
+          set -euo pipefail
+          (cd dist && shasum -a 256 soundisle-ios.ipa \
+            > soundisle-ios.ipa.sha256)
+          cat dist/soundisle-ios.ipa.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soundisle-ios
+          path: |
+            dist/soundisle-ios.ipa
+            dist/soundisle-ios.ipa.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          ./scripts/publish_release.sh
+          dist/soundisle-ios.ipa
+          dist/soundisle-ios.ipa.sha256
+
+      - name: Upload iOS package to summary
+        if: success()
+        run: |
+          size=$(du -h dist/soundisle-ios.ipa | cut -f1)
+          {
+            echo "### iOS"
+            echo ""
+            echo "Artifact: \`soundisle-ios.ipa\` (unsigned)"
+            echo "Size: $size"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -39,7 +39,8 @@ void main() {
         'tag_name': 'v1.0.12',
         'name': 'Soundisle 1.0.12',
         'body': 'Fix search and queue.',
-        'html_url': 'https://github.com/interset-wq/soundisle/releases/tag/v1.0.12',
+        'html_url':
+            'https://github.com/interset-wq/soundisle/releases/tag/v1.0.12',
         'assets': [
           {
             'name': 'apk-certs.txt',
@@ -85,6 +86,14 @@ void main() {
             'browser_download_url': 'https://example.com/app-linux.tar.gz',
           },
           {
+            'name': 'soundisle-macos.dmg',
+            'browser_download_url': 'https://example.com/app-macos.dmg',
+          },
+          {
+            'name': 'soundisle-ios.ipa',
+            'browser_download_url': 'https://example.com/app-ios.ipa',
+          },
+          {
             'name': 'apk-certs.txt',
             'browser_download_url': 'https://example.com/apk-certs.txt',
           },
@@ -93,11 +102,14 @@ void main() {
       expect(release.apkUrl, 'https://example.com/app.apk');
       expect(release.windowsUrl, 'https://example.com/app-windows.zip');
       expect(release.linuxUrl, 'https://example.com/app-linux.tar.gz');
+      expect(release.macosUrl, 'https://example.com/app-macos.dmg');
+      expect(release.iosUrl, 'https://example.com/app-ios.ipa');
     });
 
     test('prefers arm64 on arm64 and universal on other Android ABIs', () {
       const arm64Url = 'https://example.com/soundisle-android-arm64.apk';
-      const universalUrl = 'https://example.com/soundisle-android-universal.apk';
+      const universalUrl =
+          'https://example.com/soundisle-android-universal.apk';
       final release = AppRelease.fromJson({
         'tag_name': 'v1.0.15',
         'assets': [
@@ -178,9 +190,7 @@ void main() {
       final release = AppRelease.fromJson({
         'tag_name': 'v1.0.13',
         'assets': [
-          {
-            'browser_download_url': 'https://example.com/dl/soundisle.zip',
-          },
+          {'browser_download_url': 'https://example.com/dl/soundisle.zip'},
         ],
       });
       if (release.windowsUrl != null) {
@@ -191,13 +201,13 @@ void main() {
 
   group('isNewerRelease', () {
     AppRelease release({int? code, required String version}) => AppRelease(
-          tag: 'v$version',
-          version: version,
-          name: version,
-          notes: '',
-          pageUrl: '',
-          versionCode: code,
-        );
+      tag: 'v$version',
+      version: version,
+      name: version,
+      notes: '',
+      pageUrl: '',
+      versionCode: code,
+    );
 
     test('prefers the build number over the version name', () {
       // 版本名没变、只提构建号，这仍然是一次真正的更新。
@@ -252,7 +262,10 @@ void main() {
         'https://api.github.com/repos/a/b/releases/latest',
         forApi: true,
       );
-      expect(candidates, contains('https://api.github.com/repos/a/b/releases/latest'));
+      expect(
+        candidates,
+        contains('https://api.github.com/repos/a/b/releases/latest'),
+      );
       expect(candidates.length, lessThan(5));
       for (final url in candidates) {
         expect(url, contains('api.github.com'));

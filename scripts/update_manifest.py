@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Build or merge the update.json release manifest.
 
-The Android, Windows and Linux workflows publish into the same release, and
-each runner only sees its own artifacts, so the manifest is merged instead of
-written from scratch: read the manifest already attached to the release (if
-any), add or replace this job's entries, print the result.
+The Android, Windows, Linux, macOS and iOS workflows publish into the same
+release, and each runner only sees its own artifacts, so the manifest is merged
+instead of written from scratch: read the manifest already attached to the
+release (if any), add or replace this job's entries, print the result.
 
 Usage:
     update_manifest.py --repo owner/name --tag v1.0.15 --version 1.0.15 \
         --version-code 16 [--notes-file notes.md] [--existing old.json] \
-        android-arm64=path/to/app.apk windows-x64=path/to/bundle.zip
+        android-arm64=path/to/app.apk windows-x64=path/to/bundle.zip \
+        linux-x64=path/to/bundle.tar.gz macos=path/to/app.dmg ios=path/to/app.ipa
 
 The schema matches what the app parses (app/lib/core/update_manifest.dart):
 small `versionCode`/`versionName`/`tag` plus a per-platform url/size/sha256.

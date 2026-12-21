@@ -8,9 +8,9 @@
 # the project does not publish prereleases. workflow_dispatch runs never call
 # this script: they only upload workflow artifacts.
 #
-# The release is created by whichever job finishes first; the other uploads
+# The release is created by whichever job finishes first; the others upload
 # into it with --clobber. Concurrent creates are handled by falling back to an
-# upload when gh reports that the tag already exists. Both jobs write identical
+# upload when gh reports that the tag already exists. Every job writes identical
 # notes, built from the CHANGELOG.md section for this version.
 set -euo pipefail
 
@@ -78,7 +78,7 @@ fi
   printf -- '- 版本：%s\n' "$VERSION"
   printf -- '- 构建号：%s\n' "$VERSION_CODE"
   printf -- '- 提交：`%s`\n' "${GITHUB_SHA:-unknown}"
-  printf -- '- 平台：Android（arm64-v8a、通用包）、Windows x64\n\n'
+  printf -- '- 平台：Android（arm64-v8a、通用包）、Windows x64、Linux x64、macOS 通用包、iOS\n\n'
   cat "$CHANGELOG_BODY"
   printf '\n'
   cat <<'EOF'
@@ -89,6 +89,12 @@ fi
 - `soundisle-android-certs.txt`：APK 签名证书信息，便于核对稳定签名。
 - `soundisle-windows-x64.zip`：Windows 桌面端，解压后直接运行 `soundisle.exe`。
 - `soundisle-windows-x64.zip.sha256`：Windows 包校验值。
+- `soundisle-linux-x64.tar.gz`：Linux 桌面端（Ubuntu 24.04 构建，兼容 24.04 与 26.04），解压后运行 `bundle/soundisle`。
+- `soundisle-linux-x64.tar.gz.sha256`：Linux 包校验值。
+- `soundisle-macos.dmg`：macOS 通用磁盘映像（Intel 与 Apple Silicon），拖入「应用程序」即可。
+- `soundisle-macos.dmg.sha256`：macOS 包校验值。
+- `soundisle-ios.ipa`：iOS 未签名安装包，需自行签名后安装，详见 `docs/release.md`。
+- `soundisle-ios.ipa.sha256`：iOS 包校验值。
 - `update.json`：应用内更新使用的版本清单，包含各平台安装包的地址与校验值。
 
 ## 安装与运行
@@ -99,7 +105,13 @@ adb install -r soundisle-android-arm64.apk
 
 Windows 解压 `soundisle-windows-x64.zip` 后双击 `soundisle.exe`；音频库与 DLL 已随包分发，无需额外安装。
 
-安装包由 CI 从同一提交构建；升级时覆盖旧目录即可，数据目录不受影响。
+Linux 解压 `soundisle-linux-x64.tar.gz` 后运行 `bundle/soundisle`，需要系统安装 `libmpv2` 与 `libappindicator3-1`。
+
+macOS 打开 `soundisle-macos.dmg`，将 Soundisle 拖入「应用程序」；当前为本地签名，首次打开请右键选择「打开」。
+
+iOS 安装包未签名，可使用 Xcode、AltStore 或 Sideloadly 以自己的开发者账号签名后安装。
+
+安装包由 CI 从同一提交构建；Windows / Linux 升级时覆盖旧目录即可，数据目录不受影响。各平台签名说明见 `docs/release.md`。
 EOF
 } > "$NOTES"
 
@@ -151,6 +163,8 @@ for asset in "$@"; do
     *arm64*.apk) MANIFEST_ARGS+=("android-arm64=$asset") ;;
     *windows*x64*.zip) MANIFEST_ARGS+=("windows-x64=$asset") ;;
     *linux*x64*.tar.gz) MANIFEST_ARGS+=("linux-x64=$asset") ;;
+    *macos*.dmg) MANIFEST_ARGS+=("macos=$asset") ;;
+    *ios*.ipa) MANIFEST_ARGS+=("ios=$asset") ;;
   esac
 done
 

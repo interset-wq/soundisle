@@ -1,0 +1,107 @@
+name: macOS desktop
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Keep CI on the same Flutter release the project is developed against.
+  FLUTTER_VERSION: "3.50.2"
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache-dependency-path: backend/go.sum
+
+      # The jni FFI plugin is pulled in transitively; give it a stable JDK.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Go tests
+        working-directory: backend
+        run: go test ./...
+
+      - name: Flutter analyze and test
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Build macOS release
+        run: ./scripts/build_macos.sh
+
+      - name: Verify release disk image
+        run: |
+          set -euo pipefail
+          DMG="dist/soundisle-macos.dmg"
+          test -f "$DMG"
+          hdiutil verify "$DMG"
+          APP="app/build/macos/Build/Products/Release/Soundisle.app"
+          test -x "$APP/Contents/MacOS/Soundisle"
+          test -x "$APP/Contents/MacOS/soundisle-core"
+          test -x "$APP/Contents/MacOS/soundisle-cli"
+          test -f "$APP/Contents/MacOS/data/skills/soundisle/SKILL.md"
+          codesign --verify --deep --strict "$APP"
+          # Flutter release builds and our sidecars must be universal.
+          lipo -archs "$APP/Contents/MacOS/Soundisle" | grep -q x86_64
+          lipo -archs "$APP/Contents/MacOS/Soundisle" | grep -q arm64
+          lipo -archs "$APP/Contents/MacOS/soundisle-core" | grep -q x86_64
+          lipo -archs "$APP/Contents/MacOS/soundisle-core" | grep -q arm64
+          lipo -archs "$APP/Contents/MacOS/soundisle-cli" | grep -q x86_64
+          lipo -archs "$APP/Contents/MacOS/soundisle-cli" | grep -q arm64
+          "$APP/Contents/MacOS/soundisle-cli" version
+          echo "macOS bundle verified"
+
+      - name: Create checksum
+        run: |
+          set -euo pipefail
+          (cd dist && shasum -a 256 soundisle-macos.dmg \
+            > soundisle-macos.dmg.sha256)
+          cat dist/soundisle-macos.dmg.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soundisle-macos
+          path: |
+            dist/soundisle-macos.dmg
+            dist/soundisle-macos.dmg.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          ./scripts/publish_release.sh
+          dist/soundisle-macos.dmg
+          dist/soundisle-macos.dmg.sha256
+
+      - name: Upload macOS package to summary
+        if: success()
+        run: |
+          size=$(du -h dist/soundisle-macos.dmg | cut -f1)
+          {
+            echo "### macOS (universal)"
+            echo ""
+            echo "Artifact: \`soundisle-macos.dmg\`"
+            echo "Size: $size"
+          } >> "$GITHUB_STEP_SUMMARY"

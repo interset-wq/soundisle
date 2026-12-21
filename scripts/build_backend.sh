@@ -10,7 +10,7 @@
 # The sidecar embeds the headless player, which uses ALSA on Linux. Building on
 # Linux therefore needs cgo plus the ALSA headers:
 #   sudo apt install build-essential libasound2-dev
-# Windows and macOS builds do not need cgo.
+# macOS and Windows builds are cgo-free.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

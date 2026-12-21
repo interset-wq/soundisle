@@ -1,8 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soundisle/core/update_manifest.dart';
 
-const _sha =
-    '9f2c1a4b7e6d8035c41a2b9e7d6f50831c2a4b7e6d8035c41a2b9e7d6f50831c';
+const _sha = '9f2c1a4b7e6d8035c41a2b9e7d6f50831c2a4b7e6d8035c41a2b9e7d6f50831c';
 
 void main() {
   group('UpdateManifest.tryParse', () {
@@ -25,7 +24,10 @@ void main() {
       expect(manifest, isNotNull);
       expect(manifest!.versionCode, 15);
       expect(manifest.versionName, '1.0.14');
-      expect(manifest.assets.keys, containsAll(['android-arm64', 'windows-x64']));
+      expect(
+        manifest.assets.keys,
+        containsAll(['android-arm64', 'windows-x64']),
+      );
       expect(manifest.assets['android-arm64']!.size, 40274944);
       expect(manifest.assets['android-arm64']!.sha256, _sha);
       expect(manifest.assets['windows-x64']!.sha256, isNull);
@@ -34,7 +36,9 @@ void main() {
 
     test('rejects a foreign schema so a mirror error page is not trusted', () {
       expect(
-        UpdateManifest.tryParse('{"schema":"mymusic.update","versionName":"9.9.9"}'),
+        UpdateManifest.tryParse(
+          '{"schema":"mymusic.update","versionName":"9.9.9"}',
+        ),
         isNull,
       );
       expect(UpdateManifest.tryParse('<html>404</html>'), isNull);
@@ -51,7 +55,10 @@ void main() {
 }
 ''');
       expect(manifest!.assets['android-arm64']!.sha256, isNull);
-      expect(manifest.assets['android-arm64']!.url, 'https://example.com/a.apk');
+      expect(
+        manifest.assets['android-arm64']!.url,
+        'https://example.com/a.apk',
+      );
     });
 
     test('normalizes a sha256: prefix and upper case', () {
@@ -85,6 +92,8 @@ void main() {
       assets: {
         'android-arm64': UpdateAsset(url: 'a'),
         'windows-x64': UpdateAsset(url: 'w'),
+        'macos': UpdateAsset(url: 'm'),
+        'ios': UpdateAsset(url: 'i'),
       },
     );
 
@@ -97,9 +106,58 @@ void main() {
       );
       expect(
         manifest
-            .assetFor(android: false, windows: true, linux: false, arm64: false)!
+            .assetFor(
+              android: false,
+              windows: true,
+              linux: false,
+              arm64: false,
+            )!
             .url,
         'w',
+      );
+      expect(
+        manifest
+            .assetFor(
+              android: false,
+              windows: false,
+              linux: false,
+              arm64: true,
+              macos: true,
+            )!
+            .url,
+        'm',
+      );
+      expect(
+        manifest
+            .assetFor(
+              android: false,
+              windows: false,
+              linux: false,
+              arm64: true,
+              ios: true,
+            )!
+            .url,
+        'i',
+      );
+      expect(
+        platformAssetKey(
+          android: false,
+          windows: false,
+          linux: false,
+          arm64: true,
+          macos: true,
+        ),
+        'macos',
+      );
+      expect(
+        platformAssetKey(
+          android: false,
+          windows: false,
+          linux: false,
+          arm64: true,
+          ios: true,
+        ),
+        'ios',
       );
     });
 
@@ -110,9 +168,7 @@ void main() {
         tag: 'v1.0.15',
         publishedAt: '',
         notes: [],
-        assets: {
-          'android-universal': UpdateAsset(url: 'u'),
-        },
+        assets: {'android-universal': UpdateAsset(url: 'u')},
       );
       expect(
         manifest
@@ -122,7 +178,12 @@ void main() {
       );
       expect(
         manifest
-            .assetFor(android: true, windows: false, linux: false, arm64: false)!
+            .assetFor(
+              android: true,
+              windows: false,
+              linux: false,
+              arm64: false,
+            )!
             .url,
         'u',
       );
@@ -148,7 +209,12 @@ void main() {
       );
       expect(
         both
-            .assetFor(android: true, windows: false, linux: false, arm64: false)!
+            .assetFor(
+              android: true,
+              windows: false,
+              linux: false,
+              arm64: false,
+            )!
             .url,
         'u',
       );
@@ -156,8 +222,12 @@ void main() {
 
     test('returns null when the platform is missing', () {
       expect(
-        manifest
-            .assetFor(android: false, windows: false, linux: true, arm64: false),
+        manifest.assetFor(
+          android: false,
+          windows: false,
+          linux: true,
+          arm64: false,
+        ),
         isNull,
       );
     });

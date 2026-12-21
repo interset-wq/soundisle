@@ -18,6 +18,8 @@ class AppRelease {
     this.apkUrl,
     this.windowsUrl,
     this.linuxUrl,
+    this.macosUrl,
+    this.iosUrl,
     this.assetName,
     this.assetSize,
     this.assetDigest,
@@ -44,6 +46,12 @@ class AppRelease {
 
   /// Direct download for the Linux tarball/zip, when present.
   final String? linuxUrl;
+
+  /// Direct download for the universal macOS disk image, when present.
+  final String? macosUrl;
+
+  /// Direct download for the unsigned iOS IPA, when present.
+  final String? iosUrl;
 
   /// File name of the asset picked for this platform, e.g.
   /// `soundisle-1.0.14-windows-x64.zip`.
@@ -77,6 +85,8 @@ class AppRelease {
     if (Platform.isAndroid) return apkUrl;
     if (Platform.isWindows) return windowsUrl;
     if (Platform.isLinux) return linuxUrl;
+    if (Platform.isMacOS) return macosUrl;
+    // iOS apps cannot install an IPA from inside the app; link to Releases.
     return null;
   }
 
@@ -88,7 +98,8 @@ class AppRelease {
     final declared = (assetName ?? '').trim();
     if (declared.isNotEmpty) return declared;
     final url = platformDownloadUrl;
-    if (url == null) return 'soundisle-${version.isNotEmpty ? version : 'update'}';
+    if (url == null)
+      return 'soundisle-${version.isNotEmpty ? version : 'update'}';
     final segment = Uri.tryParse(url)?.pathSegments.lastOrNull ?? '';
     return segment.isEmpty ? 'soundisle-$version' : segment;
   }
@@ -98,6 +109,7 @@ class AppRelease {
     if (Platform.isAndroid) return '下载 APK';
     if (Platform.isWindows) return '下载 Windows 包';
     if (Platform.isLinux) return '下载 Linux 包';
+    if (Platform.isMacOS) return '下载 macOS 版';
     return '去下载';
   }
 
@@ -108,6 +120,7 @@ class AppRelease {
     if (Platform.isAndroid) return '下载并校验后直接唤起系统安装器。';
     if (Platform.isWindows) return '下载完成后解压覆盖旧目录即可，数据目录不受影响。';
     if (Platform.isLinux) return '下载完成后解压覆盖旧目录即可，数据目录不受影响。';
+    if (Platform.isMacOS) return '下载完成后打开 DMG，将 Soundisle 拖入「应用程序」替换旧版本。';
     return '';
   }
 
@@ -118,6 +131,8 @@ class AppRelease {
     var apkRank = 0;
     String? windowsUrl;
     String? linuxUrl;
+    String? macosUrl;
+    String? iosUrl;
     String? pickedName;
     int? pickedSize;
     String? pickedDigest;
@@ -161,6 +176,13 @@ class AppRelease {
         if (Platform.isLinux) {
           pick(rawName, url, asset['size'], asset['digest']);
         }
+      } else if (macosUrl == null && _isMacosBundle(name)) {
+        macosUrl = url;
+        if (Platform.isMacOS) {
+          pick(rawName, url, asset['size'], asset['digest']);
+        }
+      } else if (iosUrl == null && _isIosBundle(name)) {
+        iosUrl = url;
       }
     }
     return AppRelease(
@@ -168,12 +190,15 @@ class AppRelease {
       version: normalizeVersion(tag),
       name: (json['name'] as String? ?? tag).trim(),
       notes: (json['body'] as String? ?? '').trim(),
-      pageUrl: (json['html_url'] as String? ??
-              'https://github.com/interset-wq/soundisle/releases')
-          .trim(),
+      pageUrl:
+          (json['html_url'] as String? ??
+                  'https://github.com/interset-wq/soundisle/releases')
+              .trim(),
       apkUrl: apkUrl,
       windowsUrl: windowsUrl,
       linuxUrl: linuxUrl,
+      macosUrl: macosUrl,
+      iosUrl: iosUrl,
       assetName: pickedName,
       assetSize: pickedSize,
       assetDigest: pickedDigest,
@@ -194,6 +219,16 @@ bool _isLinuxBundle(String name) {
           name.endsWith('.tar.gz') ||
           name.endsWith('.tgz') ||
           name.endsWith('.appimage'));
+}
+
+/// True for assets like `soundisle-macos.dmg`.
+bool _isMacosBundle(String name) {
+  return name.contains('macos') && name.endsWith('.dmg');
+}
+
+/// True for assets like `soundisle-ios.ipa`.
+bool _isIosBundle(String name) {
+  return name.contains('ios') && name.endsWith('.ipa');
 }
 
 /// Removes a leading `v` and any build metadata from a version string.
@@ -255,6 +290,7 @@ AppRelease? releaseFromManifest(UpdateManifest manifest) {
     windows: Platform.isWindows,
     linux: Platform.isLinux,
     arm64: isArm64,
+    macos: Platform.isMacOS,
   );
   if (asset == null) return null;
   final tag = manifest.tag.isEmpty ? 'v${manifest.versionName}' : manifest.tag;
@@ -268,6 +304,7 @@ AppRelease? releaseFromManifest(UpdateManifest manifest) {
     apkUrl: Platform.isAndroid ? asset.url : null,
     windowsUrl: Platform.isWindows ? asset.url : null,
     linuxUrl: Platform.isLinux ? asset.url : null,
+    macosUrl: Platform.isMacOS ? asset.url : null,
     assetName: name.isEmpty ? null : name,
     assetSize: asset.size,
     assetDigest: asset.sha256 == null ? null : 'sha256:${asset.sha256}',
@@ -297,8 +334,7 @@ class UpdateChecker {
   /// 验证「发现新版本」这条链路时不必真的发一个版本。
   static const manifestUrl = String.fromEnvironment(
     'SOUNDISLE_UPDATE_MANIFEST',
-    defaultValue:
-        'https://github.com/interset-wq/soundisle/releases/latest/download/update.json',
+    defaultValue: 'https://github.com/interset-wq/soundisle/releases/latest/download/update.json',
   );
 
   static const _cacheTtl = Duration(minutes: 10);
@@ -333,14 +369,17 @@ class UpdateChecker {
     final completer = Completer<AppRelease?>();
     var pending = candidates.length;
     for (final candidate in candidates) {
-      _tryManifest(candidate).then((release) {
-        if (release != null && !completer.isCompleted) {
-          completer.complete(release);
-        }
-      }).whenComplete(() {
-        pending -= 1;
-        if (pending == 0 && !completer.isCompleted) completer.complete(null);
-      });
+      _tryManifest(candidate)
+          .then((release) {
+            if (release != null && !completer.isCompleted) {
+              completer.complete(release);
+            }
+          })
+          .whenComplete(() {
+            pending -= 1;
+            if (pending == 0 && !completer.isCompleted)
+              completer.complete(null);
+          });
     }
     if (pending == 0 && !completer.isCompleted) completer.complete(null);
     return completer.future;

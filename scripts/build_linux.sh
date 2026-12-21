@@ -3,9 +3,10 @@
 #
 #   ./scripts/build_linux.sh
 #
-# Produces dist/soundisle-<version>-linux-<arch>.tar.gz, which can be unpacked
+# Produces dist/soundisle-linux-x64.tar.gz (or -arm64), which can be unpacked
 # and run directly. The Flutter bundle itself lands in
-# app/build/linux/<arch>/release/bundle.
+# app/build/linux/<arch>/release/bundle and is packed as bundle/ inside the
+# archive.
 #
 # Runtime requirement: libmpv (Debian/Ubuntu: `sudo apt install libmpv2`).
 set -euo pipefail
@@ -51,6 +52,10 @@ if [[ ! -x "$BUNDLE/soundisle" ]]; then
   echo "Flutter bundle not found at $BUNDLE" >&2
   exit 1
 fi
+if [[ ! -x "$ROOT/backend/bin/soundisle-core" || ! -x "$ROOT/backend/bin/soundisle-cli" ]]; then
+  echo "Go sidecar binaries were not built" >&2
+  exit 1
+fi
 
 echo "==> Bundling soundisle-core and soundisle-cli"
 cp "$ROOT/backend/bin/soundisle-core" "$BUNDLE/soundisle-core"
@@ -71,7 +76,7 @@ mkdir -p "$BUNDLE/data/skills/soundisle"
 cp "$ROOT/backend/cmd/soundisle-cli/skilldata/SKILL.md" "$BUNDLE/data/skills/soundisle/SKILL.md"
 
 mkdir -p "$ROOT/dist"
-ARCHIVE="$ROOT/dist/soundisle-$VERSION-linux-$FLUTTER_ARCH.tar.gz"
+ARCHIVE="$ROOT/dist/soundisle-linux-$FLUTTER_ARCH.tar.gz"
 echo "==> Packing $ARCHIVE"
 tar -C "$(dirname "$BUNDLE")" -czf "$ARCHIVE" bundle
 

@@ -529,6 +529,8 @@ class _UpdateBlockState extends State<_UpdateBlock> {
           title: '更新包已就绪 ${_service.release?.version ?? ''}',
           subtitle: Platform.isAndroid
               ? '已下载并校验完成，点「安装」唤起系统安装器'
+              : Platform.isMacOS
+              ? '已下载并校验完成，点「打开目录」后将 Soundisle 拖入「应用程序」'
               : '已下载并校验完成，点「打开目录」解压覆盖旧版本即可',
           body: const SizedBox.shrink(),
           actions: [
@@ -566,6 +568,7 @@ class _UpdateBlockState extends State<_UpdateBlock> {
     final size = release?.assetSize;
     if (size != null && size > 0) parts.add('安装包 ${_megabytes(size)}');
     if (Platform.isAndroid) parts.add('APK');
+    if (Platform.isMacOS) parts.add('DMG');
     return parts.join(' · ');
   }
 

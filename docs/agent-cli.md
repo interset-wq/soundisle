@@ -15,6 +15,7 @@ The core writes it after startup:
 ```text
 Linux:   $XDG_STATE_HOME/soundisle/core.json   # Default ~/.local/state/soundisle/core.json
 Windows: %APPDATA%\soundisle\core.json
+macOS:   ~/Library/Application Support/soundisle/core.json
 ```
 
 Example contents:
@@ -48,6 +49,7 @@ Desktop release bundles place the two executables alongside the app:
 ```text
 Linux:   bundle/soundisle, bundle/soundisle-core, bundle/soundisle-cli
 Windows: soundisle.exe, soundisle-core.exe, soundisle-cli.exe
+macOS:   Soundisle.app/Contents/MacOS/Soundisle, Soundisle.app/Contents/MacOS/soundisle-core, Soundisle.app/Contents/MacOS/soundisle-cli
 ```
 
 For development, first run `./scripts/build_backend.sh` (or `.\scripts\build_windows.ps1` on Windows); output goes to `backend/bin/`.
@@ -574,7 +576,7 @@ soundisle-cli skill install --dir ~/skills    # Any skills root directory; the f
 soundisle-cli skill install ... --force       # Overwrite an existing version
 ```
 
-After installation, a new agent session discovers it automatically. Desktop release bundles (Linux and Windows) also ship `data/skills/soundisle/SKILL.md`, which can be copied directly into the skills directory of whichever agent you use.
+After installation, a new agent session discovers it automatically. Desktop release bundles (Linux, Windows and macOS) also ship `data/skills/soundisle/SKILL.md`, which can be copied directly into the skills directory of whichever agent you use.
 
 Clients configured only with MCP can get the same guide too: `initialize` declares the `resources` capability, `resources/list` returns `soundisle://skill`, and `resources/read` returns the full Markdown. That way, even if `soundisle-cli` is not on PATH, the agent can still use the guide to choose tools.
 

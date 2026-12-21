@@ -23,7 +23,8 @@ timing is not.
 
 **No prereleases, ever.** Testing builds come from `workflow_dispatch` runs that
 upload artifacts and never create a release. Publishing happens on tag push
-only, from `main`.
+only, from `main`. Branch pushes run only the `Checks` workflow; platform build
+workflows run on tag pushes and `workflow_dispatch`.
 
 ## Release gate
 

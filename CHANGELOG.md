@@ -2,6 +2,17 @@
 
 本文件记录用户可见与发布流程相关的变化；版本号与 `app/pubspec.yaml` 一致。
 
+## 1.5.0
+
+### 平台对齐
+
+- 新增 Linux 桌面发布包 `soundisle-linux-x64.tar.gz`（Ubuntu 24.04 构建，兼容 24.04 与 26.04），CI 在 Ubuntu 24.04 构建校验并在 Ubuntu 26.04 重新构建冒烟；运行时需要 `libmpv2` 与 `libappindicator3-1`。
+- 新增 macOS 通用磁盘映像 `soundisle-macos.dmg`（Intel 与 Apple Silicon），CI 在 macOS runner 构建并校验旁车二进制、通用架构、签名与磁盘映像；关闭会阻断本地核心与音乐目录访问的 App Sandbox。
+- 新增 iOS 未签名安装包 `soundisle-ios.ipa`，CI 通过 gomobile 构建静态 `MusicCore.xcframework`（以 `-ObjC` 链接）并校验包内标识与版本；签名方式见 `docs/release.md`。
+- 更新器与 `update.json` 支持 `macos`（DMG）与 `ios` 资产条目，关于页与更新提示补充对应平台说明。
+- 发布脚本补齐 `macos`、`ios` 资产合并、各平台校验值与发布说明；新增 `docs/release.md` 记录各平台构建、签名与 `update.json` 规则。
+- 新增 Linux、macOS、iOS 三个发布工作流，与现有 Android APK、Windows 桌面、Checks 工作流共同在 `v1.5.0` 标签推送时产出完整平台资产。
+
 ## 1.4.0
 
 ### 数据保真与搜索重构

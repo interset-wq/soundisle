@@ -24,6 +24,9 @@ Later milestones reuse the engine instead of rebuilding it:
 - v1.2.0: HTTP / CLI / MCP surfaces and library multi-select actions;
 - v1.6.0: bundled LGPL ffmpeg for desktop, drag-and-drop file input and
   one-click/saved job presets;
+- v1.7.0-v1.10.0: tool jobs join the shared core action layer and
+  quality-aware downloads, then capability and hardening work; no mobile
+  execution yet;
 - v2.0.0: mobile execution and a top-level destination on every platform.
 
 ## Functional requirements

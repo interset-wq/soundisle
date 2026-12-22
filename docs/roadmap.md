@@ -1,6 +1,6 @@
 # Roadmap and Release Plan
 
-Owner: whoever is working the repo. Status: revised 2026-12-21.
+Owner: whoever is working the repo. Status: revised 2026-12-22.
 This document is the plan of record; `AGENTS.md` holds the rules that do not
 change per milestone.
 
@@ -119,6 +119,10 @@ only after the previous one shipped.
 | v1.4.0 | Data fidelity | Relay music-lib payloads unchanged, repair search, pair API work with page polish |
 | v1.5.0 | Platform parity | Linux, macOS and iOS assets; Android universal APK |
 | v1.6.0 | Zero-config | Bundled LGPL ffmpeg for desktop, drag & drop, tool presets |
+| v1.7.0 | Agent workflow | Task-oriented MCP, shared action layer, one-call play/download/import flows |
+| v1.8.0 | Quality & size | Per-source quality profiles (compact/standard/high/lossless), overrides and actual-quality reports |
+| v1.9.0 | Capability truth | Real `music-lib` capability matrix, source-aware UI gating, provider diagnostics |
+| v1.10.0 | Hardening & polish | API/CLI consistency, oversized module splits, playback/download/library pain points, remaining UI polish |
 | v2.0.0 | Mobile tools | On-device encode/trim, toolbox promoted to a top-level destination everywhere |
 
 ## M0 — v1.0.15: Foundation
@@ -328,7 +332,246 @@ fewer and lower-quality rows than the provider returned.
   `50802410403`, iOS `50802410520`), and the published release carries all
   platform assets plus the six-key `update.json`.
 
-## M7 — v2.0.0: Mobile tools
+## M7 — v1.7.0: Agent workflow and MCP 2.0
+
+The current MCP surface is a thin wrapper over HTTP/CLI endpoints. Everyday
+requests such as "play X", "download this in a smaller size" or "import this
+list" force the agent to search, inspect candidates, rebuild song objects, call
+separate queue/player endpoints, and poll for completion. Some tools also hide
+unrelated actions behind one large enum, while results repeat payloads or
+return errors without a recovery hint.
+
+This milestone makes MCP task-oriented over one shared application layer in the
+core. It is additive during 1.x: existing raw endpoints, CLI flags, provider
+fields and data-fidelity guarantees stay intact.
+
+- [ ] Audit current MCP tools, skill and CLI flows against six real tasks:
+      find and play, download a song, import a text/M3U list, edit local
+      metadata, convert/trim a file, and diagnose a broken setup. Record call
+      counts, redundant payloads and failure modes in `docs/mcp.md`.
+- [ ] Extract a shared action layer in the core for compound operations
+      (find/match, play/queue, download, import, local edit, diagnostics) used
+      by HTTP actions, CLI shortcuts and MCP. Add additive
+      `/api/v1/actions/*` endpoints documented in `openapi.json`; raw
+      provider/player/library endpoints keep their existing contracts and
+      fidelity tests.
+- [ ] Redesign MCP tools around user intents rather than endpoint wrappers:
+      a small set of task families (`find`, `play`, `download`, `playlists`,
+      `library`, `player`, `jobs`, `tools`, `system`) with typed schemas and
+      clear required fields. Remove overlapping mega-enums and move shared
+      orchestration out of `soundisle-cli`.
+- [ ] Common tasks complete in one call (or one dry run plus one apply):
+      `play` accepts a query, explicit song/ref, list, chart or playlist and
+      resolves, queues, starts and returns the resulting player/queue state;
+      `download` accepts the same sources plus quality policy and optional
+      wait, returning tasks, final files and quality/fallback reports; playlist
+      import accepts text, M3U or a remote collection and previews before
+      writing.
+- [ ] Add stable additive `ref` handles to song/playlist/task results. Tools
+      accept `ref`, a full song object, or a query, while every original
+      `music-lib` field still reaches callers unchanged. Remove duplicate
+      nested payloads where the same result is repeated in one response.
+- [ ] Make failures actionable: structured errors with `code`, `hint` and a
+      `nextAction` (for example login required, unsupported feature, no exact
+      match, ffmpeg missing, missing Bilibili metadata) instead of raw strings;
+      match ambiguity never silently substitutes a live/cover/unrelated track.
+- [ ] Use MCP capabilities properly: tool annotations (read-only, destructive,
+      idempotent, open-world), structured content/output schemas, resources
+      for skill, source capabilities, current player/queue, jobs and settings,
+      progress for long waits, cancellation, pagination, and prompt templates
+      for common music tasks. Keep stdio as the transport.
+- [ ] Make destructive operations consistent: preview/dry-run by default and
+      an explicit `apply`/confirm token; idempotency keys for enqueue and queue
+      replacement; predictable timeout behaviour and cancellation for waits.
+- [ ] Align the CLI and skill: add one-shot task commands where they replace
+      the same multi-step flow, keep existing commands and flags compatible,
+      regenerate the bundled skill and update `docs/mcp.md`,
+      `docs/agent-cli.md`, README and any MCP setup snippets.
+- [ ] Review the in-app agent panel and MCP setup/doctor UI so tool names,
+      capabilities and connection guidance match the new surface.
+- [ ] Tests: Go unit tests for the shared action layer and match selection;
+      end-to-end MCP JSON-RPC tests for each audited task asserting a call
+      budget, lossless field round-trip, dry-run/apply safety and cancellation;
+      schema/prompt snapshot tests and `flutter analyze`/`flutter test`.
+- [ ] Smoke (MCP over stdio, real core): search then play in one call, download
+      with an explicit profile and wait, import a pasted list with preview and
+      create, edit local metadata, run one toolbox job, and diagnose a stopped
+      core; record tool call counts and verify output fields against HTTP.
+
+## M8 — v1.8.0: Quality and file-size profiles
+
+Users split between wanting compact files and wanting the highest fidelity.
+Today `preferredQuality` only maps to a bitrate floor and lossless preference
+on downloads, and the source-switch sheet performs another search instead of
+using `music-lib`'s per-source quality capabilities. Providers differ widely:
+Apple and Spotify expose previews only, some tiers require VIP/cookies, and
+formats/tiers are not comparable across sources.
+
+- [ ] Introduce product quality profiles: `compact` (smallest lossy stream,
+      typically 64-128 kbps), `standard` (128-192 kbps), `high` (256-320 kbps),
+      `lossless` (FLAC/WAV/ALAC and hi-res when entitled) and `best` (source
+      default; legacy setting). Define allowed formats/bitrates, preference
+      order, size caps and fallback rules for each profile.
+- [ ] Keep playback and download quality preferences independent where the
+      source allows it, with sensible defaults. Migrate existing
+      `preferredQuality` values (`best`, `high`, `lossless`) without silently
+      changing users' downloads; expose the profile in `settings`.
+- [ ] Use `provider.AudioQualityProvider` through the core provider façade:
+      report per-source tiers and runtime entitlement from
+      `AvailableQualityOptions()` (cached with TTL and an explicit refresh
+      path), distinguish preview-only sources, cookie/VIP-gated tiers and
+      unknown/unavailable status. Add additive quality fields to
+      `/api/sources` and/or a dedicated qualities endpoint in OpenAPI.
+- [ ] Make the resolver quality-aware for both streaming and downloads:
+      request the chosen tier via tier-aware source methods where available,
+      verify the resolved stream/file actually matches format and bitrate,
+      follow a deterministic fallback ladder within the profile, and never
+      treat a preview as a full stream. Cross-source selection must respect
+      exact-match confidence, source priority and the quality profile.
+- [ ] Return a resolution report for every play/download: requested profile
+      and tier, chosen source and tier, format, bitrate, size when known,
+      preview flag, downgraded/upgraded flag, fallback steps and reason. Persist
+      the profile on download tasks so retry/resume uses the same policy and
+      verify the written file's actual bitrate/format.
+- [ ] Support per-item and per-batch overrides in the API, CLI and MCP
+      (`profile` plus explicit tier/format/bitrate where valid), while keeping
+      existing `minBitrate`/`preferLossless` inputs working as aliases.
+- [ ] Refresh the consuming UI in Ink Glass light/dark, phone/desktop:
+      settings quality section with profile explanations and typical file-size
+      guidance; download and long-press actions with an override choice;
+      player/source sheet showing available source tiers, current actual
+      quality and preview/login hints; downloads rows showing actual
+      quality/size and fallback warnings; settings source rows noting
+      preview-only/entitlement limits.
+- [ ] Update `docs/agent-cli.md`, `docs/mcp.md`, the skill and
+      `docs/design.md` pages affected by this milestone.
+- [ ] Tests: provider quality-capture round-trips for every field; resolver
+      fallback/preview/entitlement tests with mocked sources; task
+      persistence/retry tests; Flutter model and widget tests for the settings,
+      override sheet, player sheet and downloads rows; `go test ./...`,
+      `flutter analyze`, `flutter test`.
+- [ ] Smoke: on real sources (where available) download the same track under
+      compact, high and lossless profiles (and a preview-only source), verify
+      file sizes/bitrates/formats and downgrade reports against HTTP, CLI and
+      MCP results; verify playback still resolves normally.
+
+## M9 — v1.9.0: Capability truth and source-aware UI
+
+`/api/sources` currently carries a static coarse capability table, while
+`music-lib` support differs per provider and per feature. At the pinned
+`music-lib` v1.1.x, for example, toplists and hot songs are unsupported on
+Qianqian, 5sing, Jamendo, JOOX and Bilibili; categories are unsupported on
+5sing, Jamendo and Bilibili; recommendations/user playlists/QR login each
+cover a different subset; Apple and Spotify only deliver previews. The core
+and UI must know this truth instead of calling unsupported endpoints and
+rendering errors or empty sections.
+
+- [ ] Build one authoritative capability registry in the core from the
+      `music-lib` provider matrix and pinned-version behaviour, covering at
+      least: search (song/playlist/album), playlist/album detail and link
+      parsing, toplists + toplist songs, hot songs, categories + category
+      playlists, recommendations, user playlists, login/credential
+      requirements, lyrics, quality tiers/preview-only, and provider notes
+      (VIP/cookie, region/direct-connect hints, Soda signature caveat,
+      Bilibili metadata requirement).
+- [ ] Separate static support from runtime availability: static capabilities
+      describe what a provider implements; a status/probe response reports
+      needs-login, needs-config (for example Apple/Spotify credentials), last
+      network/rate-limit error and probe freshness. Transient failures must
+      not turn into permanent "unsupported" flags.
+- [ ] Extend `/api/sources` additively with the detailed capability matrix,
+      quality summary and notes while keeping the existing boolean keys
+      consistent. Add a documented status endpoint if runtime probing is
+      separate. Add `supports(source, feature)` helpers in the core.
+- [ ] Gate core handlers by capability: single-feature endpoints return a
+      structured `unsupported_feature` error with supported alternatives for
+      truly unsupported requests; batch endpoints (`/api/toplists`,
+      `/api/categories`, `/api/recommend`, `/api/hot`, `/api/user_playlists`,
+      typed search) skip unsupported sources and report `skipped` with a
+      reason instead of querying them and surfacing provider errors. Search
+      fidelity tests must still pass for every supported source.
+- [ ] Add Flutter `SourceCapabilities`/feature predicates to `SourceInfo` and
+      `models.dart`; remove hard-coded per-source ID checks from pages so every
+      picker, tab, chip and section is derived from the capability model.
+- [ ] Refresh every consuming page to hide unsupported platforms/features
+      instead of showing dead controls, and show one explained empty state
+      with an action when an enabled source set supports nothing for a page:
+      Home (charts/hot and source chips), Toplists, Playlists (recommend vs
+      category modes, per-mode source chips, user playlists), Search (typed
+      source filters and source status panel), player/source switch sheet,
+      song actions (link parse/login/lyrics), downloads/settings source rows
+      and the login/account area. All states must work in light/dark at phone
+      and desktop widths.
+- [ ] Surface provider caveats in settings: show a compact capability summary
+      per source, disable login affordances for providers without QR/login
+      support, show credential instructions only where needed, and mark
+      preview-only or cookie/VIP-dependent quality honestly.
+- [ ] Write `docs/capabilities.md` (English, agent-facing) from the registry,
+      update `openapi.json`, `docs/agent-cli.md`, the skill and
+      `docs/design.md` (pages changed).
+- [ ] Tests: Go matrix tests proving every registry entry matches the pinned
+      `music-lib` provider's actual behaviour (including unsupported errors
+      and quality-preview limits); handler gating/skip tests; Flutter widget
+      tests with synthetic capability sets proving unsupported chips/modes/
+      sections are absent and no request is issued for an unsupported feature;
+      full `go test ./...`, `flutter analyze`, `flutter test`.
+- [ ] Smoke: walk every source through Home, Toplists, Playlists, Search,
+      Settings and login affordances on Windows; confirm unsupported providers
+      never appear in those pickers and supported providers still return raw
+      rows.
+
+## M10 — v1.10.0: Hardening, API consistency and UI polish
+
+Before 2.0.0 takes on mobile codecs and breaking changes, close the remaining
+1.x debt: inconsistent API/CLI errors, oversized modules, and everyday pain
+points in playback, downloads, search and the local library.
+
+- [ ] API consistency (additive until v2.0.0): standard structured error
+      responses with stable `code`/`hint` across HTTP handlers (while keeping
+      existing message text readable), consistent pagination/limit semantics,
+      idempotency for enqueue/queue edits, documented timeout/cancellation
+      behaviour, and a complete `openapi.json` checked by contract tests for
+      every route and response shape.
+- [ ] Mark the unversioned `/api` alias as deprecated in documentation and
+      response warnings/headers; keep it working through 1.x and leave its
+      retirement, navigation rework and other breaking changes to v2.0.0.
+- [ ] CLI consistency: align exit codes, `--json`, `--dry-run`/confirm,
+      source/profile flags and help with the action layer; add one-shot
+      shortcuts where they remove multi-step scripts; make `doctor` report
+      core/CLI version, discovery, write permissions, sources, login state,
+      bundled/ffmpeg status and MCP readiness in one pass.
+- [ ] Code health: split every source file above the 1,500-line limit
+      (currently `app/lib/core/player_controller.dart`,
+      `app/lib/ui/pages/home_page.widgets.dart`,
+      `backend/internal/api/downloads.go`; recheck after M7-M9) into focused
+      modules, remove dead/legacy branches where safe, deduplicate orchestration
+      between HTTP, CLI and MCP, and add a CI check enforcing the limit.
+- [ ] Pain-point audit and fixes (record findings before changing behaviour):
+      playback recovery from expired/failed URLs with explicit fallback,
+      queue/history restoration after restart; download dedupe/resume/partial
+      cleanup and bulk actions; local library scan progress/cancel, metadata
+      edit/override undo, duplicate/trash safety and M3U round-trips; search
+      request cancellation, retry failed sources, history/suggestions and
+      caching for charts/categories; sensible startup and large-library
+      performance budgets.
+- [ ] Remaining UI polish: audit every page in light/dark at phone, narrow
+      desktop and wide desktop against `docs/design.md`; fix fixed-chrome
+      pressure, skeleton/real-layout mismatches, density, contrast, focus and
+      touch targets, and ensure every page has loading/empty/error/partial-
+      source states. Update `docs/design.md` with the reviewed pages.
+- [ ] Tests and release readiness: Go tests for error envelopes/gating/action
+      layer, Flutter widget/regression tests for changed pages, file-size
+      check in CI, docs/README/NOTICE/CHANGELOG alignment, and an agent-run
+      smoke pass of search -> play -> download -> local scan -> toolbox ->
+      MCP on Windows. List every intentionally deferred breaking change for
+      v2.0.0 in this roadmap.
+
+## M11 — v2.0.0: Mobile tools
+
+Mobile tools are intentionally last: they need platform codecs or an
+in-process LGPL audio library, on-device storage handling and real
+Android/iOS verification. v1.7-v1.10 build the shared action layer, quality
+policy and capability model this milestone reuses.
 
 - [ ] Encode and trim on Android and iOS through platform codecs or a bundled
       LGPL ffmpeg, whichever fits the app-size budget.
@@ -361,6 +604,28 @@ These are settled; reopening one needs a written reason in this file.
   and sync tools; user-facing text stays Chinese.
 - **Refactoring is allowed**, including breaking internal interfaces, as long
   as the data-fidelity rule with `music-lib` and the 1,500-line file limit hold.
+- **MCP is task-oriented**: agent tools model user intents (find, play,
+  download, import, edit, convert, diagnose), not raw endpoints or CLI
+  subcommands. Shared orchestration lives in a core action layer used by HTTP,
+  CLI and MCP; every original `music-lib` field still reaches callers, while
+  stable refs, summaries, structured errors and dry-run/apply confirmation are
+  additive.
+- **Quality is a profile with a report**: downloads and playback use the
+  product profiles `compact`, `standard`, `high`, `lossless` and `best`
+  (legacy source default), backed by `music-lib`'s per-source quality
+  capabilities and entitlement. A preview is never presented as a full track;
+  upgrades, downgrades and fallbacks are reported in API results and UI, and
+  existing `preferredQuality`, `minBitrate` and `preferLossless` inputs remain
+  compatible.
+- **Capabilities are server truth**: which features and quality tiers a source
+  supports comes from the core capability registry, not per-source conditions
+  in Flutter pages. Static support and runtime availability are separate;
+  unsupported features are hidden rather than shown as dead controls, and
+  every change to the provider matrix is covered by tests against the pinned
+  `music-lib` version.
+- **v2.0.0 stays reserved for mobile tools and breaking changes**: v1.7.0
+  through v1.10.0 are additive and backward compatible; the unversioned `/api`
+  alias, API cleanup and navigation rework wait until v2.0.0.
 
 ## Risks
 
@@ -381,3 +646,15 @@ These are settled; reopening one needs a written reason in this file.
   the tools engine must reuse its shape rather than invent a second one.
 - **Translation debt.** `docs/agent-cli.md` is large; M0 rewrites it, and later
   milestones must not fall back to Chinese in agent docs.
+- **Agent/MCP drift.** Wrapping each HTTP endpoint separately makes agents
+  chain many calls and lets CLI, HTTP and MCP behaviour diverge. M7 moves
+  compound orchestration into one shared core action layer and tests task call
+  budgets, keeping raw endpoints intact.
+- **Quality overclaiming.** Provider metadata, account entitlement and the
+  delivered stream can disagree. M8 probes/uses music-lib quality capabilities
+  honestly, verifies actual files and reports every fallback or downgrade;
+  preview-only sources are never labelled as full quality.
+- **Capability drift.** Hand-maintained boolean tables go stale when
+  `music-lib` changes, causing dead pickers or hidden working features. M9
+  derives the registry from one audited matrix with provider-behaviour tests
+  and splits static support from transient runtime status.

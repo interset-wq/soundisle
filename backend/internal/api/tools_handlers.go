@@ -11,7 +11,11 @@ import (
 // output directory. ?refresh=1 bypasses the short probe cache.
 func (s *Service) handleToolCapabilities(w http.ResponseWriter, r *http.Request) {
 	refresh := r.URL.Query().Get("refresh") == "1"
-	writeJSON(w, http.StatusOK, s.Tools.Capabilities(refresh))
+	caps := s.Tools.Capabilities(refresh)
+	if s.Exports != nil {
+		caps.ExportPresets = s.Exports.Presets(caps)
+	}
+	writeJSON(w, http.StatusOK, caps)
 }
 
 func (s *Service) handleToolInspect(w http.ResponseWriter, r *http.Request) {

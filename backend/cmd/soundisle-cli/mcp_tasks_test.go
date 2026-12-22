@@ -682,7 +682,7 @@ func TestMCPPromptsResourcesAndPagination(t *testing.T) {
 		}
 	}
 	page, next, err := paginateMCP(mcpTools(), json.RawMessage(`{"cursor":"7"}`))
-	if err != nil || len(page) != 2 || next != "" {
+	if err != nil || len(page) != 3 || next != "" {
 		t.Fatalf("pagination page=%d next=%q err=%v", len(page), next, err)
 	}
 	if _, _, err := paginateMCP(mcpTools(), json.RawMessage(`{"cursor":"bad"}`)); err == nil {

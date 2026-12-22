@@ -100,6 +100,7 @@ type ToolCapabilities struct {
 	AudioInputs      []string           `json:"audioInputs"`
 	VideoInputs      []string           `json:"videoInputs"`
 	DefaultOutputDir string             `json:"defaultOutputDir"`
+	ExportPresets    []ExportPreset     `json:"exportPresets,omitempty"`
 	Message          string             `json:"message,omitempty"`
 	ProbedAt         string             `json:"probedAt"`
 }

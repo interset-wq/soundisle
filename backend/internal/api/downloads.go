@@ -360,6 +360,33 @@ func (m *DownloadManager) DownloadedKeys() []string {
 	return keys
 }
 
+// CompletedTaskForSong returns the newest finished download whose file is
+// still on disk, so exporters can reuse an existing local copy instead of
+// downloading the same track again. A synthetic done task is returned when the
+// persistent index points at a valid file but the task history was cleared.
+func (m *DownloadManager) CompletedTaskForSong(song model.Song) (DownloadTask, bool) {
+	key := songIdentity(song)
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for i := len(m.order) - 1; i >= 0; i-- {
+		task, ok := m.tasks[m.order[i]]
+		if !ok || task.Status != "done" || task.Path == "" || !fileExists(task.Path) {
+			continue
+		}
+		if (key != "" && songIdentity(task.Song) == key) || sameSong(task.Song, song) {
+			return *task, true
+		}
+	}
+	if key != "" {
+		if path, ok := m.index[key]; ok && fileExists(path) {
+			return DownloadTask{
+				Status: "done", Path: path, Song: song, ActualExt: strings.TrimPrefix(filepath.Ext(path), "."),
+			}, true
+		}
+	}
+	return DownloadTask{}, false
+}
+
 func (m *DownloadManager) saveLoop() {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()

@@ -21,16 +21,17 @@ func TestMCPExposesAgentTools(t *testing.T) {
 		"library":   {"list", "scan", "meta", "complete", "duplicates", "dedupe", "trash"},
 		"player":    {"status", "queue", "play", "pause", "toggle", "next", "previous", "stop", "seek", "volume", "replace", "append", "insert", "set", "remove", "jump", "shuffle", "clear"},
 		"jobs":      {"downloads", "wait", "cancel", "retry", "repair", "repair_all"},
+		"export":    {"create", "preview", "list", "status", "cancel", "retry", "presets"},
 		"system":    {"status", "doctor", "sources", "settings", "update_settings", "events", "history", "stats", "resolve"},
 	}
 	tools := map[string]mcpTool{}
 	for _, tool := range mcpTools() {
 		tools[tool.Name] = tool
 	}
-	if len(tools) != 9 {
-		t.Fatalf("expected 9 task tools, got %d: %+v", len(tools), tools)
+	if len(tools) != 10 {
+		t.Fatalf("expected 10 task tools, got %d: %+v", len(tools), tools)
 	}
-	for _, name := range []string{"find", "play", "download", "playlists", "library", "player", "jobs", "tools", "system"} {
+	for _, name := range []string{"find", "play", "download", "export", "playlists", "library", "player", "jobs", "tools", "system"} {
 		if _, ok := tools[name]; !ok {
 			t.Fatalf("%s tool is not exposed", name)
 		}
@@ -73,6 +74,12 @@ func TestMCPExposesAgentTools(t *testing.T) {
 	}
 	if _, ok := tools["download"].InputSchema["properties"].(map[string]any)["dryRun"]; !ok {
 		t.Fatal("download is missing dryRun property")
+	}
+	exportProps := tools["export"].InputSchema["properties"].(map[string]any)
+	for _, key := range []string{"preset", "to", "bitrate", "layout", "embedCover", "sidecarLyrics", "playlistFile", "downloadIds", "library", "m3uPaths", "urls", "dryRun", "wait", "allowInsufficientSpace"} {
+		if _, ok := exportProps[key]; !ok {
+			t.Fatalf("export is missing property %q", key)
+		}
 	}
 }
 

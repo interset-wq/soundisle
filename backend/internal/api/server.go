@@ -39,6 +39,7 @@ type Service struct {
 	Loudness   *LoudnessAnalyzer
 	Tools      *ToolJobManager
 	Qualities  *QualityCatalog
+	Exports    *ExportManager
 	startedAt  time.Time
 
 	// Headless is set when the core owns audio playback itself (--headless)
@@ -77,6 +78,7 @@ func NewService(dataDir, authToken string) (*Service, error) {
 	s.downloadEvents = newDownloadEventPublisher(s.Events)
 	s.Downloads.SetNotifier(s.downloadEvents.handle)
 	s.Tools = NewToolJobManager(store, library, s.Events)
+	s.Exports = NewExportManager(s)
 	_, _ = library.Scan()
 	return s, nil
 }
@@ -137,6 +139,15 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /api/library/dedupe", s.handleLibraryDedupe)
 	mux.HandleFunc("POST /api/library/trash", s.handleLibraryTrash)
 	mux.HandleFunc("GET /api/tools/capabilities", s.handleToolCapabilities)
+	mux.HandleFunc("GET /api/exports", s.handleExports)
+	mux.HandleFunc("POST /api/exports", s.handleExportCreate)
+	mux.HandleFunc("POST /api/exports/preview", s.handleExportPreview)
+	mux.HandleFunc("GET /api/exports/presets", s.handleExportPresets)
+	mux.HandleFunc("POST /api/exports/presets", s.handleExportPresetSave)
+	mux.HandleFunc("DELETE /api/exports/presets/{id}", s.handleExportPresetDelete)
+	mux.HandleFunc("GET /api/exports/{id}", s.handleExportJob)
+	mux.HandleFunc("POST /api/exports/{id}/cancel", s.handleExportCancel)
+	mux.HandleFunc("POST /api/exports/{id}/retry", s.handleExportRetry)
 	mux.HandleFunc("POST /api/tools/inspect", s.handleToolInspect)
 	mux.HandleFunc("GET /api/tools/jobs", s.handleToolJobs)
 	mux.HandleFunc("POST /api/tools/jobs", s.handleToolJobs)

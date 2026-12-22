@@ -963,6 +963,8 @@ func (s *mcpServer) callTool(ctx context.Context, name string, args map[string]a
 		return s.playTool(ctx, args)
 	case "download":
 		return s.downloadTool(ctx, args)
+	case "export":
+		return s.exportTool(ctx, args)
 	case "playlists":
 		return s.playlistsMcpTool(ctx, args)
 	case "library":

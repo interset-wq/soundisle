@@ -91,6 +91,16 @@ CREATE TABLE IF NOT EXISTS tool_repairs (
 	created_at INTEGER NOT NULL,
 	data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS export_jobs (
+	id TEXT PRIMARY KEY,
+	position INTEGER NOT NULL,
+	data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS export_presets (
+	id TEXT PRIMARY KEY,
+	created_at INTEGER NOT NULL,
+	data TEXT NOT NULL
+);
 `
 
 // legacyJSONFiles lists the per-domain JSON sidecars written before the SQLite

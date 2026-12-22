@@ -98,6 +98,65 @@ func mcpTools() []mcpTool {
 			})),
 		},
 		{
+			Name:  "export",
+			Title: "Export device folder",
+			Description: "Plan or create a copy-ready TF-card/car/offline-player export folder in one call. Batch selectors cover local library songs, local playlists/collections, downloads, queue/history, pasted lists, M3U files/URLs, charts, albums, online playlists and search queries. " +
+				"Presets: tf-card-mp3 (universal MP3 CBR 44.1 kHz stereo ID3v2.3, 128/192/256/320 kbps), tf-card-compact, mp3-hifi, plus non-universal m4a-advanced and flac-lossless which return explicit warnings. " +
+				"MP3 targets prefer direct MP3 tiers before downloading OGG/FLAC; one download and at most one transcode per track. Use action=preview or dryRun:true to check count, estimated size, free space and warnings before writing; wait:true returns final per-item outputs, sizes, lyrics/cover/playlist/manifest paths. " +
+				"Existing destination files are never overwritten (collision suffixes are added). Actions list/status/cancel/retry/presets manage persistent export jobs; cancel keeps completed files and retry resumes unfinished items.",
+			Annotations: actionAnnotations(false, false, true),
+			InputSchema: objectSchema(map[string]any{
+				"action":                 enumProp("Export action", "create", "preview", "list", "status", "cancel", "retry", "presets"),
+				"id":                     stringProp("Export job id for status/cancel/retry"),
+				"preset":                 stringProp("Export preset id (default tf-card-mp3), including saved custom presets"),
+				"target":                 stringProp("Alias for preset"),
+				"to":                     stringProp("Destination folder / TF card folder"),
+				"destination":            stringProp("Alias for to"),
+				"name":                   stringProp("Export name used for manifest/playlist files and playlist layout"),
+				"bitrate":                numberProp("Lossy target bitrate in kbps (preset options; MP3 supports 128/192/256/320)"),
+				"layout":                 enumProp("Folder layout", "flat", "artist_album", "playlist"),
+				"embedCover":             boolProp("Embed JPEG cover art when available (default true)"),
+				"sidecarLyrics":          boolProp("Write .lrc lyrics sidecar when available (default true)"),
+				"playlistFile":           boolProp("Write relative .m3u8 playlist (default true)"),
+				"asciiFilenames":         boolProp("Use ASCII-safe filenames for devices with limited menus"),
+				"filenameTemplate":       stringProp("Filename template with {index}, {artist}, {title}, {album}"),
+				"query":                  stringProp("Single search query to resolve"),
+				"queries":                arrayProp("Batch search queries to resolve in the same export call"),
+				"songs":                  songArrayProp("Explicit local/online song objects; passed unchanged"),
+				"refs":                   arrayProp("Song refs in source:id form remembered from earlier find results"),
+				"playlist":               stringProp("Local playlist/collection id or unique name"),
+				"playlists":              arrayProp("Multiple local playlist/collection ids or names"),
+				"toplist":                objectProp("Chart selector {source, id}"),
+				"toplists":               arrayProp("Batch chart selectors {source, id}"),
+				"album":                  objectProp("Online album selector {source, id}"),
+				"albums":                 arrayProp("Batch online album selectors {source, id}"),
+				"onlinePlaylists":        arrayProp("Online playlist selectors {source, id}"),
+				"sources":                arrayProp("Sources used for query resolution"),
+				"quality":                stringProp("Search quality for query resolution: studio (default) or any"),
+				"limit":                  numberProp("Candidates per query (default 10)"),
+				"continueOnError":        boolProp("Continue past failed selector items (default true)"),
+				"library":                boolProp("Export the whole local library (optionally filtered by libraryQuery)"),
+				"libraryQuery":           stringProp("Local filter query when library:true"),
+				"localPaths":             arrayProp("Absolute local audio paths or local: song ids"),
+				"downloadIds":            arrayProp("Finished download task ids to export"),
+				"downloads":              boolProp("Export every finished download whose file still exists"),
+				"queue":                  boolProp("Export the current playback queue"),
+				"history":                boolProp("Export recent play history"),
+				"historyLimit":           numberProp("Maximum history entries (default 50)"),
+				"text":                   stringProp("Pasted song list, one 'artist - title' or title per line"),
+				"m3uPath":                stringProp("M3U/M3U8 file path on the core machine"),
+				"m3uPaths":               arrayProp("Multiple M3U/M3U8 file paths"),
+				"m3uContent":             stringProp("Literal M3U/M3U8 playlist content"),
+				"urls":                   arrayProp("Share links / supported music URLs to parse and export"),
+				"dryRun":                 boolProp("Return the plan with count, size estimate, free space and warnings without writing files"),
+				"wait":                   boolProp("Wait for completion with progress notifications and return final per-item results"),
+				"timeoutSeconds":         numberProp("Wait timeout (default 1800)"),
+				"allowInsufficientSpace": boolProp("Start even when the destination free-space check reports insufficient space"),
+				"idempotencyKey":         stringProp("Stable key so retried export calls replay instead of creating duplicate jobs"),
+				"refresh":                boolProp("For action=presets: bypass cached encoder capability probe"),
+			}),
+		},
+		{
 			Name:  "playlists",
 			Title: "Manage playlists",
 			Description: "Manage local playlists (collections) and import/export playlists. Regular playlists only hold local songs; favorites may hold online songs. " +
@@ -275,7 +334,7 @@ func actionOutputSchema(name string) map[string]any {
 		"items":   arrayProp("Per-item status, song/ref, error code and hint"),
 		"error":   objectProp("Structured error with code, hint and nextAction"),
 	}
-	for _, key := range []string{"songs", "tasks", "command", "queue", "player", "applied", "timedOut", "dryRun"} {
+	for _, key := range []string{"songs", "tasks", "command", "queue", "player", "applied", "timedOut", "dryRun", "jobs", "presets", "job", "options"} {
 		properties[key] = map[string]any{"description": "Action-specific result field " + key}
 	}
 	return map[string]any{

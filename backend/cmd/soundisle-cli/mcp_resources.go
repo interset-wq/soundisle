@@ -107,7 +107,11 @@ func (s *mcpServer) readResource(ctx context.Context, uri string) (any, *rpcErro
 		if err != nil {
 			return nil, &rpcError{Code: -32603, Message: err.Error()}
 		}
-		return jsonResource(uri, map[string]any{"downloads": downloads, "tools": tools})
+		exports, err := s.api.ExportJobs(ctx)
+		if err != nil {
+			return nil, &rpcError{Code: -32603, Message: err.Error()}
+		}
+		return jsonResource(uri, map[string]any{"downloads": downloads, "tools": tools, "exports": exports})
 	case settingsResourceURI:
 		value, err := s.api.Settings(ctx)
 		if err != nil {

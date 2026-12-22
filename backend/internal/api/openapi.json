@@ -1200,6 +1200,191 @@
           }
         }
       },
+      "ExportPreset": {
+        "type": "object",
+        "required": ["id", "name", "format", "lossy", "embedCover", "sidecarLyrics", "playlistFile", "universal", "available"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "description": {"type": "string"},
+          "format": {"type": "string"},
+          "lossy": {"type": "boolean"},
+          "qualityProfile": {"type": "string"},
+          "bitrateDefault": {"type": "integer"},
+          "bitrateOptions": {"type": "array", "items": {"type": "integer"}},
+          "sampleRate": {"type": "integer"},
+          "channels": {"type": "string", "enum": ["keep", "stereo", "mono"]},
+          "tagVersion": {"type": "string"},
+          "embedCover": {"type": "boolean"},
+          "sidecarLyrics": {"type": "boolean"},
+          "playlistFile": {"type": "boolean"},
+          "layout": {"type": "string", "enum": ["flat", "artist_album", "playlist"]},
+          "filenameTemplate": {"type": "string"},
+          "universal": {"type": "boolean", "description": "True for universal CBR MP3 44.1 kHz stereo ID3v2.3 presets; false presets carry explicit warnings."},
+          "warning": {"type": "string"},
+          "custom": {"type": "boolean"},
+          "available": {"type": "boolean"},
+          "reason": {"type": "string"}
+        }
+      },
+      "ExportOptions": {
+        "type": "object",
+        "required": ["preset", "format", "lossy", "embedCover", "sidecarLyrics", "playlistFile", "layout", "filenameTemplate", "universal"],
+        "properties": {
+          "preset": {"type": "string"},
+          "presetName": {"type": "string"},
+          "format": {"type": "string"},
+          "lossy": {"type": "boolean"},
+          "qualityProfile": {"type": "string"},
+          "bitrateKbps": {"type": "integer"},
+          "sampleRate": {"type": "integer"},
+          "channels": {"type": "string"},
+          "tagVersion": {"type": "string"},
+          "embedCover": {"type": "boolean"},
+          "sidecarLyrics": {"type": "boolean"},
+          "playlistFile": {"type": "boolean"},
+          "layout": {"type": "string", "enum": ["flat", "artist_album", "playlist"]},
+          "filenameTemplate": {"type": "string"},
+          "asciiFilenames": {"type": "boolean"},
+          "universal": {"type": "boolean"},
+          "warning": {"type": "string"}
+        }
+      },
+      "ExportItem": {
+        "type": "object",
+        "required": ["index", "status", "progress"],
+        "properties": {
+          "index": {"type": "integer", "description": "Track output number (01, 02, ...); 0 for unresolved/skipped entries."},
+          "input": {"type": "string"},
+          "kind": {"type": "string"},
+          "ref": {"type": "string"},
+          "song": {"$ref": "#/components/schemas/Song"},
+          "folder": {"type": "string"},
+          "sourcePath": {"type": "string"},
+          "downloadTaskId": {"type": "string"},
+          "downloadQuality": {"$ref": "#/components/schemas/ResolutionReport"},
+          "status": {"type": "string", "enum": ["planned", "pending", "resolving", "downloading", "transcoding", "writing", "done", "skipped", "failed", "canceled"]},
+          "decision": {"type": "string", "enum": ["pending", "passthrough", "retag", "transcode"]},
+          "reason": {"type": "string"},
+          "sourceFormat": {"type": "string"},
+          "sourceBitrate": {"type": "integer"},
+          "targetFormat": {"type": "string"},
+          "outputPath": {"type": "string"},
+          "outputRel": {"type": "string"},
+          "outputBytes": {"type": "integer"},
+          "lyricsBytes": {"type": "integer"},
+          "estimatedBytes": {"type": "integer"},
+          "lyricsRel": {"type": "string"},
+          "coverEmbedded": {"type": "boolean"},
+          "progress": {"type": "number", "minimum": 0, "maximum": 1},
+          "error": {"type": "string"},
+          "code": {"type": "string"},
+          "hint": {"type": "string"},
+          "attempts": {"type": "integer"}
+        }
+      },
+      "ExportSummary": {
+        "type": "object",
+        "required": ["requested", "resolved", "duplicates", "planned", "pending", "active", "done", "skipped", "failed", "canceled", "estimatedBytes", "outputBytes"],
+        "properties": {
+          "requested": {"type": "integer"},
+          "resolved": {"type": "integer"},
+          "duplicates": {"type": "integer"},
+          "planned": {"type": "integer"},
+          "pending": {"type": "integer"},
+          "active": {"type": "integer"},
+          "done": {"type": "integer"},
+          "skipped": {"type": "integer"},
+          "failed": {"type": "integer"},
+          "canceled": {"type": "integer"},
+          "estimatedBytes": {"type": "integer"},
+          "outputBytes": {"type": "integer"}
+        }
+      },
+      "ExportJob": {
+        "type": "object",
+        "required": ["id", "status", "options", "destination", "items", "summary", "freeSpaceKnown", "sufficientSpace", "progress", "createdAt", "updatedAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "status": {"type": "string", "enum": ["planned", "queued", "running", "done", "partial", "failed", "canceled"]},
+          "options": {"$ref": "#/components/schemas/ExportOptions"},
+          "destination": {"type": "string"},
+          "name": {"type": "string"},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ExportItem"}},
+          "summary": {"$ref": "#/components/schemas/ExportSummary"},
+          "estimatedBytes": {"type": "integer"},
+          "actualBytes": {"type": "integer"},
+          "freeSpaceBytes": {"type": "integer"},
+          "freeSpaceKnown": {"type": "boolean"},
+          "sufficientSpace": {"type": "boolean"},
+          "blocked": {"type": "boolean"},
+          "warnings": {"type": "array", "items": {"type": "string"}},
+          "manifestPath": {"type": "string"},
+          "manifestRel": {"type": "string"},
+          "manifestTxtPath": {"type": "string"},
+          "manifestTxtRel": {"type": "string"},
+          "playlistPath": {"type": "string"},
+          "playlistRel": {"type": "string"},
+          "progress": {"type": "number", "minimum": 0, "maximum": 1},
+          "error": {"type": "string"},
+          "createdAt": {"type": "string", "format": "date-time"},
+          "updatedAt": {"type": "string", "format": "date-time"},
+          "finishedAt": {"type": "string", "format": "date-time"},
+          "dryRun": {"type": "boolean"},
+          "timedOut": {"type": "boolean"}
+        }
+      },
+      "ExportRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "preset": {"type": "string", "description": "Built-in (tf-card-mp3, tf-card-compact, mp3-hifi, m4a-advanced, flac-lossless) or custom preset id; defaults to tf-card-mp3."},
+          "target": {"type": "string", "description": "Alias for preset."},
+          "to": {"type": "string", "description": "Destination folder / TF card folder."},
+          "destination": {"type": "string", "description": "Alias for to."},
+          "name": {"type": "string"},
+          "bitrate": {"type": "integer"},
+          "layout": {"type": "string", "enum": ["flat", "artist_album", "playlist"]},
+          "embedCover": {"type": "boolean"},
+          "sidecarLyrics": {"type": "boolean"},
+          "playlistFile": {"type": "boolean"},
+          "asciiFilenames": {"type": "boolean"},
+          "filenameTemplate": {"type": "string"},
+          "dryRun": {"type": "boolean"},
+          "wait": {"type": "boolean"},
+          "timeoutSeconds": {"type": "integer"},
+          "allowInsufficientSpace": {"type": "boolean"},
+          "idempotencyKey": {"type": "string"},
+          "query": {"type": "string"},
+          "queries": {"type": "array", "items": {"type": "string"}},
+          "songs": {"type": "array", "items": {"$ref": "#/components/schemas/Song"}},
+          "refs": {"type": "array", "items": {"type": "string"}},
+          "playlist": {"type": "string"},
+          "playlists": {"type": "array", "items": {"type": "string"}},
+          "toplist": {"$ref": "#/components/schemas/ActionSelector"},
+          "toplists": {"type": "array", "items": {"$ref": "#/components/schemas/ActionSelector"}},
+          "album": {"$ref": "#/components/schemas/ActionSelector"},
+          "albums": {"type": "array", "items": {"$ref": "#/components/schemas/ActionSelector"}},
+          "onlinePlaylists": {"type": "array", "items": {"$ref": "#/components/schemas/ActionSelector"}},
+          "sources": {"type": "array", "items": {"type": "string"}},
+          "quality": {"type": "string"},
+          "limit": {"type": "integer"},
+          "continueOnError": {"type": "boolean"},
+          "library": {"type": "boolean"},
+          "libraryQuery": {"type": "string"},
+          "localPaths": {"type": "array", "items": {"type": "string"}},
+          "downloadIds": {"type": "array", "items": {"type": "string"}},
+          "downloads": {"type": "boolean"},
+          "queue": {"type": "boolean"},
+          "history": {"type": "boolean"},
+          "historyLimit": {"type": "integer"},
+          "text": {"type": "string"},
+          "m3uPath": {"type": "string"},
+          "m3uPaths": {"type": "array", "items": {"type": "string"}},
+          "m3uContent": {"type": "string"},
+          "urls": {"type": "array", "items": {"type": "string"}}
+        }
+      },
       "ToolCapabilities": {
         "type": "object",
         "required": [
@@ -1271,6 +1456,13 @@
           },
           "defaultOutputDir": {
             "type": "string"
+          },
+          "exportPresets": {
+            "type": "array",
+            "description": "Device export presets with live encoder availability and universal-format warnings.",
+            "items": {
+              "$ref": "#/components/schemas/ExportPreset"
+            }
           },
           "message": {
             "type": "string"
@@ -3842,6 +4034,128 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/exports": {
+      "get": {
+        "summary": "List persistent device export jobs newest first",
+        "responses": {
+          "200": {
+            "description": "Export jobs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobs": {"type": "array", "items": {"$ref": "#/components/schemas/ExportJob"}},
+                    "total": {"type": "integer"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Plan or create a device export job from batch selectors",
+        "description": "With dryRun:true returns a write plan without creating a job or touching the destination. Otherwise queues a persistent job; pass wait:true (and timeoutSeconds) to block until terminal and receive final per-item results, or poll GET /api/v1/exports/{id}. Existing destination files are never overwritten; collision suffixes are added. Returns structured errors such as insufficient_space (507) or no_songs (422).",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "Completed export job (wait:true or dryRun)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
+          "202": {"description": "Queued export job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
+          "422": {"description": "No songs resolved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
+          "507": {"description": "Insufficient destination free space unless allowInsufficientSpace:true", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/exports/preview": {
+      "post": {
+        "summary": "Resolve export selectors and return a write plan with size/free-space/warnings",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "Planned export (dryRun:true, status planned)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
+          "422": {"description": "No songs resolved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/exports/presets": {
+      "get": {
+        "summary": "List built-in and saved custom export presets with encoder availability and warnings",
+        "parameters": [{"name": "refresh", "in": "query", "schema": {"type": "boolean"}}],
+        "responses": {
+          "200": {
+            "description": "Export presets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "presets": {"type": "array", "items": {"$ref": "#/components/schemas/ExportPreset"}},
+                    "total": {"type": "integer"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Save a custom export preset",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportPreset"}}}
+        },
+        "responses": {
+          "201": {"description": "Saved preset", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportPreset"}}}},
+          "400": {"description": "Invalid preset", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/exports/presets/{id}": {
+      "delete": {
+        "summary": "Delete a saved custom export preset",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Deleted", "content": {"application/json": {"schema": {"type": "object", "properties": {"ok": {"type": "boolean"}, "id": {"type": "string"}}}}}},
+          "404": {"description": "Preset not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/exports/{id}": {
+      "get": {
+        "summary": "Read one export job with per-item status, paths, decisions and sizes",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Export job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
+          "404": {"description": "Job not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/exports/{id}/cancel": {
+      "post": {
+        "summary": "Cancel a queued or running export job; completed files are kept for retry",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Canceled/current export job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
+          "404": {"description": "Job not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/exports/{id}/retry": {
+      "post": {
+        "summary": "Resume failed/canceled items of an export job without overwriting completed files",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "202": {"description": "Re-queued export job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
+          "404": {"description": "Job not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
+          "409": {"description": "Active job or nothing to retry", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
         }
       }
     },

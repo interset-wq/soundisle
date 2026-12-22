@@ -30,15 +30,11 @@ func (a *API) ExportM3U(ctx context.Context, name string, songs []model.Song) (M
 	return out, err
 }
 
-// cmdExport implements `export m3u`. The song source is exactly one of a
+// cmdExportM3U implements `export m3u`. The song source is exactly one of a
 // collection, the current queue, or a songs JSON array, which keeps the surface
 // small while covering the two things an agent has at hand: something it just
 // queued, and something the user already collected.
-func cmdExport(ctx context.Context, opts globalOptions, args []string) int {
-	if len(args) == 0 || args[0] != "m3u" {
-		printExportUsage(os.Stderr)
-		return 2
-	}
+func cmdExportM3U(ctx context.Context, opts globalOptions, args []string) int {
 	fs := flag.NewFlagSet("export m3u", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	var name, collection, songsJSON string
@@ -49,8 +45,8 @@ func cmdExport(ctx context.Context, opts globalOptions, args []string) int {
 	fs.StringVar(&collection, "c", "", "shorthand for --collection")
 	fs.BoolVar(&fromQueue, "queue", false, "export the current play queue")
 	fs.StringVar(&songsJSON, "songs", "", "export this JSON array of songs (\"-\" reads stdin)")
-	fs.Usage = func() { printExportUsage(os.Stderr) }
-	if err := parseInterspersed(fs, args[1:]); err != nil {
+	fs.Usage = func() { printExportM3UUsage(os.Stderr) }
+	if err := parseInterspersed(fs, args); err != nil {
 		return 2
 	}
 	// A bare trailing argument is a convenience name, so
@@ -151,7 +147,7 @@ func findCollection(ctx context.Context, api *API, query string) (coreapi.Collec
 	return api.Collection(ctx, matches[0].ID)
 }
 
-func printExportUsage(w *os.File) {
+func printExportM3UUsage(w *os.File) {
 	fmt.Fprintln(w, `用法: soundisle-cli export m3u [--name <名字>] <来源>
 
 来源（三选一）:

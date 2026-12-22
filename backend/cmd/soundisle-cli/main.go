@@ -940,7 +940,9 @@ Commands:
   library [action]     List or rescan local music; dedupe, trash, meta or complete
   tools [action]       Desktop media toolbox: convert, trim, extract, repair jobs
   history [mode]       Recent plays (recent) or play-count stats (stats)
-  export [action]      List exports, or write one (see "export help")
+  export [action]      Export to a TF-card/device folder (--target tf-card-mp3
+                       --to DIR --wait), or manage jobs (list, presets, show,
+                       cancel, retry); see "export help"
   export m3u           Write a collection, the queue or a songs JSON as .m3u8
   import m3u           Match an .m3u/.m3u8 against the library (--create saves)
   events               Stream download/playback events (--type, --since)

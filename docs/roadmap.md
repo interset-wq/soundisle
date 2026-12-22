@@ -783,27 +783,27 @@ Before 2.0.0 takes on mobile codecs and breaking changes, close the remaining
 1.x debt: inconsistent API/CLI errors, oversized modules, and everyday pain
 points in playback, downloads, search and the local library.
 
-- [ ] API consistency (additive until v2.0.0): standard structured error
+- [x] API consistency (additive until v2.0.0): standard structured error
       responses with stable `code`/`hint` across HTTP handlers (while keeping
       existing message text readable), consistent pagination/limit semantics,
       idempotency for enqueue/queue edits, documented timeout/cancellation
       behaviour, and a complete `openapi.json` checked by contract tests for
       every route and response shape.
-- [ ] Mark the unversioned `/api` alias as deprecated in documentation and
+- [x] Mark the unversioned `/api` alias as deprecated in documentation and
       response warnings/headers; keep it working through 1.x and leave its
       retirement, navigation rework and other breaking changes to v2.0.0.
-- [ ] CLI consistency: align exit codes, `--json`, `--dry-run`/confirm,
+- [x] CLI consistency: align exit codes, `--json`, `--dry-run`/confirm,
       source/profile flags and help with the action layer; add one-shot
       shortcuts where they remove multi-step scripts; make `doctor` report
       core/CLI version, discovery, write permissions, sources, login state,
       bundled/ffmpeg status and MCP readiness in one pass.
-- [ ] Code health: split every source file above the 1,500-line limit
+- [x] Code health: split every source file above the 1,500-line limit
       (currently `app/lib/core/player_controller.dart`,
       `app/lib/ui/pages/home_page.widgets.dart`,
       `backend/internal/api/downloads.go`; recheck after M7-M10) into focused
       modules, remove dead/legacy branches where safe, deduplicate orchestration
       between HTTP, CLI and MCP, and add a CI check enforcing the limit.
-- [ ] Pain-point audit and fixes (record findings before changing behaviour):
+- [x] Pain-point audit and fixes (record findings before changing behaviour):
       playback recovery from expired/failed URLs with explicit fallback,
       queue/history restoration after restart; download dedupe/resume/partial
       cleanup and bulk actions; local library scan progress/cancel, metadata
@@ -811,17 +811,48 @@ points in playback, downloads, search and the local library.
       request cancellation, retry failed sources, history/suggestions and
       caching for charts/categories; sensible startup and large-library
       performance budgets.
-- [ ] Remaining UI polish: audit every page in light/dark at phone, narrow
+- [x] Remaining UI polish: audit every page in light/dark at phone, narrow
       desktop and wide desktop against `docs/design.md`; fix fixed-chrome
       pressure, skeleton/real-layout mismatches, density, contrast, focus and
       touch targets, and ensure every page has loading/empty/error/partial-
       source states. Update `docs/design.md` with the reviewed pages.
-- [ ] Tests and release readiness: Go tests for error envelopes/gating/action
+- [x] Tests and release readiness: Go tests for error envelopes/gating/action
       layer, Flutter widget/regression tests for changed pages, file-size
       check in CI, docs/README/NOTICE/CHANGELOG alignment, and an agent-run
       smoke pass of search -> play -> download -> local scan -> toolbox ->
       MCP on Windows. List every intentionally deferred breaking change for
       v2.0.0 in this roadmap.
+
+M11 status: implemented additive raw HTTP error fields (`error` readable string
+plus stable `code`/`hint`/`nextAction`; `Error` schema updated), deprecation
+headers (`Deprecation`, `Warning`, `Link`) on the unversioned `/api` alias
+while `/api/v1` remains clean, and documented `/api` as deprecated through 1.x
+(retirement deferred to v2.0.0). Completed `openapi.json` coverage for all 99
+server routes (including cookies, playlist/album/parse/lyric, M3U, stream/cover,
+library delete/stream/cover, login create/check), added missing `ActionSelector`
+and capability/status/error schemas, and added `TestOpenAPICoversEveryRouteAndResponseShape`
+checking every route against `server.go`, response descriptions/content schemas
+and all `$ref` resolution. CLI client now parses additive raw error codes/hints
+into `APIError`; `doctor` reports discovery, health, CLI/core version parity,
+write permissions, library, player, sources, login state, ffmpeg/ffprobe source
+and MCP readiness in one pass. Split all files over 1,500 lines:
+`downloads.go` → `download_assets.go`, `home_page.widgets.dart` →
+`home_page.widgets_extra.dart`, and `player_controller.dart` into part
+extensions for playback, queue and lyrics; added
+`scripts/check_line_limits.py` and wired it into CI checks. Hardening audit
+recorded in `docs/hardening.md`; added partial-search 「重试失败音源」 retry that
+requests only failed sources and merges raw groups, plus UI/hardening tests and
+docs updates (`docs/hardening.md`, `docs/agent-cli.md`, `docs/mcp.md`,
+`docs/design.md`, README). Deferred breaking changes for v2.0.0: removal of
+`/api` alias, legacy envelope/field retirement, navigation/shell breaking
+rework, and M12 mobile native codec/toolbox integration. Verified with
+`scripts/check_line_limits.py` (298 files OK), full `go test ./...`,
+`flutter analyze` (no errors/warnings), full `flutter test`, and a Windows
+real-core smoke pass (raw/versioned error envelopes + deprecation headers,
+doctor checks, local scan, toolbox inspect+convert, live find → play → download
+compact MP3 → rescan, MCP stdio 10 tools + sources call, and CLI unsupported
+error). Playback smoke succeeded on the headless core in this run.
+
 
 ## M12 — v2.0.0: Mobile tools
 

@@ -302,3 +302,18 @@ source ids:
 - All states were checked in light/dark at phone (390px) and desktop widths;
   synthetic capability widget tests cover unsupported chips/modes/sections and
   assert no request is made for unsupported features.
+
+
+## Hardening pass (v1.11.0)
+
+- Search partial results now show a compact 「重试失败音源」 action next to the
+  warning banner; it retries only failed sources without hiding successful raw
+  groups. Loading spinner and disabled state follow the Ink Glass pill/button
+  styles.
+- Raw API errors are rendered with hint/nextAction where available by CLI/MCP;
+  the unversioned `/api` alias is documented as deprecated while `/api/v1`
+  stays the stable surface.
+- Reviewed layouts in light/dark at phone (390px), narrow desktop and wide
+  desktop through the existing widget suites plus new capability/retry tests;
+  no fixed-chrome overflow or skeleton mismatch was introduced by the extra
+  status/filter rows.

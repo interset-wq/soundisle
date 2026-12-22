@@ -312,10 +312,17 @@ class _SearchSourceStatusCard extends StatelessWidget {
 }
 
 class _SourceStatusPanel extends StatelessWidget {
-  const _SourceStatusPanel({required this.response, required this.kind});
+  const _SourceStatusPanel({
+    required this.response,
+    required this.kind,
+    this.onRetryFailed,
+    this.retrying = false,
+  });
 
   final SearchResponse response;
   final String kind;
+  final VoidCallback? onRetryFailed;
+  final bool retrying;
 
   String get _unit => kind == 'song'
       ? '首'
@@ -401,6 +408,30 @@ class _SourceStatusPanel extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ],
+          if (onRetryFailed != null && errors.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: retrying ? null : onRetryFailed,
+                icon: retrying
+                    ? const SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(strokeWidth: 1.8),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 15),
+                label: Text(retrying ? '正在重试失败音源…' : '重试失败音源'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  textStyle: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           ],

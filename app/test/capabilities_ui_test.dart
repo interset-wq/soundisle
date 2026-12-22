@@ -877,4 +877,106 @@ void main() {
       }
     }
   });
+
+  testWidgets('search retries only the failed source and merges its rows', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    _setSize(tester, const Size(1400, 950));
+    final requests = <Uri>[];
+    var calls = 0;
+    final client = MockClient((request) async {
+      requests.add(request.url);
+      if (request.url.path == '/api/search') {
+        calls++;
+        if (calls == 1) {
+          return _ok({
+            'query': '晴天',
+            'type': 'song',
+            'groups': [
+              {
+                'source': 'netease',
+                'name': '网易云音乐',
+                'songs': [
+                  {
+                    'id': 'n1',
+                    'name': '晴天',
+                    'artist': '周杰伦',
+                    'source': 'netease',
+                  },
+                ],
+              },
+              {
+                'source': 'kugou',
+                'name': '酷狗音乐',
+                'error': 'timeout',
+                'songs': <Object>[],
+              },
+            ],
+            'results': [
+              {'id': 'n1', 'name': '晴天', 'artist': '周杰伦', 'source': 'netease'},
+            ],
+            'total': 1,
+            'tookMs': 20,
+          });
+        }
+        return _ok({
+          'query': '晴天',
+          'type': 'song',
+          'groups': [
+            {
+              'source': 'kugou',
+              'name': '酷狗音乐',
+              'songs': [
+                {
+                  'id': 'k1',
+                  'name': '晴天 live',
+                  'artist': '周杰伦',
+                  'source': 'kugou',
+                },
+              ],
+            },
+          ],
+          'results': [
+            {'id': 'k1', 'name': '晴天 live', 'artist': '周杰伦', 'source': 'kugou'},
+          ],
+          'total': 1,
+          'tookMs': 12,
+        });
+      }
+      return _ok({});
+    });
+    final api = ApiClient(
+      baseUrl: 'http://127.0.0.1:1',
+      token: 'test',
+      client: client,
+    );
+    final app = AppState(api);
+    app.sources = [
+      src('netease', name: '网易云音乐', song: true),
+      src('kugou', name: '酷狗音乐', song: true),
+    ];
+    final player = PlayerController(api);
+    addTearDown(player.dispose);
+
+    await tester.pumpWidget(
+      host(app, player, const SearchPage(initialQuery: '晴天')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('重试失败音源'), findsOneWidget);
+
+    await tester.tap(find.text('重试失败音源'));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+
+    final searches = requests.where((u) => u.path == '/api/search').toList();
+    expect(searches.length, 2);
+    expect(searches.last.queryParameters['sources'], 'kugou');
+    expect(find.text('重试失败音源'), findsNothing);
+    expect(find.text('晴天 live'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }

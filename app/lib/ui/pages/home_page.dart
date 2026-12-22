@@ -16,6 +16,7 @@ import 'toplists_page.dart';
 import 'settings/settings_shell.dart';
 
 part 'home_page.widgets.dart';
+part 'home_page.widgets_extra.dart';
 
 /// Home is a chart page, not a store front: pick a source, read the featured
 /// chart's top songs, browse the rest of that source's charts, then the hot

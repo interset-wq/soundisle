@@ -70,6 +70,7 @@ class SearchPageState extends State<SearchPage>
   /// Per-type source filters. Missing/empty means every enabled source that
   /// implements that search type.
   final Map<String, Set<String>> _selectedSources = {};
+  final Set<String> _retryingTypes = {};
   bool _statusRequested = false;
 
   String get _currentType => _searchTypes[_tabController.index];
@@ -151,6 +152,65 @@ class SearchPageState extends State<SearchPage>
     _controller.text = query;
     _controller.selection = TextSelection.collapsed(offset: query.length);
     unawaited(_submit(query));
+  }
+
+  Future<void> _retryFailedSources(String type) async {
+    final response = _results[type];
+    if (response == null || _retryingTypes.contains(type)) return;
+    final failed = [
+      for (final group in response.groups)
+        if (group.error.isNotEmpty && !group.skipped && group.source.isNotEmpty)
+          group.source,
+    ].toSet().toList();
+    if (failed.isEmpty || _lastQuery.isEmpty) return;
+    final api = context.read<ApiClient>();
+    final generation = _searchGeneration;
+    setState(() => _retryingTypes.add(type));
+    try {
+      final retry = await api.search(
+        query: _lastQuery,
+        type: type,
+        sources: failed,
+        limit: 100,
+      );
+      if (!mounted || generation != _searchGeneration) return;
+      final retryBySource = {for (final g in retry.groups) g.source: g};
+      final groups = [
+        for (final group in response.groups)
+          retryBySource[group.source] ?? group,
+      ];
+      final total = groups.fold<int>(
+        0,
+        (sum, g) =>
+            sum + (type == 'song' ? g.songs.length : g.playlists.length),
+      );
+      final results = type == 'song'
+          ? [
+              ...response.results.where((s) => !failed.contains(s.source)),
+              ...retry.results,
+            ]
+          : response.results;
+      setState(() {
+        _results[type] = SearchResponse(
+          query: response.query,
+          type: response.type,
+          quality: response.quality,
+          groups: groups,
+          results: results,
+          total: total,
+          tookMs: response.tookMs + retry.tookMs,
+          raw: {...response.raw, 'retriedSources': failed},
+        );
+      });
+    } catch (error) {
+      if (!mounted || generation != _searchGeneration) return;
+      showAppSnack(
+        context,
+        '重试失败音源失败：${error is ApiException ? error.message : error}',
+      );
+    } finally {
+      if (mounted) setState(() => _retryingTypes.remove(type));
+    }
   }
 
   bool _looksLikeLink(String value) {
@@ -915,7 +975,12 @@ class SearchPageState extends State<SearchPage>
       return ListView(
         padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 120),
         children: [
-          _SourceStatusPanel(response: response, kind: 'song'),
+          _SourceStatusPanel(
+            response: response,
+            kind: 'song',
+            onRetryFailed: () => _retryFailedSources('song'),
+            retrying: _retryingTypes.contains('song'),
+          ),
           const SizedBox(height: 14),
           SectionCard(
             child: EmptyState(
@@ -936,7 +1001,12 @@ class SearchPageState extends State<SearchPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _SourceStatusPanel(response: response, kind: 'song'),
+                _SourceStatusPanel(
+                  response: response,
+                  kind: 'song',
+                  onRetryFailed: () => _retryFailedSources('song'),
+                  retrying: _retryingTypes.contains('song'),
+                ),
                 const SizedBox(height: 12),
                 _ResultsToolbar(
                   summary: _songSummary(response, rawTotal),
@@ -1084,7 +1154,12 @@ class SearchPageState extends State<SearchPage>
       return ListView(
         padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 120),
         children: [
-          _SourceStatusPanel(response: response, kind: type),
+          _SourceStatusPanel(
+            response: response,
+            kind: type,
+            onRetryFailed: () => _retryFailedSources(type),
+            retrying: _retryingTypes.contains(type),
+          ),
           const SizedBox(height: 14),
           SectionCard(
             child: EmptyState(
@@ -1134,7 +1209,12 @@ class SearchPageState extends State<SearchPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _SourceStatusPanel(response: response, kind: type),
+                    _SourceStatusPanel(
+                      response: response,
+                      kind: type,
+                      onRetryFailed: () => _retryFailedSources(type),
+                      retrying: _retryingTypes.contains(type),
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       summary,

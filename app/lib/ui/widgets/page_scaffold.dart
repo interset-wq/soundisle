@@ -60,8 +60,9 @@ class PageScaffold extends StatelessWidget {
                       onPressed: () => Navigator.of(context).maybePop(),
                       visualDensity: VisualDensity.compact,
                       style: IconButton.styleFrom(
-                        backgroundColor: scheme.surfaceContainerHigh
-                            .withValues(alpha: 0.7),
+                        backgroundColor: scheme.surfaceContainerHigh.withValues(
+                          alpha: 0.7,
+                        ),
                         foregroundColor: scheme.onSurface,
                       ),
                       icon: const Icon(Icons.arrow_back_rounded, size: 18),
@@ -88,24 +89,26 @@ class PageScaffold extends StatelessWidget {
                       )
                     else
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               title,
                               style: const TextStyle(
-                                fontSize: 26,
+                                fontSize: 22,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: -0.6,
+                                letterSpacing: -0.4,
                               ),
                             ),
                             if (subtitle != null && subtitle!.isNotEmpty) ...[
-                              const SizedBox(height: 5),
+                              const SizedBox(height: 3),
                               Text(
                                 subtitle!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 12.5,
+                                  fontSize: 12,
                                   color: context.neutral(0.42),
                                 ),
                               ),
@@ -209,7 +212,9 @@ class PagePill extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
       side: BorderSide(
         color: selected ? Colors.transparent : context.subtleBorder,
       ),

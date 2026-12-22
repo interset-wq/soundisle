@@ -112,7 +112,8 @@ class _LibraryPageState extends State<LibraryPage>
                   // fixed under the standard header while content scrolls.
                 ),
                 SliverPersistentHeader(
-                  pinned: true,
+                  pinned: false,
+                  floating: true,
                   delegate: _TabStripDelegate(tabs),
                 ),
               ],
@@ -139,37 +140,43 @@ class _LibraryPageState extends State<LibraryPage>
       '${app.collections.length} \u4e2a\u6b4c\u5355',
     ].join(' \u00b7 ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '\u6211\u7684\u97f3\u4e50',
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(stats, style: TextStyle(fontSize: 12, color: context.neutral(0.46))),
-                  ],
+          Expanded(
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 6,
+              children: [
+                Text(
+                  '\u6211\u7684\u97f3\u4e50',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: '\u6700\u8fd1\u64ad\u653e',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const HistoryPage()),
+                Text(
+                  stats,
+                  style: TextStyle(fontSize: 12, color: context.neutral(0.46)),
                 ),
-                icon: Icon(Icons.history_rounded, size: 19, color: context.neutral(0.55)),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          Align(alignment: Alignment.centerLeft, child: tabs),
+          tabs,
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: '\u6700\u8fd1\u64ad\u653e',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const HistoryPage())),
+            icon: Icon(
+              Icons.history_rounded,
+              size: 19,
+              color: context.neutral(0.55),
+            ),
+          ),
         ],
       ),
     );

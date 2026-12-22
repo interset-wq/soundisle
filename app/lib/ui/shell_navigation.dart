@@ -25,3 +25,15 @@ class ShellNavigation extends InheritedWidget {
   bool updateShouldNotify(ShellNavigation oldWidget) =>
       navigatorKey != oldWidget.navigatorKey;
 }
+
+/// Phone bottom-navigation order as indices into the shell pages:
+/// 榜单 · 歌单 · 我的 · 设置 · 工具.
+const List<int> phoneTabOrder = [0, 3, 1, 2, 4];
+
+/// Bottom-bar slot that represents a shell page, clamped to the destinations
+/// the phone bar actually renders (工具 is slot 4, not a fourth-tab fallback).
+int phoneNavSlot(int pageIndex) {
+  final slot = phoneTabOrder.indexOf(pageIndex);
+  if (slot < 0) return 0;
+  return slot.clamp(0, phoneTabOrder.length - 1);
+}

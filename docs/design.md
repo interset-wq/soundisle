@@ -338,3 +338,16 @@ source ids:
   job queue.
 - Reviewed light/dark at 390px phone width through the widget tests plus a new
   phone-toggle/M4A fallback test; no overflow or duplicate mini player.
+
+## Phone toolbox polish (post-v2.0.0)
+
+- Fixed the phone bottom bar: the destination slot was clamped to the
+  four-tab range, so opening 工具 (slot 5) highlighted 设置 instead. The
+  mapping now lives in `shell_navigation.dart` as `phoneTabOrder` /
+  `phoneNavSlot`, covered by `shell_navigation_test.dart`.
+- The toolbox tab row no longer wraps into three rows at 390px. Phones get
+  one horizontally scrollable pill row (`_TabStrip`) that keeps the selected
+  tool visible when a drop or library request switches tabs; wide windows
+  keep the wrapping row.
+- Reviewed on the real Windows build at 390 logical px and wide desktop in
+  the light theme; the dark theme stays covered by the widget suites.

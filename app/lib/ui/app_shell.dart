@@ -36,11 +36,6 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
-  /// Phone bottom bar order, as indices into [_pages]: 榜单 · 歌单 · 我的 ·
-  /// 设置 · 工具. Kept as a mapping instead of reordering [_pages] so the
-  /// desktop rail and every `_select(n)` call site keep their meaning.
-  static const List<int> _phoneTabs = [0, 3, 1, 2, 4];
-
   /// Page titles in `_pages` order; 工具 is a top-level destination everywhere.
   static const _titles = ['榜单', '我的', '设置', '歌单', '工具'];
 
@@ -384,8 +379,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               mainAxisSize: MainAxisSize.min,
               children: [
                 NavigationBar(
-                  selectedIndex: _phoneTabs.indexOf(index).clamp(0, 3),
-                  onDestinationSelected: (slot) => _select(_phoneTabs[slot]),
+                  selectedIndex: phoneNavSlot(index),
+                  onDestinationSelected: (slot) => _select(phoneTabOrder[slot]),
                   destinations: const [
                     NavigationDestination(
                       icon: Icon(Icons.leaderboard_outlined),

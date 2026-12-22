@@ -112,21 +112,23 @@ class _ToolboxPageState extends State<ToolboxPage> {
         : caps.isPlatform
         ? '使用系统平台编解码器，任务在后台排队'
         : '任务在后台排队，离开页面也会继续';
-    final toolbar = Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (var i = 0; i < _labels.length; i++)
-          PagePill(
-            label: _labels[i],
-            selected: _tab == i,
-            count: i == 5 && tools.activeJobs.isNotEmpty
-                ? tools.activeJobs.length
-                : null,
-            onTap: () => setState(() => _tab = i),
-          ),
-      ],
-    );
+    final wide = usesDesktopShell(context);
+    final pills = <Widget>[
+      for (var i = 0; i < _labels.length; i++)
+        PagePill(
+          label: _labels[i],
+          selected: _tab == i,
+          count: i == 5 && tools.activeJobs.isNotEmpty
+              ? tools.activeJobs.length
+              : null,
+          onTap: () => setState(() => _tab = i),
+        ),
+    ];
+    // Wide windows have room for every tab; phones get one scrollable row so
+    // the six tools never push the panel content off screen.
+    final toolbar = wide
+        ? Wrap(spacing: 6, runSpacing: 6, children: pills)
+        : _TabStrip(selected: _tab, children: pills);
     final banners = <Widget>[
       if (_dropNotice != null)
         Padding(
@@ -175,7 +177,6 @@ class _ToolboxPageState extends State<ToolboxPage> {
       ],
     );
 
-    final wide = usesDesktopShell(context);
     final Widget page;
     if (wide) {
       page = PageScaffold(
@@ -295,6 +296,77 @@ class _ToolboxPageState extends State<ToolboxPage> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One horizontally scrollable row of toolbox tabs for phone widths. It
+/// reveals the selected pill when the tab changes from outside (a drop or a
+/// library request), so the active tool is never scrolled out of sight.
+class _TabStrip extends StatefulWidget {
+  const _TabStrip({required this.selected, required this.children});
+
+  final int selected;
+  final List<Widget> children;
+
+  @override
+  State<_TabStrip> createState() => _TabStripState();
+}
+
+class _TabStripState extends State<_TabStrip> {
+  final Map<int, GlobalKey> _keys = {};
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    // The page can open directly on a tab (library request, video drop), so
+    // reveal it on the first frame as well as on later changes.
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TabStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) _reveal();
+  }
+
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final target = _keys[widget.selected]?.currentContext;
+      if (target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.4,
+        duration: AppMotion.resolve(context, AppMotion.normal),
+        curve: AppMotion.curve,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      controller: _controller,
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < widget.children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            KeyedSubtree(
+              key: _keys.putIfAbsent(i, GlobalKey.new),
+              child: widget.children[i],
+            ),
+          ],
         ],
       ),
     );

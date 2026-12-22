@@ -298,7 +298,7 @@ class EmptyState extends StatelessWidget {
 }
 
 class LoadingList extends StatefulWidget {
-  const LoadingList({super.key, this.count = 8, this.columns});
+  const LoadingList({super.key, this.count = 8, this.columns, this.padding});
 
   final int count;
 
@@ -306,6 +306,10 @@ class LoadingList extends StatefulWidget {
   /// mirrors the real layout; pass 1 to force the phone-style list (e.g. the
   /// desktop collection page keeps a single full-width column).
   final int? columns;
+
+  /// Inner padding around the skeleton rows. Defaults to the dense song-grid
+  /// gutter; pass a tighter value when the skeleton already sits in a card.
+  final EdgeInsetsGeometry? padding;
 
   @override
   State<LoadingList> createState() => _LoadingListState();
@@ -334,14 +338,18 @@ class _LoadingListState extends State<LoadingList>
       ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut)),
       child: (widget.columns ?? songListColumns(context)) > 1
           ? _buildGrid(context)
-          : _buildList(),
+          : _buildList(context),
     );
   }
 
-  Widget _buildList() {
+  EdgeInsetsGeometry get _padding =>
+      widget.padding ?? const EdgeInsets.symmetric(horizontal: 20, vertical: 4);
+
+  Widget _buildList(BuildContext context) {
     return ListView.separated(
+      shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      padding: _padding,
       itemCount: widget.count,
       separatorBuilder: (_, _) => const SizedBox(height: 2),
       itemBuilder: (_, index) => _SkeletonRow(index: index),
@@ -350,8 +358,9 @@ class _LoadingListState extends State<LoadingList>
 
   Widget _buildGrid(BuildContext context) {
     return GridView.builder(
+      shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      padding: _padding,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisExtent: kSongRowExtent,

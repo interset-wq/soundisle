@@ -516,13 +516,7 @@ class SearchPageState extends State<SearchPage>
     }
     final response = _results[type];
     if (response == null || _loadingTypes.contains(type)) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        child: SectionCard(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: LoadingList(count: 7, columns: 1),
-        ),
-      );
+      return _SearchResultsSkeleton(type: type);
     }
     return type == 'song'
         ? _buildSongResults(response)

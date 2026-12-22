@@ -647,3 +647,184 @@ class _SourceGroupHeader extends StatelessWidget {
     );
   }
 }
+
+/// Results skeleton matching the real search layout: a status-panel card,
+/// summary/toolbar row, then either dense song rows inside a card or the
+/// responsive playlist/album card grid.
+class _SearchResultsSkeleton extends StatefulWidget {
+  const _SearchResultsSkeleton({required this.type});
+
+  final String type;
+
+  @override
+  State<_SearchResultsSkeleton> createState() => _SearchResultsSkeletonState();
+}
+
+class _SearchResultsSkeletonState extends State<_SearchResultsSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? Colors.white : Colors.black;
+    final fill = ink.withValues(alpha: dark ? 0.06 : 0.05);
+    final line = ink.withValues(alpha: dark ? 0.10 : 0.08);
+    final lineSoft = ink.withValues(alpha: dark ? 0.07 : 0.055);
+    Widget block(double height, {double? width, double radius = 6}) {
+      return Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+      );
+    }
+
+    final skeleton = FadeTransition(
+      opacity: Tween<double>(
+        begin: 0.55,
+        end: 1,
+      ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut)),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final horizontal = width < 560 ? 16.0 : 24.0;
+          final statusPanel = Container(
+            height: 46,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: context.subtleBorder),
+            ),
+          );
+          final toolbar = Row(
+            children: [
+              Expanded(child: block(12, radius: 6)),
+              const SizedBox(width: 12),
+              Container(
+                width: 132,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: fill,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+              ),
+            ],
+          );
+
+          if (widget.type == 'song') {
+            return ListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 0),
+              children: [
+                statusPanel,
+                const SizedBox(height: 12),
+                toolbar,
+                const SizedBox(height: 14),
+                SectionCard(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 4,
+                  ),
+                  child: const LoadingList(
+                    count: 7,
+                    columns: 1,
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                ),
+              ],
+            );
+          }
+
+          final columns = width >= 1180
+              ? 6
+              : width >= 940
+              ? 5
+              : width >= 700
+              ? 4
+              : width >= 460
+              ? 3
+              : 2;
+          const spacing = 14.0;
+          final tileWidth =
+              (width - horizontal * 2 - spacing * (columns - 1)) / columns;
+          Widget card() => SizedBox(
+            width: tileWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: line,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 13,
+                  width: tileWidth * 0.92,
+                  decoration: BoxDecoration(
+                    color: line,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  height: 13,
+                  width: tileWidth * 0.62,
+                  decoration: BoxDecoration(
+                    color: line,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Container(
+                  height: 11,
+                  width: tileWidth * 0.45,
+                  decoration: BoxDecoration(
+                    color: lineSoft,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+              ],
+            ),
+          );
+          return ListView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 0),
+            children: [
+              statusPanel,
+              const SizedBox(height: 12),
+              block(12, width: 220),
+              const SizedBox(height: 14),
+              block(12, width: 96),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: spacing,
+                runSpacing: 18,
+                children: [for (var i = 0; i < columns * 3; i++) card()],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    return skeleton;
+  }
+}

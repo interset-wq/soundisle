@@ -139,7 +139,7 @@
       },
       "StructuredActionError": {
         "type": "object",
-        "description": "Structured failure for /api/actions/*. Raw endpoints keep their string error body.",
+        "description": "Structured failure for /api/v1/actions/*. Raw endpoints keep their string error body.",
         "required": [
           "error"
         ],
@@ -3185,7 +3185,7 @@
     "/api/v1/actions/stream": {
       "post": {
         "summary": "Resolve playable stream URLs in one batch",
-        "description": "Resolves selectors to songs and then to /api/stream tokens, reporting fallback and preview fields honestly.",
+        "description": "Resolves selectors to songs and then to /api/v1/stream tokens, reporting fallback and preview fields honestly.",
         "requestBody": {
           "required": true,
           "content": {

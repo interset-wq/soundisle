@@ -874,10 +874,15 @@ and verification checklist. Automated verification so far: `go test ./...`
 passes, `flutter analyze` clean, `flutter test` passes (243 tests),
 `:app:compileDebugKotlin` succeeds, 303 Go/Dart files under the 1,500-line
 limit. Windows real-core smoke passed against current binaries: retired
-`/api/health` returned 404 `use_versioned_api`, `/api/v1/health` and `/api/v1`
-tools capabilities reported `available:true, engine:ffmpeg`, inspect/convert
-produced an MP3, and CLI `doctor`/`tools capabilities` used `/api/v1`. No
-release tag/version bump.
+`/api` paths returned structured 404 `use_versioned_api`, `/api/v1/health` and
+`/api/v1` tools capabilities reported `available:true, engine:ffmpeg`,
+inspect/convert produced an MP3, CLI `doctor`/`tools capabilities` used
+`/api/v1`, and the external worker protocol (register runtime, claim,
+progress, complete, cancel/cancel-race) passed against the real core. Desktop
+release build `dist/soundisle-windows-x64.zip` built and `scripts/smoke_bundle.py`
+passed with `PATH` cleared; `scripts/build_mobile_core.ps1 android` rebuilt
+`musiccore.aar` and `flutter build apk --debug` produced `app-debug.apk`.
+`CHANGELOG.md` has the 2.0.0 entry. Still no release tag/version bump.
 
 Mobile tools are intentionally last: they need platform codecs or an
 in-process LGPL audio library, on-device storage handling and real

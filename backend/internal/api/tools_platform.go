@@ -21,7 +21,7 @@ type ToolRuntimeRequest struct {
 	Message       string             `json:"message,omitempty"`
 }
 
-// ToolClaim is returned by POST /api/tools/jobs/next for the external worker.
+// ToolClaim is returned by POST /api/v1/tools/jobs/next for the external worker.
 // OutputPath is the same sanitized, collision-safe target the ffmpeg executor
 // would write to, so both engines produce identical file names.
 type ToolClaim struct {

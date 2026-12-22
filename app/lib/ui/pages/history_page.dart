@@ -13,8 +13,8 @@ import '../widgets/song_tile.dart';
 
 /// Listening history and statistics.
 ///
-/// Both halves read the same core sidecar: `/api/history` for the timeline and
-/// `/api/stats` for play counts. The data was always there (the core records a
+/// Both halves read the same core sidecar: `/api/v1/history` for the timeline and
+/// `/api/v1/stats` for play counts. The data was always there (the core records a
 /// play on every track change), only the view was missing.
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});

@@ -52,8 +52,9 @@ jobs. The worker is sequential and best-effort cancellable:
 4. Completion calls `POST /api/v1/tools/jobs/{id}/complete` with
    `{ output, notes }`; failures call `POST /api/v1/tools/jobs/{id}/fail` with
    `{ errorKind, error }`.
-5. `GET /api/v1/tools/jobs/{id}` (and progress responses) expose
-   `cancelRequested`. The worker polls it, calls native cancel, stops the
+5. `GET /api/v1/tools/jobs/{id}`, progress responses and the cancel response
+   expose `cancelRequested` (cancel returns the running job snapshot rather
+   than an empty object). The worker polls it, calls native cancel, stops the
    codec loop and reports `errorKind: "canceled"`; a cancel that races
    completion resolves the job as canceled.
 
@@ -126,13 +127,24 @@ Verified on the Windows development host:
   failure/cancel tests, phone toolbox layout and M4A fallback test, all
   existing suites).
 - `app/android/gradlew :app:compileDebugKotlin` succeeds against the local
-  Android SDK.
+  Android SDK; `scripts/build_mobile_core.ps1 android` rebuilds
+  `musiccore.aar`, and `flutter build apk --debug` produces
+  `app/build/app/outputs/flutter-apk/app-debug.apk`.
 - `python3 scripts/check_line_limits.py` passes for all Go/Dart files.
+- Real-core external worker smoke on Windows: registers a platform runtime,
+  confirms the retired `/api` alias returns structured 404, claims/records
+  progress/completes a convert job with notes, cancels a running job (cancel
+  response carries `cancelRequested`; worker fail resolves canceled), and
+  resolves a cancel/complete race as canceled.
+- Desktop release bundle smoke: `scripts/build_windows.ps1` builds
+  `dist/soundisle-windows-x64.zip` with the bundled LGPL ffmpeg, and
+  `scripts/smoke_bundle.py` passes with `PATH` cleared (`/api/v1` endpoints).
 
 Still required before tagging a v2.0.0 release:
 
 1. Build the iOS Runner in Xcode on macOS (the Swift file has not been compiled
-   on this Windows host).
+   on this Windows host; `import CoreMedia` was added for explicit type
+   visibility).
 2. Install on a physical Android phone and iPhone, select a video via the
    system picker (and an app-downloaded video), extract to M4A/WAV, trim with
    fades, verify playback/audible output, cancel a running job, and confirm a

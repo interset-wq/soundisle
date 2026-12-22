@@ -12,7 +12,7 @@ import '../widgets/song_table.dart' show formatBytes;
 /// Duplicate cleanup for the local library.
 ///
 /// The core has grouped files by normalized artist + title for a while
-/// (`/api/library/duplicates`) and can quarantine them (`/api/library/trash`),
+/// (`/api/v1/library/duplicates`) and can quarantine them (`/api/v1/library/trash`),
 /// but nothing in the app surfaced either endpoint. This page is that surface:
 /// one card per duplicate set, a radio for which copy to keep, and a single
 /// button that renames the rest to `*.trash` — never a delete, so a wrong pick

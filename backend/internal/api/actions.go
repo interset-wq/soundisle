@@ -69,7 +69,7 @@ func (s *Service) rememberSongs(songs []model.Song) {
 	s.Refs.Remember(songs)
 }
 
-// ActionError is the structured failure shape for /api/actions/*. Raw
+// ActionError is the structured failure shape for /api/v1/actions/*. Raw
 // endpoints keep their string error contract.
 type ActionError struct {
 	Status     int

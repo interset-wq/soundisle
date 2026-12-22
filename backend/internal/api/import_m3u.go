@@ -9,7 +9,7 @@ import (
 	"github.com/guohuiyuan/music-lib/model"
 )
 
-// m3uImportRequest is the body of POST /api/import/m3u. Either Path (a playlist
+// m3uImportRequest is the body of POST /api/v1/import/m3u. Either Path (a playlist
 // file on the core machine) or Content (the playlist text) is required; the web
 // UI reads the file locally so that only text crosses the wire, while the CLI
 // and MCP can point at a path.
@@ -95,7 +95,7 @@ func (s *Service) buildM3UImport(name, playlistDir, content string) m3uImportRes
 }
 
 // handleImportM3U reads a playlist and returns the library songs it refers to:
-// POST /api/import/m3u
+// POST /api/v1/import/m3u
 //
 // It deliberately does not create a collection: the caller decides whether to
 // save the result, and a dry run is the useful default for a file the user just

@@ -49,7 +49,7 @@ type DedupeResult struct {
 	Skipped []DedupeSkip            `json:"skipped,omitempty"`
 }
 
-// LibraryDuplicatesResponse is the JSON body of GET /api/library/duplicates.
+// LibraryDuplicatesResponse is the JSON body of GET /api/v1/library/duplicates.
 type LibraryDuplicatesResponse struct {
 	Groups []LibraryDuplicateGroup `json:"groups"`
 	Count  int                     `json:"count"`

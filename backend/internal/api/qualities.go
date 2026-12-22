@@ -270,7 +270,7 @@ func (s *Service) QualityReports(sources []string, refresh bool) []SourceQuality
 	return reports
 }
 
-// handleQualities serves GET /api/qualities?source=qq&refresh=true. It reports
+// handleQualities serves GET /api/v1/qualities?source=qq&refresh=true. It reports
 // per-source tiers, format/bitrate and account entitlement/preview status.
 func (s *Service) handleQualities(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()

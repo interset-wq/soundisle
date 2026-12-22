@@ -221,7 +221,7 @@ def main() -> int:
         token = "smoke-token"
         try:
             caps = request_json(
-                base_url, token, "/api/tools/capabilities?refresh=1"
+                base_url, token, "/api/v1/tools/capabilities?refresh=1"
             )
             if not caps.get("ffmpegAvailable"):
                 fail(f"core cannot see bundled ffmpeg: {caps.get('message')}")
@@ -246,7 +246,7 @@ def main() -> int:
                 fail(f"bundled ffmpeg is missing output formats: {missing}")
 
             inspect = request_json(
-                base_url, token, "/api/tools/inspect", {"path": str(input_wav)}
+                base_url, token, "/api/v1/tools/inspect", {"path": str(input_wav)}
             )
             if inspect.get("durationMs", 0) <= 0 or not inspect.get("audioTracks"):
                 fail(f"ffprobe inspection failed: {inspect}")
@@ -255,7 +255,7 @@ def main() -> int:
             enqueued = request_json(
                 base_url,
                 token,
-                "/api/tools/jobs",
+                "/api/v1/tools/jobs",
                 {
                     "kind": "convert",
                     "inputs": [str(input_wav)],
@@ -275,7 +275,7 @@ def main() -> int:
             deadline = time.time() + 60
             job = jobs[0]
             while time.time() < deadline:
-                listing = request_json(base_url, token, "/api/tools/jobs")
+                listing = request_json(base_url, token, "/api/v1/tools/jobs")
                 job = next(
                     (item for item in listing.get("jobs", []) if item["id"] == job_id),
                     None,
@@ -291,7 +291,7 @@ def main() -> int:
             if not output.is_file() or output.stat().st_size < 500:
                 fail(f"converted output is missing or empty: {output}")
             inspected = request_json(
-                base_url, token, "/api/tools/inspect", {"path": str(output)}
+                base_url, token, "/api/v1/tools/inspect", {"path": str(output)}
             )
             if inspected.get("durationMs", 0) <= 0:
                 fail(f"ffprobe cannot inspect the converted file: {inspected}")

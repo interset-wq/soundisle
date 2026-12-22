@@ -112,6 +112,13 @@ platform codec/toolbox integration landed in M12 (see `docs/mobile-tools.md`):
   `/api/v1/tools/capabilities` (`available:true, engine:ffmpeg`),
   inspect/convert and CLI `doctor`/`tools capabilities` all succeeded over
   `/api/v1`.
+- `scripts/smoke_bundle.py` was updated to `/api/v1`; the Windows release
+  bundle built with `scripts/build_windows.ps1` passes the cleared-`PATH`
+  smoke. A full Android debug APK also builds after rebuilding
+  `musiccore.aar`.
+- The running-job cancel endpoint now returns the job snapshot (with
+  `cancelRequested` for platform worker jobs) instead of an empty object;
+  covered by the model test and a real-core external worker smoke.
 
 ## Verification
 

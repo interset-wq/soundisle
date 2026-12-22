@@ -1,4 +1,4 @@
-// Models for the desktop toolbox (`/api/tools/*`). Field names follow the Go
+// Models for the desktop toolbox (`/api/v1/tools/*`). Field names follow the Go
 // JSON tags one to one; unknown fields are ignored so older cores still parse.
 
 String _str(Map<String, dynamic> json, String key) => '${json[key] ?? ''}';

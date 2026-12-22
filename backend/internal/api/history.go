@@ -199,7 +199,7 @@ func historySongKey(song *model.Song) string {
 	return song.Source + "\x00" + song.ID
 }
 
-// handleHistory lists recent plays: GET /api/history?limit=50
+// handleHistory lists recent plays: GET /api/v1/history?limit=50
 func (s *Service) handleHistory(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 {
@@ -210,7 +210,7 @@ func (s *Service) handleHistory(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleStats aggregates play counts: GET /api/stats
+// handleStats aggregates play counts: GET /api/v1/stats
 func (s *Service) handleStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.History.Stats())
 }

@@ -1022,7 +1022,7 @@ String qualityProfileSummary(String profile) => switch (profile) {
   _ => '按音源默认：优先无损与最高码率',
 };
 
-/// One selectable quality tier reported by GET /api/qualities.
+/// One selectable quality tier reported by GET /api/v1/qualities.
 class SourceQualityTier {
   const SourceQualityTier({
     required this.value,

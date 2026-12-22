@@ -203,8 +203,12 @@ func TestPlatformRuntimeCancelAndCompleteRace(t *testing.T) {
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %+v, %v", claim, err)
 	}
-	if _, err := m.Cancel(jobID); err != nil {
+	canceled, err := m.Cancel(jobID)
+	if err != nil {
 		t.Fatalf("cancel: %v", err)
+	}
+	if canceled.ID != jobID || canceled.Status != ToolStatusRunning || !canceled.CancelRequested {
+		t.Fatalf("cancel response = %+v", canceled)
 	}
 	if latest, _ := m.Job(jobID); !latest.CancelRequested || latest.Status != ToolStatusRunning {
 		t.Fatalf("cancel request not visible to worker: %+v", latest)

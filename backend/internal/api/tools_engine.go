@@ -73,7 +73,7 @@ type ToolRejected struct {
 	Reason string `json:"reason"`
 }
 
-// ToolEnqueueRequest is the POST /api/tools/jobs body.
+// ToolEnqueueRequest is the POST /api/v1/tools/jobs body.
 type ToolEnqueueRequest struct {
 	Kind      string      `json:"kind"`
 	Inputs    []string    `json:"inputs"`
@@ -459,16 +459,15 @@ func (m *ToolJobManager) Cancel(id string) (ToolJob, error) {
 		m.canceled[id] = true
 		if m.platform != nil {
 			job.CancelRequested = true
-			job.UpdatedAt = time.Now()
-			m.mu.Unlock()
-			return ToolJob{}, nil
 		}
+		job.UpdatedAt = time.Now()
+		snap := *copyToolJob(job)
 		cancel := m.running[id]
 		m.mu.Unlock()
-		if cancel != nil {
+		if m.platform == nil && cancel != nil {
 			cancel()
 		}
-		return ToolJob{}, nil
+		return snap, nil
 	default:
 		snap := *copyToolJob(job)
 		m.mu.Unlock()

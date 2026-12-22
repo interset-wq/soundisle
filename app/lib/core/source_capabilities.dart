@@ -147,7 +147,7 @@ class SourceInfo {
   final String note;
   final Map<String, dynamic> raw;
 
-  /// Detailed static capability matrix when provided by `/api/sources`.
+  /// Detailed static capability matrix when provided by `/api/v1/sources`.
   final SourceCapabilities? detailed;
   final List<String> qrLoginTypes;
   final bool cookieLogin;
@@ -246,7 +246,7 @@ class SourceInfo {
 }
 
 /// Runtime source availability, credentials and recent failures reported by
-/// `/api/sources/status`. Transient failures never rewrite static capabilities.
+/// `/api/v1/sources/status`. Transient failures never rewrite static capabilities.
 class SourceStatus {
   const SourceStatus({
     required this.source,

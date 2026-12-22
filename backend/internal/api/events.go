@@ -275,7 +275,7 @@ func (s *Service) handleEvents(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleRecentEvents is the non-streaming companion to /api/events: it returns
+// handleRecentEvents is the non-streaming companion to /api/v1/events: it returns
 // buffered events as JSON and can block for a short while, which fits MCP tools
 // and HTTP clients that cannot consume an SSE stream.
 func (s *Service) handleRecentEvents(w http.ResponseWriter, r *http.Request) {
@@ -386,7 +386,7 @@ func downloadEventData(task DownloadTask) map[string]any {
 
 // playbackSignature captures the fields worth notifying about. Position is
 // deliberately excluded: it changes every report, and clients can read it from
-// GET /api/player when they need fine-grained progress.
+// GET /api/v1/player when they need fine-grained progress.
 func playbackSignature(state PlayerSnapshot) string {
 	song := ""
 	if state.Song != nil {

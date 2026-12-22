@@ -11,7 +11,7 @@ import (
 	"github.com/guohuiyuan/music-lib/model"
 )
 
-// m3uExportRequest is the body of POST /api/export/m3u.
+// m3uExportRequest is the body of POST /api/v1/export/m3u.
 type m3uExportRequest struct {
 	// Name is the file stem; the extension is always .m3u8 (UTF-8 playlist).
 	Name string `json:"name"`
@@ -120,7 +120,7 @@ func (s *Service) fillM3UDurations(songs []model.Song) {
 }
 
 // handleExportM3U writes the posted songs as a UTF-8 playlist under the data
-// directory: POST /api/export/m3u
+// directory: POST /api/v1/export/m3u
 //
 // The file lands in `<dataDir>/exports` rather than next to the music, because
 // the app has to be able to answer "where did it go" on every platform, and the

@@ -235,7 +235,7 @@ class _MiniButton extends StatelessWidget {
     required this.tooltip,
     required this.onTap,
     required this.child,
-    this.size = 36,
+    this.size = 40,
     this.filled = false,
   });
 

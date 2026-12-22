@@ -720,7 +720,13 @@ class AppTheme {
 Widget themedSystemUi(BuildContext context, Widget? child) {
   return AnnotatedRegion<SystemUiOverlayStyle>(
     value: AppTheme._overlayStyle(Theme.of(context).brightness),
-    child: child ?? const SizedBox.shrink(),
+    // Paint the canvas behind every route, so a page that does not fill the
+    // window (or leaves the system bar area transparent) shows the theme
+    // background instead of the raw black window surface.
+    child: ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: child ?? const SizedBox.shrink(),
+    ),
   );
 }
 

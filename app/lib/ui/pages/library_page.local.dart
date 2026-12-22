@@ -320,23 +320,37 @@ class _LocalTabState extends State<_LocalTab> {
       ];
     }
     if (_groupMode == LocalGroupMode.none) {
+      final columns = songListColumns(context);
       return [
         SliverPadding(
           padding: const EdgeInsets.only(bottom: 130),
-          sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: songListColumns(context),
-              mainAxisExtent: kSongRowExtent,
-              crossAxisSpacing: 8,
-            ),
-            itemCount: songs.length,
-            itemBuilder: (context, index) => _songTile(
-              song: songs[index],
-              queue: songs,
-              index: index,
-              player: player,
-            ),
-          ),
+          // One column (phones) keeps the tile's intrinsic height so large
+          // text cannot overflow a fixed row; the multi-column desktop grid
+          // still needs an explicit extent.
+          sliver: columns == 1
+              ? SliverList.builder(
+                  itemCount: songs.length,
+                  itemBuilder: (context, index) => _songTile(
+                    song: songs[index],
+                    queue: songs,
+                    index: index,
+                    player: player,
+                  ),
+                )
+              : SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisExtent: songRowExtent(context),
+                    crossAxisSpacing: 8,
+                  ),
+                  itemCount: songs.length,
+                  itemBuilder: (context, index) => _songTile(
+                    song: songs[index],
+                    queue: songs,
+                    index: index,
+                    player: player,
+                  ),
+                ),
         ),
       ];
     }
@@ -535,14 +549,18 @@ class _LocalTabState extends State<_LocalTab> {
                                 _searchOpen = false;
                               });
                             },
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: 14,
-                              color: context.neutral(0.4),
+                            child: SizedBox(
+                              width: 36,
+                              height: 36,
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 15,
+                                color: context.neutral(0.4),
+                              ),
                             ),
                           ),
                           suffixIconConstraints: const BoxConstraints(
-                            minWidth: 26,
+                            minWidth: 36,
                           ),
                           filled: true,
                           fillColor: context.neutral(0.05),
@@ -749,8 +767,8 @@ class _LocalTabState extends State<_LocalTab> {
                   ),
               ],
               child: SizedBox(
-                width: 30,
-                height: 30,
+                width: 40,
+                height: 40,
                 child: Icon(
                   Icons.more_horiz_rounded,
                   size: 20,

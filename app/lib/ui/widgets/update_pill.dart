@@ -241,7 +241,7 @@ class _TextAction extends StatelessWidget {
       style: TextButton.styleFrom(
         visualDensity: VisualDensity.compact,
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        minimumSize: const Size(0, 30),
+        minimumSize: const Size(0, 36),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       child: Text(label, style: const TextStyle(fontSize: 11.5)),
@@ -261,7 +261,7 @@ class _CloseAction extends StatelessWidget {
       tooltip: '关闭',
       visualDensity: VisualDensity.compact,
       iconSize: 16,
-      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
       padding: EdgeInsets.zero,
       icon: Icon(Icons.close_rounded, color: context.neutral(0.45)),
     );

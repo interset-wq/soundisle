@@ -301,7 +301,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       // compete with the controls below and swallow their taps.
                       return SingleChildScrollView(
                         physics: const BouncingScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(24, topPadding, 24, 12),
+                        padding: EdgeInsets.fromLTRB(20, topPadding, 20, 12),
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             minHeight: available > 0 ? available : 0,

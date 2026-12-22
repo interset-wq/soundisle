@@ -39,14 +39,18 @@ class SongTableHeader extends StatelessWidget {
       letterSpacing: 0.4,
       color: context.neutral(0.38),
     );
+    // Phones cannot afford the album/file columns: at 390dp they would leave
+    // the title a few characters wide.
+    final compact =
+        MediaQuery.sizeOf(context).width < AppBreakpoints.desktop;
     // 表头无边框：行本身用圆角悬浮样式，通栏分隔线反而显乱。
     return Container(
       height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
       child: Row(
         children: [
           SizedBox(
-            width: 38,
+            width: compact ? 26 : 38,
             child: Text(
               selecting ? '选' : leadingLabel,
               style: style,
@@ -54,16 +58,17 @@ class SongTableHeader extends StatelessWidget {
             ),
           ),
           Expanded(flex: 5, child: Text('标题', style: style)),
-          Expanded(flex: 3, child: Text('专辑', style: style)),
+          if (!compact) Expanded(flex: 3, child: Text('专辑', style: style)),
           SizedBox(
-            width: 58,
+            width: compact ? 48 : 58,
             child: Text('时长', style: style, textAlign: TextAlign.right),
           ),
-          SizedBox(
-            width: 110,
-            child: Text('文件', style: style, textAlign: TextAlign.right),
-          ),
-          const SizedBox(width: 34),
+          if (!compact)
+            SizedBox(
+              width: 110,
+              child: Text('文件', style: style, textAlign: TextAlign.right),
+            ),
+          SizedBox(width: compact ? 30 : 34),
         ],
       ),
     );
@@ -121,6 +126,19 @@ class _SongTableRowState extends State<SongTableRow> {
             ? '${(widget.song.bitrate / 1000).toStringAsFixed(0)}k'
             : '${widget.song.bitrate}',
     ].where((part) => part.isNotEmpty).join(' ');
+    final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.desktop;
+    final artist = widget.song.displayArtist.isEmpty
+        ? '未知艺术家'
+        : widget.song.displayArtist;
+    // The compact row hides the album/file columns, so fold the format and
+    // size into the artist line instead of dropping them.
+    final compactDetails = [
+      format,
+      if (widget.showSize) formatBytes(widget.song.size),
+    ].where((part) => part.isNotEmpty && part != '—').join(' · ');
+    final secondary = compact && compactDetails.isNotEmpty
+        ? '$artist · $compactDetails'
+        : artist;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -147,11 +165,11 @@ class _SongTableRowState extends State<SongTableRow> {
                   : Colors.transparent,
             ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
           child: Row(
             children: [
               SizedBox(
-                width: 38,
+                width: compact ? 26 : 38,
                 child: Center(
                   child: widget.selecting
                       ? Icon(
@@ -209,9 +227,7 @@ class _SongTableRowState extends State<SongTableRow> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            widget.song.displayArtist.isEmpty
-                                ? '未知艺术家'
-                                : widget.song.displayArtist,
+                            secondary,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -225,17 +241,21 @@ class _SongTableRowState extends State<SongTableRow> {
                   ],
                 ),
               ),
-              Expanded(
-                flex: 3,
-                child: Text(
-                  widget.song.album.isEmpty ? '—' : widget.song.album,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: context.neutral(0.38)),
+              if (!compact)
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    widget.song.album.isEmpty ? '—' : widget.song.album,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.neutral(0.38),
+                    ),
+                  ),
                 ),
-              ),
               SizedBox(
-                width: 58,
+                width: compact ? 48 : 58,
                 child: Text(
                   widget.song.durationText,
                   textAlign: TextAlign.right,
@@ -246,40 +266,41 @@ class _SongTableRowState extends State<SongTableRow> {
                   ),
                 ),
               ),
-              SizedBox(
-                width: 110,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      format.isEmpty ? '—' : format,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: context.neutral(0.4),
-                      ),
-                    ),
-                    if (widget.showSize) ...[
-                      const SizedBox(height: 1),
+              if (!compact)
+                SizedBox(
+                  width: 110,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
                       Text(
-                        formatBytes(widget.song.size),
+                        format.isEmpty ? '—' : format,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.right,
                         style: TextStyle(
                           fontSize: 11.5,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: context.neutral(0.34),
+                          color: context.neutral(0.4),
                         ),
                       ),
+                      if (widget.showSize) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          formatBytes(widget.song.size),
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: context.neutral(0.34),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
               SizedBox(
-                width: 34,
-                child: (_hover || selected) && widget.onMore != null
+                width: compact ? 30 : 34,
+                child: (_hover || selected || compact) && widget.onMore != null
                     ? InkResponse(
                         radius: 16,
                         onTap: widget.onMore,

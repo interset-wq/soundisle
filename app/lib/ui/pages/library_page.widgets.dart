@@ -143,11 +143,11 @@ class _GroupHeader extends StatelessWidget {
                 Tooltip(
                   message: '播放这组',
                   child: InkResponse(
-                    radius: 14,
+                    radius: 20,
                     onTap: onPlay,
                     child: SizedBox(
-                      width: 26,
-                      height: 26,
+                      width: 40,
+                      height: 40,
                       child: Icon(
                         Icons.play_arrow_rounded,
                         size: 17,
@@ -597,7 +597,7 @@ class _BatchAction extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: enabled ? (color ?? context.neutral(0.75)) : tint,
               ),
@@ -664,7 +664,7 @@ class _FavoritesTab extends StatelessWidget {
             sliver: SliverGrid.builder(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: songListColumns(context),
-                mainAxisExtent: kSongRowExtent,
+                mainAxisExtent: songRowExtent(context),
                 crossAxisSpacing: 8,
               ),
               itemCount: songs.length,

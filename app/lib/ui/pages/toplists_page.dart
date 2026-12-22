@@ -603,7 +603,7 @@ class _TopListSongsPageState extends State<TopListSongsPage>
                   key: sliverKey,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: songColumns,
-                    mainAxisExtent: kSongRowExtent,
+                    mainAxisExtent: songRowExtent(context),
                     crossAxisSpacing: 8,
                   ),
                   itemCount: _songs.length,

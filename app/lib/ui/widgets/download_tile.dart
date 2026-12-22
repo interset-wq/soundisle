@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../core/models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
@@ -149,7 +150,7 @@ class _DownloadTileState extends State<DownloadTile> {
                     ),
                     const SizedBox(width: 8),
                     SizedBox(
-                      width: 112,
+                      width: 132,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -215,7 +216,9 @@ class _DownloadTileState extends State<DownloadTile> {
                                   color: Color(0xFF54D68C),
                                 ),
                               ),
-                            if (_hover || failed)
+                            if (_hover ||
+                                failed ||
+                                isMobilePlatform(context))
                               _RowIcon(
                                 tooltip: done ? '移除记录' : '取消并移除',
                                 icon: Icons.close_rounded,
@@ -330,12 +333,12 @@ class _RowIcon extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: InkResponse(
-        radius: 14,
+        radius: 18,
         onTap: onTap,
         child: SizedBox(
-          width: 26,
-          height: 26,
-          child: Icon(icon, size: 16, color: context.neutral(0.45)),
+          width: 32,
+          height: 32,
+          child: Icon(icon, size: 17, color: context.neutral(0.45)),
         ),
       ),
     );

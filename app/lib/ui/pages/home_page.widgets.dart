@@ -99,6 +99,7 @@ class _ChartSpotlight extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.xl),
             child: InkWell(
               onTap: onPlay,
+              onLongPress: () => showSongActions(context, song),
               onSecondaryTap: () => showSongActions(context, song),
               borderRadius: BorderRadius.circular(AppRadius.xl),
               hoverColor: AppColors.accent.withValues(alpha: 0.06),

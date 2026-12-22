@@ -263,7 +263,7 @@ class _PlaylistPageState extends State<PlaylistPage>
                   key: sliverKey,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: songColumns,
-                    mainAxisExtent: kSongRowExtent,
+                    mainAxisExtent: songRowExtent(context),
                     crossAxisSpacing: 8,
                   ),
                   itemCount: _songs.length,

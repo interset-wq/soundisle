@@ -212,11 +212,15 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
       ),
       child: Row(
         children: [
-          Text(
-            '保留每组的选中项，其余移入 .trash',
-            style: TextStyle(fontSize: 11.5, color: context.neutral(0.45)),
+          Flexible(
+            child: Text(
+              '保留每组的选中项，其余移入 .trash',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: context.neutral(0.45)),
+            ),
           ),
-          const Spacer(),
+          const SizedBox(width: 12),
           FilledButton.icon(
             onPressed: _applying ? null : _apply,
             icon: _applying

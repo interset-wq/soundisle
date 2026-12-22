@@ -176,7 +176,7 @@ extension _PlayerPageControls on _PlayerPageState {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 11,
                   color: active ? AppColors.accent : context.neutral(0.48),
                   fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                 ),

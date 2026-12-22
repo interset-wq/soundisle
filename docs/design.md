@@ -351,3 +351,27 @@ source ids:
   keep the wrapping row.
 - Reviewed on the real Windows build at 390 logical px and wide desktop in
   the light theme; the dark theme stays covered by the widget suites.
+
+## Phone touch and text-scale pass
+
+- Touch platforms (`isMobilePlatform`) no longer depend on hover: download
+  row actions (remove/cancel/retry/export) and history row menus stay visible,
+  and the home chart spotlight opens song actions on long-press as well as
+  right-click.
+- `SongTableRow`/`SongTableHeader` drop the album and file columns below the
+  desktop breakpoint and fold format/size into the artist line, so the phone
+  grouped library keeps a readable title instead of ~18dp.
+- Small targets were raised: download row icons (32dp), mini player buttons
+  (40dp), library group play (40dp), local-library overflow (40dp), search
+  clear (36dp), update pill actions (36dp); the library tab labels moved from
+  10.5 to 11.5sp and player action labels to 11sp, and the phone player uses
+  20dp side padding.
+- The duplicates footer wraps its caption instead of overflowing.
+- `SearchPage` paints `scaffoldBackgroundColor` instead of a transparent
+  canvas (Android showed the raw black window behind light cards and the
+  status bar icons disappeared); `themedSystemUi` also paints the theme canvas
+  behind every route.
+- Dense song lists respect the text scale: fixed grid extents use
+  `songRowExtent(context)` and the single-column phone list keeps intrinsic
+  row heights, verified on the emulator at 1.3x font scale (no RenderFlex
+  overflow) and covered by `responsive_test.dart`.

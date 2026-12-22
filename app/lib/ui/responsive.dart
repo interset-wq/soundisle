@@ -23,11 +23,31 @@ const double kSettingsMaxWidth = 900;
 /// Height of one dense [SongTile] row.
 const double kSongRowExtent = 58;
 
+/// A dense song-row height that grows with the user's text scale, so
+/// large-font phones do not clip the title/artist column.
+///
+/// It adds the growth of the two text lines instead of scaling the extent
+/// itself: Android's non-linear font scaler grows large values much less than
+/// small text, which underestimated the needed height.
+double songRowExtent(BuildContext context) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final growth = (scaler.scale(14) - 14) + (scaler.scale(11.5) - 11.5);
+  if (growth <= 0) return kSongRowExtent;
+  return (kSongRowExtent + growth + 4).clamp(kSongRowExtent, 110.0);
+}
+
 /// Whether the app is using the wide desktop shell, which owns the navigation
 /// rail, the docked queue and the bottom transport bar. Pages rendered inside
 /// it must not add their own mini player.
 bool usesDesktopShell(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= AppBreakpoints.shell;
+
+/// Phone/tablet platforms have no hover pointer, so hover-only affordances
+/// (row actions, menus) must stay visible there.
+bool isMobilePlatform(BuildContext context) {
+  final platform = Theme.of(context).platform;
+  return platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+}
 
 /// Song lists use two columns once the desktop shell is active, so the right
 /// half of the window is not left empty.

@@ -134,7 +134,7 @@ class CollectionPage extends StatelessWidget {
                   crossAxisCount: usesDesktopShell(context)
                       ? 1
                       : songListColumns(context),
-                  mainAxisExtent: kSongRowExtent,
+                  mainAxisExtent: songRowExtent(context),
                   crossAxisSpacing: 8,
                 ),
                 itemCount: songs.length,

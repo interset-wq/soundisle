@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
@@ -420,10 +421,10 @@ class _HistoryRowState extends State<_HistoryRow> {
               ),
               const SizedBox(width: 6),
               SizedBox(
-                width: 30,
-                child: _hover
+                width: 40,
+                child: _hover || isMobilePlatform(context)
                     ? InkResponse(
-                        radius: 15,
+                        radius: 20,
                         onTap: widget.onMore,
                         child: Icon(
                           Icons.more_horiz_rounded,

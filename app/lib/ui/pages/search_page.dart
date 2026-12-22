@@ -431,7 +431,10 @@ class SearchPageState extends State<SearchPage>
     final horizontal = width < 560 ? 16.0 : 24.0;
     final top = desktopShell ? 12.0 : 6.0;
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      // The page is pushed as an opaque route, so it must paint the canvas
+      // itself; a transparent Scaffold showed the raw window background
+      // (black on Android) behind the light cards.
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         bottom: false,
         child: ContentFrame(

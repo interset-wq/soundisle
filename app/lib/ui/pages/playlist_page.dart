@@ -107,6 +107,7 @@ class _PlaylistPageState extends State<PlaylistPage>
 
     return PageScaffold(
       title: widget.name,
+      scrollHeader: true,
       floatingActionButton: currentIndex < 0
           ? null
           : Padding(
@@ -219,7 +220,8 @@ class _PlaylistPageState extends State<PlaylistPage>
       child: RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(
-          controller: listController,
+          key: scrollKey,
+          primary: true,
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
@@ -251,10 +253,7 @@ class _PlaylistPageState extends State<PlaylistPage>
             else if (_songs.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,
-                child: EmptyState(
-                  icon: Icons.music_off_rounded,
-                  title: '暂无歌曲',
-                ),
+                child: EmptyState(icon: Icons.music_off_rounded, title: '暂无歌曲'),
               )
             else
               SliverPadding(
@@ -370,7 +369,11 @@ class _PlaylistPageState extends State<PlaylistPage>
                   onTap: () {
                     Navigator.pop(sheet);
                     unawaited(
-                      exportSongsAsM3U(context, name: widget.name, songs: _songs),
+                      exportSongsAsM3U(
+                        context,
+                        name: widget.name,
+                        songs: _songs,
+                      ),
                     );
                   },
                 ),

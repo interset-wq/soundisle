@@ -398,6 +398,7 @@ class _TopListSongsPageState extends State<TopListSongsPage>
     final fabInset = sideInset > 16 ? sideInset - 16 : 0.0;
     return PageScaffold(
       title: topList.name,
+      scrollHeader: true,
       floatingActionButton: currentIndex < 0
           ? null
           : Padding(
@@ -500,7 +501,8 @@ class _TopListSongsPageState extends State<TopListSongsPage>
       child: RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(
-          controller: listController,
+          key: scrollKey,
+          primary: true,
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),

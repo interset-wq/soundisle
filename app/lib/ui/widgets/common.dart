@@ -341,9 +341,9 @@ class _LoadingListState extends State<LoadingList>
   Widget _buildList() {
     return ListView.separated(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       itemCount: widget.count,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 2),
       itemBuilder: (_, index) => _SkeletonRow(index: index),
     );
   }
@@ -351,12 +351,11 @@ class _LoadingListState extends State<LoadingList>
   Widget _buildGrid(BuildContext context) {
     return GridView.builder(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        mainAxisExtent: 54,
+        mainAxisExtent: kSongRowExtent,
         crossAxisSpacing: 8,
-        mainAxisSpacing: 12,
       ),
       itemCount: widget.count,
       itemBuilder: (_, index) => _SkeletonRow(index: index),
@@ -371,36 +370,46 @@ class _SkeletonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? Colors.white : Colors.black;
+    final fill = ink.withValues(alpha: dark ? 0.12 : 0.1);
+    final line = ink.withValues(alpha: dark ? 0.14 : 0.11);
+    final meta = ink.withValues(alpha: dark ? 0.09 : 0.07);
     return Row(
       children: [
         Container(
-          width: 54,
-          height: 54,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
-            color: context.neutral(0.14),
-            borderRadius: BorderRadius.circular(12),
+            color: fill,
+            borderRadius: BorderRadius.circular(13),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 13),
         Expanded(
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 150 + (index % 3) * 30,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: context.neutral(0.16),
-                  borderRadius: BorderRadius.circular(6),
+              FractionallySizedBox(
+                widthFactor: index.isEven ? 0.58 : 0.7,
+                child: Container(
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: line,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                 ),
               ),
-              const SizedBox(height: 9),
-              Container(
-                width: 90,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: context.neutral(0.10),
-                  borderRadius: BorderRadius.circular(6),
+              const SizedBox(height: 8),
+              FractionallySizedBox(
+                widthFactor: index.isEven ? 0.36 : 0.44,
+                child: Container(
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: meta,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
                 ),
               ),
             ],

@@ -16,6 +16,10 @@ mixin SongListLocator<T extends StatefulWidget> on State<T> {
 
   final ScrollController listController = ScrollController();
   final GlobalKey sliverKey = GlobalKey();
+
+  /// Attach to the list's scroll view so a nested scroll view's primary
+  /// controller can be resolved when [listController] is not attached.
+  final GlobalKey scrollKey = GlobalKey();
   final GlobalKey _currentRowKey = GlobalKey();
 
   int currentSongIndex(List<Song> songs, PlayerController player) {
@@ -35,9 +39,10 @@ mixin SongListLocator<T extends StatefulWidget> on State<T> {
     int columns = 1,
   }) async {
     final index = currentSongIndex(songs, player);
-    if (index < 0 || !listController.hasClients) return;
-
-    final position = listController.position;
+    if (index < 0) return;
+    final controller = _resolveController();
+    if (controller == null) return;
+    final position = controller.position;
     final render = sliverKey.currentContext?.findRenderObject();
     final listStart = render is RenderSliver
         ? render.constraints.precedingScrollExtent
@@ -48,13 +53,13 @@ mixin SongListLocator<T extends StatefulWidget> on State<T> {
             .clamp(0.0, position.maxScrollExtent);
 
     if (animate) {
-      await listController.animateTo(
+      await controller.animateTo(
         estimated,
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
       );
     } else {
-      listController.jumpTo(estimated);
+      controller.jumpTo(estimated);
     }
     if (!mounted) return;
     await WidgetsBinding.instance.endOfFrame;
@@ -68,6 +73,15 @@ mixin SongListLocator<T extends StatefulWidget> on State<T> {
       duration: animate ? const Duration(milliseconds: 180) : Duration.zero,
       curve: Curves.easeOutCubic,
     );
+  }
+
+  ScrollController? _resolveController() {
+    final context = scrollKey.currentContext;
+    if (context != null) {
+      final primary = PrimaryScrollController.maybeOf(context);
+      if (primary != null && primary.hasClients) return primary;
+    }
+    return listController.hasClients ? listController : null;
   }
 
   @override

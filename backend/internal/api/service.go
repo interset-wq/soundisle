@@ -124,6 +124,8 @@ func (s *Service) Search(ctx context.Context, query, searchType string, sources 
 		return resp
 	}
 
+	// Remember provider rows for stable source:id refs even before ranking.
+
 	var wg sync.WaitGroup
 	for i, source := range sources {
 		wg.Add(1)
@@ -200,6 +202,10 @@ func (s *Service) Search(ctx context.Context, query, searchType string, sources 
 	}
 	resp.Total = total
 	resp.TookMs = time.Since(started).Milliseconds()
+	for i := range resp.Groups {
+		s.rememberSongs(resp.Groups[i].Songs)
+	}
+	s.rememberSongs(resp.Results)
 	return resp
 }
 
@@ -216,6 +222,7 @@ func (s *Service) PlaylistSongs(source, id string) (DetailResponse, error) {
 		return DetailResponse{}, err
 	}
 	decorateRelaySongs(songs, source)
+	s.rememberSongs(songs)
 	return DetailResponse{Type: "playlist", Source: source, Songs: songs, Playlist: &model.Playlist{ID: id, Source: source}}, nil
 }
 
@@ -232,6 +239,7 @@ func (s *Service) AlbumSongs(source, id string) (DetailResponse, error) {
 		return DetailResponse{}, err
 	}
 	decorateRelaySongs(songs, source)
+	s.rememberSongs(songs)
 	return DetailResponse{Type: "album", Source: source, Songs: songs, Playlist: &model.Playlist{ID: id, Source: source}}, nil
 }
 
@@ -305,6 +313,7 @@ func (s *Service) TopListSongs(source, id string) ([]model.Song, error) {
 		return nil, err
 	}
 	decorateRelaySongs(songs, source)
+	s.rememberSongs(songs)
 	return songs, nil
 }
 
@@ -406,6 +415,7 @@ func (s *Service) HotSongs(source string, limit int) ([]model.Song, error) {
 		return nil, err
 	}
 	decorateRelaySongs(songs, source)
+	s.rememberSongs(songs)
 	return songs, nil
 }
 

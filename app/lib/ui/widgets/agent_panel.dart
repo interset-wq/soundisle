@@ -67,8 +67,8 @@ class AgentPanel extends StatelessWidget {
       children: [
         SettingsPaneHeader(
           title: 'Agent 接入',
-          subtitle: '声屿自带 MCP server、命令行与 agent skill，agent 可以直接搜索、'
-              '下载、管理播放队列和歌单。',
+          subtitle: '声屿自带 MCP server（find / play / download 等九个任务工具，支持批量与资源）、'
+              '命令行与 agent skill，agent 可以直接搜索、下载、管理播放队列和歌单。',
           action: onClose == null
               ? null
               : IconButton(
@@ -138,7 +138,9 @@ class AgentPanel extends StatelessWidget {
           ],
         ),
         const SettingsNote(
-          '路径、命令都取自当前安装目录；换机器或改安装位置后，提示词里的路径会跟着变。',
+          '路径、命令都取自当前安装目录；换机器或改安装位置后，提示词里的路径会跟着变。'
+          'MCP 支持 soundisle://skill 等资源、批量参数、dry-run/确认规则和结构化错误；'
+          '删除歌单、取消任务、清理重复文件等操作需要先向你确认。',
         ),
         const SizedBox(height: 24),
       ],

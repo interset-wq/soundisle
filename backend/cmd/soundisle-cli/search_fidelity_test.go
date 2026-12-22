@@ -144,10 +144,16 @@ func TestCLISearchPreservesRawGroupsAndDerivedResults(t *testing.T) {
 
 func TestMCPSearchJSONPreservesRawProviderFields(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/search" {
+		if r.URL.Path != "/api/actions/find" {
 			t.Fatalf("unexpected path %s", r.URL.Path)
 		}
-		_, _ = w.Write([]byte(searchFidelityFixture))
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"summary": map[string]any{"queries": 1, "failed": 0},
+			"items": []map[string]any{{
+				"query": "周杰伦 晴天", "status": "resolved",
+				"result": json.RawMessage(searchFidelityFixture),
+			}},
+		})
 	}))
 	defer server.Close()
 

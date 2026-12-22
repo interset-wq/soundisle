@@ -293,16 +293,50 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 		return nil, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var payload struct {
-			Error string `json:"error"`
+		var envelope struct {
+			Error json.RawMessage `json:"error"`
 		}
-		if json.Unmarshal(raw, &payload) == nil && payload.Error != "" {
-			return nil, errors.New(payload.Error)
+		if json.Unmarshal(raw, &envelope) == nil && len(envelope.Error) > 0 {
+			var text string
+			if json.Unmarshal(envelope.Error, &text) == nil && text != "" {
+				return nil, errors.New(text)
+			}
+			var structured struct {
+				Code       string `json:"code"`
+				Message    string `json:"message"`
+				Hint       string `json:"hint"`
+				NextAction string `json:"nextAction"`
+			}
+			if json.Unmarshal(envelope.Error, &structured) == nil && structured.Message != "" {
+				var details any
+				var full struct {
+					Details any `json:"details"`
+				}
+				if json.Unmarshal(raw, &full) == nil {
+					details = full.Details
+				}
+				return nil, &APIError{
+					Status: resp.StatusCode, Code: structured.Code, Message: structured.Message,
+					Hint: structured.Hint, NextAction: structured.NextAction, Details: details,
+				}
+			}
 		}
 		return nil, fmt.Errorf("%s %s: HTTP %d: %s", method, path, resp.StatusCode, strings.TrimSpace(string(raw)))
 	}
 	return raw, nil
 }
+
+// APIError is a structured action error returned by /api/actions/*.
+type APIError struct {
+	Status     int
+	Code       string
+	Message    string
+	Hint       string
+	NextAction string
+	Details    any
+}
+
+func (e *APIError) Error() string { return e.Message }
 
 func (c *Client) getJSON(ctx context.Context, path string, query url.Values, out any) error {
 	return c.sendJSON(ctx, http.MethodGet, path, query, nil, out)

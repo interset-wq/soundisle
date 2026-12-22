@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/guohuiyuan/music-lib/model"
 	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
@@ -41,8 +40,9 @@ func withDetails(err error, details any) error {
 }
 
 func mcpToolError(err error) map[string]any {
-	var te *toolError
 	payload := map[string]any{}
+	var te *toolError
+	var ae *APIError
 	if errors.As(err, &te) {
 		payload["code"] = te.Code
 		payload["message"] = te.Message
@@ -52,6 +52,15 @@ func mcpToolError(err error) map[string]any {
 		if te.NextAction != "" {
 			payload["nextAction"] = te.NextAction
 		}
+	} else if errors.As(err, &ae) {
+		payload["code"] = ae.Code
+		payload["message"] = ae.Message
+		if ae.Hint != "" {
+			payload["hint"] = ae.Hint
+		}
+		if ae.NextAction != "" {
+			payload["nextAction"] = ae.NextAction
+		}
 	} else {
 		payload["code"] = "tool_error"
 		payload["message"] = err.Error()
@@ -59,46 +68,17 @@ func mcpToolError(err error) map[string]any {
 	out := map[string]any{"error": payload}
 	if te != nil && te.Details != nil {
 		out["details"] = te.Details
+	} else if ae != nil && ae.Details != nil {
+		out["details"] = ae.Details
 	}
 	return out
 }
 
-// ---------------------------------------------------------------------------
-// Refs. A ref is source:id; every song that passes through this MCP server is
-// remembered so a later call can use refs:[...] instead of carrying a whole
-// song object. The original fields stay untouched in all responses.
-
+// songRef is the stable source:id handle for a song. The core remembers every
+// song returned by search/discovery/actions so later action calls can pass
+// refs:[...] without rebuilding the song object.
 func songRef(song model.Song) string {
-	if strings.TrimSpace(song.Source) == "" || strings.TrimSpace(song.ID) == "" {
-		return ""
-	}
-	return song.Source + ":" + song.ID
-}
-
-func (s *mcpServer) rememberSongs(songs []model.Song) {
-	if s.refs == nil {
-		s.refs = map[string]model.Song{}
-	}
-	for _, song := range songs {
-		if ref := songRef(song); ref != "" {
-			s.refs[ref] = song
-		}
-	}
-}
-
-func (s *mcpServer) resolveRef(ref string) (model.Song, error) {
-	ref = strings.TrimSpace(ref)
-	if ref == "" {
-		return model.Song{}, newToolError("invalid_arguments", "ref cannot be empty", "Pass refs in source:id form, or songs as full objects")
-	}
-	if s.refs != nil {
-		if song, ok := s.refs[ref]; ok {
-			return song, nil
-		}
-	}
-	return model.Song{}, newToolError("unknown_ref",
-		fmt.Sprintf("unknown song ref %q", ref),
-		"Use a ref from a previous find result, or pass the full song object in songs:[...]")
+	return coreapi.SongRef(song)
 }
 
 // decodeSongList accepts []JSON / single JSON song without rejecting an empty
@@ -134,299 +114,85 @@ func decodeSongList(raw any) ([]model.Song, error) {
 	return []model.Song{song}, nil
 }
 
-// ---------------------------------------------------------------------------
-// Batch input resolution shared by play/download/player/playlists/system.
-
-type batchItem struct {
-	Input  string      `json:"input,omitempty"`
-	Kind   string      `json:"kind,omitempty"`
-	Status string      `json:"status"`
-	Song   *model.Song `json:"song,omitempty"`
-	Count  int         `json:"count,omitempty"`
-	Error  string      `json:"error,omitempty"`
-	Hint   string      `json:"hint,omitempty"`
-}
-
-type batchResolveOptions struct {
-	localFirst      bool
-	localOnly       bool
-	defaultLimit    int
-	defaultQuality  string
-	includeCharts   bool
-	includePlaylist bool
-}
-
-type batchResolved struct {
-	Songs []model.Song
-	Items []batchItem
-}
-
-func (r batchResolved) failedItems() []batchItem {
-	out := make([]batchItem, 0)
-	for _, item := range r.Items {
-		if item.Status == "failed" {
-			out = append(out, item)
-		}
+// actionError maps a structured core action failure to the MCP toolError.
+func actionError(err error) error {
+	if err == nil {
+		return nil
 	}
-	return out
-}
-
-func batchSummary(r batchResolved) map[string]any {
-	failed := len(r.failedItems())
-	return map[string]any{
-		"requested": len(r.Items),
-		"resolved":  len(r.Songs),
-		"songs":     len(r.Songs),
-		"failed":    failed,
+	var existing *toolError
+	if errors.As(err, &existing) {
+		return err
 	}
-}
-
-func noSongsError(r batchResolved) error {
-	failures := r.failedItems()
-	hint := "Try different keywords, or call find first and pass the chosen song object unchanged"
-	if len(failures) > 0 && failures[0].Hint != "" {
-		hint = failures[0].Hint
-	}
-	message := "no songs resolved"
-	if len(failures) > 0 {
-		message = fmt.Sprintf("no songs resolved (%d input(s) failed: %s)", len(failures), failures[0].Error)
-	}
-	err := &toolError{
-		Code:       "no_match",
-		Message:    message,
-		Hint:       hint,
-		NextAction: hint,
-	}
-	if len(failures) > 0 {
-		err.Details = map[string]any{"items": failures}
+	var ae *APIError
+	if errors.As(err, &ae) {
+		hint := firstNonEmpty(ae.Hint, ae.NextAction)
+		next := firstNonEmpty(ae.NextAction, ae.Hint)
+		return &toolError{Code: ae.Code, Message: ae.Message, Hint: hint, NextAction: next, Details: ae.Details}
 	}
 	return err
 }
 
-func mapArg(args map[string]any, key string) map[string]any {
-	if args == nil {
-		return nil
-	}
-	raw, ok := args[key]
-	if !ok || raw == nil {
-		return nil
-	}
-	switch value := raw.(type) {
-	case map[string]any:
-		return value
-	case map[string]string:
-		out := make(map[string]any, len(value))
-		for k, v := range value {
-			out[k] = v
-		}
-		return out
-	}
-	return nil
-}
-
-func (s *mcpServer) resolveBatchInputs(ctx context.Context, args map[string]any, opts batchResolveOptions) (batchResolved, error) {
-	if opts.defaultLimit <= 0 {
-		opts.defaultLimit = 10
-	}
-	if opts.defaultQuality == "" {
-		opts.defaultQuality = "studio"
-	}
-	result := batchResolved{
-		Songs: make([]model.Song, 0),
-		Items: make([]batchItem, 0),
-	}
-	sources := stringListArg(args, "sources", "source")
-	limit := intArg(args, "limit", opts.defaultLimit)
-	if limit <= 0 {
-		limit = opts.defaultLimit
-	}
-	quality := firstNonEmpty(stringArg(args, "quality"), opts.defaultQuality)
-
-	// Explicit songs.
-	if raw, ok := args["songs"]; ok && raw != nil {
-		songs, err := decodeSongList(raw)
-		if err != nil {
-			return result, err
-		}
-		s.rememberSongs(songs)
-		for i := range songs {
-			song := songs[i]
-			result.Songs = append(result.Songs, song)
-			result.Items = append(result.Items, batchItem{
-				Input: songRef(song), Kind: "song", Status: "resolved", Song: &song,
-			})
-		}
-	}
-
-	// Refs returned by earlier find calls.
-	for _, ref := range stringListArg(args, "refs", "ref") {
-		song, err := s.resolveRef(ref)
-		if err != nil {
-			item := batchItem{Input: ref, Kind: "ref", Status: "failed", Error: err.Error()}
-			var te *toolError
-			if errors.As(err, &te) {
-				item.Hint = te.Hint
-			}
-			result.Items = append(result.Items, item)
-			continue
-		}
-		result.Songs = append(result.Songs, song)
-		result.Items = append(result.Items, batchItem{
-			Input: ref, Kind: "ref", Status: "resolved", Song: &song,
-		})
-	}
-
-	// Local playlist selector.
-	if selector := strings.TrimSpace(stringArg(args, "playlist")); selector != "" {
-		collection, err := findCollection(ctx, s.api, selector)
-		if err != nil {
-			result.Items = append(result.Items, batchItem{
-				Input: selector, Kind: "playlist", Status: "failed", Error: err.Error(),
-				Hint: "Use playlists action=list to get a valid playlist id or name",
-			})
-		} else if len(collection.Songs) == 0 {
-			result.Items = append(result.Items, batchItem{
-				Input: selector, Kind: "playlist", Status: "failed", Error: "playlist has no songs",
-				Hint: "Add local songs to the playlist first",
-			})
-		} else {
-			s.rememberSongs(collection.Songs)
-			result.Songs = append(result.Songs, collection.Songs...)
-			result.Items = append(result.Items, batchItem{
-				Input: selector, Kind: "playlist", Status: "resolved", Count: len(collection.Songs),
-			})
-		}
-	}
-
-	// Chart selector.
-	if chart := mapArg(args, "toplist"); chart != nil {
-		source := strings.TrimSpace(stringArg(chart, "source"))
-		id := strings.TrimSpace(stringArg(chart, "id"))
-		if source == "" || id == "" {
-			result.Items = append(result.Items, batchItem{
-				Input: fmt.Sprintf("%s/%s", source, id), Kind: "toplist", Status: "failed",
-				Error: "toplist needs source and id", Hint: "Call find action=toplists to list chart ids",
-			})
-		} else if songs, err := s.api.TopListSongs(ctx, source, id); err != nil {
-			result.Items = append(result.Items, batchItem{
-				Input: source + "/" + id, Kind: "toplist", Status: "failed", Error: err.Error(),
-				Hint: "Call find action=toplists to list valid chart ids for this source",
-			})
-		} else if len(songs) == 0 {
-			result.Items = append(result.Items, batchItem{
-				Input: source + "/" + id, Kind: "toplist", Status: "failed", Error: "chart has no songs",
-			})
-		} else {
-			s.rememberSongs(songs)
-			result.Songs = append(result.Songs, songs...)
-			result.Items = append(result.Items, batchItem{
-				Input: source + "/" + id, Kind: "toplist", Status: "resolved", Count: len(songs),
-			})
-		}
-	}
-
-	// Album selector.
-	if album := mapArg(args, "album"); album != nil {
-		source := strings.TrimSpace(stringArg(album, "source"))
-		id := strings.TrimSpace(stringArg(album, "id"))
-		if source == "" || id == "" {
-			result.Items = append(result.Items, batchItem{
-				Input: fmt.Sprintf("%s/%s", source, id), Kind: "album", Status: "failed",
-				Error: "album needs source and id", Hint: "Use find action=search type=album to list album ids",
-			})
-		} else if songs, err := s.api.AlbumSongs(ctx, source, id); err != nil {
-			result.Items = append(result.Items, batchItem{
-				Input: source + "/" + id, Kind: "album", Status: "failed", Error: err.Error(),
-				Hint: "Use find action=search type=album to list valid album ids",
-			})
-		} else if len(songs) == 0 {
-			result.Items = append(result.Items, batchItem{
-				Input: source + "/" + id, Kind: "album", Status: "failed", Error: "album has no songs",
-			})
-		} else {
-			s.rememberSongs(songs)
-			result.Songs = append(result.Songs, songs...)
-			result.Items = append(result.Items, batchItem{
-				Input: source + "/" + id, Kind: "album", Status: "resolved", Count: len(songs),
-			})
-		}
-	}
-
-	// Queries: single query plus batch queries.
-	queries := make([]string, 0)
-	if q := strings.TrimSpace(stringArg(args, "query")); q != "" {
-		queries = append(queries, q)
-	}
-	seenQueries := map[string]bool{}
-	for _, q := range queries {
-		seenQueries[q] = true
-	}
-	for _, q := range stringListArg(args, "queries") {
-		if trimmed := strings.TrimSpace(q); trimmed != "" && !seenQueries[trimmed] {
-			seenQueries[trimmed] = true
-			queries = append(queries, trimmed)
-		}
-	}
-
-	for _, query := range queries {
-		var song model.Song
-		var err error
-		switch {
-		case opts.localOnly:
-			var ok bool
-			song, ok, err = findLocalSong(ctx, s.api, query)
-			if err == nil && !ok {
-				err = newToolError("no_local_match",
-					fmt.Sprintf("no local match for %q", query),
-					"A regular playlist only holds local music; download the song first or pass local songs")
-			}
-		case opts.localFirst:
-			song, err = resolveQueueSong(ctx, s.api, query, sources, quality, limit)
-		default:
-			song, err = s.searchTrustworthySong(ctx, query, sources, quality, limit)
-		}
-		if err != nil {
-			item := batchItem{Input: query, Kind: "query", Status: "failed", Error: err.Error()}
-			var te *toolError
-			if errors.As(err, &te) {
-				item.Hint = te.Hint
-			} else {
-				item.Hint = "Call find first to inspect candidates, or pass the full song object"
-			}
-			result.Items = append(result.Items, item)
-			continue
-		}
-		s.rememberSongs([]model.Song{song})
-		result.Songs = append(result.Songs, song)
-		copy := song
-		result.Items = append(result.Items, batchItem{
-			Input: query, Kind: "query", Status: "resolved", Song: &copy,
-		})
-	}
-
-	return result, nil
-}
-
-func (s *mcpServer) searchTrustworthySong(ctx context.Context, query string, sources []string, quality string, limit int) (model.Song, error) {
-	resp, err := s.api.Search(ctx, query, sources, "song", limit, quality)
+func (s *mcpServer) actionCall(ctx context.Context, name string, body map[string]any) (map[string]any, error) {
+	out, err := s.api.Action(ctx, name, body)
 	if err != nil {
-		return model.Song{}, err
+		return nil, actionError(err)
 	}
-	if len(resp.Results) == 0 {
-		return model.Song{}, newToolError("no_match", fmt.Sprintf("no match for %q", query),
-			"Try different keywords or call find to inspect candidates")
+	return out, nil
+}
+
+// actionBody picks the supported action arguments out of MCP tool arguments.
+// JSON-compatible arrays/objects pass through; single-source strings are
+// normalized to the array fields the HTTP action request expects.
+func actionBody(args map[string]any, keys string) map[string]any {
+	body := map[string]any{}
+	for _, key := range strings.Split(keys, "|") {
+		if value, ok := args[key]; ok && value != nil {
+			body[key] = value
+		}
 	}
-	song, ok := trustworthySong(resp.Results, query)
-	if !ok {
-		return model.Song{}, newToolError("no_trustworthy_match",
-			fmt.Sprintf("no trustworthy match for %q: results do not contain all query words; pass the full song object returned by find instead", query),
-			"Call find, pick the exact version, then pass the full song object or its source:id ref")
+	if _, ok := body["sources"]; !ok {
+		if list := stringListArg(args, "sources", "source"); len(list) > 0 {
+			body["sources"] = list
+		}
+	} else if raw, ok := body["sources"].(string); ok {
+		body["sources"] = splitList(raw)
 	}
-	return song, nil
+	for _, key := range []string{"query", "playlist", "quality", "mode", "loop", "type", "idempotencyKey", "text", "path", "content", "create", "kind"} {
+		if raw, ok := body[key]; ok {
+			if _, isString := raw.(string); !isString {
+				delete(body, key)
+			}
+		}
+	}
+	for _, key := range []string{"queries", "refs"} {
+		if raw, ok := body[key]; ok {
+			if value, isString := raw.(string); isString {
+				body[key] = []string{value}
+			}
+		}
+	}
+	return body
+}
+
+func actionSongs(out map[string]any) ([]model.Song, error) {
+	raw, ok := out["songs"]
+	if !ok || raw == nil {
+		return nil, nil
+	}
+	data, err := json.Marshal(raw)
+	if err != nil {
+		return nil, err
+	}
+	var songs []model.Song
+	if err := json.Unmarshal(data, &songs); err != nil {
+		return nil, err
+	}
+	return songs, nil
 }
 
 // ---------------------------------------------------------------------------
-// find — read-only search + discovery, batch queries supported.
+// find — read-only search + discovery, batch queries supported through the
+// shared core action layer.
 
 func (s *mcpServer) findTool(ctx context.Context, args map[string]any) (any, error) {
 	action := strings.ToLower(firstNonEmpty(strings.TrimSpace(stringArg(args, "action")), "search"))
@@ -449,45 +215,25 @@ func (s *mcpServer) findTool(ctx context.Context, args map[string]any) (any, err
 		if len(queries) == 0 {
 			return nil, newToolError("invalid_arguments", "query or queries is required", "Pass query:\"...\" or queries:[\"...\", \"...\"]")
 		}
-		sources := stringListArg(args, "sources", "source")
-		typ := firstNonEmpty(stringArg(args, "type"), "song")
-		limit := intArg(args, "limit", 20)
-		quality := stringArg(args, "quality")
+		body := actionBody(args, actionFindKeys)
+		body["queries"] = queries
 		if len(queries) == 1 {
-			resp, err := s.api.Search(ctx, queries[0], sources, typ, limit, quality)
-			if err != nil {
-				return nil, err
-			}
-			s.rememberSongs(resp.Results)
-			for _, group := range resp.Groups {
-				s.rememberSongs(group.Songs)
-			}
-			return resp, nil
+			delete(body, "query")
 		}
-		items := make([]map[string]any, 0, len(queries))
-		failed := 0
-		for _, query := range queries {
-			resp, err := s.api.Search(ctx, query, sources, typ, limit, quality)
-			if err != nil {
-				failed++
-				items = append(items, map[string]any{
-					"query": query, "status": "failed", "error": err.Error(),
-				})
-				continue
-			}
-			s.rememberSongs(resp.Results)
-			for _, group := range resp.Groups {
-				s.rememberSongs(group.Songs)
-			}
-			items = append(items, map[string]any{
-				"query": query, "status": "resolved", "result": resp,
-			})
+		out, err := s.actionCall(ctx, "find", body)
+		if err != nil {
+			return nil, err
 		}
-		return map[string]any{
-			"summary": map[string]any{"queries": len(queries), "failed": failed},
-			"items":   items,
-		}, nil
-
+		if len(queries) == 1 {
+			if items, ok := out["items"].([]any); ok && len(items) == 1 {
+				if item, ok := items[0].(map[string]any); ok {
+					if result, ok := item["result"]; ok {
+						return result, nil
+					}
+				}
+			}
+		}
+		return out, nil
 	case "toplists", "charts":
 		groups, err := s.api.TopLists(ctx, stringListArg(args, "sources", "source"))
 		if err != nil {
@@ -504,7 +250,6 @@ func (s *mcpServer) findTool(ctx context.Context, args map[string]any) (any, err
 		if err != nil {
 			return nil, err
 		}
-		s.rememberSongs(songs)
 		return map[string]any{"songs": songs, "total": len(songs)}, nil
 	case "recommend", "recommendations":
 		playlists, err := s.api.Recommend(ctx, firstNonEmpty(stringArg(args, "source"), "netease"))
@@ -534,7 +279,6 @@ func (s *mcpServer) findTool(ctx context.Context, args map[string]any) (any, err
 		if err != nil {
 			return nil, err
 		}
-		s.rememberSongs(songs)
 		return map[string]any{"songs": songs}, nil
 	case "user_playlists":
 		playlists, err := s.api.UserPlaylists(ctx, stringArg(args, "source"))
@@ -549,51 +293,12 @@ func (s *mcpServer) findTool(ctx context.Context, args map[string]any) (any, err
 }
 
 // ---------------------------------------------------------------------------
-// play — resolve + queue + start in one call.
+// play — resolve + queue + start in one core action call.
 
 func (s *mcpServer) playTool(ctx context.Context, args map[string]any) (any, error) {
-	resolved, err := s.resolveBatchInputs(ctx, args, batchResolveOptions{
-		localFirst: true, defaultLimit: 10, defaultQuality: "studio",
-	})
+	out, err := s.actionCall(ctx, "play", actionBody(args, actionPlayKeys))
 	if err != nil {
 		return nil, err
-	}
-	if len(resolved.Songs) == 0 {
-		return nil, noSongsError(resolved)
-	}
-	mode := strings.ToLower(firstNonEmpty(strings.TrimSpace(stringArg(args, "mode")), "replace"))
-	var command coreapi.PlayerCommand
-	switch mode {
-	case "replace":
-		start := intArg(args, "startIndex", 0)
-		if start < 0 {
-			return nil, newToolError("invalid_arguments", "startIndex must be zero or greater", "Use a zero-based song position")
-		}
-		command, err = s.api.QueueCommand(ctx, "queue_replace", resolved.Songs, &start, stringArg(args, "loop"))
-	case "append", "add":
-		command, err = s.api.QueueCommand(ctx, "queue_append", resolved.Songs, nil, "")
-	case "insert":
-		index := intArg(args, "index", -1)
-		command, err = s.api.QueueCommand(ctx, "queue_insert", resolved.Songs, &index, "")
-	default:
-		return nil, newToolError("invalid_arguments", fmt.Sprintf("unknown play mode %q", mode), "Use replace, append or insert")
-	}
-	if err != nil {
-		return nil, err
-	}
-	state, applied := s.api.WaitQueueApplied(ctx, command.ID, 3*time.Second)
-	summary := batchSummary(resolved)
-	summary["commandId"] = command.ID
-	summary["action"] = command.Action
-	summary["applied"] = applied
-	out := map[string]any{
-		"summary": summary,
-		"items":   resolved.Items,
-		"command": command,
-		"applied": applied,
-	}
-	if applied {
-		out["queue"] = state
 	}
 	return out, nil
 }
@@ -602,59 +307,86 @@ func (s *mcpServer) playTool(ctx context.Context, args map[string]any) (any, err
 // download — batch-first download with optional wait and per-item outcomes.
 
 func (s *mcpServer) downloadTool(ctx context.Context, args map[string]any) (any, error) {
-	resolved, err := s.resolveBatchInputs(ctx, args, batchResolveOptions{
-		localFirst: false, defaultLimit: 10, defaultQuality: "studio",
-	})
+	body := actionBody(args, actionDownloadKeys)
+	if !boolArg(args, "wait", false) || boolArg(args, "dryRun", false) {
+		return s.actionCall(ctx, "download", body)
+	}
+	// Enqueue without blocking, then poll locally so MCP can emit progress
+	// notifications and react to notifications/cancelled.
+	body["wait"] = false
+	out, err := s.actionCall(ctx, "download", body)
 	if err != nil {
 		return nil, err
 	}
-	if len(resolved.Songs) == 0 {
-		return nil, noSongsError(resolved)
+	tasksRaw, _ := out["tasks"].([]any)
+	ids := make([]string, 0, len(tasksRaw))
+	wanted := map[string]bool{}
+	for _, raw := range tasksRaw {
+		task, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if id, ok := task["id"].(string); ok && id != "" {
+			ids = append(ids, id)
+			wanted[id] = true
+		}
 	}
-	queued, err := s.api.Download(ctx, resolved.Songs, DownloadOptions{
-		MinBitrate:     intArg(args, "minBitrate", 0),
-		PreferLossless: boolArg(args, "preferLossless", false),
+	if len(ids) == 0 {
+		return out, nil
+	}
+	timeout := intArg(args, "timeoutSeconds", 180)
+	if timeout <= 0 {
+		timeout = 180
+	}
+	emitProgress(ctx, 0, 100, fmt.Sprintf("waiting for %d download task(s)", len(ids)))
+	final, waitErr := s.api.Wait(ctx, ids, timeout, func(snapshot DownloadsResponse) {
+		totalBytes, receivedBytes, terminal := 0, 0, 0
+		for _, task := range snapshot.Tasks {
+			if !wanted[task.ID] {
+				continue
+			}
+			if task.Total > 0 {
+				totalBytes += int(task.Total)
+			}
+			if task.Received > 0 {
+				receivedBytes += int(task.Received)
+			}
+			switch task.Status {
+			case "done", "failed", "canceled":
+				terminal++
+			}
+		}
+		progress := float64(terminal) / float64(len(ids)) * 100
+		if totalBytes > 0 && terminal < len(ids) {
+			progress = float64(receivedBytes) / float64(totalBytes) * 100
+			if progress >= 100 {
+				progress = 99
+			}
+		}
+		emitProgress(ctx, progress, 100, fmt.Sprintf("%d/%d download task(s) finished", terminal, len(ids)))
 	})
-	if err != nil {
-		return nil, err
-	}
-	tasks := queued.Tasks
-	timedOut := false
-	if boolArg(args, "wait", false) && len(tasks) > 0 {
-		ids := make([]string, 0, len(tasks))
-		for _, task := range tasks {
-			ids = append(ids, task.ID)
+	if waitErr != nil && waitErr != errTimeout {
+		if errors.Is(waitErr, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
+			return nil, newToolError("canceled",
+				"download wait was canceled; queued downloads continue in the core",
+				"Call jobs action=wait or jobs action=downloads to inspect progress")
 		}
-		final, waitErr := s.api.Wait(ctx, ids, intArg(args, "timeoutSeconds", 180), nil)
-		if waitErr == errTimeout {
-			timedOut = true
-		} else if waitErr != nil {
-			return nil, waitErr
-		} else {
-			wanted := make(map[string]bool, len(ids))
-			for _, id := range ids {
-				wanted[id] = true
-			}
-			filtered := make([]coreapi.DownloadTask, 0, len(ids))
-			for _, task := range final.Tasks {
-				if wanted[task.ID] {
-					filtered = append(filtered, task)
-				}
-			}
-			tasks = filtered
-			if len(tasks) == 0 {
-				tasks = queued.Tasks
-			}
+		return nil, waitErr
+	}
+	timedOut := waitErr == errTimeout
+	filtered := make([]coreapi.DownloadTask, 0, len(ids))
+	for _, task := range final.Tasks {
+		if wanted[task.ID] {
+			filtered = append(filtered, task)
 		}
 	}
-	summary := batchSummary(resolved)
-	summary["queued"] = len(queued.Tasks)
-	summary["skipped"] = queued.Skipped
-	summary["needsMetadata"] = queued.NeedsMetadata
-	summary["timedOut"] = timedOut
-	done := 0
-	failedTasks := 0
-	for _, task := range tasks {
+	if len(filtered) == 0 {
+		if tasks, decodeErr := decodeActionTasks(out["tasks"]); decodeErr == nil {
+			filtered = tasks
+		}
+	}
+	done, failedTasks := 0, 0
+	for _, task := range filtered {
 		switch task.Status {
 		case "done":
 			done++
@@ -662,12 +394,18 @@ func (s *mcpServer) downloadTool(ctx context.Context, args map[string]any) (any,
 			failedTasks++
 		}
 	}
+	summary, _ := out["summary"].(map[string]any)
+	if summary == nil {
+		summary = map[string]any{}
+	}
 	summary["done"] = done
 	summary["failedTasks"] = failedTasks
+	summary["timedOut"] = timedOut
+	emitProgress(ctx, 100, 100, fmt.Sprintf("%d/%d download task(s) finished", done+failedTasks, len(ids)))
 	return map[string]any{
 		"summary":  summary,
-		"items":    resolved.Items,
-		"tasks":    tasks,
+		"items":    out["items"],
+		"tasks":    filtered,
 		"timedOut": timedOut,
 	}, nil
 }
@@ -733,31 +471,37 @@ func (s *mcpServer) playlistsMcpTool(ctx context.Context, args map[string]any) (
 			return nil, err
 		}
 		localOnly := !collection.IsFav
-		resolved, err := s.resolveBatchInputs(ctx, args, batchResolveOptions{
-			localFirst: true, localOnly: localOnly, defaultLimit: 10, defaultQuality: "studio",
-		})
-		if err != nil {
-			return nil, err
+		body := actionBody(args, actionBatchInputKeys)
+		if localOnly {
+			body["sources"] = []string{"local"}
+		} else {
+			body["localFirst"] = true
 		}
-		if len(resolved.Songs) == 0 {
-			err := noSongsError(resolved)
+		resolved, err := s.actionCall(ctx, "resolve", body)
+		if err != nil {
 			if localOnly {
-				var te *toolError
-				if errors.As(err, &te) {
+				if te, ok := err.(*toolError); ok {
 					copy := *te
 					copy.Message += " (a regular playlist only accepts local music; download it first)"
+					if copy.Hint != "" {
+						copy.Hint += "; download the song first or pass local songs"
+					}
 					return nil, &copy
 				}
 			}
 			return nil, err
 		}
-		updated, err := s.api.AddCollectionSongs(ctx, id, resolved.Songs)
+		songs, err := actionSongs(resolved)
+		if err != nil || len(songs) == 0 {
+			return nil, newToolError("no_match", "no songs resolved", "Try different keywords or pass full song objects")
+		}
+		updated, err := s.api.AddCollectionSongs(ctx, id, songs)
 		if err != nil {
 			return nil, err
 		}
 		return map[string]any{
-			"summary":    batchSummary(resolved),
-			"items":      resolved.Items,
+			"summary":    resolved["summary"],
+			"items":      resolved["items"],
 			"collection": updated,
 		}, nil
 	case "remove_song":
@@ -778,9 +522,13 @@ func (s *mcpServer) playlistsMcpTool(ctx context.Context, args map[string]any) (
 		}
 		return s.api.RemoveCollectionSong(ctx, id, source, songID)
 	case "import_list":
-		return s.importListTool(ctx, args)
+		body := actionBody(args, actionImportKeys)
+		body["kind"] = "list"
+		return s.actionCall(ctx, "import", body)
 	case "import_m3u":
-		return s.importM3UTool(ctx, args)
+		body := actionBody(args, actionImportKeys)
+		body["kind"] = "m3u"
+		return s.actionCall(ctx, "import", body)
 	case "export_m3u":
 		return s.playlistsExportM3U(ctx, args)
 	default:
@@ -860,53 +608,23 @@ func (s *mcpServer) libraryMcpTool(ctx context.Context, args map[string]any) (an
 	case "scan", "rescan":
 		return s.api.ScanLibrary(ctx)
 	case "meta", "edit":
-		return s.libraryEditTool(ctx, args)
+		body := actionBody(args, actionLibraryKeys)
+		body["action"] = "meta"
+		return s.actionCall(ctx, "library", body)
 	case "complete", "assets":
-		paths := stringListArg(args, "paths")
-		single := strings.TrimSpace(firstNonEmpty(stringArg(args, "path"), stringArg(args, "songId"), stringArg(args, "songID")))
-		if len(paths) == 0 {
-			if single == "" {
-				return nil, newToolError("invalid_arguments", "path or paths is required", "Pass path:\"...\" or paths:[\"...\"] from library list")
-			}
-			child := copyArgs(args)
-			child["action"] = "complete"
-			child["path"] = single
-			return s.libraryEditTool(ctx, child)
-		}
-		items := make([]map[string]any, 0, len(paths))
-		done, failed := 0, 0
-		for _, path := range paths {
-			child := copyArgs(args)
-			child["action"] = "complete"
-			child["path"] = path
-			delete(child, "paths")
-			result, err := s.libraryEditTool(ctx, child)
-			if err != nil {
-				failed++
-				items = append(items, map[string]any{"path": path, "status": "failed", "error": err.Error()})
-				continue
-			}
-			done++
-			item := map[string]any{"path": path, "status": "resolved"}
-			for key, value := range result.(map[string]any) {
-				item[key] = value
-			}
-			items = append(items, item)
-		}
-		return map[string]any{
-			"summary": map[string]any{"requested": len(paths), "done": done, "failed": failed},
-			"items":   items,
-		}, nil
+		body := actionBody(args, actionLibraryKeys)
+		body["action"] = "complete"
+		return s.actionCall(ctx, "library", body)
 	case "duplicates":
 		return s.api.LibraryDuplicates(ctx)
 	case "dedupe", "deduplicate":
-		return s.api.LibraryDedupe(ctx, boolArg(args, "apply", false))
+		body := actionBody(args, actionLibraryKeys)
+		body["action"] = "dedupe"
+		return s.actionCall(ctx, "library", body)
 	case "trash", "quarantine":
-		paths := stringListArg(args, "paths", "path")
-		if len(paths) == 0 {
-			return nil, newToolError("invalid_arguments", "paths is required for trash", "Pass paths from library list or the local: song id")
-		}
-		return s.api.LibraryTrash(ctx, paths, boolArg(args, "apply", false))
+		body := actionBody(args, actionLibraryKeys)
+		body["action"] = "trash"
+		return s.actionCall(ctx, "library", body)
 	default:
 		return nil, newToolError("invalid_arguments", fmt.Sprintf("unknown library action %q", action),
 			"Use list, scan, meta, complete, duplicates, dedupe or trash")
@@ -954,18 +672,22 @@ func (s *mcpServer) playerMcpTool(ctx context.Context, args map[string]any) (any
 
 	var command coreapi.PlayerCommand
 	var err error
-	var resolved batchResolved
+	var resolved map[string]any
 	hasSongs := false
 	switch action {
 	case "replace", "append", "insert", "set":
-		resolved, err = s.resolveBatchInputs(ctx, args, batchResolveOptions{
-			localFirst: true, defaultLimit: 10, defaultQuality: "studio",
-		})
+		body := actionBody(args, actionBatchInputKeys)
+		body["localFirst"] = true
+		resolved, err = s.actionCall(ctx, "resolve", body)
 		if err != nil {
 			return nil, err
 		}
-		if len(resolved.Songs) == 0 {
-			return nil, noSongsError(resolved)
+		songs, decodeErr := actionSongs(resolved)
+		if decodeErr != nil {
+			return nil, decodeErr
+		}
+		if len(songs) == 0 {
+			return nil, newToolError("no_match", "no songs resolved", "Try different keywords or pass explicit songs/refs")
 		}
 		hasSongs = true
 		switch action {
@@ -974,21 +696,21 @@ func (s *mcpServer) playerMcpTool(ctx context.Context, args map[string]any) (any
 			if start < 0 {
 				return nil, newToolError("invalid_arguments", "startIndex must be zero or greater", "Use a zero-based song position")
 			}
-			command, err = s.api.QueueCommand(ctx, "queue_replace", resolved.Songs, &start, stringArg(args, "loop"))
+			command, err = s.api.QueueCommand(ctx, "queue_replace", songs, &start, stringArg(args, "loop"))
 		case "append":
-			command, err = s.api.QueueCommand(ctx, "queue_append", resolved.Songs, nil, "")
+			command, err = s.api.QueueCommand(ctx, "queue_append", songs, nil, "")
 		case "insert":
 			index := intArg(args, "index", -1)
-			command, err = s.api.QueueCommand(ctx, "queue_insert", resolved.Songs, &index, "")
+			command, err = s.api.QueueCommand(ctx, "queue_insert", songs, &index, "")
 		case "set":
 			if _, present := args["index"]; !present || intArg(args, "index", -1) < 0 {
 				return nil, newToolError("invalid_arguments", "index is required and must be zero or greater for set", "Pass index:<zero-based position>")
 			}
-			if len(resolved.Songs) != 1 {
-				return nil, newToolError("invalid_arguments", fmt.Sprintf("set replaces one entry, got %d songs", len(resolved.Songs)), "Pass exactly one song/query")
+			if len(songs) != 1 {
+				return nil, newToolError("invalid_arguments", fmt.Sprintf("set replaces one entry, got %d songs", len(songs)), "Pass exactly one song/query")
 			}
 			index := intArg(args, "index", -1)
-			command, err = s.api.QueueEdit(ctx, QueueEditRequest{Action: "queue_set", Songs: resolved.Songs, Index: &index})
+			command, err = s.api.QueueEdit(ctx, QueueEditRequest{Action: "queue_set", Songs: songs, Index: &index})
 		}
 	case "remove":
 		indices := intListArg(args, "indices")
@@ -1040,9 +762,9 @@ func (s *mcpServer) playerMcpTool(ctx context.Context, args map[string]any) (any
 	if !ok {
 		return confirmed, nil
 	}
-	if hasSongs {
-		out["summary"] = batchSummary(resolved)
-		out["items"] = resolved.Items
+	if hasSongs && resolved != nil {
+		out["summary"] = resolved["summary"]
+		out["items"] = resolved["items"]
 	}
 	return out, nil
 }
@@ -1207,42 +929,27 @@ func (s *mcpServer) systemMcpTool(ctx context.Context, args map[string]any) (any
 }
 
 func (s *mcpServer) resolveTool(ctx context.Context, args map[string]any) (any, error) {
-	resolved, err := s.resolveBatchInputs(ctx, args, batchResolveOptions{
-		localFirst: false, defaultLimit: 10, defaultQuality: "studio",
-	})
+	body := actionBody(args, actionStreamKeys)
+	out, err := s.actionCall(ctx, "stream", body)
 	if err != nil {
 		return nil, err
 	}
-	if len(resolved.Songs) == 0 {
-		return nil, noSongsError(resolved)
-	}
-	items := make([]map[string]any, 0, len(resolved.Songs))
-	resolvedCount, failed := 0, 0
-	for i := range resolved.Songs {
-		song := resolved.Songs[i]
-		item := map[string]any{"ref": songRef(song), "song": song}
-		stream, resolveErr := s.api.Resolve(ctx, song)
-		if resolveErr != nil {
-			failed++
-			item["status"] = "failed"
-			item["error"] = resolveErr.Error()
-		} else {
-			if strings.HasPrefix(stream.URL, "/") {
-				stream.URL = s.client.BaseURL + stream.URL
+	if items, ok := out["items"].([]any); ok {
+		for _, raw := range items {
+			item, ok := raw.(map[string]any)
+			if !ok {
+				continue
 			}
-			resolvedCount++
-			item["status"] = "resolved"
-			item["stream"] = stream
+			stream, ok := item["stream"].(map[string]any)
+			if !ok {
+				continue
+			}
+			if url, ok := stream["url"].(string); ok && strings.HasPrefix(url, "/") {
+				stream["url"] = s.client.BaseURL + url
+			}
 		}
-		items = append(items, item)
 	}
-	summary := batchSummary(resolved)
-	summary["resolvedStreams"] = resolvedCount
-	summary["failedStreams"] = failed
-	return map[string]any{
-		"summary": summary,
-		"items":   items,
-	}, nil
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------

@@ -37,6 +37,9 @@ func TestMCPExposesAgentTools(t *testing.T) {
 		if len(tools[name].Annotations) == 0 {
 			t.Fatalf("%s has no MCP annotations", name)
 		}
+		if len(tools[name].OutputSchema) == 0 {
+			t.Fatalf("%s has no MCP outputSchema", name)
+		}
 	}
 	for name, actions := range want {
 		tool, ok := tools[name]
@@ -59,14 +62,17 @@ func TestMCPExposesAgentTools(t *testing.T) {
 			}
 		}
 	}
-	// Batch inputs are part of the schema for the three task tools that accept them.
+	// Batch inputs, idempotency and dry-run are part of the task schemas.
 	for _, name := range []string{"play", "download"} {
 		properties := tools[name].InputSchema["properties"].(map[string]any)
-		for _, key := range []string{"queries", "songs", "refs", "playlist", "toplist", "album"} {
+		for _, key := range []string{"queries", "songs", "refs", "playlist", "toplist", "album", "continueOnError", "idempotencyKey"} {
 			if _, ok := properties[key]; !ok {
 				t.Fatalf("%s is missing batch property %q", name, key)
 			}
 		}
+	}
+	if _, ok := tools["download"].InputSchema["properties"].(map[string]any)["dryRun"]; !ok {
+		t.Fatal("download is missing dryRun property")
 	}
 }
 
@@ -402,7 +408,7 @@ func TestMCPResourcesExposeEmbeddedSkill(t *testing.T) {
 func TestLibraryCleanupTrashForwardsPaths(t *testing.T) {
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/library/trash" {
+		if r.URL.Path != "/api/actions/library" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -410,7 +416,10 @@ func TestLibraryCleanupTrashForwardsPaths(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Errorf("decode: %v", err)
 		}
-		_ = json.NewEncoder(w).Encode(coreapi.TrashResult{Applied: false})
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"action": "trash", "applied": false, "items": []any{},
+			"summary": map[string]any{"applied": false, "items": 1},
+		})
 	}))
 	defer server.Close()
 
@@ -421,6 +430,9 @@ func TestLibraryCleanupTrashForwardsPaths(t *testing.T) {
 		"paths":  []any{"/music/Artist - Song.mp3"},
 	}); err != nil {
 		t.Fatalf("trash: %v", err)
+	}
+	if body["action"] != "trash" {
+		t.Fatalf("action = %#v", body["action"])
 	}
 	paths, _ := body["paths"].([]any)
 	if len(paths) != 1 || paths[0] != "/music/Artist - Song.mp3" {
@@ -482,22 +494,36 @@ func TestAgentMCPFlowSmoke(t *testing.T) {
 	song := model.Song{ID: "qq:1", Source: "qq", Name: "七里香", Artist: "周杰伦"}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/search":
-			_ = json.NewEncoder(w).Encode(SearchResponse{Results: []model.Song{song}})
-		case "/api/download":
-			_ = json.NewEncoder(w).Encode(DownloadResponse{Tasks: []coreapi.DownloadTask{{ID: "dl_1", Name: song.Name, Status: "waiting"}}, Total: 1})
+		case "/api/actions/find":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"summary": map[string]any{"queries": 1, "failed": 0},
+				"items": []map[string]any{{
+					"query": "周杰伦 七里香", "status": "resolved",
+					"result": SearchResponse{Results: []model.Song{song}, Total: 1},
+				}},
+			})
+		case "/api/actions/download":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"summary": map[string]any{"requested": 1, "resolved": 1, "failed": 0, "queued": 1, "done": 0},
+				"items":   []map[string]any{{"input": "qq:1", "kind": "song", "status": "resolved"}},
+				"tasks": []coreapi.DownloadTask{{
+					ID: "dl_1", Name: song.Name, Source: song.Source, Status: "waiting",
+				}},
+				"timedOut": false,
+			})
 		case "/api/downloads":
 			_ = json.NewEncoder(w).Encode(DownloadsResponse{Tasks: []coreapi.DownloadTask{{
 				ID: "dl_1", Name: song.Name, Source: song.Source, Status: "done", Path: "/music/周杰伦 - 七里香.mp3",
 			}}})
-		case "/api/player/commands":
-			_ = json.NewEncoder(w).Encode(coreapi.PlayerCommand{ID: 1, Action: "queue_replace"})
-		case "/api/queue":
-			_ = json.NewEncoder(w).Encode(QueueState{
-				Available:     true,
-				Queue:         []model.Song{song},
-				QueueLength:   1,
-				LastCommandID: 1,
+		case "/api/actions/play":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"summary": map[string]any{"requested": 1, "resolved": 1, "failed": 0, "commandId": 1, "action": "queue_replace", "applied": true},
+				"items":   []map[string]any{{"input": "qq:1", "kind": "song", "status": "resolved"}},
+				"command": coreapi.PlayerCommand{ID: 1, Action: "queue_replace"},
+				"applied": true,
+				"queue": map[string]any{
+					"available": true, "queue": []model.Song{song}, "queueLength": 1, "lastCommandId": 1,
+				},
 			})
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)

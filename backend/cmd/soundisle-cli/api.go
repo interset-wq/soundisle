@@ -219,6 +219,72 @@ func (a *API) LibraryAssets(ctx context.Context, path string, song model.Song) (
 	return out.Song, err
 }
 
+// Action calls one POST /api/actions/<name> task endpoint. Responses are
+// decoded as generic JSON objects so MCP tools can return structuredContent
+// without another translation layer.
+func (a *API) Action(ctx context.Context, name string, body map[string]any) (map[string]any, error) {
+	if body == nil {
+		body = map[string]any{}
+	}
+	var out map[string]any
+	err := a.client.postJSON(ctx, "/api/actions/"+name, body, &out)
+	if err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = map[string]any{}
+	}
+	return out, nil
+}
+
+// decodeActionTasks turns the generic JSON tasks array of an action response
+// back into typed download tasks for CLI output.
+func decodeActionTasks(raw any) ([]coreapi.DownloadTask, error) {
+	if raw == nil {
+		return []coreapi.DownloadTask{}, nil
+	}
+	data, err := json.Marshal(raw)
+	if err != nil {
+		return nil, err
+	}
+	var tasks []coreapi.DownloadTask
+	if err := json.Unmarshal(data, &tasks); err != nil {
+		return nil, err
+	}
+	if tasks == nil {
+		tasks = []coreapi.DownloadTask{}
+	}
+	return tasks, nil
+}
+
+func actionArgs(args map[string]any, keys ...string) map[string]any {
+	body := map[string]any{}
+	if args == nil {
+		return body
+	}
+	for _, key := range keys {
+		if value, ok := args[key]; ok && value != nil {
+			body[key] = value
+		}
+	}
+	return body
+}
+
+const (
+	actionInputKeys      = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit"
+	actionBatchInputKeys = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|continueOnError"
+	actionPlayKeys       = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|mode|startIndex|index|loop|continueOnError|idempotencyKey"
+	actionDownloadKeys   = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|minBitrate|preferLossless|wait|timeoutSeconds|dryRun|continueOnError|idempotencyKey"
+	actionStreamKeys     = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|continueOnError"
+	actionImportKeys     = "kind|text|path|content|name|create|sources|quality|limit|continueOnError|idempotencyKey"
+	actionLibraryKeys    = "action|path|paths|name|artist|album|song|query|sources|quality|limit|apply|continueOnError|idempotencyKey"
+	actionFindKeys       = "query|queries|type|sources|limit|quality"
+)
+
+func splitActionKeys(keys string) []string {
+	return strings.Split(keys, "|")
+}
+
 // TopLists groups the charts offered by the requested sources.
 func (a *API) TopLists(ctx context.Context, sources []string) ([]coreapi.TopListGroup, error) {
 	values := url.Values{}

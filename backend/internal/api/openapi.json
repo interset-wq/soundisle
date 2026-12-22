@@ -44,6 +44,105 @@
           }
         }
       },
+      "ActionSummary": {
+        "type": "object",
+        "description": "Batch outcome counts. Partial success is normal; failed is the number of failed item entries.",
+        "properties": {
+          "requested": {"type": "integer"},
+          "resolved": {"type": "integer"},
+          "failed": {"type": "integer"},
+          "duplicates": {"type": "integer"},
+          "queued": {"type": "integer"},
+          "skipped": {"type": "integer"},
+          "needsMetadata": {"type": "integer"},
+          "done": {"type": "integer"},
+          "failedTasks": {"type": "integer"},
+          "applied": {"type": "boolean"},
+          "timedOut": {"type": "boolean"}
+        },
+        "additionalProperties": true
+      },
+      "ActionItem": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "input": {"type": "string"},
+          "kind": {"type": "string"},
+          "status": {"type": "string", "enum": ["resolved", "failed", "skipped"]},
+          "song": {"$ref": "#/components/schemas/Song"},
+          "ref": {"type": "string", "description": "Stable source:id song handle."},
+          "count": {"type": "integer"},
+          "code": {"type": "string"},
+          "error": {"type": "string"},
+          "hint": {"type": "string"}
+        },
+        "additionalProperties": true
+      },
+      "StructuredActionError": {
+        "type": "object",
+        "description": "Structured failure for /api/actions/*. Raw endpoints keep their string error body.",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {"type": "string", "description": "Stable machine code such as no_match, no_trustworthy_match, player_unavailable, needs_metadata, confirm_required."},
+              "message": {"type": "string"},
+              "hint": {"type": "string"},
+              "nextAction": {"type": "string"}
+            }
+          },
+          "details": {"type": "object", "additionalProperties": true}
+        }
+      },
+      "ActionRequest": {
+        "type": "object",
+        "description": "Shared batch inputs for /actions/resolve, /actions/play, /actions/download and /actions/stream.",
+        "properties": {
+          "query": {"type": "string"},
+          "queries": {"type": "array", "items": {"type": "string"}},
+          "songs": {"type": "array", "items": {"$ref": "#/components/schemas/Song"}},
+          "refs": {"type": "array", "items": {"type": "string", "description": "Stable source:id handles remembered from earlier search/discovery/actions."}},
+          "playlist": {"type": "string", "description": "Local collection id or unique name."},
+          "toplist": {"type": "object", "properties": {"source": {"type": "string"}, "id": {"type": "string"}}},
+          "album": {"type": "object", "properties": {"source": {"type": "string"}, "id": {"type": "string"}}},
+          "sources": {"type": "array", "items": {"type": "string"}, "description": "Provider ids, plus local/online markers."},
+          "type": {"type": "string"},
+          "quality": {"type": "string", "description": "studio (default for resolution) or any."},
+          "limit": {"type": "integer"},
+          "mode": {"type": "string", "enum": ["replace", "append", "insert"]},
+          "startIndex": {"type": "integer"},
+          "index": {"type": "integer"},
+          "loop": {"type": "string", "enum": ["none", "playlist", "track"]},
+          "minBitrate": {"type": "integer", "minimum": 0, "maximum": 10000},
+          "preferLossless": {"type": "boolean"},
+          "wait": {"type": "boolean"},
+          "timeoutSeconds": {"type": "integer"},
+          "dryRun": {"type": "boolean"},
+          "localFirst": {"type": "boolean"},
+          "continueOnError": {"type": "boolean", "default": true},
+          "idempotencyKey": {"type": "string", "description": "Also accepted as the Idempotency-Key HTTP header."}
+        },
+        "additionalProperties": true
+      },
+      "ActionResponse": {
+        "type": "object",
+        "required": ["summary", "items"],
+        "properties": {
+          "summary": {"$ref": "#/components/schemas/ActionSummary"},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ActionItem"}},
+          "songs": {"type": "array", "items": {"$ref": "#/components/schemas/Song"}},
+          "tasks": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "command": {"type": "object", "additionalProperties": true},
+          "applied": {"type": "boolean"},
+          "queue": {"type": "object", "additionalProperties": true},
+          "player": {"type": "object", "additionalProperties": true},
+          "timedOut": {"type": "boolean"},
+          "dryRun": {"type": "boolean"}
+        },
+        "additionalProperties": true
+      },
       "Song": {
         "type": "object",
         "required": [
@@ -1395,6 +1494,90 @@
     }
   },
   "paths": {
+    "/api/v1/actions/find": {
+      "post": {
+        "summary": "Batch search",
+        "description": "Search one or more queries in one call. Each item carries the complete SearchResponse, preserving raw provider groups and ranked results.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionRequest"}}}},
+        "responses": {
+          "200": {"description": "Batch search results", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
+          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/actions/resolve": {
+      "post": {
+        "summary": "Resolve batch inputs to songs",
+        "description": "Resolve queries, explicit songs, source:id refs, local playlists, charts and albums into song objects ready for play, download, playlist add or stream resolution. Partial failures are reported per item.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionRequest"}}}},
+        "responses": {
+          "200": {"description": "Resolved songs and item outcomes", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
+          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
+          "422": {"description": "No song resolved or continueOnError stopped on a failed item", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/actions/play": {
+      "post": {
+        "summary": "Resolve, queue and start playback in one call",
+        "description": "Accepts one batch of selectors, queues replace/append/insert, waits briefly for the app or headless engine to apply it, and returns command, applied, queue and player state. Supports Idempotency-Key.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionRequest"}}}},
+        "responses": {
+          "200": {"description": "Queued command and resulting state", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
+          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
+          "409": {"description": "Player unavailable/idle", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
+          "422": {"description": "No song resolved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/actions/download": {
+      "post": {
+        "summary": "Resolve and enqueue downloads in one batch",
+        "description": "Accepts the same batch selectors as play plus quality constraints; dryRun previews resolution without queueing, wait polls until tasks finish or timeoutSeconds expires. Supports Idempotency-Key.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionRequest"}}}},
+        "responses": {
+          "200": {"description": "Batch resolution and download tasks", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
+          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
+          "422": {"description": "No trustworthy match or metadata needs confirmation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/actions/stream": {
+      "post": {
+        "summary": "Resolve playable stream URLs in one batch",
+        "description": "Resolves selectors to songs and then to /api/stream tokens, reporting fallback and preview fields honestly.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionRequest"}}}},
+        "responses": {
+          "200": {"description": "Per-song stream entries", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
+          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
+          "422": {"description": "No song resolved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/actions/import": {
+      "post": {
+        "summary": "Preview or apply playlist import from a text list or M3U",
+        "description": "Dry run by default; create names the playlist to write. Text lists match local songs first and only local songs are added to a regular playlist. Supports Idempotency-Key.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["list", "m3u"]}, "text": {"type": "string"}, "path": {"type": "string"}, "content": {"type": "string"}, "name": {"type": "string"}, "create": {"type": "string"}, "sources": {"type": "array", "items": {"type": "string"}}, "quality": {"type": "string"}, "limit": {"type": "integer"}, "continueOnError": {"type": "boolean"}, "idempotencyKey": {"type": "string"}}}}}},
+        "responses": {
+          "200": {"description": "Per-line/per-entry match report and optional created playlist", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
+          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
+          "422": {"description": "No local songs matched for create", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
+    "/api/v1/actions/library": {
+      "post": {
+        "summary": "Batch local library edits and cleanup",
+        "description": "action=meta edits metadata overrides for one or many paths; complete fills missing cover/lyrics from an explicit song, query or inferred tags; dedupe/trash are dry runs unless apply:true. Supports Idempotency-Key.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["action"], "properties": {"action": {"type": "string", "enum": ["meta", "complete", "dedupe", "trash"]}, "path": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}}, "name": {"type": "string"}, "artist": {"type": "string"}, "album": {"type": "string"}, "song": {"$ref": "#/components/schemas/Song"}, "query": {"type": "string"}, "sources": {"type": "array", "items": {"type": "string"}}, "quality": {"type": "string"}, "limit": {"type": "integer"}, "apply": {"type": "boolean"}, "continueOnError": {"type": "boolean"}, "idempotencyKey": {"type": "string"}}}}}},
+        "responses": {
+          "200": {"description": "Per-path outcomes or cleanup results", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
+          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
+          "422": {"description": "All targeted edits failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "summary": "Health and uptime",

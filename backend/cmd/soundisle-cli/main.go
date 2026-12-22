@@ -193,9 +193,9 @@ func cmdSearch(ctx context.Context, opts globalOptions, args []string) int {
 
 func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 	fs := flag.NewFlagSet("download", flag.ContinueOnError)
-	var sources, quality, songJSON, songsJSON string
+	var sources, quality, songJSON, songsJSON, idempotencyKey string
 	var limit, timeout, minBitrate int
-	var wait, preferLossless, dryRun bool
+	var wait, preferLossless, dryRun, continueOnError, stdinInput bool
 	fs.StringVar(&sources, "source", "", "comma-separated source ids")
 	fs.StringVar(&quality, "quality", "studio", "studio (default) or any")
 	fs.IntVar(&limit, "limit", 10, "how many candidates to search per query")
@@ -203,14 +203,23 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 	fs.IntVar(&timeout, "timeout", 600, "seconds to wait with --wait")
 	fs.StringVar(&songJSON, "song-json", "", "download an explicit song object as JSON")
 	fs.StringVar(&songsJSON, "songs-json", "", "batch song JSON array, '-' for stdin, or a file path")
+	fs.BoolVar(&stdinInput, "stdin", false, "read batch song JSON from stdin (same as --songs-json -)")
 	fs.BoolVar(&dryRun, "dry-run", false, "resolve and print songs without enqueueing downloads")
 	fs.IntVar(&minBitrate, "min-bitrate", 0, "reject versions below this kbps")
 	fs.BoolVar(&preferLossless, "prefer-lossless", false, "prefer flac/wav/ape when available")
+	fs.BoolVar(&continueOnError, "continue-on-error", true, "continue processing a batch after one item fails")
+	fs.StringVar(&idempotencyKey, "idempotency-key", "", "stable key so retries do not enqueue duplicate downloads")
 	if err := parseInterspersed(fs, args); err != nil {
 		return 2
 	}
 	if minBitrate < 0 || minBitrate > 10000 {
 		return failJSON(fmt.Errorf("--min-bitrate must be between 0 and 10000"), opts.json)
+	}
+	if stdinInput {
+		if strings.TrimSpace(songsJSON) != "" {
+			return failJSON(fmt.Errorf("use either --stdin or --songs-json, not both"), opts.json)
+		}
+		songsJSON = "-"
 	}
 	if strings.TrimSpace(songJSON) != "" && strings.TrimSpace(songsJSON) != "" {
 		return failJSON(fmt.Errorf("use either --song-json or --songs-json, not both"), opts.json)
@@ -229,19 +238,32 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 	defer func() { client.Close(!keepRunning) }()
 	api := newAPI(client)
 
-	type failedQuery struct {
-		Query string `json:"query"`
-		Error string `json:"error"`
+	body := map[string]any{
+		"quality":         quality,
+		"limit":           limit,
+		"dryRun":          dryRun,
+		"wait":            wait,
+		"timeoutSeconds":  timeout,
+		"minBitrate":      minBitrate,
+		"preferLossless":  preferLossless,
+		"continueOnError": continueOnError,
 	}
-	var failures []failedQuery
-	var songs []model.Song
+	if list := splitList(sources); len(list) > 0 {
+		body["sources"] = list
+	}
+	if strings.TrimSpace(idempotencyKey) != "" {
+		body["idempotencyKey"] = strings.TrimSpace(idempotencyKey)
+	}
 	switch {
 	case strings.TrimSpace(songsJSON) != "":
 		loaded, loadErr := loadSongsJSON(songsJSON)
 		if loadErr != nil {
 			return failJSON(loadErr, opts.json)
 		}
-		songs = loaded
+		if len(loaded) == 0 {
+			return failJSON(fmt.Errorf("no songs in --songs-json"), opts.json)
+		}
+		body["songs"] = loaded
 	case strings.TrimSpace(songJSON) != "":
 		var song model.Song
 		if err := json.Unmarshal([]byte(songJSON), &song); err != nil {
@@ -250,172 +272,155 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 		if strings.TrimSpace(song.ID) == "" || strings.TrimSpace(song.Source) == "" {
 			return failJSON(fmt.Errorf("--song-json needs at least id and source"), opts.json)
 		}
-		songs = append(songs, song)
+		body["songs"] = []model.Song{song}
 	default:
-		queries := fs.Args()
+		queries := make([]string, 0, len(fs.Args()))
+		for _, query := range fs.Args() {
+			if strings.TrimSpace(query) != "" {
+				queries = append(queries, query)
+			}
+		}
 		if len(queries) == 0 {
 			fmt.Fprintln(os.Stderr, "usage: soundisle-cli download <query...> [--source qq,kugou] [--wait]")
 			return 2
 		}
-		for _, query := range queries {
-			if strings.TrimSpace(query) == "" {
-				continue
-			}
-			resp, searchErr := api.Search(ctx, query, splitList(sources), "song", limit, quality)
-			if searchErr != nil {
-				failures = append(failures, failedQuery{Query: query, Error: fmt.Sprintf("search %q: %v", query, searchErr)})
-				continue
-			}
-			if len(resp.Results) == 0 {
-				failures = append(failures, failedQuery{Query: query, Error: fmt.Sprintf("no match for %q", query)})
-				continue
-			}
-			// Never write a result that does not contain every query word: a
-			// cover by another artist is a different recording, and the download
-			// path cannot recover the requested artist afterwards.
-			chosen, ok := trustworthySong(resp.Results, query)
-			if !ok {
-				failures = append(failures, failedQuery{
-					Query: query,
-					Error: fmt.Sprintf("no trustworthy match for %q: results do not contain all query words; pass an explicit song object with --song-json instead of guessing", query),
-				})
-				continue
-			}
-			if !opts.json {
-				fmt.Fprintf(os.Stderr, "selected: %s - %s [%s]\n", chosen.Artist, chosen.Name, chosen.Source)
-			}
-			songs = append(songs, chosen)
-		}
-		if len(failures) > 0 && !opts.json && len(songs) > 0 {
-			for _, failure := range failures {
-				fmt.Fprintf(os.Stderr, "failed: %s\n", failure.Error)
-			}
-		}
+		body["queries"] = queries
 	}
 
-	if len(songs) == 0 {
-		if dryRun || len(failures) > 0 {
-			if opts.json {
-				if code := printJSON(map[string]any{
-					"dryRun": dryRun, "total": 0, "songs": []model.Song{}, "failed": failures,
-				}); code != 0 {
-					return code
-				}
-			} else if len(failures) > 0 {
-				for _, failure := range failures {
-					fmt.Fprintln(os.Stderr, failure.Error)
-				}
-			}
-			if len(failures) > 0 {
-				return 1
-			}
-		}
-		return failJSON(fmt.Errorf("nothing to download"), opts.json)
-	}
-
-	if dryRun {
-		if opts.json {
-			payload := map[string]any{
-				"dryRun": true, "total": len(songs), "songs": songs, "failed": failures,
-			}
-			if code := printJSON(payload); code != 0 {
-				return code
-			}
-		} else {
-			for i, song := range songs {
-				fmt.Println(formatSong(i+1, song))
-			}
-			if len(failures) > 0 {
-				fmt.Fprintf(os.Stderr, "%d query(ies) did not resolve\n", len(failures))
-			}
-		}
-		if len(failures) > 0 {
-			return 1
-		}
-		return 0
-	}
-
-	queued, err := api.Download(ctx, songs, DownloadOptions{
-		MinBitrate:     minBitrate,
-		PreferLossless: preferLossless,
-	})
+	out, err := api.Action(ctx, "download", body)
 	if err != nil {
 		return failJSON(err, opts.json)
 	}
-	if opts.json && !wait {
-		if code := printJSON(queued); code != 0 {
-			return code
+	items, _ := out["items"].([]any)
+	failedPayload := make([]map[string]any, 0)
+	failedCount := 0
+	for _, raw := range items {
+		item, ok := raw.(map[string]any)
+		if !ok || item["status"] != "failed" {
+			continue
 		}
-		if len(failures) > 0 {
-			return 1
+		failedCount++
+		input, _ := item["input"].(string)
+		failedItem := map[string]any{"query": input, "input": input, "kind": item["kind"]}
+		if code, ok := item["code"]; ok {
+			failedItem["code"] = code
 		}
-		return 0
+		if message, ok := item["error"]; ok {
+			failedItem["error"] = message
+		}
+		if hint, ok := item["hint"]; ok {
+			failedItem["hint"] = hint
+		}
+		failedPayload = append(failedPayload, failedItem)
 	}
-	if !opts.json {
-		printDownloadQueued(queued)
-	}
+	summary, _ := out["summary"].(map[string]any)
+	timedOut, _ := out["timedOut"].(bool)
 
-	if !wait {
-		keepRunning = len(queued.Tasks) > 0
-		if len(failures) > 0 {
-			return 1
+	if dryRun {
+		songs := make([]model.Song, 0)
+		if raw, ok := out["songs"]; ok && raw != nil {
+			if data, marshalErr := json.Marshal(raw); marshalErr == nil {
+				_ = json.Unmarshal(data, &songs)
+			}
 		}
-		return 0
-	}
-	ids := make([]string, 0, len(queued.Tasks))
-	for _, task := range queued.Tasks {
-		ids = append(ids, task.ID)
-	}
-	if len(ids) == 0 {
-		// Everything was already downloaded. JSON callers still need the
-		// skipped count, so emit the same object as the enqueue path.
 		if opts.json {
-			if code := printJSON(queued); code != 0 {
+			if code := printJSON(map[string]any{
+				"dryRun": true, "total": len(songs), "songs": songs,
+				"failed": failedPayload, "summary": summary,
+			}); code != 0 {
 				return code
 			}
-			if len(failures) > 0 {
+			if failedCount > 0 {
 				return 1
 			}
 			return 0
 		}
-		if len(failures) > 0 {
+		for i, song := range songs {
+			fmt.Println(formatSong(i+1, song))
+		}
+		for _, failure := range failedPayload {
+			fmt.Fprintf(os.Stderr, "failed: %s\n", failure["error"])
+		}
+		if failedCount > 0 {
 			return 1
 		}
 		return 0
 	}
-	tracker := &progressTracker{}
-	final, err := api.Wait(ctx, ids, timeout, func(snapshot DownloadsResponse) {
-		if !opts.json {
-			tracker.print(snapshot, ids)
-		}
-	})
-	if err != nil && err != errTimeout {
-		return failJSON(err, opts.json)
+
+	tasks, decodeErr := decodeActionTasks(out["tasks"])
+	if decodeErr != nil {
+		return failJSON(decodeErr, opts.json)
 	}
+	skipped := summaryNumber(summary, "skipped")
+	needsMetadata := summaryNumber(summary, "needsMetadata")
+
+	if !wait {
+		if opts.json {
+			if code := printJSON(map[string]any{
+				"tasks": tasks, "total": len(tasks), "skipped": skipped,
+				"needsMetadata": needsMetadata, "summary": summary,
+				"items": items, "timedOut": timedOut,
+			}); code != 0 {
+				return code
+			}
+			keepRunning = len(tasks) > 0 || timedOut
+			if failedCount > 0 {
+				return 1
+			}
+			return 0
+		}
+		if !opts.json {
+			printDownloadQueued(DownloadResponse{
+				Tasks: tasks, Total: len(tasks), Skipped: skipped, NeedsMetadata: needsMetadata,
+			})
+		}
+		for _, failure := range failedPayload {
+			fmt.Fprintf(os.Stderr, "failed: %s\n", failure["error"])
+		}
+		keepRunning = len(tasks) > 0 || timedOut
+		if failedCount > 0 {
+			return 1
+		}
+		return 0
+	}
+
 	if opts.json {
-		if code := printJSON(final); code != 0 {
+		if code := printJSON(map[string]any{
+			"tasks": tasks, "summary": summary, "items": items, "timedOut": timedOut,
+		}); code != 0 {
 			return code
 		}
 	} else {
-		printDownloads(final, "")
+		for _, failure := range failedPayload {
+			fmt.Fprintf(os.Stderr, "failed: %s\n", failure["error"])
+		}
+		printDownloads(DownloadsResponse{Tasks: tasks}, "")
 	}
-	if err == errTimeout {
+	if timedOut {
 		fmt.Fprintf(os.Stderr, "still running after %ds; use `soundisle downloads` to check\n", timeout)
+		keepRunning = true
 		return 1
 	}
-	// Only the tasks requested by this command decide the exit code; older
-	// failed entries in the shared download history must not fail a new run.
-	wanted := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		wanted[id] = true
-	}
-	for _, task := range final.Tasks {
-		if wanted[task.ID] && task.Status == "failed" {
+	for _, task := range tasks {
+		if task.Status == "failed" {
 			return 1
 		}
 	}
-	if len(failures) > 0 {
+	if failedCount > 0 {
 		return 1
+	}
+	return 0
+}
+
+func summaryNumber(summary map[string]any, key string) int {
+	if summary == nil {
+		return 0
+	}
+	switch value := summary[key].(type) {
+	case float64:
+		return int(value)
+	case int:
+		return value
 	}
 	return 0
 }
@@ -907,7 +912,8 @@ Commands:
   search <query>       Search songs across music sources
   download <query...>  Search and enqueue downloads (batch queries, --song-json,
                        --songs-json, --dry-run, --wait, --min-bitrate,
-                       --prefer-lossless)
+                       --prefer-lossless, --continue-on-error,
+                       --idempotency-key)
   downloads [action]   List tasks, or cancel/retry/repair one (repair --all)
   status               Show core version and connection details
   doctor               Check core, app, sources, cookies and write access

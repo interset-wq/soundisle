@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/guohuiyuan/music-lib/model"
@@ -22,7 +24,63 @@ import (
 type mcpServer struct {
 	api    *API
 	client *Client
-	refs   map[string]model.Song
+
+	writeMu sync.Mutex
+	writer  io.Writer
+}
+
+type mcpProgressEmitter func(progress, total float64, message string)
+type mcpProgressKey struct{}
+
+func emitProgress(ctx context.Context, progress, total float64, message string) {
+	if fn, ok := ctx.Value(mcpProgressKey{}).(mcpProgressEmitter); ok && fn != nil {
+		if total > 0 && progress > total {
+			progress = total
+		}
+		if progress < 0 {
+			progress = 0
+		}
+		fn(progress, total, message)
+	}
+}
+
+func (s *mcpServer) notifyProgress(token any, progress, total float64, message string) {
+	if token == nil {
+		return
+	}
+	params := map[string]any{"progressToken": token, "progress": progress}
+	if total > 0 {
+		params["total"] = total
+	}
+	if message != "" {
+		params["message"] = message
+	}
+	s.emitNotification(map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "notifications/progress",
+		"params":  params,
+	})
+}
+
+func (s *mcpServer) emitNotification(payload any) {
+	if s.writer == nil {
+		return
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	_ = json.NewEncoder(s.writer).Encode(payload)
+}
+
+func rpcIDKey(raw json.RawMessage) string {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return ""
+	}
+	var text string
+	if trimmed[0] == '"' && json.Unmarshal(trimmed, &text) == nil {
+		return "s:" + text
+	}
+	return "r:" + string(trimmed)
 }
 
 type rpcRequest struct {
@@ -45,11 +103,12 @@ type rpcError struct {
 }
 
 type mcpTool struct {
-	Name        string         `json:"name"`
-	Title       string         `json:"title,omitempty"`
-	Description string         `json:"description"`
-	InputSchema map[string]any `json:"inputSchema"`
-	Annotations map[string]any `json:"annotations,omitempty"`
+	Name         string         `json:"name"`
+	Title        string         `json:"title,omitempty"`
+	Description  string         `json:"description"`
+	InputSchema  map[string]any `json:"inputSchema"`
+	Annotations  map[string]any `json:"annotations,omitempty"`
+	OutputSchema map[string]any `json:"outputSchema,omitempty"`
 }
 
 func cmdMCP(ctx context.Context, opts globalOptions) int {
@@ -66,37 +125,114 @@ func cmdMCP(ctx context.Context, opts globalOptions) int {
 }
 
 func (s *mcpServer) serve(ctx context.Context, in io.Reader, out io.Writer) error {
-	scanner := bufio.NewScanner(in)
-	scanner.Buffer(make([]byte, 0, 64*1024), 8<<20)
-	encoder := json.NewEncoder(out)
-	for scanner.Scan() {
-		line := bytes.TrimSpace(scanner.Bytes())
-		if len(line) == 0 {
-			continue
+	s.writer = out
+	s.writeMu.Lock()
+	s.writeMu.Unlock()
+	type inbound struct {
+		req      *rpcRequest
+		parseErr error
+	}
+	messages := make(chan inbound)
+	readErr := make(chan error, 1)
+	active := map[string]context.CancelFunc{}
+	canceled := map[string]bool{}
+	var activeMu sync.Mutex
+	go func() {
+		scanner := bufio.NewScanner(in)
+		scanner.Buffer(make([]byte, 0, 64*1024), 8<<20)
+		for scanner.Scan() {
+			line := bytes.TrimSpace(scanner.Bytes())
+			if len(line) == 0 {
+				continue
+			}
+			var probe struct {
+				Method string          `json:"method"`
+				Params json.RawMessage `json:"params"`
+			}
+			_ = json.Unmarshal(line, &probe)
+			if probe.Method == "notifications/cancelled" {
+				var params struct {
+					RequestID json.RawMessage `json:"requestId"`
+				}
+				if json.Unmarshal(probe.Params, &params) == nil {
+					key := rpcIDKey(params.RequestID)
+					activeMu.Lock()
+					cancel := active[key]
+					if cancel == nil {
+						canceled[key] = true
+					}
+					activeMu.Unlock()
+					if cancel != nil {
+						cancel()
+					}
+				}
+				continue
+			}
+			var req rpcRequest
+			if err := json.Unmarshal(line, &req); err != nil {
+				select {
+				case messages <- inbound{parseErr: err}:
+				case <-ctx.Done():
+					readErr <- ctx.Err()
+					return
+				}
+				continue
+			}
+			// Notifications (no id) never get a response.
+			if len(req.ID) == 0 || string(req.ID) == "null" {
+				continue
+			}
+			select {
+			case messages <- inbound{req: &req}:
+			case <-ctx.Done():
+				readErr <- ctx.Err()
+				return
+			}
 		}
-		var req rpcRequest
-		if err := json.Unmarshal(line, &req); err != nil {
-			_ = encoder.Encode(rpcResponse{
+		readErr <- scanner.Err()
+		close(messages)
+	}()
+
+	encoder := json.NewEncoder(out)
+	for msg := range messages {
+		if msg.parseErr != nil {
+			if err := encoder.Encode(rpcResponse{
 				JSONRPC: "2.0",
 				ID:      json.RawMessage("null"),
-				Error:   &rpcError{Code: -32700, Message: "parse error: " + err.Error()},
-			})
+				Error:   &rpcError{Code: -32700, Message: "parse error: " + msg.parseErr.Error()},
+			}); err != nil {
+				return err
+			}
 			continue
 		}
-		// Notifications (no id) never get a response.
-		if len(req.ID) == 0 || string(req.ID) == "null" {
-			continue
+		req := msg.req
+		reqCtx, cancel := context.WithCancel(ctx)
+		key := rpcIDKey(req.ID)
+		activeMu.Lock()
+		if canceled[key] {
+			delete(canceled, key)
+			cancel()
+		} else {
+			active[key] = cancel
 		}
-		result, rpcErr := s.handle(ctx, req)
+		activeMu.Unlock()
+		result, rpcErr := s.handle(reqCtx, *req)
+		activeMu.Lock()
+		delete(active, key)
+		activeMu.Unlock()
+		cancel()
 		resp := rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: result, Error: rpcErr}
 		if rpcErr != nil {
 			resp.Result = nil
 		}
-		if err := encoder.Encode(resp); err != nil {
+		s.writeMu.Lock()
+		err := encoder.Encode(resp)
+		s.writeMu.Unlock()
+		if err != nil {
 			return err
 		}
 	}
-	return scanner.Err()
+	return <-readErr
 }
 
 func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError) {
@@ -130,7 +266,16 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 	case "ping":
 		return map[string]any{}, nil
 	case "resources/list":
-		return map[string]any{"resources": mcpResources()}, nil
+		items := mcpResources()
+		page, next, err := paginateMCP(items, req.Params)
+		if err != nil {
+			return nil, &rpcError{Code: -32602, Message: err.Error()}
+		}
+		out := map[string]any{"resources": page}
+		if next != "" {
+			out["nextCursor"] = next
+		}
+		return out, nil
 	case "resources/read":
 		var params struct {
 			URI string `json:"uri"`
@@ -140,7 +285,16 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 		}
 		return s.readResource(ctx, params.URI)
 	case "prompts/list":
-		return map[string]any{"prompts": mcpPrompts()}, nil
+		items := mcpPrompts()
+		page, next, err := paginateMCP(items, req.Params)
+		if err != nil {
+			return nil, &rpcError{Code: -32602, Message: err.Error()}
+		}
+		out := map[string]any{"prompts": page}
+		if next != "" {
+			out["nextCursor"] = next
+		}
+		return out, nil
 	case "prompts/get":
 		var params struct {
 			Name      string         `json:"name"`
@@ -151,11 +305,21 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 		}
 		return s.getPrompt(params.Name, params.Arguments)
 	case "tools/list":
-		return map[string]any{"tools": mcpTools()}, nil
+		items := mcpTools()
+		page, next, err := paginateMCP(items, req.Params)
+		if err != nil {
+			return nil, &rpcError{Code: -32602, Message: err.Error()}
+		}
+		out := map[string]any{"tools": page}
+		if next != "" {
+			out["nextCursor"] = next
+		}
+		return out, nil
 	case "tools/call":
 		var params struct {
 			Name      string         `json:"name"`
 			Arguments map[string]any `json:"arguments"`
+			Meta      map[string]any `json:"_meta"`
 		}
 		if err := json.Unmarshal(req.Params, &params); err != nil {
 			return nil, &rpcError{Code: -32602, Message: "invalid params: " + err.Error()}
@@ -163,8 +327,17 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 		if params.Name == "" {
 			return nil, &rpcError{Code: -32602, Message: "tool name is required"}
 		}
-		payload, err := s.callTool(ctx, params.Name, params.Arguments)
+		callCtx := ctx
+		if token, ok := params.Meta["progressToken"]; ok && token != nil {
+			callCtx = context.WithValue(ctx, mcpProgressKey{}, mcpProgressEmitter(func(progress, total float64, message string) {
+				s.notifyProgress(token, progress, total, message)
+			}))
+		}
+		payload, err := s.callTool(callCtx, params.Name, params.Arguments)
 		if err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				err = newToolError("canceled", "request was canceled", "Retry the call if the operation should continue")
+			}
 			structured := mcpToolError(err)
 			textBytes, _ := json.MarshalIndent(structured, "", "  ")
 			text := "error: " + err.Error()
@@ -187,11 +360,64 @@ func (s *mcpServer) handle(ctx context.Context, req rpcRequest) (any, *rpcError)
 		}
 		if object, ok := payload.(map[string]any); ok {
 			result["structuredContent"] = object
+		} else if object, ok := asJSONObject(payload); ok {
+			result["structuredContent"] = object
 		}
 		return result, nil
 	default:
 		return nil, &rpcError{Code: -32601, Message: "method not found: " + req.Method}
 	}
+}
+
+// asJSONObject exposes typed tool results through structuredContent without
+// changing their JSON shape. UseNumber keeps large integer fields exact.
+func asJSONObject(payload any) (map[string]any, bool) {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return nil, false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var object map[string]any
+	if err := decoder.Decode(&object); err != nil || object == nil {
+		return nil, false
+	}
+	return object, true
+}
+
+// paginateMCP slices list results when a cursor is supplied. Small fixed lists
+// currently fit on one page; the stable cursor shape keeps list responses
+// forwards-compatible as tools/resources/prompts grow.
+func paginateMCP[T any](items []T, rawParams json.RawMessage) ([]T, string, error) {
+	const pageSize = 50
+	offset := 0
+	if len(bytes.TrimSpace(rawParams)) > 0 {
+		var params struct {
+			Cursor string `json:"cursor"`
+		}
+		if err := json.Unmarshal(rawParams, &params); err != nil {
+			return nil, "", fmt.Errorf("invalid params: %w", err)
+		}
+		if strings.TrimSpace(params.Cursor) != "" {
+			parsed, err := strconv.Atoi(strings.TrimSpace(params.Cursor))
+			if err != nil || parsed < 0 {
+				return nil, "", fmt.Errorf("invalid cursor %q", params.Cursor)
+			}
+			offset = parsed
+		}
+	}
+	if offset > len(items) {
+		offset = len(items)
+	}
+	end := offset + pageSize
+	if end > len(items) {
+		end = len(items)
+	}
+	next := ""
+	if end < len(items) {
+		next = strconv.Itoa(end)
+	}
+	return items[offset:end], next, nil
 }
 
 // queueConfirm waits briefly for the app to apply the edit and returns the
@@ -280,105 +506,6 @@ func (s *mcpServer) settingsTool(ctx context.Context, args map[string]any) (any,
 		current.LoudnessTarget = value
 	}
 	return s.api.UpdateSettings(ctx, current)
-}
-
-// importM3UTool keeps the dry-run default: an agent should be able to ask "what
-// is in this file?" without creating a playlist nobody asked for.
-func (s *mcpServer) importM3UTool(ctx context.Context, args map[string]any) (any, error) {
-	path := stringArg(args, "path")
-	if path == "" {
-		return nil, errors.New("path is required")
-	}
-	result, err := s.api.ImportM3U(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-	created := any(nil)
-	if name := stringArg(args, "create"); name != "" {
-		if len(result.Matched) == 0 {
-			return nil, errors.New("no local songs matched; nothing was created")
-		}
-		collection, err := s.api.CreateCollection(ctx, name)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := s.api.AddCollectionSongs(ctx, collection.ID, result.Matched); err != nil {
-			return nil, err
-		}
-		created = map[string]any{
-			"id": collection.ID, "name": name, "songs": len(result.Matched),
-		}
-	}
-	return map[string]any{
-		"name":     result.Name,
-		"total":    result.Total,
-		"matched":  result.Matched,
-		"missing":  result.Missing,
-		"online":   result.Online,
-		"playlist": created,
-	}, nil
-}
-
-// importListTool implements the paste-a-text-list variant of playlist import:
-// one song per line ("artist - title" or a bare title), one online search per
-// line, first result wins. Like import_m3u it is a dry run unless create is
-// passed, so an agent can show the match report before writing anything.
-func (s *mcpServer) importListTool(ctx context.Context, args map[string]any) (any, error) {
-	text := stringArg(args, "text")
-	if strings.TrimSpace(text) == "" {
-		return nil, errors.New("text is required")
-	}
-	create := stringArg(args, "create")
-	limit := intArg(args, "limit", 3)
-
-	type lineResult struct {
-		Line   string      `json:"line"`
-		Song   *model.Song `json:"song,omitempty"`
-		Failed bool        `json:"failed"`
-	}
-	lines := strings.Split(text, "\n")
-	results := make([]lineResult, 0, len(lines))
-	matched := make([]model.Song, 0, len(lines))
-	missing := make([]string, 0)
-	for _, raw := range lines {
-		line := strings.TrimSpace(raw)
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "//") {
-			continue
-		}
-		resp, err := s.api.Search(ctx, line, nil, "song", limit, "")
-		if err != nil || len(resp.Results) == 0 {
-			results = append(results, lineResult{Line: line, Failed: true})
-			missing = append(missing, line)
-			continue
-		}
-		song := resp.Results[0]
-		matched = append(matched, song)
-		results = append(results, lineResult{Line: line, Song: &song})
-	}
-
-	created := any(nil)
-	if create != "" {
-		if len(matched) == 0 {
-			return nil, errors.New("no songs matched; nothing was created")
-		}
-		collection, err := s.api.CreateCollection(ctx, create)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := s.api.AddCollectionSongs(ctx, collection.ID, matched); err != nil {
-			return nil, err
-		}
-		created = map[string]any{
-			"id": collection.ID, "name": create, "songs": len(matched),
-		}
-	}
-	return map[string]any{
-		"total":    len(lines),
-		"matched":  matched,
-		"missing":  missing,
-		"results":  results,
-		"playlist": created,
-	}, nil
 }
 
 func (s *mcpServer) libraryEditTool(ctx context.Context, args map[string]any) (any, error) {

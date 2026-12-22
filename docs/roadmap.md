@@ -351,22 +351,22 @@ file) in one call with a summary and per-item results, so agents never need
 bash/python loops. It is additive during 1.x: existing raw endpoints, CLI
 flags, provider fields and data-fidelity guarantees stay intact.
 
-- [ ] Audit current MCP tools, skill and CLI flows against six real tasks:
+- [x] Audit current MCP tools, skill and CLI flows against six real tasks:
       find and play, download a song, import a text/M3U list, edit local
       metadata, convert/trim a file, and diagnose a broken setup. Record call
       counts, redundant payloads and failure modes in `docs/mcp.md`.
-- [ ] Extract a shared action layer in the core for compound operations
+- [x] Extract a shared action layer in the core for compound operations
       (find/match, play/queue, download, import, local edit, diagnostics) used
       by HTTP actions, CLI shortcuts and MCP. Add additive
       `/api/v1/actions/*` endpoints documented in `openapi.json`; raw
       provider/player/library endpoints keep their existing contracts and
       fidelity tests.
-- [ ] Redesign MCP tools around user intents rather than endpoint wrappers:
+- [x] Redesign MCP tools around user intents rather than endpoint wrappers:
       a small set of task families (`find`, `play`, `download`, `playlists`,
       `library`, `player`, `jobs`, `tools`, `system`) with typed schemas and
       clear required fields. Remove overlapping mega-enums and move shared
       orchestration out of `soundisle-cli`.
-- [ ] Make batch operations first-class in the action layer, HTTP, CLI and
+- [x] Make batch operations first-class in the action layer, HTTP, CLI and
       MCP: every list-like task accepts an array of items and/or selectors
       (query, `refs`, explicit songs, local paths, playlist/collection ids,
       chart/album ids, pasted lines, M3U file, download ids), processes them
@@ -374,50 +374,69 @@ flags, provider fields and data-fidelity guarantees stay intact.
       with per-item status and errors (partial success is normal). Support
       `continueOnError`, stable idempotency keys, dedupe, progress
       notifications and cancellation; never require callers to loop.
-- [ ] Common tasks complete in one call (or one dry run plus one apply):
+- [x] Common tasks complete in one call (or one dry run plus one apply):
       `play` accepts a query, explicit song/ref, list, chart or playlist and
       resolves, queues, starts and returns the resulting player/queue state;
       `download` accepts the same sources plus quality policy and optional
       wait, returning tasks, final files and quality/fallback reports; playlist
       import accepts text, M3U or a remote collection and previews before
       writing; batch download/import/export of dozens of tracks is one call.
-- [ ] Batch CLI parity: accept multiple positional items, list files,
+- [x] Batch CLI parity: accept multiple positional items, list files,
       `--stdin`/JSON input, `--continue-on-error`, `--wait`, `--dry-run` and
       JSON summary output for the same task commands, with documented partial-
       success exit codes and no shell loop needed.
-- [ ] Add stable additive `ref` handles to song/playlist/task results. Tools
+- [x] Add stable additive `ref` handles to song/playlist/task results. Tools
       accept `ref`, a full song object, or a query, while every original
       `music-lib` field still reaches callers unchanged. Remove duplicate
       nested payloads where the same result is repeated in one response.
-- [ ] Make failures actionable: structured errors with `code`, `hint` and a
+- [x] Make failures actionable: structured errors with `code`, `hint` and a
       `nextAction` (for example login required, unsupported feature, no exact
       match, ffmpeg missing, missing Bilibili metadata) instead of raw strings;
       match ambiguity never silently substitutes a live/cover/unrelated track.
-- [ ] Use MCP capabilities properly: tool annotations (read-only, destructive,
+- [x] Use MCP capabilities properly: tool annotations (read-only, destructive,
       idempotent, open-world), structured content/output schemas, resources
       for skill, source capabilities, current player/queue, jobs and settings,
       progress for long waits, cancellation, pagination, and prompt templates
       for common music tasks. Keep stdio as the transport.
-- [ ] Make destructive operations consistent: preview/dry-run by default and
+- [x] Make destructive operations consistent: preview/dry-run by default and
       an explicit `apply`/confirm token; idempotency keys for enqueue and queue
       replacement; predictable timeout behaviour and cancellation for waits.
-- [ ] Align the CLI and skill: add one-shot task commands where they replace
+- [x] Align the CLI and skill: add one-shot task commands where they replace
       the same multi-step flow, keep existing commands and flags compatible,
       regenerate the bundled skill and update `docs/mcp.md`,
       `docs/agent-cli.md`, README and any MCP setup snippets.
-- [ ] Review the in-app agent panel and MCP setup/doctor UI so tool names,
+- [x] Review the in-app agent panel and MCP setup/doctor UI so tool names,
       capabilities and connection guidance match the new surface.
-- [ ] Tests: Go unit tests for the shared action layer, match selection and
+- [x] Tests: Go unit tests for the shared action layer, match selection and
       batch semantics; end-to-end MCP JSON-RPC tests for each audited task
       including a 20+ item batch asserting a single tool call, partial
       failure reporting, lossless field round-trip, dry-run/apply safety and
       cancellation; CLI batch tests; schema/prompt snapshot tests and
       `flutter analyze`/`flutter test`.
-- [ ] Smoke (MCP over stdio, real core): search then play in one call, download
+- [x] Smoke (MCP over stdio, real core): search then play in one call, download
       a mixed batch with an explicit profile and wait, import a pasted list
       with preview and create, edit local metadata, run one toolbox job, and
       diagnose a stopped core; record tool call counts (no loops) and verify
       output fields against HTTP.
+
+M7 status: implemented the core `/api/v1/actions/*` layer (find, resolve, play,
+download, stream, import, library), nine task-oriented MCP tools with
+annotations/outputSchema/resources/prompts/progress/cancellation, batch
+`download --dry-run/--stdin/--continue-on-error/--idempotency-key`, structured
+errors, refs, confirmation/dry-run safety, docs and tests. Real-core smoke on
+Windows (2026-12-22, isolated core with `--headless`, two ffmpeg-generated WAV
+fixtures) passed end to end: initialize reported 9 tools/5 resources/6 prompts,
+`library scan` found 2, `find` returned raw `groups` (QQ live search returned
+total 0 in this environment; field shape matched HTTP), `library meta` updated
+and HTTP library reflected it, `playlists import_list` preview + create made a
+two-song local playlist, `play` queued/applied and matched `/api/v1/queue`,
+`download` with local mixed batch (one missing), `minBitrate`/`preferLossless`
+and `wait:true` finished one task with path/actualBitrate matching
+`/api/v1/downloads`, `tools convert` produced MP3 matching `/api/v1/tools/jobs`,
+`system doctor` reported all checks, and `soundisle-cli doctor --core <dead>`
+returned the expected structured failure. Tool call counts: find 1, play 1,
+download 1, import preview+create 2, meta 1, scan 1, toolbox 1, doctor 1 (no
+per-track loops).
 
 ## M8 — v1.8.0: Quality, file-size and format profiles
 

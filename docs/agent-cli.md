@@ -149,12 +149,17 @@ and refuses. In-app downloads pop up an edit-info dialog.
 --timeout 600          Timeout in seconds for --wait
 --song-json '<json>'   Directly submit a song object returned by search
 --songs-json <value>   Batch: JSON array, results/groups wrapper, '-' stdin, or file path
+--stdin                Read batch song JSON from stdin (same as --songs-json -)
 --dry-run              Resolve queries and print songs without enqueueing downloads
 --min-bitrate 320      Hard floor: versions below this bitrate are not saved
 --prefer-lossless      Prefer flac/wav/ape; when no lossless version is found, still use the best lossy version
+--continue-on-error    Continue past failed items in a batch (default true)
+--idempotency-key KEY  Replay the first result on retry instead of queueing duplicates
 ```
 
-Multiple positional queries are resolved in one invocation (no shell loop needed). A failed query is reported in `failed` and does not abort the remaining queries or downloads; the command still exits `1` when any query failed or any requested download task failed, while successful items are kept. With `--json`, `--dry-run` prints `{dryRun, total, songs, failed}` and enqueueing prints the core response; `--songs-json` cannot be combined with positional queries or `--song-json`.
+Multiple positional queries are resolved in one invocation (no shell loop needed). A failed query is reported in `failed` and does not abort the remaining queries or downloads; the command still exits `1` when any query failed or any requested download task failed, while successful items are kept. With `--json`, `--dry-run` prints `{dryRun, total, songs, failed}` and enqueueing prints the core response; `--songs-json` cannot be combined with positional queries or `--song-json`; `--stdin` is an alias for `--songs-json -`.
+
+Downloads go through the shared core action `POST /api/v1/actions/download`, so the CLI, MCP, app and HTTP scripts use the same strict resolution, partial-failure, dry-run and idempotency rules.
 
 `download` searches by default, selects the highest-ranked studio version, and hands it to the core to download. The core's cross-source fallback is **strict mode**:
 
@@ -261,6 +266,8 @@ GET /api/v1/health         # Running status and apiVersion, no token required
 ```
 
 `/api/v1/<path>` and `/api/<path>` behave identically; the latter is for the bundled app, while the former is the compatibility promise for scripts and agents. Authentication still uses `X-Music-Token` or `?token=`; the only public paths are health, version, OpenAPI, audio streams, and local file streams.
+
+Task-oriented `/api/v1/actions/*` endpoints wrap the same compound operations used by MCP and CLI shortcuts: `find`, `resolve`, `play`, `download`, `stream`, `import` and `library`. They accept batch arrays/selectors, return `summary` plus per-item `items`, support `continueOnError` and `Idempotency-Key`/`idempotencyKey`, and report failures as `{error:{code,message,hint,nextAction},details}` instead of raw strings. Raw provider/player/library endpoints keep their existing contracts and `music-lib` field fidelity. See [`docs/mcp.md`](mcp.md) for the request/response shapes.
 
 ### player
 
@@ -547,10 +554,15 @@ batch inputs, refs, confirmation rules and examples live in
 | `system` | `status`, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve` (batch stream resolution). |
 
 Task tools return a `summary` plus per-item `items` for batch inputs, follow
-MCP annotations, and use structured errors (`code`, `hint`, `nextAction`) in
-their `structuredContent`. Pass full song objects unchanged or `source:id`
-refs remembered from earlier `find` results. Prefer one batch call over a
-shell/Python loop; partial failures are reported per item.
+MCP annotations and `outputSchema`, and use structured errors (`code`, `hint`,
+`nextAction`) in their `structuredContent`. Pass full song objects unchanged or
+`source:id` refs remembered from earlier `find` results in the same core
+process. Prefer one batch call over a shell/Python loop; partial failures are
+reported per item. Mutating calls accept `idempotencyKey`; `download`
+`wait:true` supports progress notifications (`_meta.progressToken`) and
+request cancellation (`notifications/cancelled`). Resources expose the skill,
+sources, player/queue, jobs and settings snapshots, and prompts provide common
+workflow templates.
 
 Typical agent flow for `download`:
 
@@ -576,7 +588,7 @@ soundisle-cli skill install ... --force       # Overwrite an existing version
 
 After installation, a new agent session discovers it automatically. Desktop release bundles (Linux, Windows and macOS) also ship `data/skills/soundisle/SKILL.md`, which can be copied directly into the skills directory of whichever agent you use.
 
-Clients configured only with MCP can get the same guide too: `initialize` declares the `resources` capability, `resources/list` returns `soundisle://skill`, and `resources/read` returns the full Markdown. That way, even if `soundisle-cli` is not on PATH, the agent can still use the guide to choose tools.
+Clients configured only with MCP can get the same guide too: `initialize` declares the `resources` capability, `resources/list` returns `soundisle://skill` plus read-only `sources`, `player`, `jobs` and `settings` resources, and `resources/read` returns them. That way, even if `soundisle-cli` is not on PATH, the agent can still use the guide to choose tools.
 
 ## Environment variables
 

@@ -28,9 +28,10 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 
 ## Batch-first rules
 
-1. **One call handles a batch.** `find`, `play`, `download`, `player` queue edits, `library complete`, `playlists add` and `tools` accept arrays (`queries`, `songs`, `refs`, `paths`, `inputs`, `indices`, `ids`). Do not write bash/Python loops calling the CLI or MCP once per track.
-2. **Partial success is normal.** Batch results include `summary` and `items` with per-item `status` (`resolved`/`failed`) and `error`/`hint`. Report which items failed instead of retrying blindly.
-3. **Refs avoid copying song objects repeatedly.** Songs returned by `find`/discovery are remembered as `source:id` refs for the same MCP session. Pass `refs:["qq:1234"]` anywhere `songs` are accepted. If a ref is unknown, call `find` again or pass the full song object.
+1. **One call handles a batch.** `find`, `play`, `download`, `player` queue edits, `library complete`, `playlists add` and `tools` accept arrays (`queries`, `songs`, `refs`, `paths`, `inputs`, `indices`, `ids`). Do not write bash/Python loops calling the CLI or MCP once per track. Use `continueOnError:false` when the batch must stop on the first failure; duplicates inside one batch are reported as skipped.
+2. **Partial success is normal.** Batch results include `summary` and `items` with per-item `status` (`resolved`/`failed`/`skipped`), `ref`, `code`, `error` and `hint`. Report which items failed instead of retrying blindly.
+- **Retries use idempotency keys.** Pass a stable `idempotencyKey` on `play`/`download`/import/library writes when a retry could duplicate work; never reuse the same key for a different request. The HTTP header is `Idempotency-Key`.
+3. **Refs avoid copying song objects repeatedly.** Songs returned by `find`/discovery/search are remembered by the core as `source:id` refs for the same core process. Pass `refs:["qq:1234"]` anywhere `songs` are accepted. If a ref is unknown, call `find` again or pass the full song object. Action results return `refs` on find items and `ref` on resolved items.
 4. **Pass song objects unchanged.** Objects returned by `find` contain `id`, `source`, `name`, `artist` and may contain `extra` (Bilibili needs `bvid`/`cid`, plus display helpers). Do not rebuild objects from displayed titles or drop `extra`.
 5. **Search and quality.** `find` search returns raw provider `groups` in provider order/count plus additive ranked `results`; `quality:"studio"` drops live/remix/ringtone-style versions. Omit quality only if the user wants every version. Never download results with `extra.preview="true"` (preview clips from Apple Music/Spotify; Bilibili is never preview).
 6. **Downloads.** `download` resolves `query`, `queries[]`, `songs`, `refs`, `playlist`, `toplist` or `album` and enqueues them in one call. Use `wait:true` and verify every task has `status:"done"`, `preview:false`; check `fallback`, `actualSource`, `actualBitrate`, `lossless` and final `path`. Do not poll with repeated `jobs downloads`; use `jobs {action:"wait", ids:[...]}` or `system {action:"events"}`.
@@ -62,14 +63,14 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 - With chosen songs: `download {songs:[song1, song2], wait:true}` or `download {refs:["qq:1","kugou:2"], wait:true}`.
 - With a local playlist/chart/album: `download {playlist:"pl_xxx", wait:true}`, `download {toplist:{source:"qq", id:"26"}, wait:true}`, `download {album:{source:"netease", id:"..."}, wait:true}`.
 - Quality constraints: `minBitrate` (hard floor) and `preferLossless` (preference, lossy fallback allowed). Preview clips are always rejected for download.
-- CLI: `soundisle-cli download "song a" "song b" --wait`; `soundisle-cli download --song-json '<object>' --wait`; `soundisle-cli download --songs-json songs.json --wait`; add `--dry-run` to preview resolution. Partial query failures are reported per item and the matched items still download (exit code 1 when anything failed).
+- CLI: `soundisle-cli download "song a" "song b" --wait`; `soundisle-cli download --song-json '<object>' --wait`; `soundisle-cli download --songs-json songs.json --wait`; `soundisle-cli download --stdin --wait`; add `--dry-run` to preview resolution, `--continue-on-error=false` to stop on first failure, or `--idempotency-key KEY` for safe retries. Partial query failures are reported per item and the matched items still download (exit code 1 when anything failed).
 
 ### Playlists, imports, exports
 
 - `playlists {action:"list"}` gives ids; `show`, `create`, `rename`, `add`, `remove_song` manage local collections. `favorites` is the built-in liked-songs playlist.
 - **Regular playlists hold local music only** (`source=local`). If `add` has no local match, download the song first (or use search results); `favorites` may hold online songs. Batch `add` accepts `queries`/`songs`/`refs`.
 - `playlists {action:"delete", id:"...", confirm:true}` only after the user agrees.
-- `playlists {action:"import_list", text:"artist - title\n...", create:"Name"}`: dry run without `create`; returns per-line match report. `import_m3u` takes `path` on the core machine and likewise dry-runs without `create`.
+- `playlists {action:"import_list", text:"artist - title\n...", create:"Name"}`: dry run without `create`; lines match the local library first, otherwise online search reports matches. With `create`, only local matches are written to the regular playlist; online-only matches are reported as needing download. `import_m3u` takes `path` on the core machine and likewise dry-runs without `create`.
 - `playlists {action:"export_m3u", collection:"id"|name}` or `queue:true` or `songs:[...]` returns the written path; choose exactly one source.
 
 ### Local library

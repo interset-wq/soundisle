@@ -26,8 +26,10 @@ func mcpTools() []mcpTool {
 					"id":     stringProp("Album id"),
 				},
 			},
-			"sources": arrayProp("Source ids used when resolving query/queries"),
-			"limit":   numberProp("Candidates per query or playlist/chart limit"),
+			"sources":         arrayProp("Source ids used when resolving query/queries"),
+			"limit":           numberProp("Candidates per query or playlist/chart limit"),
+			"continueOnError": boolProp("Continue past failed items in a batch (default true)"),
+			"idempotencyKey":  stringProp("Stable key so retried play/download calls do not enqueue duplicates"),
 		}
 	}
 	merge := func(base map[string]any, extra map[string]any) map[string]any {
@@ -41,7 +43,7 @@ func mcpTools() []mcpTool {
 		return out
 	}
 
-	return []mcpTool{
+	tools := []mcpTool{
 		{
 			Name:  "find",
 			Title: "Find music",
@@ -88,6 +90,7 @@ func mcpTools() []mcpTool {
 				"preferLossless": boolProp("Prefer flac/wav/ape when available (lossy is still used as fallback)"),
 				"wait":           boolProp("Wait for completion before returning"),
 				"timeoutSeconds": numberProp("Wait timeout (default 180)"),
+				"dryRun":         boolProp("Resolve the batch and report songs without enqueueing downloads"),
 			})),
 		},
 		{
@@ -97,24 +100,26 @@ func mcpTools() []mcpTool {
 				"Import actions are dry runs unless create is supplied. Deleting a playlist requires confirm:true after the user agrees.",
 			Annotations: actionAnnotations(false, true, false),
 			InputSchema: objectSchema(map[string]any{
-				"action":     enumProp("Playlist action", "list", "show", "create", "rename", "delete", "add", "remove_song", "import_list", "import_m3u", "export_m3u"),
-				"id":         stringProp("Playlist id from action=list"),
-				"name":       stringProp("Playlist name for create/rename"),
-				"query":      stringProp("Single search phrase for action=add"),
-				"queries":    arrayProp("Batch search phrases for action=add"),
-				"songs":      songArrayProp("Explicit song objects for action=add"),
-				"refs":       arrayProp("Song refs for action=add"),
-				"sources":    arrayProp("Sources used for action=add search"),
-				"quality":    stringProp("studio (default) or any for add search"),
-				"limit":      numberProp("Candidates to search per query (default 10)"),
-				"songId":     stringProp("Song id to remove with remove_song"),
-				"source":     stringProp("Song source for remove_song; inferred when unambiguous"),
-				"text":       stringProp("Pasted song list for import_list: one 'artist - title' or title per line"),
-				"path":       stringProp("M3U/M3U8 file path on the core machine for import_m3u"),
-				"create":     stringProp("Import into a new playlist with this name; omit for a dry run"),
-				"collection": stringProp("Collection id or unique name for export_m3u"),
-				"queue":      boolProp("Export the current queue with export_m3u"),
-				"confirm":    boolProp("Required true for destructive delete after user confirmation"),
+				"action":          enumProp("Playlist action", "list", "show", "create", "rename", "delete", "add", "remove_song", "import_list", "import_m3u", "export_m3u"),
+				"id":              stringProp("Playlist id from action=list"),
+				"name":            stringProp("Playlist name for create/rename"),
+				"query":           stringProp("Single search phrase for action=add"),
+				"queries":         arrayProp("Batch search phrases for action=add"),
+				"songs":           songArrayProp("Explicit song objects for action=add"),
+				"refs":            arrayProp("Song refs for action=add"),
+				"sources":         arrayProp("Sources used for action=add search"),
+				"quality":         stringProp("studio (default) or any for add search"),
+				"limit":           numberProp("Candidates to search per query (default 10)"),
+				"songId":          stringProp("Song id to remove with remove_song"),
+				"source":          stringProp("Song source for remove_song; inferred when unambiguous"),
+				"text":            stringProp("Pasted song list for import_list: one 'artist - title' or title per line"),
+				"path":            stringProp("M3U/M3U8 file path on the core machine for import_m3u"),
+				"create":          stringProp("Import into a new playlist with this name; omit for a dry run"),
+				"collection":      stringProp("Collection id or unique name for export_m3u"),
+				"queue":           boolProp("Export the current queue with export_m3u"),
+				"confirm":         boolProp("Required true for destructive delete after user confirmation"),
+				"continueOnError": boolProp("Continue past failed lines/items (default true)"),
+				"idempotencyKey":  stringProp("Stable key for retried imports"),
 			}, "action"),
 		},
 		{
@@ -124,20 +129,22 @@ func mcpTools() []mcpTool {
 				"Audio bytes are never rewritten; dedupe and trash are dry runs unless apply:true, and trash renames to *.trash instead of deleting. Batch completion accepts paths:[...].",
 			Annotations: actionAnnotations(false, true, false),
 			InputSchema: objectSchema(map[string]any{
-				"action":  enumProp("Library action", "list", "scan", "meta", "complete", "duplicates", "dedupe", "trash"),
-				"query":   stringProp("Filter local songs for action=list"),
-				"offset":  numberProp("Pagination offset"),
-				"limit":   numberProp("Maximum songs (default 50)"),
-				"path":    stringProp("Absolute local path or local: song id for meta/complete"),
-				"paths":   arrayProp("Local paths for complete (batch), dedupe or trash"),
-				"songId":  stringProp("Alias for path"),
-				"name":    stringProp("New title for action=meta"),
-				"artist":  stringProp("New artist for action=meta"),
-				"album":   stringProp("New album for action=meta"),
-				"sources": arrayProp("Sources for complete online search"),
-				"quality": stringProp("studio (default) or any for complete search"),
-				"song":    objectProp("Explicit online song object for complete"),
-				"apply":   boolProp("With dedupe/trash, actually quarantine instead of dry run"),
+				"action":          enumProp("Library action", "list", "scan", "meta", "complete", "duplicates", "dedupe", "trash"),
+				"query":           stringProp("Filter local songs for action=list"),
+				"offset":          numberProp("Pagination offset"),
+				"limit":           numberProp("Maximum songs (default 50)"),
+				"path":            stringProp("Absolute local path or local: song id for meta/complete"),
+				"paths":           arrayProp("Local paths for complete (batch), dedupe or trash"),
+				"songId":          stringProp("Alias for path"),
+				"name":            stringProp("New title for action=meta"),
+				"artist":          stringProp("New artist for action=meta"),
+				"album":           stringProp("New album for action=meta"),
+				"sources":         arrayProp("Sources for complete online search"),
+				"quality":         stringProp("studio (default) or any for complete search"),
+				"song":            objectProp("Explicit online song object for complete"),
+				"apply":           boolProp("With dedupe/trash, actually quarantine instead of dry run"),
+				"continueOnError": boolProp("Continue past failed paths (default true)"),
+				"idempotencyKey":  stringProp("Stable key for retried library writes"),
 			}, "action"),
 		},
 		{
@@ -245,8 +252,29 @@ func mcpTools() []mcpTool {
 				"loudnessTargetLufs":       numberProp("Target loudness in LUFS (-18..-12)"),
 				"preferredQuality":         stringProp("Preferred download quality: best, high, lossless (and compact/standard later)"),
 				"themeMode":                enumProp("Theme", "system", "light", "dark"),
+				"continueOnError":          boolProp("For resolve: continue past failed items (default true)"),
 			}, "action"),
 		},
+	}
+	for i := range tools {
+		tools[i].OutputSchema = actionOutputSchema(tools[i].Name)
+	}
+	return tools
+}
+
+func actionOutputSchema(name string) map[string]any {
+	properties := map[string]any{
+		"summary": map[string]any{"type": "object", "description": "Batch counts: requested, resolved, failed and action-specific fields."},
+		"items":   arrayProp("Per-item status, song/ref, error code and hint"),
+		"error":   objectProp("Structured error with code, hint and nextAction"),
+	}
+	for _, key := range []string{"songs", "tasks", "command", "queue", "player", "applied", "timedOut", "dryRun"} {
+		properties[key] = map[string]any{"description": "Action-specific result field " + key}
+	}
+	return map[string]any{
+		"type":                 "object",
+		"properties":           properties,
+		"additionalProperties": true,
 	}
 }
 

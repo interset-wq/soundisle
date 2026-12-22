@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/guohuiyuan/music-lib/bilibili"
@@ -48,6 +49,10 @@ type Service struct {
 	// providerHook lets tests replace provider construction with local fixtures
 	// while exercising the real HTTP and service relay paths.
 	providerHook func(source string) (*provider, error)
+	Refs         *SongRefStore
+
+	actionCacheMu sync.Mutex
+	actionCache   map[string]actionCacheEntry
 }
 
 func NewService(dataDir, authToken string) (*Service, error) {
@@ -61,8 +66,10 @@ func NewService(dataDir, authToken string) (*Service, error) {
 		DataDir: dataDir, Token: authToken, CoverToken: token(), Store: store, Streams: streams, Library: library,
 		Downloads: NewDownloadManager(store, streams), Player: NewPlayerBroker(),
 		History: NewHistoryStore(dataDir), Events: NewEventHub(eventBufferLimit),
-		Loudness:  NewLoudnessAnalyzer(dataDir),
-		startedAt: time.Now(),
+		Loudness:    NewLoudnessAnalyzer(dataDir),
+		Refs:        NewSongRefStore(),
+		actionCache: map[string]actionCacheEntry{},
+		startedAt:   time.Now(),
 	}
 	s.downloadEvents = newDownloadEventPublisher(s.Events)
 	s.Downloads.SetNotifier(s.downloadEvents.handle)
@@ -154,6 +161,15 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /api/login/{source}/check", s.handleLoginCheck)
 	mux.HandleFunc("GET /api/version", s.handleVersion)
 	mux.HandleFunc("GET /api/openapi.json", s.handleOpenAPI)
+	// Task-oriented action layer used by MCP, CLI shortcuts and agents. Raw
+	// endpoints above keep their existing contracts and fidelity.
+	mux.HandleFunc("POST /api/actions/find", s.handleActionFind)
+	mux.HandleFunc("POST /api/actions/resolve", s.handleActionResolve)
+	mux.HandleFunc("POST /api/actions/play", s.handleActionPlay)
+	mux.HandleFunc("POST /api/actions/download", s.handleActionDownload)
+	mux.HandleFunc("POST /api/actions/stream", s.handleActionStream)
+	mux.HandleFunc("POST /api/actions/import", s.handleActionImport)
+	mux.HandleFunc("POST /api/actions/library", s.handleActionLibrary)
 	// External clients target the versioned prefix. Rewriting happens before
 	// auth so the same unauthenticated paths (/health, /version, /openapi.json)
 	// behave identically under /api and /api/v1.

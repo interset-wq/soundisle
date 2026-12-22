@@ -12,15 +12,35 @@ The server is additive during 1.x: the raw HTTP endpoints and their
 existing commands. `docs/agent-cli.md` documents the underlying HTTP/CLI
 behavior.
 
-## Server instructions and resources
+## Server instructions, resources, prompts and capabilities
 
-`initialize` returns a short guide and advertises the `resources` capability.
-`resources/read {uri:"soundisle://skill"}` returns the same bundled Markdown as
-`soundisle-cli skill` (the full operating guide). Tool definitions include MCP
-annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`,
-`openWorldHint`).
+`initialize` returns a short guide and advertises `tools`, `resources` and
+`prompts` capabilities. Tool definitions include MCP annotations
+(`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) and a
+JSON `outputSchema` for the structured result shape.
 
-`tools/call` returns:
+Resources provide both guidance and live read-only snapshots without spending a
+tool call on polling:
+
+- `soundisle://skill` — the same bundled Markdown as `soundisle-cli skill`
+  (the full operating guide);
+- `soundisle://sources` — available sources and configured default search
+  sources;
+- `soundisle://player` — current player state and queue;
+- `soundisle://jobs` — download and media toolbox jobs;
+- `soundisle://settings` — current download, quality, theme and search
+  preferences.
+
+Prompt templates cover common workflows: `play_music`, `download_music`,
+`import_playlist`, `organize_local_library`, `convert_media` and
+`diagnose_setup`. Clients can fetch them with `prompts/list` and `prompts/get`.
+
+The server is transport-stdio and supports JSON-RPC request cancellation:
+notifications with method `notifications/cancelled` and `params.requestId`
+cancel the in-flight call context. Long `download {wait:true}` waits emit
+`notifications/progress` when the request includes `_meta.progressToken`,
+reporting bytes/tasks while polling; the queued downloads keep running in the
+core if the wait is canceled. `tools/call` returns:
 
 - `content: [{type:"text", text: <pretty JSON>}]` for compatibility with
   clients that only read text;
@@ -30,18 +50,19 @@ annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`,
   `details` may carry per-item failures.
 
 Common error codes: `invalid_arguments`, `no_match`, `no_trustworthy_match`,
-`no_local_match`, `unknown_ref`, `confirm_required`, `unknown_tool`,
-`tool_error`.
+`no_local_match`, `unknown_ref`, `needs_metadata`, `player_unavailable`,
+`player_idle`, `confirm_required`, `not_found`, `not_local`, `canceled`,
+`unknown_tool`, `tool_error`.
 
 ## Tools
 
 | Tool | Purpose | Key arguments |
 | --- | --- | --- |
 | `find` | Search and browse discovery surfaces; read-only | `action` (`search` default, `toplists`, `toplist_songs`, `recommend`, `categories`, `category`, `hot`, `user_playlists`), `query`/`queries[]`, `type`, `sources[]`/`source`, `id`, `page`, `limit`, `quality` |
-| `play` | Resolve inputs, edit/start the player queue in one call | `query`/`queries[]`/`songs[]`/`refs[]`, `playlist`, `toplist:{source,id}`, `album:{source,id}`, `sources[]`, `quality`, `mode` (`replace` default, `append`, `insert`), `startIndex`, `index`, `loop` |
-| `download` | Resolve and download one or many songs | Same input selectors as `play`; `quality`, `minBitrate`, `preferLossless`, `wait`, `timeoutSeconds` |
-| `playlists` | Local collections + text/M3U import + M3U export | `action` (`list`, `show`, `create`, `rename`, `delete`, `add`, `remove_song`, `import_list`, `import_m3u`, `export_m3u`), `id`, `name`, `query`/`queries[]`/`songs[]`/`refs[]`, `sources`, `quality`, `limit`, `songId`, `source`, `text`, `path`, `create`, `collection`, `queue`, `confirm` |
-| `library` | Local library list/scan/edit/complete/duplicates/dedupe/trash | `action`, `query`, `offset`, `limit`, `path`/`paths[]`, `songId`, `name`, `artist`, `album`, `sources`, `quality`, `song`, `apply` |
+| `play` | Resolve inputs, edit/start the player queue in one call | `query`/`queries[]`/`songs[]`/`refs[]`, `playlist`, `toplist:{source,id}`, `album:{source,id}`, `sources[]`, `quality`, `mode` (`replace` default, `append`, `insert`), `startIndex`, `index`, `loop`, `continueOnError`, `idempotencyKey` |
+| `download` | Resolve and download one or many songs | Same input selectors as `play`; `quality`, `minBitrate`, `preferLossless`, `dryRun`, `wait`, `timeoutSeconds`, `continueOnError`, `idempotencyKey` |
+| `playlists` | Local collections + text/M3U import + M3U export | `action` (`list`, `show`, `create`, `rename`, `delete`, `add`, `remove_song`, `import_list`, `import_m3u`, `export_m3u`), `id`, `name`, `query`/`queries[]`/`songs[]`/`refs[]`, `sources`, `quality`, `limit`, `songId`, `source`, `text`, `path`, `create`, `collection`, `queue`, `confirm`, `continueOnError`, `idempotencyKey` |
+| `library` | Local library list/scan/edit/complete/duplicates/dedupe/trash | `action`, `query`, `offset`, `limit`, `path`/`paths[]`, `songId`, `name`, `artist`, `album`, `sources`, `quality`, `song`, `apply`, `continueOnError`, `idempotencyKey` |
 | `player` | Player transport, queue read/edit | `action` (`status`, `queue`, `play`, `pause`, `toggle`, `next`, `previous`, `stop`, `seek`, `volume`, `replace`, `append`, `insert`, `set`, `remove`, `jump`, `shuffle`, `clear`), plus song selectors/`index`/`indices`/`startIndex`/`loop`/`position`/`volumePercent`/`enabled` |
 | `jobs` | Download task list/wait/manage | `action` (`downloads` default, `wait`, `cancel`, `retry`, `repair`, `repair_all`), `status`, `ids[]`/`id`, `timeoutSeconds`, `confirm` |
 | `tools` | Desktop media toolbox (ffmpeg) | `action` (`capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`), `inputs[]`/`paths[]`/`path`, format/bitrate/trim/repair options, `wait`, `timeoutSeconds` |
@@ -54,18 +75,42 @@ Every list-like tool accepts a batch in one call:
 - `queries[]` (plus single `query`) resolves each phrase and reports per-item
   status; failures do not abort the rest.
 - `songs[]` accepts JSON song objects returned by `find` unchanged.
-- `refs[]` accepts `source:id` refs remembered from earlier results in the same
-  MCP session. The server registers songs returned by `find`, discovery calls,
-  `play`, `download` and `playlists add`.
+- `refs[]` accepts `source:id` refs remembered by the core from earlier search,
+  discovery and action results in the same core process. The server also
+  exposes `refs`/`ref` additively in action results and accepts refs wherever
+  songs are accepted.
 - `playlist` accepts a local collection id or unique name.
 - `toplist:{source,id}` and `album:{source,id}` expand a chart or album.
-- `paths[]` supports batch `library action=complete`; `indices[]` removes
+- `paths[]` supports batch `library action=complete/meta`; `indices[]` removes
   several queue positions atomically; `ids[]` waits for multiple download
   tasks; `inputs[]` converts/trims several files in the toolbox.
+- `continueOnError` defaults to `true` and lets a batch continue past failed
+  items; set `false` to stop on the first failure.
+- `idempotencyKey` (or the HTTP `Idempotency-Key` header) makes retried
+  `play`, `download`, import and library write calls replay the first result
+  for ten minutes instead of enqueueing or creating duplicates.
 
 Batch results carry `summary` and `items`; queue/play results also include
-`command`, `applied` and the resulting `queue`; download results include
-`tasks` (final tasks when `wait:true`) and `timedOut`.
+`command`, `applied`, `queue` and compact `player` state; download results
+include `tasks` (final tasks when `wait:true`) and `timedOut`. Items include
+`ref`, `status`, `code`, `error` and `hint`; duplicate inputs in one batch are
+reported as skipped (`code:"duplicate"`).
+
+Every action is backed by the core's shared action layer, so HTTP clients, CLI
+shortcuts and MCP use the same resolution and safety rules:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/v1/actions/find` | Batch search queries with complete per-query search responses |
+| `POST /api/v1/actions/resolve` | Resolve batch inputs to songs |
+| `POST /api/v1/actions/play` | Resolve, queue and start playback; returns state |
+| `POST /api/v1/actions/download` | Resolve and enqueue/wait downloads; supports `dryRun` |
+| `POST /api/v1/actions/stream` | Batch stream URL resolution |
+| `POST /api/v1/actions/import` | Preview/apply text-list or M3U import |
+| `POST /api/v1/actions/library` | Batch metadata edits, asset completion, dedupe/trash |
+
+Action failures use structured errors `{error:{code,message,hint,nextAction},
+details}` while raw endpoints keep their existing contracts.
 
 Example: search two phrases and download both selected tracks in one call.
 
@@ -92,6 +137,11 @@ Example: one-call batch query play:
   hard-deletes audio and rejects paths outside music roots.
 - `tools {action:"repair_apply"}` must follow a `repair_preview` shown to the
   user; `repair_rollback` restores the previous state.
+- `playlists {action:"import_list"}` matches local songs first; without `create`
+  it is a dry run. With `create`, only local matches can be written to a
+  regular playlist; online-only matches are listed as needing download.
+- A stable `idempotencyKey` lets an agent safely retry a mutating task call
+  after a transport failure; don't reuse a key for a different request.
 - Every `play`/`download`/`playlists add` search rejects untrustworthy matches
   instead of silently substituting a live/remix/unrelated track. Preview clips
   (`extra.preview="true"`) are never downloaded.

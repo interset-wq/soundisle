@@ -119,10 +119,11 @@ only after the previous one shipped.
 | v1.4.0 | Data fidelity | Relay music-lib payloads unchanged, repair search, pair API work with page polish |
 | v1.5.0 | Platform parity | Linux, macOS and iOS assets; Android universal APK |
 | v1.6.0 | Zero-config | Bundled LGPL ffmpeg for desktop, drag & drop, tool presets |
-| v1.7.0 | Agent workflow | Task-oriented MCP, shared action layer, one-call play/download/import flows |
-| v1.8.0 | Quality & size | Per-source quality profiles (compact/standard/high/lossless), overrides and actual-quality reports |
-| v1.9.0 | Capability truth | Real `music-lib` capability matrix, source-aware UI gating, provider diagnostics |
-| v1.10.0 | Hardening & polish | API/CLI consistency, oversized module splits, playback/download/library pain points, remaining UI polish |
+| v1.7.0 | Agent workflow | Task-oriented MCP, batch inputs and selectors, shared action layer, one-call flows |
+| v1.8.0 | Quality & size | Per-source quality/size/format profiles, universal-format preference, actual-quality reports |
+| v1.9.0 | Offline export | TF-card / MP3/MP4-player / car batch export with universal MP3 preset, size/capacity planning and copy-ready output |
+| v1.10.0 | Capability truth | Real `music-lib` capability matrix, source-aware UI gating, provider diagnostics |
+| v1.11.0 | Hardening & polish | API/CLI consistency, oversized module splits, playback/download/library pain points, remaining UI polish |
 | v2.0.0 | Mobile tools | On-device encode/trim, toolbox promoted to a top-level destination everywhere |
 
 ## M0 — v1.0.15: Foundation
@@ -332,18 +333,23 @@ fewer and lower-quality rows than the provider returned.
   `50802410403`, iOS `50802410520`), and the published release carries all
   platform assets plus the six-key `update.json`.
 
-## M7 — v1.7.0: Agent workflow and MCP 2.0
+## M7 — v1.7.0: Agent workflow, MCP 2.0 and batch operations
 
 The current MCP surface is a thin wrapper over HTTP/CLI endpoints. Everyday
 requests such as "play X", "download this in a smaller size" or "import this
 list" force the agent to search, inspect candidates, rebuild song objects, call
-separate queue/player endpoints, and poll for completion. Some tools also hide
-unrelated actions behind one large enum, while results repeat payloads or
-return errors without a recovery hint.
+separate queue/player endpoints, and poll for completion. Batch requests are
+worse: agents write shell/Python loops that call the CLI once per track, which
+is slow, brittle and hides partial failures. Some tools also hide unrelated
+actions behind one large enum, while results repeat payloads or return errors
+without a recovery hint.
 
-This milestone makes MCP task-oriented over one shared application layer in the
-core. It is additive during 1.x: existing raw endpoints, CLI flags, provider
-fields and data-fidelity guarantees stay intact.
+This milestone makes MCP task-oriented and batch-first over one shared
+application layer in the core. Every list-like operation accepts a batch
+(arrays, refs, paths, playlist/collection/chart ids, pasted text or an M3U
+file) in one call with a summary and per-item results, so agents never need
+bash/python loops. It is additive during 1.x: existing raw endpoints, CLI
+flags, provider fields and data-fidelity guarantees stay intact.
 
 - [ ] Audit current MCP tools, skill and CLI flows against six real tasks:
       find and play, download a song, import a text/M3U list, edit local
@@ -360,13 +366,25 @@ fields and data-fidelity guarantees stay intact.
       `library`, `player`, `jobs`, `tools`, `system`) with typed schemas and
       clear required fields. Remove overlapping mega-enums and move shared
       orchestration out of `soundisle-cli`.
+- [ ] Make batch operations first-class in the action layer, HTTP, CLI and
+      MCP: every list-like task accepts an array of items and/or selectors
+      (query, `refs`, explicit songs, local paths, playlist/collection ids,
+      chart/album ids, pasted lines, M3U file, download ids), processes them
+      in one job with bounded concurrency, and returns `summary` plus `items`
+      with per-item status and errors (partial success is normal). Support
+      `continueOnError`, stable idempotency keys, dedupe, progress
+      notifications and cancellation; never require callers to loop.
 - [ ] Common tasks complete in one call (or one dry run plus one apply):
       `play` accepts a query, explicit song/ref, list, chart or playlist and
       resolves, queues, starts and returns the resulting player/queue state;
       `download` accepts the same sources plus quality policy and optional
       wait, returning tasks, final files and quality/fallback reports; playlist
       import accepts text, M3U or a remote collection and previews before
-      writing.
+      writing; batch download/import/export of dozens of tracks is one call.
+- [ ] Batch CLI parity: accept multiple positional items, list files,
+      `--stdin`/JSON input, `--continue-on-error`, `--wait`, `--dry-run` and
+      JSON summary output for the same task commands, with documented partial-
+      success exit codes and no shell loop needed.
 - [ ] Add stable additive `ref` handles to song/playlist/task results. Tools
       accept `ref`, a full song object, or a query, while every original
       `music-lib` field still reaches callers unchanged. Remove duplicate
@@ -389,73 +407,178 @@ fields and data-fidelity guarantees stay intact.
       `docs/agent-cli.md`, README and any MCP setup snippets.
 - [ ] Review the in-app agent panel and MCP setup/doctor UI so tool names,
       capabilities and connection guidance match the new surface.
-- [ ] Tests: Go unit tests for the shared action layer and match selection;
-      end-to-end MCP JSON-RPC tests for each audited task asserting a call
-      budget, lossless field round-trip, dry-run/apply safety and cancellation;
-      schema/prompt snapshot tests and `flutter analyze`/`flutter test`.
+- [ ] Tests: Go unit tests for the shared action layer, match selection and
+      batch semantics; end-to-end MCP JSON-RPC tests for each audited task
+      including a 20+ item batch asserting a single tool call, partial
+      failure reporting, lossless field round-trip, dry-run/apply safety and
+      cancellation; CLI batch tests; schema/prompt snapshot tests and
+      `flutter analyze`/`flutter test`.
 - [ ] Smoke (MCP over stdio, real core): search then play in one call, download
-      with an explicit profile and wait, import a pasted list with preview and
-      create, edit local metadata, run one toolbox job, and diagnose a stopped
-      core; record tool call counts and verify output fields against HTTP.
+      a mixed batch with an explicit profile and wait, import a pasted list
+      with preview and create, edit local metadata, run one toolbox job, and
+      diagnose a stopped core; record tool call counts (no loops) and verify
+      output fields against HTTP.
 
-## M8 — v1.8.0: Quality and file-size profiles
+## M8 — v1.8.0: Quality, file-size and format profiles
 
-Users split between wanting compact files and wanting the highest fidelity.
-Today `preferredQuality` only maps to a bitrate floor and lossless preference
-on downloads, and the source-switch sheet performs another search instead of
-using `music-lib`'s per-source quality capabilities. Providers differ widely:
-Apple and Spotify expose previews only, some tiers require VIP/cookies, and
-formats/tiers are not comparable across sources.
+Users split between wanting compact files and wanting the highest fidelity,
+and the most common offline destination is an MP3/MP4 player, car head unit
+or TF card. For those devices bitrate is not the whole story: format
+compatibility matters more. Many sources expose their higher tiers as OGG,
+M4A or FLAC (for example QQ's 640 kbps tier is OGG), which generic players and
+car units often cannot read. Today `preferredQuality` only maps to a bitrate
+floor and lossless preference on downloads, and the source-switch sheet
+performs another search instead of using `music-lib`'s per-source quality
+capabilities. Providers differ widely: Apple and Spotify expose previews only,
+some tiers require VIP/cookies, and formats/tiers are not comparable across
+sources.
 
 - [ ] Introduce product quality profiles: `compact` (smallest lossy stream,
       typically 64-128 kbps), `standard` (128-192 kbps), `high` (256-320 kbps),
       `lossless` (FLAC/WAV/ALAC and hi-res when entitled) and `best` (source
-      default; legacy setting). Define allowed formats/bitrates, preference
-      order, size caps and fallback rules for each profile.
+      default; legacy setting). Define allowed formats/bitrates, format
+      preference order, size caps and fallback rules for each profile, plus
+      an optional format requirement/target (for example "MP3 only" for a
+      TF-card/car export profile) so a profile can require a universally
+      playable container instead of just a bitrate.
 - [ ] Keep playback and download quality preferences independent where the
       source allows it, with sensible defaults. Migrate existing
       `preferredQuality` values (`best`, `high`, `lossless`) without silently
-      changing users' downloads; expose the profile in `settings`.
+      changing users' downloads; expose the profile and optional format
+      preference in `settings`.
 - [ ] Use `provider.AudioQualityProvider` through the core provider façade:
       report per-source tiers and runtime entitlement from
       `AvailableQualityOptions()` (cached with TTL and an explicit refresh
-      path), distinguish preview-only sources, cookie/VIP-gated tiers and
-      unknown/unavailable status. Add additive quality fields to
-      `/api/sources` and/or a dedicated qualities endpoint in OpenAPI.
-- [ ] Make the resolver quality-aware for both streaming and downloads:
-      request the chosen tier via tier-aware source methods where available,
-      verify the resolved stream/file actually matches format and bitrate,
-      follow a deterministic fallback ladder within the profile, and never
-      treat a preview as a full stream. Cross-source selection must respect
-      exact-match confidence, source priority and the quality profile.
+      path), including each tier's format and bitrate, and distinguish
+      preview-only sources, cookie/VIP-gated tiers and unknown/unavailable
+      status. Add additive quality fields to `/api/sources` and/or a dedicated
+      qualities endpoint in OpenAPI.
+- [ ] Make the resolver quality- and format-aware for both streaming and
+      downloads: request the chosen tier via tier-aware source methods where
+      available, verify the resolved stream/file actually matches format and
+      bitrate, follow a deterministic fallback ladder within the profile, and
+      never treat a preview as a full stream. When a target format is required
+      (for example MP3), select a direct compatible source tier whose bitrate
+      fits the profile rather than blindly downloading the highest-bitrate
+      OGG/FLAC; never download a huge file just to shrink it when a suitable
+      compatible stream exists. Cross-source selection must respect
+      exact-match confidence, source priority, format and the quality profile.
 - [ ] Return a resolution report for every play/download: requested profile
-      and tier, chosen source and tier, format, bitrate, size when known,
-      preview flag, downgraded/upgraded flag, fallback steps and reason. Persist
-      the profile on download tasks so retry/resume uses the same policy and
-      verify the written file's actual bitrate/format.
+      and tier, chosen source and tier, source format and planned output
+      format, bitrate, size when known, preview flag, downgraded/upgraded
+      flag, transcoding-needed flag, fallback steps and reason. Persist the
+      profile and format preference on download tasks so retry/resume uses
+      the same policy and verify the written file's actual bitrate/format.
 - [ ] Support per-item and per-batch overrides in the API, CLI and MCP
       (`profile` plus explicit tier/format/bitrate where valid), while keeping
       existing `minBitrate`/`preferLossless` inputs working as aliases.
 - [ ] Refresh the consuming UI in Ink Glass light/dark, phone/desktop:
-      settings quality section with profile explanations and typical file-size
-      guidance; download and long-press actions with an override choice;
-      player/source sheet showing available source tiers, current actual
-      quality and preview/login hints; downloads rows showing actual
-      quality/size and fallback warnings; settings source rows noting
-      preview-only/entitlement limits.
+      settings quality section with profile explanations, typical file-size
+      guidance and format-compatibility hints; download and long-press
+      actions with an override choice; player/source sheet showing available
+      source tiers and formats, current actual quality and preview/login
+      hints; downloads rows showing actual quality/size, source format and
+      fallback warnings; settings source rows noting preview-only/entitlement
+      limits.
 - [ ] Update `docs/agent-cli.md`, `docs/mcp.md`, the skill and
       `docs/design.md` pages affected by this milestone.
-- [ ] Tests: provider quality-capture round-trips for every field; resolver
-      fallback/preview/entitlement tests with mocked sources; task
-      persistence/retry tests; Flutter model and widget tests for the settings,
-      override sheet, player sheet and downloads rows; `go test ./...`,
-      `flutter analyze`, `flutter test`.
+- [ ] Tests: provider quality-capture round-trips for every field including
+      format/label; resolver fallback/preview/entitlement/format tests with
+      mocked sources; task persistence/retry tests; Flutter model and widget
+      tests for the settings, override sheet, player sheet and downloads
+      rows; `go test ./...`, `flutter analyze`, `flutter test`.
 - [ ] Smoke: on real sources (where available) download the same track under
-      compact, high and lossless profiles (and a preview-only source), verify
-      file sizes/bitrates/formats and downgrade reports against HTTP, CLI and
-      MCP results; verify playback still resolves normally.
+      compact, high and lossless profiles and with an MP3-only requirement
+      (including an OGG-only source), verify chosen tiers, file
+      sizes/bitrates/formats and downgrade reports against HTTP, CLI and MCP
+      results; verify playback still resolves normally.
 
-## M9 — v1.9.0: Capability truth and source-aware UI
+## M9 — v1.9.0: TF-card and offline-player export
+
+The most common offline goal is not keeping files inside Soundisle: users copy
+music onto a TF card for an MP3/MP4 player, car head unit or portable speaker.
+Those devices usually have small storage, read FAT32/exFAT folders, and expect
+universal MP3 (CBR, 44.1 kHz stereo, ID3v2.3) while sources may deliver OGG,
+M4A or FLAC. Exporting a whole playlist currently means downloading tracks,
+converting them one by one, fixing names and copying files manually. This
+milestone makes "batch export a copy-ready folder" a first-class workflow.
+
+- [ ] Add device export presets built on the M8 quality/format profiles:
+      `tf-card-mp3` (universal MP3, CBR, 44.1 kHz, stereo, 128/192/256/320
+      kbps selectable, ID3v2.3 tags, optional embedded JPEG cover and `.lrc`
+      sidecar), `tf-card-compact` (smaller MP3 for tight TF cards), an
+      optional higher-fidelity MP3 preset and advanced M4A/FLAC presets that
+      clearly warn they are not universal. Presets define container, bitrate
+      policy, tag version, cover/sidecar rules, folder layout, filename rules
+      and playlist file output.
+- [ ] Produce copy-ready folders: optional flat layout or
+      `artist/album` / playlist folders, deterministic `01 - artist - title`
+      naming, FAT32-safe names (illegal characters, trailing dots/spaces,
+      reserved device names, length limits, collision suffixes), optional
+      Unicode-preserving names with ASCII-safe fallback, relative-path
+      `.m3u`/`.m3u8` playlist, and a JSON/text export manifest. Originals and
+      existing destination files are never overwritten.
+- [ ] Plan every export before writing: resolve selectors, deduplicate tracks,
+      estimate output count and bytes from duration and target bitrate (with
+      overhead), check free space on the destination drive/TF card when
+      available, warn about tracks needing transcoding or matched from another
+      source, and block/warn on insufficient space. Report actual total bytes
+      and per-item sizes after completion.
+- [ ] Accept every useful batch source in one export: local library songs,
+      playlists, collections, albums or filtered selections; finished
+      downloads/download ids/queue/history; online playlists, charts, albums,
+      search selections, pasted lists, M3U files and URLs. Resolve missing
+      online tracks through the M7 action layer with exact-match rules and
+      capability checks.
+- [ ] Choose the cheapest correct audio path per track: copy/passthrough
+      files that already meet the target format/bitrate/tags; for online
+      tracks prefer a direct MP3 tier that fits the profile instead of
+      downloading OGG/FLAC when MP3 is the destination (for example QQ's
+      OGG-only higher tiers); if only OGG/M4A/lossless is available, download
+      one best-quality source candidate and transcode once through ffmpeg,
+      avoiding double lossy transcoding. Persist the decision and reason.
+- [ ] Run download + conversion + tagging + writing as one persistent export
+      job built on the download manager and tools job engine: stages per item
+      (resolving, downloading, transcoding, writing, done/skipped/failed),
+      bounded concurrency, progress, cancel/resume/retry-failed, atomic final
+      writes and temporary-file cleanup. Partial failures still export the
+      successful items and produce a clear per-item report.
+- [ ] Add additive export API (`/api/v1/exports` create/preview/list/status/
+      cancel/retry and `export.*` events) documented in `openapi.json`, plus
+      `tools/capabilities` export-preset/encoder availability.
+- [ ] Batch CLI/MCP: `soundisle-cli export` and one MCP `export` tool accept
+      selectors/arrays and options in a single call, support `--dry-run`/size
+      preview then `--wait`, return summary plus per-item results, and never
+      require an agent to loop over tracks. Example goal:
+      `soundisle-cli export --target tf-card-mp3 --bitrate 192 --to E:\Music --playlist pl_xxx --wait`.
+- [ ] Add the export UI: an "导出到设备" flow in the toolbox and actions from
+      library multi-select, playlist/collection/toplist/downloads pages;
+      choose target preset/bitrate/folder layout; toggle tags/cover/lyrics/M3U;
+      choose destination/TF-card folder; show count, estimated size, free space
+      and warnings; show batch progress with per-item status, retry failed,
+      open folder and export summary. Save custom export presets and refresh
+      all touched pages in Ink Glass light/dark at phone and desktop widths.
+- [ ] Documentation: add `docs/export.md` and a Chinese README section
+      explaining the TF-card workflow, update `docs/tools.md`,
+      `docs/agent-cli.md`, `docs/mcp.md`, the bundled skill and
+      `docs/design.md` (pages touched).
+- [ ] Tests: synthetic OGG/M4A/FLAC/WAV/MP3 fixtures; Chinese, emoji, long and
+      reserved/colliding filenames; ffprobe verification of MP3 CBR, sample
+      rate, channels, ID3v2.3 tags, cover and `.lrc`; passthrough vs
+      transcode-path selection; size estimate/free-space/capacity logic;
+      export job resume/cancel/retry/partial failure/temp cleanup; one-call
+      MCP/CLI export for 20+ items; Flutter widget tests for export flow and
+      source pages; `go test ./...`, `flutter analyze`, `flutter test`.
+- [ ] Smoke (Windows): export a mix of local OGG/FLAC files and an online
+      QQ/OGG-style playlist of 20+ tracks to `通用 MP3` in one command and one
+      MCP call, confirm no OGG remains in the universal preset, estimated vs
+      actual size, metadata/cover/lyrics/M3U validity with ffprobe, then copy
+      the folder to a real FAT32/exFAT TF card or USB drive when available and
+      verify playback on an MP3/MP4 player or car unit where hardware exists;
+      record known device constraints honestly instead of claiming universal
+      compatibility.
+
+## M10 — v1.10.0: Capability truth and source-aware UI
 
 `/api/sources` currently carries a static coarse capability table, while
 `music-lib` support differs per provider and per feature. At the pinned
@@ -520,7 +643,7 @@ rendering errors or empty sections.
       never appear in those pickers and supported providers still return raw
       rows.
 
-## M10 — v1.10.0: Hardening, API consistency and UI polish
+## M11 — v1.11.0: Hardening, API consistency and UI polish
 
 Before 2.0.0 takes on mobile codecs and breaking changes, close the remaining
 1.x debt: inconsistent API/CLI errors, oversized modules, and everyday pain
@@ -543,7 +666,7 @@ points in playback, downloads, search and the local library.
 - [ ] Code health: split every source file above the 1,500-line limit
       (currently `app/lib/core/player_controller.dart`,
       `app/lib/ui/pages/home_page.widgets.dart`,
-      `backend/internal/api/downloads.go`; recheck after M7-M9) into focused
+      `backend/internal/api/downloads.go`; recheck after M7-M10) into focused
       modules, remove dead/legacy branches where safe, deduplicate orchestration
       between HTTP, CLI and MCP, and add a CI check enforcing the limit.
 - [ ] Pain-point audit and fixes (record findings before changing behaviour):
@@ -566,12 +689,12 @@ points in playback, downloads, search and the local library.
       MCP on Windows. List every intentionally deferred breaking change for
       v2.0.0 in this roadmap.
 
-## M11 — v2.0.0: Mobile tools
+## M12 — v2.0.0: Mobile tools
 
 Mobile tools are intentionally last: they need platform codecs or an
 in-process LGPL audio library, on-device storage handling and real
-Android/iOS verification. v1.7-v1.10 build the shared action layer, quality
-policy and capability model this milestone reuses.
+Android/iOS verification. v1.7-v1.11 build the shared action layer, quality
+and format policy, offline export and capability model this milestone reuses.
 
 - [ ] Encode and trim on Android and iOS through platform codecs or a bundled
       LGPL ffmpeg, whichever fits the app-size budget.
@@ -604,19 +727,29 @@ These are settled; reopening one needs a written reason in this file.
   and sync tools; user-facing text stays Chinese.
 - **Refactoring is allowed**, including breaking internal interfaces, as long
   as the data-fidelity rule with `music-lib` and the 1,500-line file limit hold.
-- **MCP is task-oriented**: agent tools model user intents (find, play,
-  download, import, edit, convert, diagnose), not raw endpoints or CLI
-  subcommands. Shared orchestration lives in a core action layer used by HTTP,
-  CLI and MCP; every original `music-lib` field still reaches callers, while
-  stable refs, summaries, structured errors and dry-run/apply confirmation are
-  additive.
+- **MCP is task-oriented and batch-first**: agent tools model user intents
+  (find, play, download, export, import, edit, convert, diagnose), not raw
+  endpoints or CLI subcommands. Batch inputs/selectors run in one call with
+  per-item results so agents never write shell/python loops over tracks.
+  Shared orchestration lives in a core action layer used by HTTP, CLI and MCP;
+  every original `music-lib` field still reaches callers, while stable refs,
+  summaries, structured errors and dry-run/apply confirmation are additive.
 - **Quality is a profile with a report**: downloads and playback use the
   product profiles `compact`, `standard`, `high`, `lossless` and `best`
   (legacy source default), backed by `music-lib`'s per-source quality
-  capabilities and entitlement. A preview is never presented as a full track;
-  upgrades, downgrades and fallbacks are reported in API results and UI, and
-  existing `preferredQuality`, `minBitrate` and `preferLossless` inputs remain
-  compatible.
+  capabilities and entitlement, with an optional required format (for example
+  MP3 for car/TF-card playback). Prefer a direct compatible source tier over
+  downloading a larger incompatible format; a preview is never presented as a
+  full track; upgrades, downgrades, transcodes and fallbacks are reported in
+  API results and UI, and existing `preferredQuality`, `minBitrate` and
+  `preferLossless` inputs remain compatible.
+- **TF-card export is first-class**: the primary offline target is a copy-ready
+  folder for MP3/MP4 players, car head units and TF cards. The universal preset
+  is conservative MP3 (CBR, 44.1 kHz stereo, ID3v2.3, safe names), with size
+  and free-space planning, copy-passthrough when a track already fits,
+  one-time transcoding only when needed, and optional cover/lyrics/M3U. Batch
+  export works from local library, playlists, downloads and online collections
+  through UI, CLI and MCP without per-track loops.
 - **Capabilities are server truth**: which features and quality tiers a source
   supports comes from the core capability registry, not per-source conditions
   in Flutter pages. Static support and runtime availability are separate;
@@ -624,7 +757,7 @@ These are settled; reopening one needs a written reason in this file.
   every change to the provider matrix is covered by tests against the pinned
   `music-lib` version.
 - **v2.0.0 stays reserved for mobile tools and breaking changes**: v1.7.0
-  through v1.10.0 are additive and backward compatible; the unversioned `/api`
+  through v1.11.0 are additive and backward compatible; the unversioned `/api`
   alias, API cleanup and navigation rework wait until v2.0.0.
 
 ## Risks
@@ -640,21 +773,30 @@ These are settled; reopening one needs a written reason in this file.
   the list; no new handler may add to it.
 - **Android storage.** File picking on Android yields content URIs, not paths;
   the tools need a copy-into-app step or the existing `StorageBridge` export.
-- **iOS subprocess ban.** No `ffmpeg` subprocess on iOS; M7 depends on
+- **iOS subprocess ban.** No `ffmpeg` subprocess on iOS; M12 depends on
   AVFoundation or an in-process library.
 - **Queue semantics drift.** The download manager is the only job system today;
-  the tools engine must reuse its shape rather than invent a second one.
+  the tools engine, export pipeline and shared action layer must reuse its
+  shape rather than invent another.
 - **Translation debt.** `docs/agent-cli.md` is large; M0 rewrites it, and later
   milestones must not fall back to Chinese in agent docs.
 - **Agent/MCP drift.** Wrapping each HTTP endpoint separately makes agents
-  chain many calls and lets CLI, HTTP and MCP behaviour diverge. M7 moves
-  compound orchestration into one shared core action layer and tests task call
-  budgets, keeping raw endpoints intact.
+  chain many calls and lets CLI, HTTP and MCP behaviour diverge; loops also
+  turn one batch into dozens of fragile calls. M7 moves compound and batch
+  orchestration into one shared core action layer and tests task call budgets,
+  keeping raw endpoints intact.
 - **Quality overclaiming.** Provider metadata, account entitlement and the
-  delivered stream can disagree. M8 probes/uses music-lib quality capabilities
-  honestly, verifies actual files and reports every fallback or downgrade;
-  preview-only sources are never labelled as full quality.
+  delivered stream can disagree, and higher tiers may be OGG/FLAC rather than
+  a device-compatible container. M8 probes/uses music-lib quality capabilities
+  honestly, makes format-aware choices, verifies actual files and reports
+  every fallback, transcode or downgrade; preview-only sources are never
+  labelled as full quality.
 - **Capability drift.** Hand-maintained boolean tables go stale when
-  `music-lib` changes, causing dead pickers or hidden working features. M9
+  `music-lib` changes, causing dead pickers or hidden working features. M10
   derives the registry from one audited matrix with provider-behaviour tests
   and splits static support from transient runtime status.
+- **Offline-device compatibility.** MP3/MP4-player and car-unit firmware
+  differs on ID3 versions, cover art, filename characters and folder depth.
+  M9 keeps the universal preset conservative, verifies outputs with ffprobe
+  and real FAT32/exFAT cards where possible, and documents tested limits
+  instead of claiming every device will play everything.

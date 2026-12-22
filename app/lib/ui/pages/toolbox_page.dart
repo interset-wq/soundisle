@@ -107,7 +107,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
 
     final page = PageScaffold(
       title: '工具',
-      subtitle: '在本机转换、修复与剪辑音频。把文件拖到窗口即可添加；任务在后台排队，离开页面也会继续。',
+      subtitle: caps == null ? '本地转换、修复与剪辑' : '任务在后台排队，离开页面也会继续',
       toolbar: Wrap(
         spacing: 6,
         runSpacing: 6,

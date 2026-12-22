@@ -49,6 +49,7 @@ class CollectionPage extends StatelessWidget {
 
     return PageScaffold(
       title: collection.name,
+      scrollHeader: true,
       actions: [
         HeadAction(
           tooltip: '更多操作',

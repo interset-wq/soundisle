@@ -92,6 +92,7 @@ class _HistoryPageState extends State<HistoryPage> {
     return PageScaffold(
       title: '收听记录',
       subtitle: subtitle,
+      scrollHeader: true,
       actions: [
         if (!_loading && queue.isNotEmpty)
           HeadAction(

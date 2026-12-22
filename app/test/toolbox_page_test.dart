@@ -274,6 +274,7 @@ void main() {
       240,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('开始转换 1 个文件'));
     for (var i = 0; i < 10 && enqueued == null; i++) {
       await tester.pump(const Duration(milliseconds: 20));

@@ -74,8 +74,8 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
   }
 
   List<String> get _allRemovePaths => [
-        for (final group in _groups) ..._removePathsOf(group),
-      ];
+    for (final group in _groups) ..._removePathsOf(group),
+  ];
 
   int get _reclaimBytes {
     var total = 0;
@@ -117,9 +117,9 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     setState(() => _applying = true);
     try {
       final outcome = await context.read<ApiClient>().trashLocalSongs(
-            paths,
-            apply: true,
-          );
+        paths,
+        apply: true,
+      );
       if (!mounted) return;
       // A quarantined file also produces lyric/cover moves, so report the
       // requested count rather than outcome.moved.length.
@@ -146,13 +146,14 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     final subtitle = _loading
         ? '正在扫描曲库'
         : _groups.isEmpty
-            ? '按艺术家 + 标题归并本地文件'
-            : '${_groups.length} 组 · 可回收 ${_allRemovePaths.length} 个文件、'
-                '${formatBytes(_reclaimBytes)}';
+        ? '按艺术家 + 标题归并本地文件'
+        : '${_groups.length} 组 · 可回收 ${_allRemovePaths.length} 个文件、'
+              '${formatBytes(_reclaimBytes)}';
 
     return PageScaffold(
       title: '重复歌曲',
       subtitle: subtitle,
+      scrollHeader: true,
       actions: [
         HeadAction(
           icon: Icons.refresh_rounded,
@@ -280,7 +281,10 @@ class _GroupCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Text(
                   '$artist · ${group.files.length} 份 · 可省 ${formatBytes(reclaim)}',
-                  style: TextStyle(fontSize: 11.5, color: context.neutral(0.42)),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: context.neutral(0.42),
+                  ),
                 ),
               ],
             ),
@@ -300,11 +304,7 @@ class _GroupCard extends StatelessWidget {
 }
 
 class _FileRow extends StatefulWidget {
-  const _FileRow({
-    required this.file,
-    required this.keep,
-    required this.onTap,
-  });
+  const _FileRow({required this.file, required this.keep, required this.onTap});
 
   final DuplicateFile file;
   final bool keep;
@@ -352,9 +352,7 @@ class _FileRowState extends State<_FileRow> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: widget.keep
-                              ? null
-                              : context.neutral(0.62),
+                          color: widget.keep ? null : context.neutral(0.62),
                         ),
                       ),
                       const SizedBox(height: 2),

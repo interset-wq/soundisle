@@ -29,9 +29,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
     final active = tasks
         .where(
           (e) =>
-              e.status == 'waiting' ||
-              e.status == 'downloading' ||
-              e.repairing,
+              e.status == 'waiting' || e.status == 'downloading' || e.repairing,
         )
         .toList();
     final done = tasks.where((e) => e.status == 'done').toList();
@@ -81,6 +79,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
     return PageScaffold(
       title: '下载中心',
       subtitle: summary,
+      scrollHeader: true,
       actions: [
         if (done.isNotEmpty || failed.isNotEmpty)
           HeadAction(
@@ -128,9 +127,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
                   ? EmptyState(
                       icon: Icons.download_for_offline_outlined,
                       title: tasks.isEmpty ? '暂无下载任务' : '该状态暂无任务',
-                      subtitle: tasks.isEmpty
-                          ? '歌曲、专辑和歌单都可以一键下载到本地'
-                          : null,
+                      subtitle: tasks.isEmpty ? '歌曲、专辑和歌单都可以一键下载到本地' : null,
                     )
                   : ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(
@@ -149,4 +146,3 @@ class _DownloadsPageState extends State<DownloadsPage> {
     );
   }
 }
-

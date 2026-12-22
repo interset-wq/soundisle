@@ -17,6 +17,7 @@ class PageScaffold extends StatelessWidget {
     this.header,
     this.floatingActionButton,
     this.maxWidth = kListMaxWidth,
+    this.scrollHeader = false,
     required this.child,
   });
 
@@ -36,12 +37,83 @@ class PageScaffold extends StatelessWidget {
   final Widget? toolbar;
 
   final double maxWidth;
+
+  /// When true the heading and toolbar scroll away with the page content
+  /// instead of staying pinned, leaving more room on small windows.
+  final bool scrollHeader;
+
   final Widget child;
+
+  Widget _heading(BuildContext context) {
+    if (header != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
+        child: header,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+            ),
+          ),
+          if (subtitle != null && subtitle!.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: context.neutral(0.42)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _toolbar() {
+    if (toolbar == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      child: Align(alignment: Alignment.centerLeft, child: toolbar),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final inShell = usesDesktopShell(context);
     final scheme = Theme.of(context).colorScheme;
+    final topBar = SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          const SizedBox(width: 10),
+          if (Navigator.of(context).canPop())
+            IconButton(
+              tooltip: '返回',
+              onPressed: () => Navigator.of(context).maybePop(),
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                backgroundColor: scheme.surfaceContainerHigh.withValues(
+                  alpha: 0.7,
+                ),
+                foregroundColor: scheme.onSurface,
+              ),
+              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+            ),
+          const Spacer(),
+          for (final action in actions) ...[action, const SizedBox(width: 4)],
+          const SizedBox(width: 12),
+        ],
+      ),
+    );
     return Scaffold(
       bottomNavigationBar: inShell ? null : const PageMiniPlayer(),
       floatingActionButton: floatingActionButton,
@@ -49,84 +121,30 @@ class PageScaffold extends StatelessWidget {
         bottom: false,
         child: Column(
           children: [
-            SizedBox(
-              height: 48,
-              child: Row(
-                children: [
-                  const SizedBox(width: 10),
-                  if (Navigator.of(context).canPop())
-                    IconButton(
-                      tooltip: '返回',
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        backgroundColor: scheme.surfaceContainerHigh.withValues(
-                          alpha: 0.7,
-                        ),
-                        foregroundColor: scheme.onSurface,
-                      ),
-                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                    ),
-                  const Spacer(),
-                  for (final action in actions) ...[
-                    action,
-                    const SizedBox(width: 4),
-                  ],
-                  const SizedBox(width: 12),
-                ],
-              ),
-            ),
+            topBar,
             Expanded(
               child: ContentFrame(
                 maxWidth: maxWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (header != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 18),
-                        child: header,
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
-                              ),
+                child: scrollHeader
+                    ? NestedScrollView(
+                        headerSliverBuilder: (context, _) => [
+                          SliverToBoxAdapter(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [_heading(context), _toolbar()],
                             ),
-                            if (subtitle != null && subtitle!.isNotEmpty) ...[
-                              const SizedBox(height: 3),
-                              Text(
-                                subtitle!,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.neutral(0.42),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                          ),
+                        ],
+                        body: child,
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _heading(context),
+                          if (toolbar != null) _toolbar(),
+                          Expanded(child: child),
+                        ],
                       ),
-                    if (toolbar != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: toolbar,
-                        ),
-                      ),
-                    Expanded(child: child),
-                  ],
-                ),
               ),
             ),
           ],

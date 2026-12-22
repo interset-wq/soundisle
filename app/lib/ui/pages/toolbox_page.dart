@@ -88,10 +88,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
           ? '已添加 ${plan.paths.length} 个文件。'
           : messages.join(' ');
     });
-    context.read<ToolsService>().openToolbox(
-      paths: plan.paths,
-      tab: plan.tab,
-    );
+    context.read<ToolsService>().openToolbox(paths: plan.paths, tab: plan.tab);
   }
 
   @override
@@ -195,9 +192,8 @@ class _ToolboxPageState extends State<ToolboxPage> {
                 child: Container(
                   margin: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surface.withValues(alpha: 0.9),
+                    color: Theme.of(context).colorScheme.surface
+                        .withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(AppRadius.xl),
                     border: Border.all(color: AppColors.accent, width: 2),
                   ),

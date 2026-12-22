@@ -134,68 +134,41 @@ class _LibraryPageState extends State<LibraryPage>
 
   Widget _wideHeader(AppState app, Widget tabs) {
     final stats = [
-      '${app.localSongs.length} 首本地歌曲',
-      '${app.favorites?.songs.length ?? 0} 首喜欢',
-      '${app.collections.length} 个歌单',
-    ].join(' · ');
+      '${app.localSongs.length} \u9996\u672c\u5730\u6b4c\u66f2',
+      '${app.favorites?.songs.length ?? 0} \u9996\u559c\u6b22',
+      '${app.collections.length} \u4e2a\u6b4c\u5355',
+    ].join(' \u00b7 ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 18, 24, 14),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'MY ISLAND  ·  我的岛',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.5,
-                        color: AppColors.accent.withValues(alpha: 0.9),
-                      ),
+                      '\u6211\u7684\u97f3\u4e50',
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      '我的音乐',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      stats,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: context.neutral(0.46),
-                      ),
-                    ),
+                    const SizedBox(height: 2),
+                    Text(stats, style: TextStyle(fontSize: 12, color: context.neutral(0.46))),
                   ],
                 ),
               ),
-              // 最近播放 lost its home-page card, so it lives here next to the
-              // library tabs on desktop.
               IconButton(
-                tooltip: '最近播放',
+                tooltip: '\u6700\u8fd1\u64ad\u653e',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) => const HistoryPage())),
-                icon: Icon(
-                  Icons.history_rounded,
-                  size: 19,
-                  color: context.neutral(0.55),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const HistoryPage()),
                 ),
+                icon: Icon(Icons.history_rounded, size: 19, color: context.neutral(0.55)),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           Align(alignment: Alignment.centerLeft, child: tabs),
         ],
       ),

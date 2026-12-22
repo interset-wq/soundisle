@@ -134,3 +134,21 @@ skill and client configs should use the new names:
 | `library`, `library_edit`, `library_cleanup` | `library` actions `list`, `scan`, `meta`, `complete`, `duplicates`, `dedupe`, `trash` |
 | `settings`, `status`, `doctor`, `sources`, `events`, `history`, `resolve` | `system` actions `settings`, `update_settings`, `status`, `doctor`, `sources`, `events`, `history`, `stats`, `resolve` |
 | `tools` | `tools` (same action names) |
+
+## Pre-v1.7 workflow audit
+
+Six representative tasks were traced through the old endpoint-wrapper tool
+surface before the redesign:
+
+| Task | Old flow | Main failure modes fixed |
+| --- | --- | --- |
+| Find and play | `search` → copy song fields → `queue_control` replace (or `player_control` on an empty queue) → `player_status`, 3-4 calls | Rebuilding song objects dropped provider fields; a separate start call raced the queue; no structured error when the player was not connected |
+| Download a song | `search` → `download_manage` queue → poll `downloads` / `wait_downloads`; 3-5 calls plus looping for lists | Strictness rules lived only in the CLI, previews could be queued, and partial failures were lost; one call per song for batches |
+| Import a text/M3U list | `import_list` / `import_m3u` dry run → repeat with `create`, one song lookup per line | Callers looped over lines; ambiguous matches had no per-line status or hint |
+| Edit local metadata | list → pick path → `library_edit` → `library` rescan/read, 3+ calls | One call per path for `complete`; no preview-first safety convention for cleanup |
+| Convert or trim a file | `tools` capabilities → inspect/convert → poll job, 3+ calls | Output payloads repeated full job lists; no batch `inputs[]`; repair flow lacked an explicit preview/apply contract |
+| Diagnose a broken setup | `doctor` → `status` → `sources` → `settings`, 4 calls | Raw string errors with no `code`/`hint`/`nextAction`; unclear which fields were core vs provider state |
+
+The task tools and shared orchestration cut these to one call (or a dry run plus
+one apply) and return a `summary` plus per-item `items` instead of repeating
+nested job/song payloads.

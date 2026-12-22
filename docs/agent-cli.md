@@ -148,9 +148,13 @@ and refuses. In-app downloads pop up an edit-info dialog.
 --wait                 Wait synchronously for completion
 --timeout 600          Timeout in seconds for --wait
 --song-json '<json>'   Directly submit a song object returned by search
+--songs-json <value>   Batch: JSON array, results/groups wrapper, '-' stdin, or file path
+--dry-run              Resolve queries and print songs without enqueueing downloads
 --min-bitrate 320      Hard floor: versions below this bitrate are not saved
 --prefer-lossless      Prefer flac/wav/ape; when no lossless version is found, still use the best lossy version
 ```
+
+Multiple positional queries are resolved in one invocation (no shell loop needed). A failed query is reported in `failed` and does not abort the remaining queries or downloads; the command still exits `1` when any query failed or any requested download task failed, while successful items are kept. With `--json`, `--dry-run` prints `{dryRun, total, songs, failed}` and enqueueing prints the core response; `--songs-json` cannot be combined with positional queries or `--song-json`.
 
 `download` searches by default, selects the highest-ranked studio version, and hands it to the core to download. The core's cross-source fallback is **strict mode**:
 

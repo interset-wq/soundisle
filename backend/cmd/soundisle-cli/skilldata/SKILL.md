@@ -62,7 +62,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 - With chosen songs: `download {songs:[song1, song2], wait:true}` or `download {refs:["qq:1","kugou:2"], wait:true}`.
 - With a local playlist/chart/album: `download {playlist:"pl_xxx", wait:true}`, `download {toplist:{source:"qq", id:"26"}, wait:true}`, `download {album:{source:"netease", id:"..."}, wait:true}`.
 - Quality constraints: `minBitrate` (hard floor) and `preferLossless` (preference, lossy fallback allowed). Preview clips are always rejected for download.
-- CLI: `soundisle-cli download "song a" "song b" --wait`; `soundisle-cli download --song-json '<object>' --wait`.
+- CLI: `soundisle-cli download "song a" "song b" --wait`; `soundisle-cli download --song-json '<object>' --wait`; `soundisle-cli download --songs-json songs.json --wait`; add `--dry-run` to preview resolution. Partial query failures are reported per item and the matched items still download (exit code 1 when anything failed).
 
 ### Playlists, imports, exports
 

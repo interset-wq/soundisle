@@ -905,7 +905,9 @@ Usage:
 
 Commands:
   search <query>       Search songs across music sources
-  download <query...>  Search and enqueue downloads (--min-bitrate, --prefer-lossless)
+  download <query...>  Search and enqueue downloads (batch queries, --song-json,
+                       --songs-json, --dry-run, --wait, --min-bitrate,
+                       --prefer-lossless)
   downloads [action]   List tasks, or cancel/retry/repair one (repair --all)
   status               Show core version and connection details
   doctor               Check core, app, sources, cookies and write access

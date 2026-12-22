@@ -340,7 +340,9 @@ GET /api/v1/openapi.json   # OpenAPI 3.1 document, no token required
 GET /api/v1/health         # Running status and apiVersion, no token required
 ```
 
-`/api/v1/<path>` and `/api/<path>` behave identically; the latter is for the bundled app, while the former is the compatibility promise for scripts and agents. Authentication still uses `X-Music-Token` or `?token=`; the only public paths are health, version, OpenAPI, audio streams, and local file streams.
+`/api/v1/<path>` and `/api/<path>` behave identically; the latter is the bundled-app legacy alias and is **deprecated** (responses carry `Deprecation: true`, a `Warning` header and a `Link: </api/v1/...>; rel="successor-version"` header). It keeps working through 1.x and is removed only in v2.0.0; scripts and agents should use `/api/v1`. Authentication still uses `X-Music-Token` or `?token=`; the only public paths are health, version, OpenAPI, audio streams, and local file streams.
+
+Raw HTTP errors keep the readable `error` string and add stable `code`, `hint` and `nextAction` fields (for example `invalid_arguments`, `not_found`, `upstream_error`, `unsupported_feature`, `insufficient_space`); `/api/v1/actions/*` errors remain nested under `error: {code,message,hint,nextAction}`. See [`docs/hardening.md`](hardening.md) for the full error envelope and v2 deferrals.
 
 Source capability truth is exposed by `/api/v1/sources` and `/api/v1/sources/status` and documented in [`docs/capabilities.md`](capabilities.md). Task-oriented `/api/v1/actions/*` endpoints wrap the same compound operations used by MCP and CLI shortcuts: `find`, `resolve`, `play`, `download`, `stream`, `import` and `library`. They accept batch arrays/selectors, return `summary` plus per-item `items`, support `continueOnError` and `Idempotency-Key`/`idempotencyKey`, and report failures as `{error:{code,message,hint,nextAction},details}` instead of raw strings. Raw provider/player/library endpoints keep their existing contracts and `music-lib` field fidelity. See [`docs/mcp.md`](mcp.md) for the request/response shapes.
 
@@ -471,7 +473,7 @@ soundisle-cli doctor
 soundisle-cli doctor --json
 ```
 
-Checks: discovery file and core health, write permissions for the data directory and download directory, library count, whether the desktop app is connected, available sources and default sources, and sources with logged-in cookies (reports presence only, never prints cookie values). Only `fail` makes the command exit non-zero; `warn` means the feature works but needs user action, for example the app is not running, the library is empty, or you are not logged in. `cliVersion` and the `health` check's version are the same `X.Y.Z` as `app/pubspec.yaml`. The corresponding MCP tool is `system {action:"doctor"}`.
+Checks in one pass: discovery file and core health, CLI/core version parity (`version`), write permissions for the data directory and download directory, library count, whether the desktop app is connected, available sources and default sources, sources with logged-in cookies (reports presence only, never prints cookie values), ffmpeg/ffprobe availability and bundled/system source (`ffmpeg`), and MCP readiness (`mcp`, tool/resource count). Only `fail` makes the command exit non-zero; `warn` means the feature works but needs user action, for example the app is not running, the library is empty, you are not logged in, or ffmpeg is missing for media conversion. `cliVersion` and the `health` check's version are the same `X.Y.Z` as `app/pubspec.yaml`. The corresponding MCP tool is `system {action:"doctor"}`.
 
 ### library dedupe
 

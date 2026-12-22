@@ -474,6 +474,11 @@ func TestDoctorReportsChecksWithoutAborting(t *testing.T) {
 			})
 		case "/api/cookies":
 			_ = json.NewEncoder(w).Encode(map[string]any{"cookies": map[string]string{}})
+		case "/api/tools/capabilities":
+			_ = json.NewEncoder(w).Encode(coreapi.ToolCapabilities{
+				FFmpegAvailable: true, FFmpegPath: "/usr/bin/ffmpeg", FFmpegSource: "system",
+				FFmpegVersion: "ffmpeg version test", FFprobeAvailable: true,
+			})
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 			http.NotFound(w, r)
@@ -500,6 +505,9 @@ func TestDoctorReportsChecksWithoutAborting(t *testing.T) {
 	}
 	if names["player"] != "warn" || names["cookies"] != "warn" {
 		t.Fatalf("expected warnings for player/cookies: %+v", report.Checks)
+	}
+	if names["ffmpeg"] != "ok" || names["mcp"] != "ok" || names["version"] != "warn" {
+		t.Fatalf("expected ffmpeg/mcp/version checks: %+v", report.Checks)
 	}
 }
 

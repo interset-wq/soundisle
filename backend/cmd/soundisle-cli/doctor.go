@@ -106,6 +106,14 @@ func buildDoctor(ctx context.Context, report *doctorReport, client *Client, api 
 			detail += " (api " + health.APIVersion + ")"
 		}
 		report.add("health", "ok", detail, "")
+		if health.Version != "" {
+			if health.Version == cliVersion {
+				report.add("version", "ok", cliVersion, "")
+			} else {
+				report.add("version", "warn", fmt.Sprintf("CLI %s, core %s", cliVersion, health.Version),
+					"Update soundisle-cli and the core together; versions should match X.Y.Z")
+			}
+		}
 	}
 
 	if client.DataDir == "" {
@@ -182,6 +190,28 @@ func buildDoctor(ctx context.Context, report *doctorReport, client *Client, api 
 		sort.Strings(ids)
 		report.add("cookies", "ok", "signed in: "+strings.Join(ids, ", "), "")
 	}
+
+	caps, err := api.ToolCapabilities(ctx, false)
+	if err != nil {
+		report.add("ffmpeg", "warn", err.Error(), "Check the core tools endpoint and restart the core")
+	} else if !caps.FFmpegAvailable {
+		report.add("ffmpeg", "warn", "ffmpeg not found"+formatSource(caps.FFmpegSource),
+			"Install ffmpeg or bundle it with the desktop app to enable media toolbox/export conversion")
+	} else {
+		detail := strings.TrimSpace(strings.Join([]string{caps.FFmpegSource, caps.FFmpegVersion, caps.FFmpegPath}, " "))
+		if caps.FFprobeAvailable {
+			detail += "; ffprobe ready"
+		}
+		report.add("ffmpeg", "ok", detail, "")
+	}
+	report.add("mcp", "ok", fmt.Sprintf("%d tools, embedded skill/resources ready", len(mcpTools())), "")
+}
+
+func formatSource(source string) string {
+	if strings.TrimSpace(source) == "" {
+		return ""
+	}
+	return " (" + source + ")"
 }
 
 func checkDownloadDir(report *doctorReport, dir string) {

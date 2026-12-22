@@ -217,6 +217,13 @@ func (s *Service) withVersionPrefix(next http.Handler) http.Handler {
 			next.ServeHTTP(w, clone)
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			// The unversioned alias stays functional through 1.x, but advertise
+			// its successor so scripts can migrate before v2.0.0 retires it.
+			w.Header().Set("Deprecation", "true")
+			w.Header().Add("Warning", `299 - "Unversioned /api is deprecated; use /api/v1"`)
+			w.Header().Set("Link", "</api/v1"+strings.TrimPrefix(r.URL.Path, "/api")+`>; rel="successor-version"`)
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -286,8 +293,52 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
+// errorCodeForStatus maps a raw HTTP failure to a stable additive code while
+// keeping the original human-readable `error` string for existing clients.
+func errorCodeForStatus(status int, message string) (code, hint, nextAction string) {
+	lower := strings.ToLower(message)
+	switch status {
+	case http.StatusBadRequest:
+		return "invalid_arguments", "Check the required parameters and their formats.", "fix_request"
+	case http.StatusUnauthorized:
+		return "unauthorized", "Send X-Music-Token or use the discovery file token.", "authenticate"
+	case http.StatusForbidden:
+		return "forbidden", "The configured token or local policy rejected this request.", "check_permissions"
+	case http.StatusNotFound:
+		return "not_found", "Check the path and resource ids.", "check_resource"
+	case http.StatusMethodNotAllowed:
+		return "method_not_allowed", "Use the HTTP method documented in /api/v1/openapi.json.", "fix_request"
+	case http.StatusConflict:
+		return "conflict", "Inspect current state and retry with updated identifiers.", "refresh_state"
+	case http.StatusUnprocessableEntity:
+		if strings.Contains(lower, "unsupported") {
+			return "unsupported_feature", "Choose a source that supports this feature; see /api/v1/sources.", "choose_source"
+		}
+		return "invalid_request", "Fix the request fields and retry.", "fix_request"
+	case http.StatusTooManyRequests:
+		return "rate_limited", "Wait before retrying; avoid tight retry loops.", "retry_later"
+	case http.StatusBadGateway:
+		return "upstream_error", "The source or audio provider failed; retry, choose another source, or check your network.", "retry_or_switch_source"
+	case http.StatusServiceUnavailable:
+		return "service_unavailable", "The player or an optional component is unavailable; check /api/v1/health and doctor.", "check_service"
+	case http.StatusInsufficientStorage:
+		return "insufficient_space", "Free space on the destination or choose another destination.", "free_space"
+	default:
+		if status >= 500 {
+			return "internal_error", "Check core logs and retry; report persistent failures with /api/v1/openapi.json details.", "check_logs"
+		}
+		return "request_failed", "Review the error message and retry.", "retry"
+	}
+}
+
 func writeError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]string{"error": message})
+	code, hint, nextAction := errorCodeForStatus(status, message)
+	writeJSON(w, status, map[string]any{
+		"error":      message,
+		"code":       code,
+		"hint":       hint,
+		"nextAction": nextAction,
+	})
 }
 
 func decodeJSON(r *http.Request, dst any) error {

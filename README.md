@@ -66,6 +66,7 @@ MCP 任务工具与批量调用：[`docs/mcp.md`](docs/mcp.md)。
 
 - [`docs/roadmap.md`](docs/roadmap.md)：里程碑与发布计划（规划事实来源）
 - [`docs/capabilities.md`](docs/capabilities.md)：音源能力矩阵、运行时状态与不支持功能的错误约定
+- [`docs/hardening.md`](docs/hardening.md)：1.x 加固、错误/弃用约定与 v2.0.0 延后项
 - [`docs/design.md`](docs/design.md)：设计与实现说明
 - [`docs/release.md`](docs/release.md)：发布流程与产物说明
 - [`AGENTS.md`](AGENTS.md)：仓库协作与工程规则

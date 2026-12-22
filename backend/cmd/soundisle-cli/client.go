@@ -299,6 +299,17 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 		if json.Unmarshal(raw, &envelope) == nil && len(envelope.Error) > 0 {
 			var text string
 			if json.Unmarshal(envelope.Error, &text) == nil && text != "" {
+				var top struct {
+					Code       string `json:"code"`
+					Hint       string `json:"hint"`
+					NextAction string `json:"nextAction"`
+				}
+				if json.Unmarshal(raw, &top) == nil && top.Code != "" {
+					return nil, &APIError{
+						Status: resp.StatusCode, Code: top.Code, Message: text,
+						Hint: top.Hint, NextAction: top.NextAction,
+					}
+				}
 				return nil, errors.New(text)
 			}
 			var structured struct {

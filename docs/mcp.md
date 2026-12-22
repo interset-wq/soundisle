@@ -51,6 +51,10 @@ core if the wait is canceled. `tools/call` returns:
   `structuredContent: {"error": {"code", "message", "hint", "nextAction"}}`.
   `details` may carry per-item failures.
 
+Raw HTTP errors from `/api/*` keep `error` as a readable string and add
+`code`, `hint` and `nextAction` top-level fields; `/api` is a deprecated alias
+of `/api/v1` (see [`docs/hardening.md`](hardening.md)).
+
 Common error codes: `invalid_arguments`, `no_match`, `no_trustworthy_match`,
 `no_local_match`, `unknown_ref`, `needs_metadata`, `player_unavailable`,
 `player_idle`, `confirm_required`, `not_found`, `not_local`, `canceled`,

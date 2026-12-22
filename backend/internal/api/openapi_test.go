@@ -2,9 +2,12 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -158,13 +161,117 @@ func TestOpenAPIDocumentsToolsSurface(t *testing.T) {
 		"ToolRepairRecord", "ActionSummary", "ActionItem", "ActionRequest",
 		"ActionResponse", "StructuredActionError", "ResolutionReport",
 		"SourceQualityTier", "SourceQualityReport", "QualityProfileInfo",
-		"SourceInfo", "SourceCapabilityMatrix", "SourceStatus",
+		"SourceInfo", "SourceCapabilityMatrix", "SourceStatus", "ActionSelector",
 		"UnsupportedFeatureError",
 		"ExportPreset", "ExportOptions", "ExportItem", "ExportSummary",
 		"ExportJob", "ExportRequest",
 	} {
 		if _, ok := doc.Components.Schemas[schema]; !ok {
 			t.Errorf("openapi.json is missing schema %s", schema)
+		}
+	}
+}
+func TestOpenAPICoversEveryRouteAndResponseShape(t *testing.T) {
+	var doc struct {
+		Paths      map[string]map[string]map[string]any `json:"paths"`
+		Components struct {
+			Schemas map[string]any `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(openAPIDocument, &doc); err != nil {
+		t.Fatalf("openapi.json: %v", err)
+	}
+	serverSource, err := os.ReadFile("server.go")
+	if err != nil {
+		t.Fatalf("read server.go: %v", err)
+	}
+	routePattern := regexp.MustCompile(`mux\.HandleFunc\("(GET|POST|PUT|PATCH|DELETE) /api/([^"]+)",`)
+	matches := routePattern.FindAllStringSubmatch(string(serverSource), -1)
+	if len(matches) < 90 {
+		t.Fatalf("parsed only %d routes from server.go", len(matches))
+	}
+	for _, match := range matches {
+		method := strings.ToLower(match[1])
+		path := "/api/v1/" + match[2]
+		entry, ok := doc.Paths[path]
+		if !ok {
+			t.Errorf("openapi.json missing route path %s", path)
+			continue
+		}
+		operation, ok := entry[method]
+		if !ok {
+			t.Errorf("openapi.json missing %s %s", strings.ToUpper(method), path)
+			continue
+		}
+		responses, _ := operation["responses"].(map[string]any)
+		if len(responses) == 0 {
+			t.Errorf("%s %s has no responses", strings.ToUpper(method), path)
+		}
+		for status, raw := range responses {
+			response, ok := raw.(map[string]any)
+			if !ok {
+				t.Errorf("%s %s response %s is not an object", strings.ToUpper(method), path, status)
+				continue
+			}
+			if strings.TrimSpace(fmt.Sprint(response["description"])) == "" {
+				t.Errorf("%s %s response %s has no description", strings.ToUpper(method), path, status)
+			}
+			if content, ok := response["content"].(map[string]any); ok {
+				for mediaType, rawContent := range content {
+					body, _ := rawContent.(map[string]any)
+					schema, ok := body["schema"].(map[string]any)
+					if !ok || len(schema) == 0 {
+						t.Errorf("%s %s response %s content %s has no schema", strings.ToUpper(method), path, status, mediaType)
+					}
+				}
+			}
+		}
+	}
+	// Every path in the document must be part of the stable v1 surface and
+	// every JSON $ref must resolve to a declared component schema.
+	var checkRefs func(any) int
+	checkRefs = func(value any) int {
+		count := 0
+		switch node := value.(type) {
+		case map[string]any:
+			if ref, ok := node["$ref"].(string); ok {
+				count++
+				if !strings.HasPrefix(ref, "#/components/schemas/") {
+					t.Errorf("unsupported ref %q", ref)
+				} else if _, ok := doc.Components.Schemas[strings.TrimPrefix(ref, "#/components/schemas/")]; !ok {
+					t.Errorf("unresolved ref %q", ref)
+				}
+			}
+			for _, child := range node {
+				count += checkRefs(child)
+			}
+		case []any:
+			for _, child := range node {
+				count += checkRefs(child)
+			}
+		}
+		return count
+	}
+	for path, entry := range doc.Paths {
+		if !strings.HasPrefix(path, "/api/v1/") {
+			t.Errorf("openapi path %q is outside /api/v1", path)
+		}
+		for method, operation := range entry {
+			responses, _ := operation["responses"].(map[string]any)
+			if len(responses) == 0 {
+				t.Errorf("%s %s has no responses", strings.ToUpper(method), path)
+			}
+		}
+	}
+	refs := checkRefs(doc.Paths) + checkRefs(doc.Components.Schemas)
+	if refs == 0 {
+		t.Fatal("openapi.json contains no schema references")
+	}
+	errSchema, _ := doc.Components.Schemas["Error"].(map[string]any)
+	props, _ := errSchema["properties"].(map[string]any)
+	for _, key := range []string{"error", "code", "hint", "nextAction"} {
+		if _, ok := props[key]; !ok {
+			t.Errorf("Error schema missing %s", key)
 		}
 	}
 }

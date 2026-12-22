@@ -15,6 +15,7 @@ import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
 import 'download_quality_sheet.dart';
+import 'export_flow.dart';
 import 'local_toolbox_sheet.dart';
 
 import 'bilibili_meta_dialog.dart';
@@ -502,6 +503,25 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                     onTap: () {
                       Navigator.pop(sheetContext);
                       showSourceQualitySheet(pageContext, song);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.devices_other_rounded),
+                    title: const Text('导出到设备'),
+                    subtitle: const Text(
+                      '生成 TF 卡/车载/MP3 播放器可用的 MP3 文件夹',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      showExportSheet(
+                        pageContext,
+                        selectors: {
+                          'songs': [song.toJson()],
+                        },
+                        subtitle: '来源：${song.displayName}',
+                        initialName: song.displayName,
+                      );
                     },
                   ),
                   ListTile(

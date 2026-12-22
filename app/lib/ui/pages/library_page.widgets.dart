@@ -364,7 +364,9 @@ class _AlbumGroupHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      subtitle.isEmpty ? '$count 首歌曲' : '$subtitle · $count 首歌曲',
+                      subtitle.isEmpty
+                          ? '$count 首歌曲'
+                          : '$subtitle · $count 首歌曲',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -494,7 +496,9 @@ class _FolderGroupHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      subtitle.isEmpty ? '$count 首歌曲' : '$subtitle · $count 首歌曲',
+                      subtitle.isEmpty
+                          ? '$count 首歌曲'
+                          : '$subtitle · $count 首歌曲',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -673,8 +677,7 @@ class _FavoritesTab extends StatelessWidget {
                   dense: true,
                   showSource: false,
                   selected: player.current?.key == song.key,
-                  playing:
-                      player.playing && player.current?.key == song.key,
+                  playing: player.playing && player.current?.key == song.key,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -887,7 +890,8 @@ class _DownloadsTab extends StatelessWidget {
                       icon: const Icon(Icons.auto_fix_high_rounded, size: 19),
                       onPressed: () async {
                         try {
-                          final queued = await app.repairMissingDownloadAssets();
+                          final queued = await app
+                              .repairMissingDownloadAssets();
                           if (context.mounted) {
                             showAppSnack(
                               context,
@@ -1008,10 +1012,7 @@ class _ListToolbar extends StatelessWidget {
           subtitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 11.5,
-            color: context.neutral(0.4),
-          ),
+          style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
         ),
       ],
     );
@@ -1138,6 +1139,7 @@ class LibraryBatchBar extends StatelessWidget {
     required this.onQueue,
     required this.onCollection,
     required this.onToolbox,
+    required this.onExport,
     required this.onDelete,
   });
 
@@ -1147,6 +1149,7 @@ class LibraryBatchBar extends StatelessWidget {
   final VoidCallback onQueue;
   final VoidCallback onCollection;
   final VoidCallback onToolbox;
+  final VoidCallback onExport;
   final VoidCallback onDelete;
 
   @override
@@ -1200,6 +1203,13 @@ class LibraryBatchBar extends StatelessWidget {
                       onTap: enabled ? onToolbox : null,
                     ),
                   ),
+                Expanded(
+                  child: _BatchAction(
+                    icon: Icons.devices_other_rounded,
+                    label: '导出',
+                    onTap: enabled ? onExport : null,
+                  ),
+                ),
                 Expanded(
                   child: _BatchAction(
                     icon: Icons.delete_outline_rounded,

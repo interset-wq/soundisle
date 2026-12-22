@@ -15,6 +15,7 @@ import 'core/audio_handler.dart';
 import 'core/backend.dart';
 import 'core/desktop_lyrics.dart';
 import 'core/desktop_tray_service.dart';
+import 'core/export_service.dart';
 import 'core/media_session.dart';
 import 'core/mpris_service.dart';
 import 'core/permissions.dart';
@@ -108,7 +109,8 @@ class BootstrapApp extends StatefulWidget {
   State<BootstrapApp> createState() => _BootstrapAppState();
 }
 
-class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver {
+class _BootstrapAppState extends State<BootstrapApp>
+    with WidgetsBindingObserver {
   ApiClient? _api;
   AppState? _appState;
   PlayerController? _player;
@@ -179,10 +181,12 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
       // Loudness normalisation lives in the shared backend settings so the CLI
       // and app agree; forward changes to the player without a restart.
       appState.onLoudnessChanged = player.applyLoudness;
-      unawaited(player.applyLoudness(
-        appState.settings.loudnessMode,
-        appState.settings.loudnessTarget,
-      ));
+      unawaited(
+        player.applyLoudness(
+          appState.settings.loudnessMode,
+          appState.settings.loudnessTarget,
+        ),
+      );
       MediaSession.install();
       MediaSession.onStopped = player.handleExternalStop;
       // Bring back the last queue and track, paused where the user left off.
@@ -266,6 +270,9 @@ class _BootstrapAppState extends State<BootstrapApp> with WidgetsBindingObserver
         ChangeNotifierProvider<ToolsService>(
           create: (context) => ToolsService(context.read<ApiClient>()),
         ),
+        ChangeNotifierProvider<ExportService>(
+          create: (context) => ExportService(context.read<ApiClient>()),
+        ),
       ],
       child: const MusicApp(),
     );
@@ -296,11 +303,25 @@ class _SplashScreen extends StatelessWidget {
               child: const BrandMark(size: 84, radius: 26),
             ),
             const SizedBox(height: 26),
-            const Text('声屿', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 2)),
+            const Text(
+              '声屿',
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 2,
+              ),
+            ),
             const SizedBox(height: 10),
-            Text('正在启动音乐核心…', style: TextStyle(fontSize: 12, color: context.neutral(0.42))),
+            Text(
+              '正在启动音乐核心…',
+              style: TextStyle(fontSize: 12, color: context.neutral(0.42)),
+            ),
             const SizedBox(height: 26),
-            const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2)),
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            ),
           ],
         ),
       ),
@@ -332,15 +353,26 @@ class _ErrorScreen extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: Colors.redAccent.withValues(alpha: 0.12),
                   ),
-                  child: const Icon(Icons.error_outline_rounded, size: 34, color: Colors.redAccent),
+                  child: const Icon(
+                    Icons.error_outline_rounded,
+                    size: 34,
+                    color: Colors.redAccent,
+                  ),
                 ),
                 const SizedBox(height: 20),
-                const Text('音乐核心启动失败', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const Text(
+                  '音乐核心启动失败',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
                 const SizedBox(height: 10),
                 SelectableText(
                   message,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, height: 1.6, color: context.neutral(0.5)),
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.6,
+                    color: context.neutral(0.5),
+                  ),
                 ),
                 const SizedBox(height: 22),
                 FilledButton.icon(

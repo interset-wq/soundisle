@@ -5,6 +5,7 @@ import '../../core/app_state.dart';
 import '../../core/platform_actions.dart';
 import '../widgets/common.dart';
 import '../widgets/download_tile.dart';
+import '../widgets/export_flow.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/song_table.dart';
 
@@ -81,6 +82,17 @@ class _DownloadsPageState extends State<DownloadsPage> {
       subtitle: summary,
       scrollHeader: true,
       actions: [
+        if (done.isNotEmpty)
+          HeadAction(
+            tooltip: '导出已下载音乐到设备',
+            icon: Icons.devices_other_rounded,
+            onTap: () => showExportSheet(
+              context,
+              selectors: const {'downloads': true},
+              subtitle: '来源：已下载 ${done.length} 首',
+              initialName: '已下载音乐',
+            ),
+          ),
         if (done.isNotEmpty || failed.isNotEmpty)
           HeadAction(
             tooltip: '清除已结束的记录',

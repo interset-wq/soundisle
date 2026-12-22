@@ -2,8 +2,8 @@
 
 `soundisle-cli mcp` serves the Model Context Protocol over stdio (one JSON-RPC
 message per line). The surface is task-oriented: tools model what a user wants
-to do (find, play, download, manage playlists, edit the local library, control
-the player, inspect jobs, run media tools, manage the system) instead of
+to do (find, play, download, export device folders, manage playlists, edit the local
+library, control the player, inspect jobs, run media tools, manage the system) instead of
 wrapping one HTTP endpoint per tool. Batch inputs are first-class, so an agent
 does not need to loop in bash or Python to handle a list of tracks.
 
@@ -27,7 +27,7 @@ tool call on polling:
 - `soundisle://sources` — available sources and configured default search
   sources;
 - `soundisle://player` — current player state and queue;
-- `soundisle://jobs` — download and media toolbox jobs;
+- `soundisle://jobs` — download, media toolbox and device export jobs;
 - `soundisle://settings` — current download, quality, theme and search
   preferences.
 
@@ -61,6 +61,7 @@ Common error codes: `invalid_arguments`, `no_match`, `no_trustworthy_match`,
 | `find` | Search and browse discovery surfaces; read-only | `action` (`search` default, `toplists`, `toplist_songs`, `recommend`, `categories`, `category`, `hot`, `user_playlists`), `query`/`queries[]`, `type`, `sources[]`/`source`, `id`, `page`, `limit`, `quality` |
 | `play` | Resolve inputs, edit/start the player queue in one call | `query`/`queries[]`/`songs[]`/`refs[]`, `playlist`, `toplist:{source,id}`, `album:{source,id}`, `sources[]`, `quality`, `mode` (`replace` default, `append`, `insert`), `startIndex`, `index`, `loop`, `continueOnError`, `idempotencyKey` |
 | `download` | Resolve and download one or many songs | Same input selectors as `play`; `quality`, `minBitrate`, `preferLossless`, `profile`, `format`, `tier`, `bitrate`, `dryRun`, `wait`, `timeoutSeconds`, `continueOnError`, `idempotencyKey` |
+| `export` | Plan or run a TF-card/device export folder in one call; manage jobs/presets | `action` (`create` default, `preview`, `list`, `status`, `cancel`, `retry`, `presets`), `preset`/`target` (`tf-card-mp3` default, `tf-card-compact`, `mp3-hifi`, non-universal `m4a-advanced`/`flac-lossless`, custom), `to`/`destination`, `bitrate`, `layout`, `name`, `embedCover`, `sidecarLyrics`, `playlistFile`, `asciiFilenames`, `filenameTemplate`, selectors (`songs[]`/`refs[]`/`query`/`queries[]`/`playlist`/`playlists[]`/`onlinePlaylists[]`/`toplists[]`/`albums[]`/`downloadIds[]`/`downloads`/`queue`/`history`/`library`/`libraryQuery`/`localPaths[]`/`text`/`m3uPaths[]`/`m3uContent`/`urls[]`), `dryRun`, `wait`, `timeoutSeconds`, `allowInsufficientSpace`, `idempotencyKey`, `id` |
 | `playlists` | Local collections + text/M3U import + M3U export | `action` (`list`, `show`, `create`, `rename`, `delete`, `add`, `remove_song`, `import_list`, `import_m3u`, `export_m3u`), `id`, `name`, `query`/`queries[]`/`songs[]`/`refs[]`, `sources`, `quality`, `limit`, `songId`, `source`, `text`, `path`, `create`, `collection`, `queue`, `confirm`, `continueOnError`, `idempotencyKey` |
 | `library` | Local library list/scan/edit/complete/duplicates/dedupe/trash | `action`, `query`, `offset`, `limit`, `path`/`paths[]`, `songId`, `name`, `artist`, `album`, `sources`, `quality`, `song`, `apply`, `continueOnError`, `idempotencyKey` |
 | `player` | Player transport, queue read/edit | `action` (`status`, `queue`, `play`, `pause`, `toggle`, `next`, `previous`, `stop`, `seek`, `volume`, `replace`, `append`, `insert`, `set`, `remove`, `jump`, `shuffle`, `clear`), plus song selectors/`index`/`indices`/`startIndex`/`loop`/`position`/`volumePercent`/`enabled` |
@@ -157,6 +158,22 @@ fields and returns a `quality` report per stream. The defaults come from
   preview-only; cookie/VIP gated sources report login/entitlement hints. Use
   this before promising a lossless/MP3 tier; never treat a preview result as a
   full download.
+
+## Device export
+
+The `export` tool exposes the full TF-card/offline-player workflow ([`export.md`](export.md)). Provide batch selectors and options in one call: `action:"preview"` or `dryRun:true` returns a plan with count, estimated size, free space and warnings (no files written); `wait:true` queues once, polls locally with progress notifications and returns per-item paths/decisions/failed items. If a wait is canceled via MCP `notifications/cancelled`, the core job is asked to cancel while completed files stay; `action:"retry"` resumes unfinished items without overwriting existing outputs.
+
+- `preset:"tf-card-mp3"` (default) is universal CBR MP3 44.1 kHz stereo ID3v2.3 with cover/lyrics/M3U; `tf-card-compact` and `mp3-hifi` are also universal. `m4a-advanced` and `flac-lossless` are non-universal and include explicit warnings in every result/plan; never promise they will play on a device when a warning is returned.
+- MP3 targets prefer direct compatible MP3 tiers during download instead of fetching OGG/FLAC then transcoding; one transcode occurs only when no compatible tier exists. `passthrough`/`retag`/`transcode` decisions and reasons are persisted per item.
+- Existing destination files, manifests, playlists and `.lrc` files are never overwritten; collision suffixes are added. Destination free-space checks block creation with structured `insufficient_space` (HTTP 507) unless `allowInsufficientSpace:true`; warnings are always included in previews.
+- Management actions: `list`, `status` (`id`), `cancel` (`id`), `retry` (`id`), `presets` (`refresh:true`). `soundisle://jobs` includes `exports`; events are `export.queued|started|progress|item|done|partial|failed|canceled`.
+
+Example single-call export:
+
+```json
+{"action":"create","preset":"tf-card-mp3","bitrate":192,"to":"E:\\Music",
+ "playlist":"我的歌单","downloadIds":["dl_abc"],"wait":true,"timeoutSeconds":600}
+```
 
 ## Safety and confirmation
 

@@ -23,6 +23,7 @@ func TestEmbeddedSkill(t *testing.T) {
 	}
 	for _, want := range []string{
 		"find", "play", "download", "queries", "refs", "player", "jobs", "system",
+		"export", "tf-card-mp3", "flac-lossless", "insufficient_space",
 		"minBitrate", "extra.preview", "quality", "extra.uploader", "tools",
 		"repair_preview", "repair_apply", "repair_rollback", "confirm:true",
 	} {

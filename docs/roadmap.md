@@ -544,7 +544,7 @@ M4A or FLAC. Exporting a whole playlist currently means downloading tracks,
 converting them one by one, fixing names and copying files manually. This
 milestone makes "batch export a copy-ready folder" a first-class workflow.
 
-- [ ] Add device export presets built on the M8 quality/format profiles:
+- [x] Add device export presets built on the M8 quality/format profiles:
       `tf-card-mp3` (universal MP3, CBR, 44.1 kHz, stereo, 128/192/256/320
       kbps selectable, ID3v2.3 tags, optional embedded JPEG cover and `.lrc`
       sidecar), `tf-card-compact` (smaller MP3 for tight TF cards), an
@@ -552,65 +552,65 @@ milestone makes "batch export a copy-ready folder" a first-class workflow.
       clearly warn they are not universal. Presets define container, bitrate
       policy, tag version, cover/sidecar rules, folder layout, filename rules
       and playlist file output.
-- [ ] Produce copy-ready folders: optional flat layout or
+- [x] Produce copy-ready folders: optional flat layout or
       `artist/album` / playlist folders, deterministic `01 - artist - title`
       naming, FAT32-safe names (illegal characters, trailing dots/spaces,
       reserved device names, length limits, collision suffixes), optional
       Unicode-preserving names with ASCII-safe fallback, relative-path
       `.m3u`/`.m3u8` playlist, and a JSON/text export manifest. Originals and
       existing destination files are never overwritten.
-- [ ] Plan every export before writing: resolve selectors, deduplicate tracks,
+- [x] Plan every export before writing: resolve selectors, deduplicate tracks,
       estimate output count and bytes from duration and target bitrate (with
       overhead), check free space on the destination drive/TF card when
       available, warn about tracks needing transcoding or matched from another
       source, and block/warn on insufficient space. Report actual total bytes
       and per-item sizes after completion.
-- [ ] Accept every useful batch source in one export: local library songs,
+- [x] Accept every useful batch source in one export: local library songs,
       playlists, collections, albums or filtered selections; finished
       downloads/download ids/queue/history; online playlists, charts, albums,
       search selections, pasted lists, M3U files and URLs. Resolve missing
       online tracks through the M7 action layer with exact-match rules and
       capability checks.
-- [ ] Choose the cheapest correct audio path per track: copy/passthrough
+- [x] Choose the cheapest correct audio path per track: copy/passthrough
       files that already meet the target format/bitrate/tags; for online
       tracks prefer a direct MP3 tier that fits the profile instead of
       downloading OGG/FLAC when MP3 is the destination (for example QQ's
       OGG-only higher tiers); if only OGG/M4A/lossless is available, download
       one best-quality source candidate and transcode once through ffmpeg,
       avoiding double lossy transcoding. Persist the decision and reason.
-- [ ] Run download + conversion + tagging + writing as one persistent export
+- [x] Run download + conversion + tagging + writing as one persistent export
       job built on the download manager and tools job engine: stages per item
       (resolving, downloading, transcoding, writing, done/skipped/failed),
       bounded concurrency, progress, cancel/resume/retry-failed, atomic final
       writes and temporary-file cleanup. Partial failures still export the
       successful items and produce a clear per-item report.
-- [ ] Add additive export API (`/api/v1/exports` create/preview/list/status/
+- [x] Add additive export API (`/api/v1/exports` create/preview/list/status/
       cancel/retry and `export.*` events) documented in `openapi.json`, plus
       `tools/capabilities` export-preset/encoder availability.
-- [ ] Batch CLI/MCP: `soundisle-cli export` and one MCP `export` tool accept
+- [x] Batch CLI/MCP: `soundisle-cli export` and one MCP `export` tool accept
       selectors/arrays and options in a single call, support `--dry-run`/size
       preview then `--wait`, return summary plus per-item results, and never
       require an agent to loop over tracks. Example goal:
       `soundisle-cli export --target tf-card-mp3 --bitrate 192 --to E:\Music --playlist pl_xxx --wait`.
-- [ ] Add the export UI: an "导出到设备" flow in the toolbox and actions from
+- [x] Add the export UI: an "导出到设备" flow in the toolbox and actions from
       library multi-select, playlist/collection/toplist/downloads pages;
       choose target preset/bitrate/folder layout; toggle tags/cover/lyrics/M3U;
       choose destination/TF-card folder; show count, estimated size, free space
       and warnings; show batch progress with per-item status, retry failed,
       open folder and export summary. Save custom export presets and refresh
       all touched pages in Ink Glass light/dark at phone and desktop widths.
-- [ ] Documentation: add `docs/export.md` and a Chinese README section
+- [x] Documentation: add `docs/export.md` and a Chinese README section
       explaining the TF-card workflow, update `docs/tools.md`,
       `docs/agent-cli.md`, `docs/mcp.md`, the bundled skill and
       `docs/design.md` (pages touched).
-- [ ] Tests: synthetic OGG/M4A/FLAC/WAV/MP3 fixtures; Chinese, emoji, long and
+- [x] Tests: synthetic OGG/M4A/FLAC/WAV/MP3 fixtures; Chinese, emoji, long and
       reserved/colliding filenames; ffprobe verification of MP3 CBR, sample
       rate, channels, ID3v2.3 tags, cover and `.lrc`; passthrough vs
       transcode-path selection; size estimate/free-space/capacity logic;
       export job resume/cancel/retry/partial failure/temp cleanup; one-call
       MCP/CLI export for 20+ items; Flutter widget tests for export flow and
       source pages; `go test ./...`, `flutter analyze`, `flutter test`.
-- [ ] Smoke (Windows): export a mix of local OGG/FLAC files and an online
+- [x] Smoke (Windows): export a mix of local OGG/FLAC files and an online
       QQ/OGG-style playlist of 20+ tracks to `通用 MP3` in one command and one
       MCP call, confirm no OGG remains in the universal preset, estimated vs
       actual size, metadata/cover/lyrics/M3U validity with ffprobe, then copy
@@ -618,6 +618,51 @@ milestone makes "batch export a copy-ready folder" a first-class workflow.
       verify playback on an MP3/MP4 player or car unit where hardware exists;
       record known device constraints honestly instead of claiming universal
       compatibility.
+
+
+M9 status: implemented device export presets (`tf-card-mp3`,
+`tf-card-compact`, `mp3-hifi`, warned non-universal `m4a-advanced`/
+`flac-lossless`) with live encoder availability and saved custom presets;
+copy-ready layouts with FAT32-safe names/ASCII mode/collision suffixes and no
+overwrites; plan/preview with dedupe, per-item decisions, size estimates,
+free-space checks and warnings; selector resolution for local library,
+playlists/collections, downloads, queue/history, charts, albums, online
+playlists, pasted lists, M3U and URLs; cheapest-path audio logic
+(passthrough/retag/transcode; direct MP3-tier preference for MP3 targets);
+persistent resumable/cancelable/retryable export jobs with bounded concurrency,
+atomic temp writes, verification, `.lrc`/`.m3u8`/JSON+text manifests and
+`export.*` events; `/api/v1/exports` API + `openapi.json` + capabilities
+`exportPresets`; batch `soundisle-cli export` (with legacy `export m3u`) and
+one MCP `export` tool (10 tools total, batch wait/progress/cancellation);
+Ink Glass export sheet/toolbox tab/entry points on library selection, song
+menu, collections, online playlists/albums, chart songs, downloads page/rows.
+Tests: Go unit/integration tests (presets, paths/FAT rules, selector dedupe,
+plan/free-space/blocking, universal MP3 CBR/ID3v2.3/cover/lrc/M3U/manifest
+ffprobe verification, passthrough/retag, partial failure/retry/no-overwrite,
+online direct MP3 tier vs OGG transcode, cancel/resume, CLI one-call flags and
+MCP one-call batch wait/errors) and Flutter model/flow/action tests; `go test
+-count=1 ./...` and full `flutter test` (224 tests) pass, `flutter analyze` has
+no errors/warnings (only pre-existing infos).
+
+Real-core smoke on Windows (2026-12-22, isolated headless core, 22 synthetic
+local fixtures: 12 FLAC + 10 OGG, Chinese/emoji/long/reserved `CON` names,
+cover/lyrics sidecars): CLI single call exported all 22 to universal MP3 192
+kbps (`--library --wait`), producing 22 MP3 + 2 `.lrc` + embedded covers on
+sidecar tracks + 22-entry `.m3u8` (no `.ogg`/`.flac` left) + JSON/text
+manifests; estimated 1,908,160 bytes vs actual 1,146,647 bytes; ffprobe
+verified MP3/44100 Hz/stereo with title/artist/album tags. MCP `export` with
+`wait:true` exported the same 22-track library in one tool call (10 tools
+listed, 22 done, 0 failed, 22 MP3, no OGG/FLAC, same estimated/actual size),
+`export action=presets` returned all 5 presets with non-universal warnings, and
+`action=preview` for `flac-lossless` returned a dry-run plan with 22 planned
+items and warning text. Live online search returned 0 results for
+netease/kugou and only an untrusted alternate/cover result for QQ (strict
+matching rejected it), so an online 20+ track export could not be completed in
+this environment; mocked-provider tests cover direct-MP3-vs-OGG selection.
+No physical TF card/USB or MP3/MP4/car hardware was available on the host, so
+real-device playback could not be verified; universal MP3/FAT32 constraints
+are documented honestly in `docs/export.md` (including old low-bitrate/cover/
+directory limits and the lack of mobile ffmpeg execution).
 
 ## M10 — v1.10.0: Capability truth and source-aware UI
 

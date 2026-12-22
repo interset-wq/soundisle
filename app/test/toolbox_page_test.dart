@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:soundisle/core/api_client.dart';
 import 'package:soundisle/core/app_state.dart';
+import 'package:soundisle/core/export_service.dart';
 import 'package:soundisle/core/tools_service.dart';
 import 'package:soundisle/ui/pages/toolbox_page.dart';
 import 'package:soundisle/ui/pages/toolbox/repair_tab.dart';
@@ -68,7 +69,9 @@ Future<ToolsService> _pumpToolbox(
   );
   final app = AppState(api);
   final tools = ToolsService(api);
+  final exports = ExportService(api);
   addTearDown(tools.dispose);
+  addTearDown(exports.dispose);
   // The shell starts the service and loads the queue before the page exists.
   await tools.refreshJobs();
 
@@ -78,6 +81,7 @@ Future<ToolsService> _pumpToolbox(
         Provider<ApiClient>.value(value: api),
         ChangeNotifierProvider.value(value: app),
         ChangeNotifierProvider.value(value: tools),
+        ChangeNotifierProvider.value(value: exports),
       ],
       child: MaterialApp(
         theme: AppTheme.dark(),

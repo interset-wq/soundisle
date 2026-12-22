@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
+import 'export_flow.dart';
 import 'song_table.dart' show formatBytes;
 import 'song_tile.dart';
 
@@ -191,6 +192,19 @@ class _DownloadTileState extends State<DownloadTile> {
                                     }
                                   }
                                 },
+                              ),
+                            if (done)
+                              _RowIcon(
+                                tooltip: '导出到设备',
+                                icon: Icons.devices_other_rounded,
+                                onTap: () => showExportSheet(
+                                  context,
+                                  selectors: {
+                                    'downloadIds': [task.id],
+                                  },
+                                  subtitle: '来源：已下载 · ${task.name}',
+                                  initialName: task.name,
+                                ),
                               ),
                             if (done)
                               const Padding(

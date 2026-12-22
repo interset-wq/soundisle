@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_state.dart';
+import '../core/export_service.dart';
 import '../core/platform_actions.dart';
 import '../core/tools_service.dart';
 import '../core/update_service.dart';
@@ -76,6 +77,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (usesDesktopShell(context)) {
         context.read<ToolsService>().start();
       }
+      context.read<ExportService>().start();
     });
   }
 

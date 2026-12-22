@@ -234,6 +234,17 @@ class _LocalTabState extends State<_LocalTab> {
       },
       onCollection: () => showAddToCollectionSongs(context, picked),
       onToolbox: () => _openToolboxForLibrary(picked),
+      onExport: () {
+        final songs = List<Song>.of(picked);
+        showExportSheet(
+          context,
+          selectors: {
+            'songs': [for (final song in songs) song.toJson()],
+          },
+          subtitle: '来源：已选 ${songs.length} 首本地歌曲',
+          initialName: '我的导出',
+        );
+      },
       onDelete: () => _deleteSelected(app, player, picked),
     );
     // The phone shell pins only the large title and the tab strip.

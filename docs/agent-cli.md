@@ -244,6 +244,47 @@ soundisle-cli settings --loudness-mode track --loudness-target -14
 
 Quality settings: `--download-profile` accepts `compact` / `standard` / `high` / `lossless` / `best`; `--preferred-format` accepts a format such as `mp3` or empty for any; `--playback-quality` independently selects the playback stream profile. The legacy `--preferred-quality best|high|lossless` still maps onto the matching download profile.
 
+### export (device export)
+
+`soundisle-cli export` plans or runs a copy-ready TF-card/car/MP3-player export
+folder in one batch call; legacy `export m3u` remains available under the same
+command. Full workflow and preset details: [`export.md`](export.md).
+
+```bash
+soundisle-cli export --target tf-card-mp3 --bitrate 192 --to E:\Music --playlist pl_xxx --wait
+soundisle-cli export --target tf-card-mp3 --to D:\Music --library --dry-run --json
+soundisle-cli export --target tf-card-mp3 --to D:\Music --songs-json songs.json --wait
+soundisle-cli export --target tf-card-mp3 --to D:\Music --download-id dl_xxx --m3u mix.m3u8 --wait
+soundisle-cli export list
+soundisle-cli export presets
+soundisle-cli export show <id>
+soundisle-cli export cancel <id>
+soundisle-cli export retry <id>
+```
+
+Selectors (combinable): positional queries/`--query`, `--song-json`,
+`--songs-json`/`--stdin`, repeatable `--playlist`/`--collection`,
+`--online-playlist source:id`, `--toplist source:id`, `--album source:id`,
+`--download-id`/`--downloads`, `--library [--library-query q]`,
+`--local-path`, `--queue`, `--history [--history-limit N]`, `--text`,
+`--m3u`, `--m3u-content`, `--url`. Options: `--target`/`--preset`
+(`tf-card-mp3` default, `tf-card-compact`, `mp3-hifi`, `m4a-advanced`,
+`flac-lossless` or a saved custom preset), `--to`/`--destination`,
+`--bitrate`, `--layout flat|artist_album|playlist`, `--name`,
+`--filename-template`, `--embed-cover=false`, `--sidecar-lyrics=false`,
+`--playlist-file=false`, `--ascii`, `--dry-run`, `--wait`, `--timeout 1800`,
+`--allow-insufficient-space`, `--continue-on-error`, `--idempotency-key`.
+
+`--dry-run` resolves selectors and returns the plan (count, estimated size,
+free space, warnings, per-item decisions/output names) without creating a job
+or writing files. `--wait` returns the final job with per-item paths, actual
+bytes, decisions and failures; exit code is 1 for partial/failed/canceled jobs
+or a wait timeout (the JSON still contains the job). `m4a-advanced` and
+`flac-lossless` return non-universal warnings; prefer `tf-card-mp3` unless the
+target device is known to support them. Existing destination files are never
+overwritten—collisions get ` (2)`, ` (3)`… suffixes. Cancel keeps completed
+files and `export retry <id>` resumes unfinished items.
+
 ### discover
 
 `discover` corresponds to the desktop home page's discovery section, so an agent can do more than keyword search:
@@ -563,7 +604,7 @@ The MCP server likewise discovers or starts the core on startup; when the MCP pr
 
 ### Tools
 
-MCP exposes nine task-oriented tools over one action surface. Full schemas,
+MCP exposes ten task-oriented tools over one action surface. Full schemas,
 batch inputs, refs, confirmation rules and examples live in
 [`docs/mcp.md`](mcp.md).
 
@@ -572,6 +613,7 @@ batch inputs, refs, confirmation rules and examples live in
 | `find` | Search songs/playlists/albums (single `query` or batch `queries[]`) and browse charts, recommendations, categories, hot songs, user playlists (`action`). Raw `groups` preserve provider rows; `results` is the additive ranked list. |
 | `play` | Resolve queries, batch queries, songs, refs, a local playlist, a chart or an album and queue/start playback in one call (`mode` replace/append/insert, `startIndex`, `loop`). Returns command, applied state and queue. |
 | `download` | Resolve the same batch inputs and enqueue downloads in one call; `wait:true` returns final tasks, paths and actual bitrate/fallback fields; supports `minBitrate` / `preferLossless`. |
+| `export` | Plan or run a TF-card/car/offline-player export folder in one batch call (`preview`/`dryRun` for count, estimated size, free space and warnings; `wait:true` for final per-item paths/decisions/failures), plus `list`/`status`/`cancel`/`retry`/`presets`. Prefers direct MP3 tiers for universal MP3 presets; warns for non-universal M4A/FLAC presets. |
 | `playlists` | Local playlists (`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song`), batch `add`, `import_list`, `import_m3u`, `export_m3u`. |
 | `library` | Local library `list`/`scan`/`meta`/`complete` (batch `paths[]`)/`duplicates`/`dedupe`/`trash`. Dedupe/trash default to dry run; `apply:true` quarantines. |
 | `player` | Player `status`/`queue`, transport controls (`play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume`) and queue edits (`replace`/`append`/`insert`/`set`/`remove`/`jump`/`shuffle`/`clear`) with one-call confirmation. |
@@ -585,8 +627,8 @@ MCP annotations and `outputSchema`, and use structured errors (`code`, `hint`,
 `source:id` refs remembered from earlier `find` results in the same core
 process. Prefer one batch call over a shell/Python loop; partial failures are
 reported per item. Mutating calls accept `idempotencyKey`; `download`
-`wait:true` supports progress notifications (`_meta.progressToken`) and
-request cancellation (`notifications/cancelled`). Resources expose the skill,
+`wait:true` (and `export` `wait:true`) supports progress notifications
+(`_meta.progressToken`) and request cancellation (`notifications/cancelled`). Resources expose the skill,
 sources, player/queue, jobs and settings snapshots, and prompts provide common
 workflow templates.
 

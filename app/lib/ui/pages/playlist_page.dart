@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
+import '../widgets/export_flow.dart';
 import '../widgets/m3u_export.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/song_list_locator.dart';
@@ -362,6 +363,38 @@ class _PlaylistPageState extends State<PlaylistPage>
                   _downloadAll(context, app);
                 },
               ),
+              if (_songs.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.devices_other_rounded),
+                  title: const Text('导出到设备'),
+                  subtitle: const Text(
+                    '通用 MP3 / 无损 / TF 卡与车载文件夹',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    final selectors = widget.id.isNotEmpty
+                        ? <String, dynamic>{
+                            if (widget.type == 'album')
+                              'albums': [
+                                {'source': widget.source, 'id': widget.id},
+                              ]
+                            else
+                              'onlinePlaylists': [
+                                {'source': widget.source, 'id': widget.id},
+                              ],
+                          }
+                        : <String, dynamic>{
+                            'songs': [for (final song in _songs) song.toJson()],
+                          };
+                    showExportSheet(
+                      context,
+                      selectors: selectors,
+                      subtitle: '来源：${widget.name}',
+                      initialName: widget.name,
+                    );
+                  },
+                ),
               if (_songs.isNotEmpty)
                 ListTile(
                   leading: const Icon(Icons.playlist_add_rounded),

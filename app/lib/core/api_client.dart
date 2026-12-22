@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'export_models.dart';
 import 'models.dart';
 import 'tool_models.dart';
 
@@ -206,9 +207,18 @@ class ApiClient {
       }
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = decoded is Map && decoded['error'] != null
-          ? '${decoded['error']}'
-          : '请求失败 (${response.statusCode})';
+      var message = '请求失败 (${response.statusCode})';
+      if (decoded is Map) {
+        final error = decoded['error'];
+        if (error is String && error.trim().isNotEmpty) {
+          message = error;
+        } else if (error is Map) {
+          final primary = '${error['message'] ?? error['code'] ?? ''}'.trim();
+          if (primary.isNotEmpty) message = primary;
+          final hint = '${error['hint'] ?? error['nextAction'] ?? ''}'.trim();
+          if (hint.isNotEmpty) message = '$message\n$hint';
+        }
+      }
       throw ApiException(response.statusCode, message);
     }
     return decoded;
@@ -1037,6 +1047,86 @@ class ApiClient {
   /// Tells the core this player window is gone so commands stop being queued.
   Future<void> disconnectPlayer(String clientId) async {
     await _request('DELETE', '/api/player', query: {'clientId': clientId});
+  }
+
+  Future<List<ExportPreset>> fetchExportPresets({bool refresh = false}) async {
+    final json = await _request(
+      'GET',
+      '/api/exports/presets',
+      query: {if (refresh) 'refresh': '1'},
+      timeout: const Duration(seconds: 30),
+    ) as Map<String, dynamic>;
+    return (json['presets'] as List? ?? const [])
+        .map((e) => ExportPreset.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<ExportPreset> saveExportPreset(ExportPreset preset) async {
+    final json = await _request(
+      'POST',
+      '/api/exports/presets',
+      body: preset.toJson(),
+    ) as Map<String, dynamic>;
+    return ExportPreset.fromJson(json);
+  }
+
+  Future<void> deleteExportPreset(String id) async {
+    await _request('DELETE', '/api/exports/presets/$id');
+  }
+
+  Future<List<ExportJob>> exportJobs() async {
+    final json = await _request('GET', '/api/exports') as Map<String, dynamic>;
+    return (json['jobs'] as List? ?? const [])
+        .map((e) => ExportJob.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<ExportJob> exportJob(String id) async {
+    final json =
+        await _request('GET', '/api/exports/$id') as Map<String, dynamic>;
+    return ExportJob.fromJson(json);
+  }
+
+  /// Resolves selectors and returns the plan (count, estimate, free space,
+  /// warnings) without writing files or creating a persistent job.
+  Future<ExportJob> previewExport(Map<String, dynamic> body) async {
+    final json = await _request(
+      'POST',
+      '/api/exports/preview',
+      body: body,
+      timeout: const Duration(seconds: 180),
+    ) as Map<String, dynamic>;
+    return ExportJob.fromJson(json);
+  }
+
+  Future<ExportJob> createExport(Map<String, dynamic> body) async {
+    final json = await _request(
+      'POST',
+      '/api/exports',
+      body: body,
+      timeout: const Duration(seconds: 180),
+    ) as Map<String, dynamic>;
+    return ExportJob.fromJson(json);
+  }
+
+  Future<ExportJob> cancelExport(String id) async {
+    final json = await _request(
+      'POST',
+      '/api/exports/$id/cancel',
+      body: const {},
+      timeout: const Duration(seconds: 30),
+    ) as Map<String, dynamic>;
+    return ExportJob.fromJson(json);
+  }
+
+  Future<ExportJob> retryExport(String id) async {
+    final json = await _request(
+      'POST',
+      '/api/exports/$id/retry',
+      body: const {},
+      timeout: const Duration(seconds: 30),
+    ) as Map<String, dynamic>;
+    return ExportJob.fromJson(json);
   }
 
   /// URL for a cover image stored next to a local download.

@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
+import '../widgets/export_flow.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/song_list_locator.dart';
 import '../widgets/song_tile.dart';
@@ -413,6 +414,20 @@ class _TopListSongsPageState extends State<TopListSongsPage>
               ),
             ),
       actions: [
+        HeadAction(
+          tooltip: '导出到设备',
+          icon: Icons.devices_other_rounded,
+          onTap: () => showExportSheet(
+            context,
+            selectors: {
+              'toplists': [
+                {'source': topList.source, 'id': topList.id},
+              ],
+            },
+            subtitle: '来源：榜单「${topList.name}」',
+            initialName: topList.name,
+          ),
+        ),
         HeadAction(
           tooltip: '下载榜单',
           icon: Icons.download_rounded,

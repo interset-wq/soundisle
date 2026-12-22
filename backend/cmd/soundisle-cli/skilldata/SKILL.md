@@ -19,6 +19,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 | Search songs / playlists / albums, browse charts, categories, recommendations, hot songs, user playlists | `find` | `soundisle-cli search`, `soundisle-cli discover` |
 | Play or enqueue music (query, batch, song, ref, playlist, chart, album) | `play` | `soundisle-cli play`, `soundisle-cli queue ...` |
 | Download one song or a batch | `download` | `soundisle-cli download ...` |
+| Export a TF-card/car/offline-player folder, manage export jobs/presets | `export` | `soundisle-cli export --target tf-card-mp3 --to DIR --wait`, `soundisle-cli export list|presets|show|cancel|retry` |
 | List/wait/cancel/retry/repair downloads | `jobs` | `soundisle-cli downloads ...`, `events` |
 | Player status, transport controls, queue reads/edits | `player` | `soundisle-cli player ...`, `soundisle-cli queue ...` |
 | Local playlists, import list/M3U, export M3U | `playlists` | `soundisle-cli playlists ...`, `import ...`, `export m3u` |
@@ -28,7 +29,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 
 ## Batch-first rules
 
-1. **One call handles a batch.** `find`, `play`, `download`, `player` queue edits, `library complete`, `playlists add` and `tools` accept arrays (`queries`, `songs`, `refs`, `paths`, `inputs`, `indices`, `ids`). Do not write bash/Python loops calling the CLI or MCP once per track. Use `continueOnError:false` when the batch must stop on the first failure; duplicates inside one batch are reported as skipped.
+1. **One call handles a batch.** `find`, `play`, `download`, `export`, `player` queue edits, `library complete`, `playlists add` and `tools` accept arrays (`queries`, `songs`, `refs`, `paths`, `inputs`, `indices`, `ids`). Do not write bash/Python loops calling the CLI or MCP once per track. Use `continueOnError:false` when the batch must stop on the first failure; duplicates inside one batch are reported as skipped.
 2. **Partial success is normal.** Batch results include `summary` and `items` with per-item `status` (`resolved`/`failed`/`skipped`), `ref`, `code`, `error` and `hint`. Report which items failed instead of retrying blindly.
 - **Retries use idempotency keys.** Pass a stable `idempotencyKey` on `play`/`download`/import/library writes when a retry could duplicate work; never reuse the same key for a different request. The HTTP header is `Idempotency-Key`.
 3. **Refs avoid copying song objects repeatedly.** Songs returned by `find`/discovery/search are remembered by the core as `source:id` refs for the same core process. Pass `refs:["qq:1234"]` anywhere `songs` are accepted. If a ref is unknown, call `find` again or pass the full song object. Action results return `refs` on find items and `ref` on resolved items.
@@ -72,6 +73,15 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 - `playlists {action:"delete", id:"...", confirm:true}` only after the user agrees.
 - `playlists {action:"import_list", text:"artist - title\n...", create:"Name"}`: dry run without `create`; lines match the local library first, otherwise online search reports matches. With `create`, only local matches are written to the regular playlist; online-only matches are reported as needing download. `import_m3u` takes `path` on the core machine and likewise dry-runs without `create`.
 - `playlists {action:"export_m3u", collection:"id"|name}` or `queue:true` or `songs:[...]` returns the written path; choose exactly one source.
+
+### Export to TF card / car / MP3 player
+
+- One call: `export {action:"create", preset:"tf-card-mp3", bitrate:192, to:"E:\\Music", playlist:"pl_xxx", wait:true}`. Selectors combine freely: `songs`, `refs`, `queries`/`query`, `playlist`/`playlists`, `onlinePlaylists:[{source,id}]`, `toplist`/`toplists`, `album`/`albums`, `downloadIds`/`downloads`, `queue`, `history`, `library`/`libraryQuery`, `localPaths`, `text`, `m3uPaths`/`m3uContent`, `urls`.
+- Plan before writing: `export {action:"preview", ...}` or `dryRun:true` returns count, estimated size, free space and warnings (no files). Non-dry-run creation blocks with `insufficient_space` unless `allowInsufficientSpace:true`; show the warning and ask before overriding. Use `wait:true` and report per-item `status`, `decision`/`reason`, `outputRel`/`outputPath`, `outputBytes`, failures and manifest/playlist paths.
+- Presets: `tf-card-mp3` (universal CBR MP3 44.1 kHz stereo ID3v2.3, 128/192/256/320), `tf-card-compact`, `mp3-hifi`; `m4a-advanced` and `flac-lossless` are non-universal and return explicit warnings—never claim they are universally supported. `GET /api/v1/exports/presets` lists live availability; custom presets can be saved via the UI.
+- MP3 targets prefer direct MP3 tiers over downloading OGG/FLAC then transcoding; if only OGG/FLAC exists, one download is transcoded once. Destination checks prevent overwriting existing files (collision suffixes) and keep metadata/cover/lyrics/M3U/manifest per item. `action:"cancel"` keeps completed files; `action:"retry"` resumes failed/canceled items.
+- CLI: `soundisle-cli export --target tf-card-mp3 --bitrate 192 --to E:\Music --playlist pl_xxx --wait`; add `--dry-run --json` to plan, `--songs-json`/`--library`/`--downloads`/`--local-path`/`--m3u`/`--url` for other sources; `soundisle-cli export list|presets|show|cancel|retry` manages jobs. Legacy `export m3u` still writes M3U playlists only.
+- If ffmpeg/encoder is unavailable, report the structured capability error instead of promising an export; mobile has no export encoder yet.
 
 ### Local library
 
@@ -119,6 +129,8 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 | `confirm_required` | Destructive call without confirmation | Show the target to the user and retry with `confirm:true` only after agreement |
 | `unknown_ref` | Ref not seen in this MCP session | Call `find` again or pass the full song object |
 | `min bitrate` failure | Source cannot meet the floor | Report actual bitrate; do not lower the floor on your own |
+| `insufficient_space` | Export destination lacks free space | Show estimated vs free size and ask; free space or pass `allowInsufficientSpace:true` only with user consent |
+| `ffmpeg_unavailable` / `unsupported_format` | Export encoder unavailable | Report the capability reason; don't promise M4A/FLAC/MP3 conversion |
 | `preview=true` | Preview clip | Choose a full-version result; Bilibili is never preview |
 | `cookies: not logged in` / platform unsupported | Login or provider limitation | Run `system {action:"doctor"}`; log in via the App or choose another source |
 

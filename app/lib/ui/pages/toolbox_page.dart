@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/tool_models.dart';
 import '../../core/tools_service.dart';
 import '../theme.dart';
+import '../widgets/export_flow.dart';
 import '../widgets/page_scaffold.dart';
 import 'toolbox/convert_tab.dart';
 import 'toolbox/extract_tab.dart';
@@ -28,7 +29,7 @@ class ToolboxPage extends StatefulWidget {
 }
 
 class _ToolboxPageState extends State<ToolboxPage> {
-  static const _labels = ['格式转换', '编码修复', '剪辑', '视频转音频', '任务'];
+  static const _labels = ['格式转换', '编码修复', '剪辑', '视频转音频', '导出到设备', '任务'];
 
   int _tab = 0;
   bool _opened = false;
@@ -116,7 +117,7 @@ class _ToolboxPageState extends State<ToolboxPage> {
             PagePill(
               label: _labels[i],
               selected: _tab == i,
-              count: i == 4 && tools.activeJobs.isNotEmpty
+              count: i == 5 && tools.activeJobs.isNotEmpty
                   ? tools.activeJobs.length
                   : null,
               onTap: () => setState(() => _tab = i),
@@ -164,6 +165,11 @@ class _ToolboxPageState extends State<ToolboxPage> {
                 RepairTab(request: request?.tab == 1 ? request : null),
                 TrimTab(request: request?.tab == 2 ? request : null),
                 ExtractTab(request: request?.tab == 3 ? request : null),
+                ExportFlow(
+                  selectors: const {},
+                  allowSourcePicker: true,
+                  active: _tab == 4,
+                ),
                 const JobsTab(),
               ],
             ),

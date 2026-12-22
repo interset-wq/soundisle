@@ -248,3 +248,28 @@ states and real provider data, then updates this document and its screenshots.
   - `settings-light-desktop.png` — settings/general, light, redesigned shell
   - `settings-dark-desktop.png` — settings/general, dark, redesigned shell
   - `player-light-desktop.png` — player with desktop lyric pane, light
+
+## Device export flow (v1.9.0)
+
+The M8/M9 refresh adds an "导出到设备" flow rendered in the Ink Glass system:
+a modal sheet (`showExportSheet`) and a sixth desktop toolbox tab share
+`ExportFlow` (`export_flow.dart` + `export_flow_widgets.dart`). Cards use the
+standard rounded bordered surface, accent pills for preset/bitrate/layout
+choices, amber warning banners for non-universal presets or insufficient
+space, and honest error/loading states.
+
+- Presets show live availability/reasons; custom presets can be saved/deleted.
+- Destination folder picker/manual path, optional name, three folder layouts,
+  and switches for embedded cover, `.lrc`, `.m3u8` and ASCII-safe filenames.
+- Plan card shows resolved/duplicate/failed counts, estimated size, free space,
+  warnings and per-item decision/output preview. Insufficient space requires
+  explicit confirmation before starting.
+- Running job card shows progress, cancel, per-item stages/decisions/errors,
+  actual size, retry-failed, open folder and manifest/playlist paths.
+- Entry points: library multi-select batch bar, song actions menu, local
+  collection menu, online playlist/album menu, chart songs page header,
+  downloads page header and finished download rows, plus the toolbox tab with
+  selectable sources. All touched pages reuse the same flow and refresh export
+  state through `ExportService` (`export.*` events/polling).
+- Layouts are checked in light/dark at 390px phone and wide desktop widths;
+  content scrolls in a `ListView`/bottom sheet so neither width overflows.

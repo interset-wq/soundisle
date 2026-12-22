@@ -1,4 +1,4 @@
-# In-app tools: conversion, encoding repair, trimming, video→audio
+# In-app tools: conversion, encoding repair, trimming, video/audio and device export
 
 Status: implemented in v1.1.0 (desktop) and v1.2.0 (CLI, MCP, OpenAPI, library actions).
 Schedule and versions: [`roadmap.md`](roadmap.md). Rules: [`AGENTS.md`](../AGENTS.md).
@@ -171,3 +171,26 @@ Implemented in v1.2.0:
   and no system ffmpeg installed (`scripts/smoke_bundle.py` in CI).
 - Every new Go and Dart file stays under 1,500 lines; the page has empty,
   loading and error states.
+
+## Device export (v1.9.0)
+
+The toolbox adds a sixth desktop tab, **导出到设备**, backed by the shared
+device export engine in [`export.md`](export.md). It follows the same rules as
+conversion: ffmpeg is probed before controls are enabled, unsupported encoders
+are explained with a capability reason, work runs in a persistent core job with
+progress/cancel/retry, and outputs never overwrite existing files.
+
+- Presets: `tf-card-mp3` (universal CBR MP3 44.1 kHz stereo ID3v2.3), plus
+  `tf-card-compact`, `mp3-hifi`, and clearly warned non-universal
+  `m4a-advanced`/`flac-lossless`. Users can save custom presets from the flow.
+- Selectors in the toolbox: local library, finished downloads, queue, history
+  and local playlists; other pages launch the same flow with a fixed selection
+  (library multi-select, playlist/collection actions, chart page, downloads
+  page/rows and the song menu).
+- Planning shows count, estimated size, free space and warnings (transcoding,
+  downloads, non-universal formats) before writing. The sheet shows per-item
+  stages/decisions, retry failed items, cancel, open folder, and the final
+  playlist/manifest paths.
+- `GET /api/tools/capabilities` includes `exportPresets` with live encoder
+  availability; `POST /api/v1/exports`, preview/list/status/cancel/retry and
+  `export.*` events are documented in `openapi.json` and `docs/export.md`.

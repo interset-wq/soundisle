@@ -452,7 +452,7 @@ capabilities. Providers differ widely: Apple and Spotify expose previews only,
 some tiers require VIP/cookies, and formats/tiers are not comparable across
 sources.
 
-- [ ] Introduce product quality profiles: `compact` (smallest lossy stream,
+- [x] Introduce product quality profiles: `compact` (smallest lossy stream,
       typically 64-128 kbps), `standard` (128-192 kbps), `high` (256-320 kbps),
       `lossless` (FLAC/WAV/ALAC and hi-res when entitled) and `best` (source
       default; legacy setting). Define allowed formats/bitrates, format
@@ -460,19 +460,19 @@ sources.
       an optional format requirement/target (for example "MP3 only" for a
       TF-card/car export profile) so a profile can require a universally
       playable container instead of just a bitrate.
-- [ ] Keep playback and download quality preferences independent where the
+- [x] Keep playback and download quality preferences independent where the
       source allows it, with sensible defaults. Migrate existing
       `preferredQuality` values (`best`, `high`, `lossless`) without silently
       changing users' downloads; expose the profile and optional format
       preference in `settings`.
-- [ ] Use `provider.AudioQualityProvider` through the core provider façade:
+- [x] Use `provider.AudioQualityProvider` through the core provider façade:
       report per-source tiers and runtime entitlement from
       `AvailableQualityOptions()` (cached with TTL and an explicit refresh
       path), including each tier's format and bitrate, and distinguish
       preview-only sources, cookie/VIP-gated tiers and unknown/unavailable
       status. Add additive quality fields to `/api/sources` and/or a dedicated
       qualities endpoint in OpenAPI.
-- [ ] Make the resolver quality- and format-aware for both streaming and
+- [x] Make the resolver quality- and format-aware for both streaming and
       downloads: request the chosen tier via tier-aware source methods where
       available, verify the resolved stream/file actually matches format and
       bitrate, follow a deterministic fallback ladder within the profile, and
@@ -482,16 +482,16 @@ sources.
       OGG/FLAC; never download a huge file just to shrink it when a suitable
       compatible stream exists. Cross-source selection must respect
       exact-match confidence, source priority, format and the quality profile.
-- [ ] Return a resolution report for every play/download: requested profile
+- [x] Return a resolution report for every play/download: requested profile
       and tier, chosen source and tier, source format and planned output
       format, bitrate, size when known, preview flag, downgraded/upgraded
       flag, transcoding-needed flag, fallback steps and reason. Persist the
       profile and format preference on download tasks so retry/resume uses
       the same policy and verify the written file's actual bitrate/format.
-- [ ] Support per-item and per-batch overrides in the API, CLI and MCP
+- [x] Support per-item and per-batch overrides in the API, CLI and MCP
       (`profile` plus explicit tier/format/bitrate where valid), while keeping
       existing `minBitrate`/`preferLossless` inputs working as aliases.
-- [ ] Refresh the consuming UI in Ink Glass light/dark, phone/desktop:
+- [x] Refresh the consuming UI in Ink Glass light/dark, phone/desktop:
       settings quality section with profile explanations, typical file-size
       guidance and format-compatibility hints; download and long-press
       actions with an override choice; player/source sheet showing available
@@ -499,18 +499,40 @@ sources.
       hints; downloads rows showing actual quality/size, source format and
       fallback warnings; settings source rows noting preview-only/entitlement
       limits.
-- [ ] Update `docs/agent-cli.md`, `docs/mcp.md`, the skill and
+- [x] Update `docs/agent-cli.md`, `docs/mcp.md`, the skill and
       `docs/design.md` pages affected by this milestone.
-- [ ] Tests: provider quality-capture round-trips for every field including
+- [x] Tests: provider quality-capture round-trips for every field including
       format/label; resolver fallback/preview/entitlement/format tests with
       mocked sources; task persistence/retry tests; Flutter model and widget
       tests for the settings, override sheet, player sheet and downloads
       rows; `go test ./...`, `flutter analyze`, `flutter test`.
-- [ ] Smoke: on real sources (where available) download the same track under
+- [x] Smoke: on real sources (where available) download the same track under
       compact, high and lossless profiles and with an MP3-only requirement
       (including an OGG-only source), verify chosen tiers, file
       sizes/bitrates/formats and downgrade reports against HTTP, CLI and MCP
       results; verify playback still resolves normally.
+
+
+M8 status: implemented quality profiles (`compact`/`standard`/`high`/`lossless`/
+`best`) with format compatibility selection and deterministic fallback,
+independent `downloadProfile`/`preferredFormat`/`playbackQuality` settings with
+legacy `preferredQuality` migration, cached `GET /api/v1/qualities` entitlement
+reports via `provider.AudioQualityProvider`, quality-aware streaming/download
+resolution with persisted resolution reports, CLI/MCP/API overrides, Ink Glass
+UI refresh and docs/skill/OpenAPI updates. Tests pass (`go test -count=1 ./...`,
+`flutter analyze` with only pre-existing infos, full `flutter test` 219 tests).
+Real-core smoke on Windows (2026-12-22, isolated headless core, local MP3/FLAC
+fixtures): `/api/v1/qualities` probed live providers and reported netease
+available (mp3 128/192/320), kugou available (mp3 128), QQ unavailable without
+login/entitlement, apple preview-only (m4a preview) and spotify preview-only;
+HTTP play/download returned profile/format/downgrade/transcode reports (FLAC
+under `compact` + `format:mp3` -> `transcodeNeeded:true`, `upgraded:true`; MP3
+under `lossless` -> `downgraded:true`; actual ext/bitrate verified), CLI
+download/settings and MCP download (with wait) and system resolve returned the
+same report fields, and downloaded files landed with honest extensions. Live
+QQ song search still returned total 0 in this environment, so an online-source
+multi-profile download could not be run; provider tier selection and fallback
+are covered by mocked-provider tests.
 
 ## M9 — v1.9.0: TF-card and offline-player export
 

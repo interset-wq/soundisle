@@ -296,6 +296,18 @@ class _SourcesSectionState extends State<SourcesSection> {
   }) {
     final note = [
       if (source.note.isNotEmpty) source.note,
+      if (source.id == 'apple' || source.id == 'spotify')
+        '\u4ec5\u8bd5\u542c\u7247\u6bb5\uff0c\u9700\u8ba2\u9605/\u767b\u5f55',
+      if (const {
+        'qq',
+        'netease',
+        'kugou',
+        'kuwo',
+        'migu',
+        'joox',
+        'soda',
+      }.contains(source.id))
+        '\u90e8\u5206\u65e0\u635f/\u9ad8\u7801\u7387\u9700\u767b\u5f55\u6216 VIP',
       if (source.search) '\u641c\u7d22',
       if (source.topList) '\u699c\u5355',
       if (source.playlist) '\u6b4c\u5355',

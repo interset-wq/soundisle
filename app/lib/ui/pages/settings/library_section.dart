@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/app_state.dart';
+import '../../../core/models.dart';
 import '../../../core/platform_actions.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/download_quality_sheet.dart';
 import 'settings_nav.dart';
 import 'settings_widgets.dart';
 
@@ -74,27 +76,35 @@ class _LibrarySectionState extends State<LibrarySection> {
               ),
               SettingsAnchor(
                 id: 'download_quality',
-                child: SettingsControlRow(
+                child: SettingsRow(
                   title: '下载音质',
-                  subtitle: switch (settings.preferredQuality) {
-                    'lossless' => '无损优先：优先下载 FLAC / WAV，没有无损时自动回退',
-                    'high' => '高品质：至少 320 kbps，没有高码率时自动回退',
-                    _ => '最佳音质：音源提供什么就下载什么',
-                  },
-                  control: SettingsSegmented<String>(
-                    segments: const [
-                      SettingsSegment('best', '最佳'),
-                      SettingsSegment('high', '高品质'),
-                      SettingsSegment('lossless', '无损'),
-                    ],
-                    value: settings.preferredQuality,
-                    onChanged: (quality) async {
-                      await app.setPreferredQuality(quality);
-                      if (context.mounted) {
-                        showAppSnack(context, '下载音质已更新');
-                      }
-                    },
+                  subtitle:
+                      '${qualityProfileLabel(settings.downloadProfile)}：'
+                      '${qualityProfileSummary(settings.downloadProfile)}'
+                      '${settings.preferredFormat.isEmpty ? ' · 默认格式任意' : ' · 目标格式 ${settings.preferredFormat.toUpperCase()}'}',
+                  leading: const SettingsGlyph(
+                    icon: Icons.high_quality_outlined,
                   ),
+                  trailing: SettingsValue(
+                    text: qualityProfileLabel(settings.downloadProfile),
+                  ),
+                  onTap: () async {
+                    final choice = await showDownloadQualitySheet(
+                      context,
+                      initialProfile: settings.downloadProfile,
+                      initialFormat: settings.preferredFormat,
+                    );
+                    if (choice == null) return;
+                    await app.setDownloadProfile(choice.profile);
+                    await app.setPreferredFormat(choice.format);
+                    if (context.mounted) {
+                      showAppSnack(
+                        context,
+                        '下载音质已更新为 ${qualityProfileLabel(choice.profile)}'
+                        '${choice.format.isEmpty ? '' : ' · ${choice.format.toUpperCase()}'}',
+                      );
+                    }
+                  },
                 ),
               ),
               SettingsAnchor(
@@ -305,6 +315,9 @@ class _LibrarySectionState extends State<LibrarySection> {
         'loudnessTargetLufs': app.settings.loudnessTarget,
         'defaultSearchSources': app.defaultSources,
         'preferredQuality': app.settings.preferredQuality,
+        'downloadProfile': app.settings.downloadProfile,
+        'preferredFormat': app.settings.preferredFormat,
+        'playbackQuality': app.settings.playbackQuality,
         'themeMode': app.settings.themeMode,
         'musicDirs': musicDirs ?? app.settings.musicDirs,
       });

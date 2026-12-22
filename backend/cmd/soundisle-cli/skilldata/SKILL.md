@@ -62,8 +62,8 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 - `download {queries:["song a","song b"], wait:true}` resolves and downloads all matches in one call; inspect `summary`, `items`, `tasks`.
 - With chosen songs: `download {songs:[song1, song2], wait:true}` or `download {refs:["qq:1","kugou:2"], wait:true}`.
 - With a local playlist/chart/album: `download {playlist:"pl_xxx", wait:true}`, `download {toplist:{source:"qq", id:"26"}, wait:true}`, `download {album:{source:"netease", id:"..."}, wait:true}`.
-- Quality constraints: `minBitrate` (hard floor) and `preferLossless` (preference, lossy fallback allowed). Preview clips are always rejected for download.
-- CLI: `soundisle-cli download "song a" "song b" --wait`; `soundisle-cli download --song-json '<object>' --wait`; `soundisle-cli download --songs-json songs.json --wait`; `soundisle-cli download --stdin --wait`; add `--dry-run` to preview resolution, `--continue-on-error=false` to stop on first failure, or `--idempotency-key KEY` for safe retries. Partial query failures are reported per item and the matched items still download (exit code 1 when anything failed).
+- Quality constraints: `minBitrate` (hard floor) and `preferLossless` (preference, lossy fallback allowed). Profile/format rules: `profile: compact|standard|high|lossless|best`, `format: mp3` for universal MP3/MP4/car/TF-card compatibility (prefers a direct MP3 tier over a larger OGG/FLAC), `tier` for an explicit source tier, `bitrate` for a lossy target cap; download tasks return `chosenTier`, `sourceFormat`, `outputFormat`, `downgraded`, `upgraded`, `transcodeNeeded`, `fallbackSteps` and `qualityReason`. Check source runtime tiers with `/api/v1/qualities` (Apple/Spotify are preview-only; VIP/login tiers are reported honestly). Preview clips are always rejected for download.
+- CLI: `soundisle-cli download "song a" "song b" --wait`; `soundisle-cli download --song-json '<object>' --wait`; `soundisle-cli download --songs-json songs.json --wait`; `soundisle-cli download --stdin --wait`; add `--profile high --format mp3` for a quality/format override, `--dry-run` to preview resolution, `--continue-on-error=false` to stop on first failure, or `--idempotency-key KEY` for safe retries. Partial query failures are reported per item and the matched items still download (exit code 1 when anything failed).
 
 ### Playlists, imports, exports
 
@@ -99,7 +99,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 ### System
 
 - `system {action:"status"}`, `system {action:"doctor"}`, `system {action:"sources"}`, `system {action:"events", since:0, waitSeconds:25, types:["download.done"]}`.
-- `system {action:"settings"}` reads; `system {action:"update_settings", preferredQuality:"best", ...}` merges fields onto current settings.
+- `system {action:"settings"}` reads; `system {action:"update_settings", downloadProfile:"high", preferredFormat:"mp3", playbackQuality:"standard", ...}` merges fields onto current settings. `downloadProfile` and `playbackQuality` are independent; legacy `preferredQuality` maps to the matching download profile. Use `GET /api/v1/qualities` (or the app source sheet) to check preview-only/login/VIP tiers before promising a format.
 - `system {action:"history", mode:"recent"|"stats"}` for recent plays/stats.
 - `system {action:"resolve", songs:[...]}` or `queries:[...]` resolves playable stream URLs in one batch; report fallback fields honestly.
 

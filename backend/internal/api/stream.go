@@ -50,19 +50,19 @@ type streamEntry struct {
 	FallbackName   string
 	FallbackArtist string
 	FallbackCover  string
-}
 
-// QualityOptions is a download-time preference. MinBitrate is a hard floor
-// (when the candidate's bitrate is known); PreferLossless only changes the
-// order, so a lossy but otherwise valid match is still used when no lossless
-// version exists.
-type QualityOptions struct {
-	MinBitrate     int  `json:"minBitrate,omitempty"`
-	PreferLossless bool `json:"preferLossless,omitempty"`
-}
-
-func (q QualityOptions) enabled() bool {
-	return q.MinBitrate > 0 || q.PreferLossless
+	// Quality report fields describe the selected tier/format and any
+	// downgrade/transcode/fallback step taken by quality-aware resolution.
+	SelectedTier      string
+	SelectedTierLabel string
+	PlannedExt        string
+	Bitrate           int
+	SizeBytes         int64
+	Downgraded        bool
+	Upgraded          bool
+	TranscodeNeeded   bool
+	FallbackSteps     []string
+	QualityReason     string
 }
 
 var losslessExtensions = map[string]bool{
@@ -74,33 +74,28 @@ func isLosslessExt(ext string) bool {
 	return losslessExtensions[strings.ToLower(strings.TrimPrefix(strings.TrimSpace(ext), "."))]
 }
 
-// scoreSong is a comparable quality signal: lossless first, then bitrate.
-func (q QualityOptions) scoreSong(song model.Song) int {
-	score := song.Bitrate
-	if q.PreferLossless && isLosslessExt(song.Ext) {
-		score += 100000
-	}
-	return score
-}
-
-// allows rejects candidates whose known bitrate is below the requested floor.
-// Unknown bitrates are allowed through and verified after the file is written.
-func (q QualityOptions) allows(song model.Song) bool {
-	if q.MinBitrate <= 0 || song.Bitrate <= 0 {
-		return true
-	}
-	return song.Bitrate >= q.MinBitrate
-}
-
 type StreamManager struct {
-	mu      sync.Mutex
-	entries map[string]*streamEntry
-	dataDir string
-	store   *Store
+	mu           sync.Mutex
+	entries      map[string]*streamEntry
+	dataDir      string
+	store        *Store
+	qualities    *QualityCatalog
+	providerHook func(source string) (*provider, error)
 }
 
 func NewStreamManager(dataDir string, store *Store) *StreamManager {
 	return &StreamManager{entries: map[string]*streamEntry{}, dataDir: dataDir, store: store}
+}
+
+func (m *StreamManager) SetQualityCatalog(catalog *QualityCatalog) {
+	m.qualities = catalog
+}
+
+func (m *StreamManager) qualityCatalog() *QualityCatalog {
+	if m.qualities == nil {
+		m.qualities = NewQualityCatalog(m.provider)
+	}
+	return m.qualities
 }
 
 func token() string {
@@ -188,6 +183,12 @@ func (m *StreamManager) Resolve(ctx context.Context, song model.Song) (*streamEn
 	return m.resolve(ctx, song, false, QualityOptions{})
 }
 
+// ResolveWithOptions resolves a playable stream under a quality profile or
+// explicit format/tier policy. Preview fragments are never treated as full.
+func (m *StreamManager) ResolveWithOptions(ctx context.Context, song model.Song, opts QualityOptions) (*streamEntry, string, error) {
+	return m.resolve(ctx, song, false, opts)
+}
+
 // ResolveForDownload is the strict variant used when audio is written to the
 // user's library. A wrong version used to be silently persisted, so a loose
 // title match or a missing artist is not acceptable here: fail instead.
@@ -203,17 +204,18 @@ func (m *StreamManager) ResolveForDownloadWithOptions(ctx context.Context, song 
 }
 
 func (m *StreamManager) resolve(ctx context.Context, song model.Song, strict bool, opts QualityOptions) (*streamEntry, string, error) {
-	entry, token, err := m.resolveDirect(ctx, song)
+	entry, token, err := m.resolveDirectWithQuality(ctx, song, opts)
 	primaryErr := err
 	previewOnly := err == nil && entry.Preview
 	local := strings.EqualFold(strings.TrimSpace(song.Source), "local") ||
 		strings.EqualFold(strings.TrimSpace(song.Source), "file")
+	qualityActive := needsQualityTierSelection(opts)
 
 	// A usable, non-preview direct match is the default result. Quality
 	// options only look elsewhere when another platform might offer a better
 	// version, and a local file can never be improved by cross-source search.
 	if err == nil && !previewOnly {
-		if !opts.enabled() || local {
+		if !qualityActive || local || entrySatisfiesQuality(entry, opts) {
 			if opts.MinBitrate > 0 && song.Bitrate > 0 && song.Bitrate < opts.MinBitrate {
 				return nil, "", fmt.Errorf("没有找到满足至少 %d kbps 的版本（当前 %d kbps）", opts.MinBitrate, song.Bitrate)
 			}
@@ -236,11 +238,20 @@ func (m *StreamManager) resolve(ctx context.Context, song model.Song, strict boo
 
 	altEntry, altToken, _, altErr := m.resolveFromOtherSources(ctx, song, strict, opts)
 	if altErr == nil && altEntry != nil {
-		// Prefer the better of the direct and fallback versions. With quality
-		// options enabled this can select a lossless/higher-bitrate source.
-		if err == nil && !previewOnly && opts.scoreSong(entry.Song) >= opts.scoreSong(altEntry.Song) {
+		// Prefer the better of the direct and fallback versions. Quality rules
+		// compare format matching, profile band and lossless/bitrate signals.
+		preferDirect := false
+		if err == nil && !previewOnly {
+			if qualityActive {
+				preferDirect = entryQualityScore(entry, opts) >= entryQualityScore(altEntry, opts)
+			} else {
+				preferDirect = opts.scoreSong(entry.Song) >= opts.scoreSong(altEntry.Song)
+			}
+		}
+		if preferDirect {
 			return entry, token, nil
 		}
+		altEntry.FallbackSteps = append([]string{"source-fallback:" + altEntry.FallbackSource}, altEntry.FallbackSteps...)
 		return altEntry, altToken, nil
 	}
 	if err == nil && !previewOnly {
@@ -459,7 +470,7 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 		wg.Add(1)
 		go func(id string) {
 			defer wg.Done()
-			p, err := newProvider(id, m.store.Cookie(id))
+			p, err := m.provider(id)
 			if err != nil || p.search == nil {
 				results <- searchResult{source: id}
 				return
@@ -484,8 +495,9 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 	}()
 
 	type candidate struct {
-		song  model.Song
-		score int
+		song        model.Song
+		score       int
+		qualityRank int
 	}
 	candidates := make([]candidate, 0, 32)
 	for result := range results {
@@ -506,11 +518,14 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 			if !opts.allows(found) {
 				continue
 			}
-			candidates = append(candidates, candidate{song: found, score: score})
+			candidates = append(candidates, candidate{
+				song: found, score: score,
+				qualityRank: m.candidateQualityRank(found, opts),
+			})
 		}
 	}
 	if len(candidates) == 0 {
-		if opts.MinBitrate > 0 || opts.PreferLossless {
+		if needsQualityTierSelection(opts) {
 			return nil, "", nil, errors.New("其他音源没有找到满足音质要求的同名歌曲")
 		}
 		if strict {
@@ -521,6 +536,9 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 	sort.SliceStable(candidates, func(i, j int) bool {
 		if candidates[i].score != candidates[j].score {
 			return candidates[i].score > candidates[j].score
+		}
+		if candidates[i].qualityRank != candidates[j].qualityRank {
+			return candidates[i].qualityRank < candidates[j].qualityRank
 		}
 		if qi, qj := opts.scoreSong(candidates[i].song), opts.scoreSong(candidates[j].song); qi != qj {
 			return qi > qj
@@ -536,7 +554,7 @@ func (m *StreamManager) resolveFromOtherSources(ctx context.Context, song model.
 		if i >= 6 || fctx.Err() != nil {
 			break
 		}
-		entry, t, err := m.resolveDirect(fctx, item.song)
+		entry, t, err := m.resolveDirectWithQuality(fctx, item.song, opts)
 		if err != nil {
 			lastErr = err
 			continue
@@ -590,7 +608,7 @@ func (m *StreamManager) searchSimilar(song model.Song) []model.Song {
 		wg.Add(1)
 		go func(id string) {
 			defer wg.Done()
-			p, err := newProvider(id, m.store.Cookie(id))
+			p, err := m.provider(id)
 			if err != nil || p.search == nil {
 				results <- searchResult{source: id}
 				return
@@ -671,6 +689,9 @@ func absInt(value int) int {
 }
 
 func (m *StreamManager) provider(source string) (*provider, error) {
+	if m.providerHook != nil {
+		return m.providerHook(source)
+	}
 	return newProvider(source, m.store.Cookie(source))
 }
 

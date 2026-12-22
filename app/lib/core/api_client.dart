@@ -844,12 +844,19 @@ class ApiClient {
     return (tasks: tasks, downloaded: downloaded);
   }
 
-  /// [minBitrate] is a hard floor in kbps (0 = no floor) and
-  /// [preferLossless] asks the core to prefer FLAC/WAV when the source has it.
+  /// [minBitrate] is a legacy hard floor in kbps (0 = no floor),
+  /// [preferLossless] is the legacy lossless preference. [profile] is the
+  /// product quality profile (compact/standard/high/lossless/best); [format]
+  /// optionally requires a compatible container such as mp3; [tier] pins an
+  /// explicit source tier and [bitrate] caps lossy output target bitrate.
   Future<DownloadEnqueueResult> download(
     List<Song> songs, {
     int minBitrate = 0,
     bool preferLossless = false,
+    String profile = '',
+    String format = '',
+    String tier = '',
+    int bitrate = 0,
   }) async {
     final json = await _request(
       'POST',
@@ -858,6 +865,10 @@ class ApiClient {
         'songs': songs.map((e) => e.toJson()).toList(),
         if (minBitrate > 0) 'minBitrate': minBitrate,
         if (preferLossless) 'preferLossless': true,
+        if (profile.isNotEmpty) 'profile': profile,
+        if (format.isNotEmpty) 'format': format,
+        if (tier.isNotEmpty) 'tier': tier,
+        if (bitrate > 0) 'bitrate': bitrate,
       },
     ) as Map<String, dynamic>;
     return DownloadEnqueueResult(
@@ -872,6 +883,29 @@ class ApiClient {
           .toList(),
       raw: Map<String, dynamic>.from(json),
     );
+  }
+
+  /// Fetches runtime quality capability/entitlement reports per source.
+  /// Results are cached by the core; pass [refresh] to bypass the cache.
+  Future<List<SourceQualityReport>> fetchQualities({
+    List<String> sources = const [],
+    bool refresh = false,
+  }) async {
+    final json = await _request(
+      'GET',
+      '/api/qualities',
+      query: {
+        if (sources.isNotEmpty) 'sources': sources.join(','),
+        if (refresh) 'refresh': 'true',
+      },
+      timeout: const Duration(seconds: 30),
+    ) as Map<String, dynamic>;
+    return (json['sources'] as List? ?? const [])
+        .map(
+          (e) =>
+              SourceQualityReport.fromJson((e as Map).cast<String, dynamic>()),
+        )
+        .toList();
   }
 
   Future<void> removeDownload(String id) =>

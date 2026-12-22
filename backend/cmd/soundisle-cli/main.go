@@ -205,6 +205,12 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 	fs.StringVar(&songsJSON, "songs-json", "", "batch song JSON array, '-' for stdin, or a file path")
 	fs.BoolVar(&stdinInput, "stdin", false, "read batch song JSON from stdin (same as --songs-json -)")
 	fs.BoolVar(&dryRun, "dry-run", false, "resolve and print songs without enqueueing downloads")
+	var profile, format, tier string
+	var bitrate int
+	fs.StringVar(&profile, "profile", "", "quality profile: compact, standard, high, lossless or best")
+	fs.StringVar(&format, "format", "", "require a target format such as mp3 (prefer direct compatible tiers)")
+	fs.StringVar(&tier, "tier", "", "explicit source tier value such as lossless or high")
+	fs.IntVar(&bitrate, "bitrate", 0, "optional target bitrate cap in kbps for lossy profiles")
 	fs.IntVar(&minBitrate, "min-bitrate", 0, "reject versions below this kbps")
 	fs.BoolVar(&preferLossless, "prefer-lossless", false, "prefer flac/wav/ape when available")
 	fs.BoolVar(&continueOnError, "continue-on-error", true, "continue processing a batch after one item fails")
@@ -253,6 +259,18 @@ func cmdDownload(ctx context.Context, opts globalOptions, args []string) int {
 	}
 	if strings.TrimSpace(idempotencyKey) != "" {
 		body["idempotencyKey"] = strings.TrimSpace(idempotencyKey)
+	}
+	if strings.TrimSpace(profile) != "" {
+		body["profile"] = strings.TrimSpace(profile)
+	}
+	if strings.TrimSpace(format) != "" {
+		body["format"] = strings.TrimSpace(format)
+	}
+	if strings.TrimSpace(tier) != "" {
+		body["tier"] = strings.TrimSpace(tier)
+	}
+	if bitrate > 0 {
+		body["bitrate"] = bitrate
 	}
 	switch {
 	case strings.TrimSpace(songsJSON) != "":
@@ -911,9 +929,9 @@ Usage:
 Commands:
   search <query>       Search songs across music sources
   download <query...>  Search and enqueue downloads (batch queries, --song-json,
-                       --songs-json, --dry-run, --wait, --min-bitrate,
-                       --prefer-lossless, --continue-on-error,
-                       --idempotency-key)
+                       --songs-json, --dry-run, --wait, --profile, --format,
+                       --tier, --bitrate, --min-bitrate, --prefer-lossless,
+                       --continue-on-error, --idempotency-key)
   downloads [action]   List tasks, or cancel/retry/repair one (repair --all)
   status               Show core version and connection details
   doctor               Check core, app, sources, cookies and write access

@@ -153,8 +153,12 @@ and refuses. In-app downloads pop up an edit-info dialog.
 --dry-run              Resolve queries and print songs without enqueueing downloads
 --min-bitrate 320      Hard floor: versions below this bitrate are not saved
 --prefer-lossless      Prefer flac/wav/ape; when no lossless version is found, still use the best lossy version
+--profile <profile>    Quality profile: compact, standard, high, lossless or best (default from settings)
+--format mp3           Optional required target container; prefers a direct compatible tier
+--tier <value>         Explicit source tier override such as lossless, hires, high or low
+--bitrate 192          Optional lossy target bitrate cap in kbps
 --continue-on-error    Continue past failed items in a batch (default true)
---idempotency-key KEY  Replay the first result on retry instead of queueing duplicates
+--idempotency-key KEY  Replay the first result on retry instead of queueing from scratch
 ```
 
 Multiple positional queries are resolved in one invocation (no shell loop needed). A failed query is reported in `failed` and does not abort the remaining queries or downloads; the command still exits `1` when any query failed or any requested download task failed, while successful items are kept. With `--json`, `--dry-run` prints `{dryRun, total, songs, failed}` and enqueueing prints the core response; `--songs-json` cannot be combined with positional queries or `--song-json`; `--stdin` is an alias for `--songs-json -`.
@@ -185,6 +189,24 @@ When fallback succeeds, the task record includes:
 
 `--min-bitrate` is a hard floor: when a candidate's bitrate is known at search time it is filtered immediately; when the source doesn't provide a bitrate, after download completes the actual average bitrate is calculated from file size and song duration, and if it is below the floor (about 10% tolerance) the just-written file is deleted and the task fails—low-quality versions are never silently kept. `--prefer-lossless` only affects selection order; when no lossless version exists it still saves the best lossy version. Preview clips are unconditionally rejected in download strict mode.
 
+#### Quality profiles and format compatibility
+
+Product quality profiles replace raw bitrate guesses while keeping the legacy `--min-bitrate`/`--prefer-lossless`/`preferredQuality` inputs working as aliases:
+
+| Profile | Intended band / formats | Fallback and reporting |
+| --- | --- | --- |
+| `compact` | Smallest lossy stream, typically 64–128 kbps | If nothing fits the band, uses the next available tier and marks `upgraded: true` |
+| `standard` | Lossy, typically 128–192 kbps | Prefers in-band tiers; out-of-band tiers fall back deterministically |
+| `high` | Lossy, typically 256–320 kbps | Prefers direct `--format` compatible tiers such as MP3 over larger OGG/FLAC |
+| `lossless` | FLAC/WAV/ALAC and hi-res when entitled | Falls back to high-quality lossy and marks `downgraded: true` when no lossless tier exists |
+| `best` | Source default: prefer lossless then highest bitrate | Keeps legacy behaviour |
+
+- `--format mp3` is the universal compatibility choice (TF card, car unit, MP3/MP4 player). When a source exposes a direct MP3 tier that fits the profile, the resolver selects it instead of downloading a larger OGG/FLAC just to transcode. If only a mismatched container exists, the task records `transcodeNeeded: true`, `sourceFormat`, `requestedFormat` and `outputFormat`.
+- `--bitrate` caps lossy target bitrate; `--tier` pins an explicit source tier value. All profile/format/tier/bitrate fields are accepted by `/api/download`, `/api/actions/download`, MCP `download`, `/api/play`, `/api/actions/stream` and the CLI.
+- Download tasks persist the requested policy and resolution report (`profile`, `requestedFormat`, `chosenTier`, `chosenTierLabel`, `sourceFormat`, `outputFormat`, `downgraded`, `upgraded`, `transcodeNeeded`, `fallbackSteps`, `qualityReason`) so retries use the same policy and the UI can show actual quality and warnings.
+- `GET /api/v1/qualities?source=qq[,kugou]&refresh=true` probes each source's `AudioQualityProvider` for the current account, cached with a 10-minute TTL. Each report carries `status` (`available`, `preview_only`, `login_required`, `unsupported`, `unavailable`, `error`), `tier` values with label/format/bitrate/VIP flags and hints. Preview-only sources (Apple/Spotify) and cookie/VIP-gated tiers are reported honestly instead of being treated as full downloads.
+- Settings expose independent `downloadProfile`, `preferredFormat` and `playbackQuality` values; old `preferredQuality` (`best`/`high`/`lossless`) migrates to the matching download profile without changing existing downloads.
+
 When `download` is run without `--wait` and the CLI started the core itself, it leaves it running in the background to continue downloading; the next command of any kind reuses it through the discovery file. Use `soundisle-cli stop` to shut it down. CLI-managed core logs are written to `core.log` in the data directory and do not occupy the caller's stdout/stderr.
 
 ### downloads management
@@ -213,10 +235,14 @@ soundisle-cli settings --sources netease,qq --theme dark
 soundisle-cli settings --embed-lyrics=false
 soundisle-cli settings --export-assets
 soundisle-cli settings --preferred-quality best
+soundisle-cli settings --download-profile high --preferred-format mp3
+soundisle-cli settings --playback-quality standard
 soundisle-cli settings --loudness-mode track --loudness-target -14
 ```
 
 `--theme` only accepts `system` / `light` / `dark`. `--download-dir` creates the directory on the core side and verifies that it is under an allowed music root. `--sources` requires at least one source. `--embed-lyrics=false` turns off lyrics/cover downloads (audio only); `--export-assets` writes assets as `.lrc`/`.cover.*` next to the audio as well, by default they only go into the app cache; `--asset-cache-dir` can change the cache directory. `--loudness-mode` only accepts `off` / `track` / `album`, and `--loudness-target` is in LUFS, limited to -18 ~ -12; both are shared with the app settings page, and the player compensates volume using "attenuation only".
+
+Quality settings: `--download-profile` accepts `compact` / `standard` / `high` / `lossless` / `best`; `--preferred-format` accepts a format such as `mp3` or empty for any; `--playback-quality` independently selects the playback stream profile. The legacy `--preferred-quality best|high|lossless` still maps onto the matching download profile.
 
 ### discover
 

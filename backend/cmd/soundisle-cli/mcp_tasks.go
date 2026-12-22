@@ -157,7 +157,7 @@ func actionBody(args map[string]any, keys string) map[string]any {
 	} else if raw, ok := body["sources"].(string); ok {
 		body["sources"] = splitList(raw)
 	}
-	for _, key := range []string{"query", "playlist", "quality", "mode", "loop", "type", "idempotencyKey", "text", "path", "content", "create", "kind"} {
+	for _, key := range []string{"query", "playlist", "quality", "mode", "loop", "type", "idempotencyKey", "text", "path", "content", "create", "kind", "profile", "format", "tier"} {
 		if raw, ok := body[key]; ok {
 			if _, isString := raw.(string); !isString {
 				delete(body, key)

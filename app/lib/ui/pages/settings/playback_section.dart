@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 import '../../../core/app_state.dart';
 import '../../../core/player_controller.dart';
 import '../../theme.dart';
+import '../../../core/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/download_quality_sheet.dart';
 import 'settings_nav.dart';
 import 'settings_widgets.dart';
 
@@ -87,6 +89,35 @@ class _PlaybackSectionState extends State<PlaybackSection> {
                     }
                   },
                 ),
+              ),
+              SettingsRow(
+                title: '播放音质',
+                subtitle:
+                    '${qualityProfileLabel(app.settings.playbackQuality)}：'
+                    '${qualityProfileSummary(app.settings.playbackQuality)}'
+                    '（与下载音质互不影响）',
+                leading: const SettingsGlyph(
+                  icon: Icons.graphic_eq_rounded,
+                  size: 30,
+                ),
+                trailing: SettingsValue(
+                  text: qualityProfileLabel(app.settings.playbackQuality),
+                ),
+                onTap: () async {
+                  final choice = await showDownloadQualitySheet(
+                    context,
+                    initialProfile: app.settings.playbackQuality,
+                    allowFormat: false,
+                  );
+                  if (choice == null) return;
+                  await app.setPlaybackQuality(choice.profile);
+                  if (context.mounted) {
+                    showAppSnack(
+                      context,
+                      '播放音质已更新为 ${qualityProfileLabel(choice.profile)}',
+                    );
+                  }
+                },
               ),
               SettingsRow(
                 title: '本地文件实时补偿',

@@ -9,6 +9,7 @@
 ## 核心能力
 
 - **播放与聚合**：跨音源搜索歌曲/歌单/专辑、链接解析、播放队列、歌词、下载与本地库管理。
+- **音质与兼容**：按场景选择 `compact`/`standard`/`high`/`lossless`/`best` 音质档位与目标格式（如 MP3），下载与播放返回实际音质、来源格式及降级/转码提示，适配车载、MP3/MP4 播放器与 TF 卡。
 - **Agent 友好**：提供 `soundisle-cli`、MCP Server、Skill 与本地 HTTP/JSON API，可用于查询、播放控制、队列与工具任务。
 - **本地工具箱**：格式转换、音频修复、裁剪、视频提取音频；支持任务队列、拖拽输入与预设。桌面端内置 LGPL FFmpeg/FFprobe（可回退系统 ffmpeg）。
 - **无头模式**：可在无桌面环境运行 `soundisle-core --headless`，通过 CLI/MCP 控制播放。

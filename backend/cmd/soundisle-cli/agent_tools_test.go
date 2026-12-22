@@ -65,9 +65,9 @@ func TestMCPExposesAgentTools(t *testing.T) {
 	// Batch inputs, idempotency and dry-run are part of the task schemas.
 	for _, name := range []string{"play", "download"} {
 		properties := tools[name].InputSchema["properties"].(map[string]any)
-		for _, key := range []string{"queries", "songs", "refs", "playlist", "toplist", "album", "continueOnError", "idempotencyKey"} {
+		for _, key := range []string{"queries", "songs", "refs", "playlist", "toplist", "album", "continueOnError", "idempotencyKey", "profile", "format", "tier", "bitrate"} {
 			if _, ok := properties[key]; !ok {
-				t.Fatalf("%s is missing batch property %q", name, key)
+				t.Fatalf("%s is missing batch/quality property %q", name, key)
 			}
 		}
 	}
@@ -105,16 +105,22 @@ func TestSettingsToolMergesCurrentValues(t *testing.T) {
 	client := &Client{BaseURL: server.URL, Token: "token"}
 	s := &mcpServer{api: newAPI(client), client: client}
 	_, err := s.settingsTool(context.Background(), map[string]any{
-		"action":      "update",
-		"downloadDir": "/new-music",
-		"themeMode":   "light",
-		"embedLyrics": false,
+		"action":          "update",
+		"downloadDir":     "/new-music",
+		"themeMode":       "light",
+		"embedLyrics":     false,
+		"downloadProfile": "high",
+		"preferredFormat": "mp3",
+		"playbackQuality": "standard",
 	})
 	if err != nil {
 		t.Fatalf("settings update: %v", err)
 	}
 	if saved.DownloadDir != "/new-music" || saved.ThemeMode != "light" || saved.EmbedLyrics {
 		t.Fatalf("saved settings = %+v", saved)
+	}
+	if saved.DownloadProfile != "high" || saved.PreferredFormat != "mp3" || saved.PlaybackQuality != "standard" {
+		t.Fatalf("saved quality settings = %+v", saved)
 	}
 	if saved.FilenameTemplate != current.FilenameTemplate || saved.PreferredQuality != current.PreferredQuality {
 		t.Fatalf("unsupplied fields were not preserved: %+v", saved)

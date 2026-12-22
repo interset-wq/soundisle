@@ -130,6 +130,7 @@ func TestOpenAPIDocumentsToolsSurface(t *testing.T) {
 		"/api/v1/actions/stream":              {"post"},
 		"/api/v1/actions/import":              {"post"},
 		"/api/v1/actions/library":             {"post"},
+		"/api/v1/qualities":                   {"get"},
 	}
 	for path, methods := range paths {
 		entry, ok := doc.Paths[path]
@@ -147,7 +148,8 @@ func TestOpenAPIDocumentsToolsSurface(t *testing.T) {
 		"ToolCapabilities", "ToolJob", "ToolOptions", "ToolEnqueueRequest",
 		"ToolEnqueueResult", "ToolMediaInfo", "RepairRequest", "RepairPlan",
 		"ToolRepairRecord", "ActionSummary", "ActionItem", "ActionRequest",
-		"ActionResponse", "StructuredActionError",
+		"ActionResponse", "StructuredActionError", "ResolutionReport",
+		"SourceQualityTier", "SourceQualityReport", "QualityProfileInfo",
 	} {
 		if _, ok := doc.Components.Schemas[schema]; !ok {
 			t.Errorf("openapi.json is missing schema %s", schema)

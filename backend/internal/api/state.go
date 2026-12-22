@@ -24,7 +24,13 @@ type Settings struct {
 	EmbedLyrics      bool     `json:"embedLyrics"`
 	DefaultSearch    []string `json:"defaultSearchSources"`
 	PreferredQuality string   `json:"preferredQuality"`
-	ThemeMode        string   `json:"themeMode"`
+	// DownloadProfile is the product quality profile for downloads/exports:
+	// compact, standard, high, lossless or best. PreferredQuality stays as the
+	// legacy alias for old clients/migrations.
+	DownloadProfile string `json:"downloadProfile"`
+	PreferredFormat string `json:"preferredFormat,omitempty"`
+	PlaybackQuality string `json:"playbackQuality"`
+	ThemeMode       string `json:"themeMode"`
 
 	// EnabledSources is the whole set of sources the user keeps switched on.
 	// Sources that cannot be reached from the user's network (Spotify, JOOX,
@@ -93,6 +99,8 @@ func OpenStore(dataDir string) (*Store, error) {
 			DefaultSearch:    append([]string(nil), defaultSearchSources...),
 			EnabledSources:   append([]string(nil), defaultEnabledSources...),
 			PreferredQuality: "best",
+			DownloadProfile:  "best",
+			PlaybackQuality:  "best",
 			ThemeMode:        "system",
 			AssetCacheDir:    filepath.Join(dataDir, "assets"),
 			LoudnessMode:     "track",
@@ -136,6 +144,35 @@ func OpenStore(dataDir string) (*Store, error) {
 	if strings.TrimSpace(s.state.Settings.FilenameTemplate) == "" {
 		s.state.Settings.FilenameTemplate = "{artist} - {name}"
 	}
+	if strings.TrimSpace(s.state.Settings.DownloadProfile) == "" {
+		s.state.Settings.DownloadProfile = string(legacyPreferredQualityProfile(s.state.Settings.PreferredQuality))
+		changed = true
+	} else if profile, ok := normalizeQualityProfile(s.state.Settings.DownloadProfile); ok {
+		if string(profile) != s.state.Settings.DownloadProfile {
+			s.state.Settings.DownloadProfile = string(profile)
+			changed = true
+		}
+	} else {
+		s.state.Settings.DownloadProfile = "best"
+		changed = true
+	}
+	if strings.TrimSpace(s.state.Settings.PreferredQuality) == "" {
+		s.state.Settings.PreferredQuality = profileForLegacySetting(QualityProfile(s.state.Settings.DownloadProfile))
+		changed = true
+	}
+	if strings.TrimSpace(s.state.Settings.PlaybackQuality) == "" {
+		s.state.Settings.PlaybackQuality = "best"
+		changed = true
+	} else if profile, ok := normalizeQualityProfile(s.state.Settings.PlaybackQuality); ok {
+		if string(profile) != s.state.Settings.PlaybackQuality {
+			s.state.Settings.PlaybackQuality = string(profile)
+			changed = true
+		}
+	} else {
+		s.state.Settings.PlaybackQuality = "best"
+		changed = true
+	}
+	s.state.Settings.PreferredFormat = normalizeAudioFormat(s.state.Settings.PreferredFormat)
 	if len(s.state.Settings.DefaultSearch) == 0 {
 		s.state.Settings.DefaultSearch = append([]string(nil), defaultSearchSources...)
 	}
@@ -371,6 +408,59 @@ func (s *Store) UpdateSettings(next Settings) (Settings, error) {
 	next.FilenameTemplate = strings.TrimSpace(next.FilenameTemplate)
 	if next.FilenameTemplate == "" {
 		next.FilenameTemplate = "{artist} - {name}"
+	}
+	// Quality settings: new DownloadProfile/PlaybackQuality/PreferredFormat are
+	// independent; old clients that only send preferredQuality keep working via
+	// the legacy mapping without changing their download behaviour.
+	current := s.state.Settings
+	profileRaw := strings.TrimSpace(next.DownloadProfile)
+	legacyRaw := strings.TrimSpace(next.PreferredQuality)
+	if profileRaw == "" {
+		if legacyRaw != "" {
+			profile, _ := normalizeQualityProfile(string(legacyPreferredQualityProfile(legacyRaw)))
+			next.DownloadProfile = string(profile)
+		} else if current.DownloadProfile != "" {
+			next.DownloadProfile = current.DownloadProfile
+		} else {
+			next.DownloadProfile = string(legacyPreferredQualityProfile(legacyRaw))
+		}
+	} else if profile, ok := normalizeQualityProfile(profileRaw); ok {
+		next.DownloadProfile = string(profile)
+		if legacyRaw != "" && legacyRaw != current.PreferredQuality && profileRaw == current.DownloadProfile {
+			// An old client changed only preferredQuality while sending the old
+			// downloadProfile value; honour the legacy alias change.
+			legacyProfile, _ := normalizeQualityProfile(string(legacyPreferredQualityProfile(legacyRaw)))
+			next.DownloadProfile = string(legacyProfile)
+		}
+	} else {
+		return Settings{}, errors.New("downloadProfile must be compact, standard, high, lossless or best")
+	}
+	if strings.TrimSpace(next.PreferredQuality) == "" {
+		next.PreferredQuality = profileForLegacySetting(QualityProfile(next.DownloadProfile))
+	}
+	if strings.TrimSpace(next.PlaybackQuality) == "" {
+		next.PlaybackQuality = current.PlaybackQuality
+		if next.PlaybackQuality == "" {
+			next.PlaybackQuality = "best"
+		}
+	}
+	if playback, ok := normalizeQualityProfile(next.PlaybackQuality); ok {
+		next.PlaybackQuality = string(playback)
+	} else {
+		return Settings{}, errors.New("playbackQuality must be compact, standard, high, lossless or best")
+	}
+	next.PreferredFormat = normalizeAudioFormat(next.PreferredFormat)
+	if next.PreferredFormat != "" {
+		allowed := false
+		for _, format := range []string{"mp3", "m4a", "aac", "ogg", "opus", "wma", "flac", "wav", "ape", "alac", "aiff", "dsf", "dff"} {
+			if next.PreferredFormat == format {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return Settings{}, errors.New("preferredFormat is not a supported audio format")
+		}
 	}
 	if err := validateMusicRoot(next.DownloadDir); err != nil {
 		return Settings{}, err

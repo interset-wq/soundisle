@@ -156,6 +156,104 @@ func TestCLIDownloadBatchPartialFailureContinues(t *testing.T) {
 	}
 }
 
+func TestCLIDownloadQualityPolicyForwardedAndReported(t *testing.T) {
+	var body map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/settings" {
+			_ = json.NewEncoder(w).Encode(coreapi.Settings{})
+			return
+		}
+		if r.URL.Path != "/api/actions/download" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode action body: %v", err)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"summary": map[string]any{"requested": 1, "resolved": 1, "failed": 0, "queued": 1, "done": 1},
+			"items":   []map[string]any{{"input": "hit", "kind": "query", "status": "resolved"}},
+			"tasks": []coreapi.DownloadTask{{
+				ID: "dl_1", Status: "done", Path: "/music/hit.mp3",
+				Profile: "high", RequestedFormat: "mp3", ChosenTier: "high",
+				ChosenTierLabel: "高品质", SourceFormat: "mp3", OutputFormat: "mp3",
+				Upgraded: true, QualityReason: "selected direct compatible tier",
+			}},
+			"timedOut": false,
+		})
+	}))
+	defer server.Close()
+
+	code, stdout, stderr := captureRun(t, []string{
+		"--core", server.URL, "--token", "token", "--json",
+		"download", "hit", "--profile", "high", "--format", "mp3",
+		"--tier", "high", "--bitrate", "192", "--min-bitrate", "128",
+		"--prefer-lossless", "--wait",
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d stderr=%s stdout=%s", code, stderr, stdout)
+	}
+	if body["profile"] != "high" || body["format"] != "mp3" || body["tier"] != "high" {
+		t.Fatalf("body quality fields = %+v", body)
+	}
+	if num(body["bitrate"]) != 192 || num(body["minBitrate"]) != 128 || body["preferLossless"] != true {
+		t.Fatalf("body quality options = %+v", body)
+	}
+	var out struct {
+		Tasks []coreapi.DownloadTask `json:"tasks"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &out); err != nil {
+		t.Fatalf("parse output: %v\n%s", err, stdout)
+	}
+	if len(out.Tasks) != 1 {
+		t.Fatalf("tasks = %+v", out.Tasks)
+	}
+	task := out.Tasks[0]
+	if task.Profile != "high" || task.RequestedFormat != "mp3" || task.ChosenTier != "high" ||
+		task.SourceFormat != "mp3" || task.OutputFormat != "mp3" || !task.Upgraded ||
+		task.QualityReason == "" {
+		t.Fatalf("task quality report = %+v", task)
+	}
+}
+
+func TestCLISettingsQualityFieldsForwarded(t *testing.T) {
+	var saved coreapi.Settings
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/settings":
+			_ = json.NewEncoder(w).Encode(coreapi.Settings{
+				DownloadDir: "/music", PreferredQuality: "best",
+				DownloadProfile: "best", PlaybackQuality: "best", ThemeMode: "dark",
+			})
+		case r.Method == http.MethodPut && r.URL.Path == "/api/settings":
+			if err := json.NewDecoder(r.Body).Decode(&saved); err != nil {
+				t.Errorf("decode settings: %v", err)
+			}
+			_ = json.NewEncoder(w).Encode(saved)
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	code, stdout, stderr := captureRun(t, []string{
+		"--core", server.URL, "--token", "token", "--json",
+		"settings", "--download-profile", "high", "--preferred-format", "mp3",
+		"--playback-quality", "standard",
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d stderr=%s stdout=%s", code, stderr, stdout)
+	}
+	if saved.DownloadProfile != "high" || saved.PreferredFormat != "mp3" || saved.PlaybackQuality != "standard" {
+		t.Fatalf("saved settings = %+v", saved)
+	}
+	if saved.DownloadDir != "/music" || saved.ThemeMode != "dark" {
+		t.Fatalf("unsupplied settings were not preserved: %+v", saved)
+	}
+}
+
 func TestCLIDownloadSongsJSONReadsFile(t *testing.T) {
 	actionCalls := 0
 	var downloaded int

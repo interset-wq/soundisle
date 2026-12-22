@@ -204,6 +204,16 @@ func (s *Service) handleActionDownload(w http.ResponseWriter, r *http.Request) {
 			"minBitrate must be between 0 and 10000 kbps", "Pass a bitrate floor in kbps, or omit it"))
 		return
 	}
+	quality, qErr := validateQualityOptions(QualityOptions{
+		MinBitrate: req.MinBitrate, PreferLossless: req.PreferLossless,
+		Profile: req.Profile, Format: req.Format, Tier: req.Tier, Bitrate: req.Bitrate,
+	})
+	if qErr != nil {
+		writeActionError(w, newActionError(http.StatusBadRequest, "invalid_arguments",
+			qErr.Error(), "Use profile compact/standard/high/lossless/best and a supported format such as mp3"))
+		return
+	}
+	quality = s.effectiveDownloadQuality(quality)
 	s.serveActionWithIdempotency(w, r, req.IdempotencyKey, func() (int, any) {
 		resolved := s.resolveActionInputs(r.Context(), req, actionResolveOptions{
 			localFirst: false, defaultLimit: 10, defaultQuality: "studio",
@@ -251,8 +261,19 @@ func (s *Service) handleActionDownload(w http.ResponseWriter, r *http.Request) {
 		if len(accepted) == 0 {
 			return http.StatusUnprocessableEntity, actionErrorPayload(asActionError(actionNoSongsError(resolved)))
 		}
+		profileName := string(quality.normalizedProfile())
 		if req.DryRun {
 			summary := actionSummary(resolved)
+			summary["qualityProfile"] = profileName
+			if quality.targetFormat() != "" {
+				summary["requestedFormat"] = quality.targetFormat()
+			}
+			if quality.Tier != "" {
+				summary["requestedTier"] = quality.Tier
+			}
+			if quality.Bitrate > 0 {
+				summary["targetBitrate"] = quality.Bitrate
+			}
 			summary["queued"] = 0
 			summary["skipped"] = 0
 			summary["needsMetadata"] = needsMetadata
@@ -267,9 +288,7 @@ func (s *Service) handleActionDownload(w http.ResponseWriter, r *http.Request) {
 				"dryRun":   true,
 			}
 		}
-		queued := s.Downloads.EnqueueWithOptions(accepted, QualityOptions{
-			MinBitrate: req.MinBitrate, PreferLossless: req.PreferLossless,
-		})
+		queued := s.Downloads.EnqueueWithOptions(accepted, quality)
 		tasks := queued
 		timedOut := false
 		if req.Wait && len(tasks) > 0 {
@@ -280,6 +299,16 @@ func (s *Service) handleActionDownload(w http.ResponseWriter, r *http.Request) {
 			tasks, timedOut = s.waitDownloads(r.Context(), tasks, time.Duration(timeout)*time.Second)
 		}
 		summary := actionSummary(resolved)
+		summary["qualityProfile"] = profileName
+		if quality.targetFormat() != "" {
+			summary["requestedFormat"] = quality.targetFormat()
+		}
+		if quality.Tier != "" {
+			summary["requestedTier"] = quality.Tier
+		}
+		if quality.Bitrate > 0 {
+			summary["targetBitrate"] = quality.Bitrate
+		}
 		summary["queued"] = len(queued)
 		summary["skipped"] = len(accepted) - len(queued)
 		summary["needsMetadata"] = needsMetadata
@@ -347,6 +376,18 @@ func (s *Service) handleActionStream(w http.ResponseWriter, r *http.Request) {
 		writeActionError(w, newActionError(http.StatusBadRequest, "invalid_arguments", "invalid request: "+err.Error(), "Pass query/queries/songs/refs/playlist/toplist/album selectors"))
 		return
 	}
+	quality, qErr := validateQualityOptions(QualityOptions{
+		MinBitrate: req.MinBitrate, PreferLossless: req.PreferLossless,
+		Profile: req.Profile, Format: req.Format, Tier: req.Tier, Bitrate: req.Bitrate,
+	})
+	if qErr != nil {
+		writeActionError(w, newActionError(http.StatusBadRequest, "invalid_arguments", qErr.Error(),
+			"Use profile compact/standard/high/lossless/best and a supported format such as mp3"))
+		return
+	}
+	if !quality.enabled() {
+		quality = s.effectivePlaybackQuality()
+	}
 	resolved := s.resolveActionInputs(r.Context(), req, actionResolveOptions{
 		localFirst: false, defaultLimit: 10, defaultQuality: "studio",
 		allowPlaylist: true, allowCharts: true, allowAlbum: true,
@@ -362,7 +403,7 @@ func (s *Service) handleActionStream(w http.ResponseWriter, r *http.Request) {
 	for _, song := range resolved.Songs {
 		item := map[string]any{"input": SongRef(song), "kind": "song", "ref": SongRef(song), "song": song}
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
-		entry, streamToken, err := s.Streams.Resolve(ctx, song)
+		entry, streamToken, err := s.Streams.ResolveWithOptions(ctx, song, quality)
 		cancel()
 		if err != nil {
 			failedCount++
@@ -384,6 +425,7 @@ func (s *Service) handleActionStream(w http.ResponseWriter, r *http.Request) {
 				"resolvedName":   entry.FallbackName,
 				"resolvedArtist": entry.FallbackArtist,
 				"resolvedCover":  entry.FallbackCover,
+				"quality":        reportFromEntry(entry, quality),
 			}
 		}
 		items = append(items, item)

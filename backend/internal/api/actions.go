@@ -250,6 +250,10 @@ type ActionRequest struct {
 	Loop           string          `json:"loop,omitempty"`
 	MinBitrate     int             `json:"minBitrate,omitempty"`
 	PreferLossless bool            `json:"preferLossless,omitempty"`
+	Profile        string          `json:"profile,omitempty"`
+	Format         string          `json:"format,omitempty"`
+	Tier           string          `json:"tier,omitempty"`
+	Bitrate        int             `json:"bitrate,omitempty"`
 	Wait           bool            `json:"wait,omitempty"`
 	TimeoutSeconds int             `json:"timeoutSeconds,omitempty"`
 	DryRun         bool            `json:"dryRun,omitempty"`

@@ -117,6 +117,10 @@
           "loop": {"type": "string", "enum": ["none", "playlist", "track"]},
           "minBitrate": {"type": "integer", "minimum": 0, "maximum": 10000},
           "preferLossless": {"type": "boolean"},
+          "profile": {"type": "string", "enum": ["compact", "standard", "high", "lossless", "best"]},
+          "format": {"type": "string", "description": "Target format requirement, e.g. mp3."},
+          "tier": {"type": "string", "description": "Explicit source tier override."},
+          "bitrate": {"type": "integer", "description": "Optional lossy target bitrate cap in kbps."},
           "wait": {"type": "boolean"},
           "timeoutSeconds": {"type": "integer"},
           "dryRun": {"type": "boolean"},
@@ -142,6 +146,49 @@
           "dryRun": {"type": "boolean"}
         },
         "additionalProperties": true
+      },
+      "SourceQualityTier": {
+        "type": "object",
+        "required": ["value", "available"],
+        "properties": {
+          "value": {"type": "string"},
+          "label": {"type": "string"},
+          "format": {"type": "string"},
+          "bitrate": {"type": "integer"},
+          "vip": {"type": "boolean"},
+          "available": {"type": "boolean"}
+        }
+      },
+      "SourceQualityReport": {
+        "type": "object",
+        "required": ["source", "status", "supported", "tiers"],
+        "properties": {
+          "source": {"type": "string"},
+          "name": {"type": "string"},
+          "status": {"type": "string", "enum": ["available", "preview_only", "login_required", "unsupported", "unavailable", "error"]},
+          "supported": {"type": "boolean"},
+          "previewOnly": {"type": "boolean"},
+          "loginRequired": {"type": "boolean"},
+          "vipGated": {"type": "boolean"},
+          "tiers": {"type": "array", "items": {"$ref": "#/components/schemas/SourceQualityTier"}},
+          "hint": {"type": "string"},
+          "error": {"type": "string"},
+          "fetchedAt": {"type": "string", "format": "date-time"}
+        }
+      },
+      "QualityProfileInfo": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "label": {"type": "string"},
+          "description": {"type": "string"},
+          "minBitrate": {"type": "integer"},
+          "maxBitrate": {"type": "integer"},
+          "losslessOnly": {"type": "boolean"},
+          "preferLossless": {"type": "boolean"},
+          "allowedFormats": {"type": "array", "items": {"type": "string"}},
+          "formatOrder": {"type": "array", "items": {"type": "string"}}
+        }
       },
       "Song": {
         "type": "object",
@@ -427,7 +474,73 @@
           },
           "resolvedArtist": {
             "type": "string"
+          },
+          "resolvedCover": {
+            "type": "string"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/ResolutionReport"
+          },
+          "qualityProfile": {
+            "type": "string"
+          },
+          "requestedFormat": {
+            "type": "string"
+          },
+          "chosenTier": {
+            "type": "string"
+          },
+          "sourceFormat": {
+            "type": "string"
+          },
+          "outputFormat": {
+            "type": "string"
+          },
+          "bitrate": {
+            "type": "integer"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "downgraded": {
+            "type": "boolean"
+          },
+          "upgraded": {
+            "type": "boolean"
+          },
+          "transcodeNeeded": {
+            "type": "boolean"
+          },
+          "fallbackSteps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "qualityReason": {
+            "type": "string"
           }
+        }
+      },
+      "ResolutionReport": {
+        "type": "object",
+        "description": "Quality/format resolution report attached to play/stream/download results.",
+        "properties": {
+          "profile": {"type": "string"},
+          "requestedFormat": {"type": "string"},
+          "chosenTier": {"type": "string"},
+          "chosenTierLabel": {"type": "string"},
+          "sourceFormat": {"type": "string"},
+          "outputFormat": {"type": "string"},
+          "bitrate": {"type": "integer"},
+          "sizeBytes": {"type": "integer"},
+          "downgraded": {"type": "boolean"},
+          "upgraded": {"type": "boolean"},
+          "transcodeNeeded": {"type": "boolean"},
+          "fallback": {"type": "boolean"},
+          "fallbackSteps": {"type": "array", "items": {"type": "string"}},
+          "reason": {"type": "string"},
+          "preview": {"type": "boolean"}
         }
       },
       "DownloadTask": {
@@ -538,6 +651,50 @@
           "dir": {
             "type": "string",
             "description": "Folder this task writes its file into."
+          },
+          "profile": {
+            "type": "string",
+            "description": "Requested product quality profile."
+          },
+          "requestedFormat": {
+            "type": "string",
+            "description": "Optional target format requirement such as mp3."
+          },
+          "chosenTier": {
+            "type": "string",
+            "description": "Selected source quality tier value."
+          },
+          "chosenTierLabel": {
+            "type": "string"
+          },
+          "sourceFormat": {
+            "type": "string",
+            "description": "Actual resolved source container."
+          },
+          "outputFormat": {
+            "type": "string",
+            "description": "Planned or written container; differs from sourceFormat when transcoding is needed."
+          },
+          "downgraded": {
+            "type": "boolean",
+            "description": "Requested lossless tier was unavailable and a lossy tier was used."
+          },
+          "upgraded": {
+            "type": "boolean",
+            "description": "No tier fit the compact band; a higher bitrate tier was used."
+          },
+          "transcodeNeeded": {
+            "type": "boolean",
+            "description": "The resolved source format differs from the requested container and needs transcoding."
+          },
+          "fallbackSteps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "qualityReason": {
+            "type": "string"
           },
           "repairing": {
             "type": "boolean"
@@ -949,7 +1106,22 @@
             }
           },
           "preferredQuality": {
-            "type": "string"
+            "type": "string",
+            "description": "Legacy quality alias: best, high or lossless; migrated to downloadProfile."
+          },
+          "downloadProfile": {
+            "type": "string",
+            "enum": ["compact", "standard", "high", "lossless", "best"],
+            "description": "Product quality profile for new downloads."
+          },
+          "preferredFormat": {
+            "type": "string",
+            "description": "Optional target container preference such as mp3; empty means any."
+          },
+          "playbackQuality": {
+            "type": "string",
+            "enum": ["compact", "standard", "high", "lossless", "best"],
+            "description": "Playback quality profile, independent from download quality."
           },
           "themeMode": {
             "type": "string",
@@ -1578,6 +1750,34 @@
         }
       }
     },
+    "/api/v1/qualities": {
+      "get": {
+        "summary": "Report runtime audio quality tiers and entitlement per source",
+        "description": "Probes provider.AudioQualityProvider through the core facade (cached with a TTL; refresh=true bypasses the cache). Reports statuses for preview-only sources, login/cookie-gated accounts, unsupported sources and per-tier format/bitrate/VIP fields.",
+        "parameters": [
+          {"name": "source", "in": "query", "schema": {"type": "string"}, "description": "Source id; repeat or pass comma-separated values. Defaults to configured enabled sources."},
+          {"name": "sources", "in": "query", "schema": {"type": "string"}},
+          {"name": "refresh", "in": "query", "schema": {"type": "boolean"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Per-source reports and quality profile definitions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sources": {"type": "array", "items": {"$ref": "#/components/schemas/SourceQualityReport"}},
+                    "profiles": {"type": "array", "items": {"$ref": "#/components/schemas/QualityProfileInfo"}},
+                    "ttlSeconds": {"type": "integer"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "summary": "Health and uptime",
@@ -1773,6 +1973,19 @@
                 "properties": {
                   "song": {
                     "$ref": "#/components/schemas/Song"
+                  },
+                  "profile": {
+                    "type": "string",
+                    "enum": ["compact", "standard", "high", "lossless", "best"]
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "tier": {
+                    "type": "string"
+                  },
+                  "bitrate": {
+                    "type": "integer"
                   }
                 }
               }
@@ -1831,6 +2044,23 @@
                   "preferLossless": {
                     "type": "boolean",
                     "description": "Prefer flac/wav/ape when a valid match exists. A lossy version is still used when no lossless one is available."
+                  },
+                  "profile": {
+                    "type": "string",
+                    "enum": ["compact", "standard", "high", "lossless", "best"],
+                    "description": "Product quality profile; defaults to settings.downloadProfile when omitted."
+                  },
+                  "format": {
+                    "type": "string",
+                    "description": "Optional target format requirement (for example mp3). Prefers a direct compatible tier instead of downloading a larger incompatible tier."
+                  },
+                  "tier": {
+                    "type": "string",
+                    "description": "Explicit source quality tier override such as lossless, hires or high."
+                  },
+                  "bitrate": {
+                    "type": "integer",
+                    "description": "Optional lossy target bitrate cap in kbps."
                   }
                 }
               }

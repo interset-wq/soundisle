@@ -38,6 +38,7 @@ type Service struct {
 	Events     *EventHub
 	Loudness   *LoudnessAnalyzer
 	Tools      *ToolJobManager
+	Qualities  *QualityCatalog
 	startedAt  time.Time
 
 	// Headless is set when the core owns audio playback itself (--headless)
@@ -71,6 +72,8 @@ func NewService(dataDir, authToken string) (*Service, error) {
 		actionCache: map[string]actionCacheEntry{},
 		startedAt:   time.Now(),
 	}
+	s.Qualities = NewQualityCatalog(s.provider)
+	s.Streams.SetQualityCatalog(s.Qualities)
 	s.downloadEvents = newDownloadEventPublisher(s.Events)
 	s.Downloads.SetNotifier(s.downloadEvents.handle)
 	s.Tools = NewToolJobManager(store, library, s.Events)
@@ -159,6 +162,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/collections/{id}/songs", s.handleCollectionSongs)
 	mux.HandleFunc("POST /api/login/{source}/create", s.handleLoginCreate)
 	mux.HandleFunc("POST /api/login/{source}/check", s.handleLoginCheck)
+	mux.HandleFunc("GET /api/qualities", s.handleQualities)
 	mux.HandleFunc("GET /api/version", s.handleVersion)
 	mux.HandleFunc("GET /api/openapi.json", s.handleOpenAPI)
 	// Task-oriented action layer used by MCP, CLI shortcuts and agents. Raw
@@ -464,7 +468,11 @@ func (s *Service) handleParse(w http.ResponseWriter, r *http.Request) {
 }
 
 type songRequest struct {
-	Song model.Song `json:"song"`
+	Song    model.Song `json:"song"`
+	Profile string     `json:"profile,omitempty"`
+	Format  string     `json:"format,omitempty"`
+	Tier    string     `json:"tier,omitempty"`
+	Bitrate int        `json:"bitrate,omitempty"`
 }
 
 func (s *Service) handleLyric(w http.ResponseWriter, r *http.Request) {
@@ -490,24 +498,56 @@ func (s *Service) handlePlay(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	opts := s.effectivePlaybackQuality()
+	if req.Profile != "" {
+		opts.Profile = req.Profile
+	}
+	if req.Format != "" {
+		opts.Format = req.Format
+	}
+	if req.Tier != "" {
+		opts.Tier = req.Tier
+	}
+	if req.Bitrate > 0 {
+		opts.Bitrate = req.Bitrate
+	}
+	opts, err := validateQualityOptions(opts)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
 	defer cancel()
-	entry, token, err := s.Streams.Resolve(ctx, req.Song)
+	entry, token, err := s.Streams.ResolveWithOptions(ctx, req.Song, opts)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
+	report := reportFromEntry(entry, opts)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"url":            "/api/stream/" + token,
-		"ext":            entry.Ext,
-		"preview":        entry.Preview,
-		"expiresIn":      int(streamTTL.Seconds()),
-		"source":         req.Song.Source,
-		"fallback":       entry.FallbackSource != "",
-		"resolvedSource": entry.FallbackSource,
-		"resolvedName":   entry.FallbackName,
-		"resolvedArtist": entry.FallbackArtist,
-		"resolvedCover":  entry.FallbackCover,
+		"url":             "/api/stream/" + token,
+		"ext":             entry.Ext,
+		"preview":         entry.Preview,
+		"expiresIn":       int(streamTTL.Seconds()),
+		"source":          req.Song.Source,
+		"fallback":        entry.FallbackSource != "",
+		"resolvedSource":  entry.FallbackSource,
+		"resolvedName":    entry.FallbackName,
+		"resolvedArtist":  entry.FallbackArtist,
+		"resolvedCover":   entry.FallbackCover,
+		"quality":         report,
+		"qualityProfile":  report.Profile,
+		"requestedFormat": report.RequestedFormat,
+		"chosenTier":      report.ChosenTier,
+		"sourceFormat":    report.SourceFormat,
+		"outputFormat":    report.OutputFormat,
+		"bitrate":         report.Bitrate,
+		"sizeBytes":       report.SizeBytes,
+		"downgraded":      report.Downgraded,
+		"upgraded":        report.Upgraded,
+		"transcodeNeeded": report.TranscodeNeeded,
+		"fallbackSteps":   report.FallbackSteps,
+		"qualityReason":   report.Reason,
 	})
 }
 
@@ -735,6 +775,10 @@ func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
 		Song           *model.Song  `json:"song"`
 		MinBitrate     int          `json:"minBitrate"`
 		PreferLossless bool         `json:"preferLossless"`
+		Profile        string       `json:"profile"`
+		Format         string       `json:"format"`
+		Tier           string       `json:"tier"`
+		Bitrate        int          `json:"bitrate"`
 	}
 	if err := decodeJSON(r, &payload); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -747,14 +791,16 @@ func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "songs is required")
 		return
 	}
-	if payload.MinBitrate < 0 || payload.MinBitrate > 10000 {
-		writeError(w, http.StatusBadRequest, "minBitrate must be between 0 and 10000 kbps")
+	opts, err := validateQualityOptions(QualityOptions{
+		MinBitrate: payload.MinBitrate, PreferLossless: payload.PreferLossless,
+		Profile: payload.Profile, Format: payload.Format,
+		Tier: payload.Tier, Bitrate: payload.Bitrate,
+	})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	opts := QualityOptions{
-		MinBitrate:     payload.MinBitrate,
-		PreferLossless: payload.PreferLossless,
-	}
+	opts = s.effectiveDownloadQuality(opts)
 	accepted := make([]model.Song, 0, len(payload.Songs))
 	needsMetadata := 0
 	for _, song := range payload.Songs {
@@ -771,12 +817,16 @@ func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	tasks := s.Downloads.EnqueueWithOptions(accepted, opts)
 	writeJSON(w, http.StatusAccepted, map[string]any{
-		"tasks":          tasks,
-		"total":          len(tasks),
-		"skipped":        len(payload.Songs) - len(tasks),
-		"needsMetadata":  needsMetadata,
-		"minBitrate":     opts.MinBitrate,
-		"preferLossless": opts.PreferLossless,
+		"tasks":           tasks,
+		"total":           len(tasks),
+		"skipped":         len(payload.Songs) - len(tasks),
+		"needsMetadata":   needsMetadata,
+		"minBitrate":      opts.MinBitrate,
+		"preferLossless":  opts.PreferLossless,
+		"profile":         opts.Profile,
+		"requestedFormat": opts.Format,
+		"tier":            opts.Tier,
+		"bitrate":         opts.Bitrate,
 	})
 }
 

@@ -481,6 +481,15 @@ func (s *mcpServer) settingsTool(ctx context.Context, args map[string]any) (any,
 	if value, ok := args["preferredQuality"].(string); ok && strings.TrimSpace(value) != "" {
 		current.PreferredQuality = strings.TrimSpace(value)
 	}
+	if value, ok := args["downloadProfile"].(string); ok && strings.TrimSpace(value) != "" {
+		current.DownloadProfile = strings.TrimSpace(value)
+	}
+	if value, ok := args["preferredFormat"].(string); ok {
+		current.PreferredFormat = strings.TrimSpace(value)
+	}
+	if value, ok := args["playbackQuality"].(string); ok && strings.TrimSpace(value) != "" {
+		current.PlaybackQuality = strings.TrimSpace(value)
+	}
 	if value, ok := args["themeMode"].(string); ok && strings.TrimSpace(value) != "" {
 		mode := strings.ToLower(strings.TrimSpace(value))
 		switch mode {

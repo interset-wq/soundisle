@@ -217,6 +217,53 @@ func TestMCPDownloadBatchQueriesOneCallPartialFailure(t *testing.T) {
 	}
 }
 
+func TestMCPDownloadQualityPolicyForwardedAndReported(t *testing.T) {
+	var body map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/actions/download" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"summary": map[string]any{"requested": 1, "resolved": 1, "failed": 0, "queued": 1},
+			"items":   []map[string]any{{"input": "hit", "kind": "query", "status": "resolved"}},
+			"tasks": []coreapi.DownloadTask{{
+				ID: "dl_1", Status: "waiting", Profile: "high", RequestedFormat: "mp3",
+				RequestedTier: "high", TargetBitrate: 192,
+				ChosenTier: "high", SourceFormat: "mp3", OutputFormat: "mp3",
+				TranscodeNeeded: true, QualityReason: "direct mp3 tier unavailable",
+			}},
+			"timedOut": false,
+		})
+	}))
+	defer server.Close()
+
+	client := &Client{BaseURL: server.URL, Token: "token"}
+	srv := &mcpServer{api: newAPI(client), client: client}
+	out, err := srv.callTool(context.Background(), "download", map[string]any{
+		"query": "hit", "profile": "high", "format": "mp3", "tier": "high",
+		"bitrate": 192, "minBitrate": 128, "preferLossless": true,
+	})
+	if err != nil {
+		t.Fatalf("download quality policy: %v", err)
+	}
+	if body["profile"] != "high" || body["format"] != "mp3" || body["tier"] != "high" {
+		t.Fatalf("body quality fields = %+v", body)
+	}
+	if num(body["bitrate"]) != 192 || num(body["minBitrate"]) != 128 || body["preferLossless"] != true {
+		t.Fatalf("body quality options = %+v", body)
+	}
+	tasks := anyList(t, out.(map[string]any)["tasks"])
+	task := tasks[0].(map[string]any)
+	if task["profile"] != "high" || task["requestedFormat"] != "mp3" || task["chosenTier"] != "high" ||
+		task["sourceFormat"] != "mp3" || task["outputFormat"] != "mp3" ||
+		task["transcodeNeeded"] != true || task["qualityReason"] == "" {
+		t.Fatalf("task quality report = %+v", task)
+	}
+}
+
 func TestMCPDownloadNoMatchReturnsStructuredError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/actions/download" {

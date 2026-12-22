@@ -27,7 +27,11 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 	fs.StringVar(&loudnessMode, "loudness-mode", "", "off, track or album")
 	fs.Float64Var(&loudnessTarget, "loudness-target", 0, "target loudness in LUFS (-18..-12)")
 	fs.StringVar(&sources, "sources", "", "comma-separated default search sources")
-	fs.StringVar(&quality, "preferred-quality", "", "preferred download quality, e.g. best or studio")
+	fs.StringVar(&quality, "preferred-quality", "", "legacy preferred download quality, e.g. best or studio")
+	var downloadProfile, preferredFormat, playbackQuality string
+	fs.StringVar(&downloadProfile, "download-profile", "", "download quality profile: compact, standard, high, lossless or best")
+	fs.StringVar(&preferredFormat, "preferred-format", "", "preferred target format such as mp3, or empty for any")
+	fs.StringVar(&playbackQuality, "playback-quality", "", "playback quality profile: compact, standard, high, lossless or best")
 	fs.StringVar(&theme, "theme", "", "system, light or dark")
 	if err := parseInterspersed(fs, args); err != nil {
 		return 2
@@ -93,6 +97,15 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 	if changed["preferred-quality"] {
 		current.PreferredQuality = strings.TrimSpace(quality)
 	}
+	if changed["download-profile"] {
+		current.DownloadProfile = strings.ToLower(strings.TrimSpace(downloadProfile))
+	}
+	if changed["preferred-format"] {
+		current.PreferredFormat = strings.ToLower(strings.TrimSpace(preferredFormat))
+	}
+	if changed["playback-quality"] {
+		current.PlaybackQuality = strings.ToLower(strings.TrimSpace(playbackQuality))
+	}
 	if changed["theme"] {
 		current.ThemeMode = strings.ToLower(strings.TrimSpace(theme))
 	}
@@ -124,5 +137,10 @@ func printSettings(settings coreapi.Settings) {
 	fmt.Printf("loudnessTarget:     %.0f LUFS\n", settings.LoudnessTarget)
 	fmt.Printf("defaultSources:     %s\n", strings.Join(settings.DefaultSearch, ", "))
 	fmt.Printf("preferredQuality:   %s\n", settings.PreferredQuality)
+	fmt.Printf("downloadProfile:    %s\n", settings.DownloadProfile)
+	if settings.PreferredFormat != "" {
+		fmt.Printf("preferredFormat:    %s\n", settings.PreferredFormat)
+	}
+	fmt.Printf("playbackQuality:    %s\n", settings.PlaybackQuality)
 	fmt.Printf("themeMode:          %s\n", settings.ThemeMode)
 }

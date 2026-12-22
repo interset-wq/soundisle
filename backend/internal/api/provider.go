@@ -13,6 +13,7 @@ import (
 	"github.com/guohuiyuan/music-lib/migu"
 	"github.com/guohuiyuan/music-lib/model"
 	"github.com/guohuiyuan/music-lib/netease"
+	mlprovider "github.com/guohuiyuan/music-lib/provider"
 	"github.com/guohuiyuan/music-lib/qianqian"
 	"github.com/guohuiyuan/music-lib/qq"
 	"github.com/guohuiyuan/music-lib/soda"
@@ -80,11 +81,14 @@ type provider struct {
 	cookie   string
 	instance any
 
-	search        func(string) ([]model.Song, error)
-	searchAlbum   func(string) ([]model.Playlist, error)
-	searchList    func(string) ([]model.Playlist, error)
-	albumSongs    func(string) ([]model.Song, error)
-	listSongs     func(string) ([]model.Song, error)
+	search                 func(string) ([]model.Song, error)
+	searchAlbum            func(string) ([]model.Playlist, error)
+	searchList             func(string) ([]model.Playlist, error)
+	albumSongs             func(string) ([]model.Song, error)
+	listSongs              func(string) ([]model.Song, error)
+	availableQualities     func() ([]model.AudioQualityOption, error)
+	downloadURLWithQuality func(*model.Song, string) (string, error)
+
 	downloadURL   func(*model.Song) (string, error)
 	lyric         func(*model.Song) (string, error)
 	topLists      func() ([]model.TopList, error)
@@ -218,6 +222,10 @@ func newProvider(id, cookie string) (*provider, error) {
 		p.recommend, p.userPlaylists = v.GetRecommendedPlaylists, v.GetUserPlaylists
 	default:
 		return nil, errors.New("unknown source: " + id)
+	}
+	if qualityProvider, ok := p.instance.(mlprovider.AudioQualityProvider); ok {
+		p.availableQualities = qualityProvider.AvailableQualityOptions
+		p.downloadURLWithQuality = qualityProvider.GetDownloadURLWithQuality
 	}
 	return p, nil
 }

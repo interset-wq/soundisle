@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
+import 'song_table.dart' show formatBytes;
 import 'song_tile.dart';
 
 /// One download task row, shared by the library's 下载 tab and the standalone
@@ -58,9 +59,7 @@ class _DownloadTileState extends State<DownloadTile> {
         child: Container(
           decoration: BoxDecoration(
             color: _hover ? context.neutral(0.03) : Colors.transparent,
-            border: Border(
-              bottom: BorderSide(color: context.neutral(0.04)),
-            ),
+            border: Border(bottom: BorderSide(color: context.neutral(0.04))),
           ),
           child: Stack(
             children: [
@@ -71,7 +70,12 @@ class _DownloadTileState extends State<DownloadTile> {
                     Stack(
                       alignment: Alignment.center,
                       children: [
-                        CoverArt(url: cover, size: 40, radius: 8, seed: task.name),
+                        CoverArt(
+                          url: cover,
+                          size: 40,
+                          radius: 8,
+                          seed: task.name,
+                        ),
                         if (task.status == 'downloading')
                           Container(
                             width: 40,
@@ -237,6 +241,27 @@ class _DownloadTileState extends State<DownloadTile> {
     String? exported,
     String? exportError,
   ) {
+    if (task.status == 'done' && task.transcodeNeeded) {
+      final source =
+          (task.sourceFormat.isNotEmpty ? task.sourceFormat : task.actualExt)
+              .toUpperCase();
+      final target = task.requestedFormat.isEmpty
+          ? '目标格式'
+          : task.requestedFormat.toUpperCase();
+      return _Note(
+        '格式提示：源文件 $source，需转码为 $target',
+        Colors.orangeAccent.withValues(alpha: 0.9),
+      );
+    }
+    if (task.status == 'done' && task.downgraded) {
+      final actual =
+          (task.sourceFormat.isNotEmpty ? task.sourceFormat : task.actualExt)
+              .toUpperCase();
+      return _Note('无损档不可用，已降级为 $actual', Colors.amber.withValues(alpha: 0.9));
+    }
+    if (task.status == 'done' && task.upgraded) {
+      return _Note('紧凑档无合适码率，已使用更高码率', Colors.amber.withValues(alpha: 0.9));
+    }
     if (task.fallback && task.status == 'done') {
       final who =
           task.actualArtist.isNotEmpty && task.actualArtist != task.artist
@@ -316,7 +341,21 @@ String statusText(DownloadTask task) {
         if (task.lyricPath.isNotEmpty) '歌词',
         if (task.coverPath.isNotEmpty) '封面',
       ];
-      return assets.isEmpty ? '已完成' : '已完成 · ${assets.join(' / ')}';
+      final quality = [
+        if ((task.actualExt.isNotEmpty ? task.actualExt : task.sourceFormat)
+            .isNotEmpty)
+          (task.actualExt.isNotEmpty ? task.actualExt : task.sourceFormat)
+              .toUpperCase(),
+        if (task.actualBitrate > 0) '${task.actualBitrate} kbps',
+        if (task.total > 0) formatBytes(task.total),
+        if (task.reused) '已存在',
+      ];
+      final parts = [
+        '已完成',
+        if (quality.isNotEmpty) quality.join(' · '),
+        if (assets.isNotEmpty) assets.join(' / '),
+      ];
+      return parts.join(' · ');
     case 'failed':
       return task.error.isEmpty ? '下载失败' : '下载失败：${task.error}';
     case 'canceled':

@@ -155,9 +155,18 @@ flat split-pane look with the new bordered cards.
     on wide cards, two rows of five on narrow ones), short crossfade segments and
     a status badge for an active sleep timer.
   - 音源与账号 adds source avatars, uniform switches, status badges and a
-    rebuilt account action sheet; 音乐库与下载 exposes the previously hidden
-    download quality setting (`best` / `high` / `lossless`) and stops overwriting
-    it with `best` when directory settings are saved.
+    rebuilt account action sheet; source rows note preview-only and
+    login/VIP-gated limits; 音乐库与下载 exposes the v1.8 quality profiles
+    (`compact`/`standard`/`high`/`lossless`/`best`), target format compatibility
+    (including MP3-only guidance for TF cards/cars/MP3 players), typical size
+    hints and stops overwriting settings when directory settings are saved.
+    Playback quality is an independent profile in 播放; the song/source sheet
+    shows actual current format/bitrate/size, live runtime tiers and formats
+    from `/api/qualities`, plus preview/login hints; download rows show actual
+    format/bitrate/size, downgrade/transcode warnings and fallback source,
+    while the long-press download action offers a one-off override picker.
+    Shared picker, settings, sheet and download-tile tests run in light/dark
+    at phone and desktop widths.
   - 系统与集成 groups Windows startup/desktop lyrics, Android notifications,
     desktop keyboard shortcuts and local-core diagnostics by platform instead of
     burying them in 通用; 关于与更新 gets a brand hero card, update card, Star

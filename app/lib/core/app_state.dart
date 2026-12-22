@@ -593,16 +593,37 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// `best`, `high` or `lossless`. Applied to new download requests only;
-  /// streams are resolved by the source, so playback is unaffected.
+  /// Legacy alias kept for older call sites; maps to downloadProfile.
   Future<void> setPreferredQuality(String quality) async {
+    final profile = parseQualityProfile(quality);
+    await setDownloadProfile(profile);
+  }
+
+  /// Download quality profile: compact, standard, high, lossless or best.
+  Future<void> setDownloadProfile(String profile) async {
     final patch = _settingsPatch();
-    patch['preferredQuality'] = quality;
+    patch['downloadProfile'] = parseQualityProfile(profile);
     settings = await api.updateSettings(patch);
     notifyListeners();
   }
 
-  /// Bitrate floor and lossless preference implied by [AppSettings].
+  /// Optional target format preference (empty means any format).
+  Future<void> setPreferredFormat(String format) async {
+    final patch = _settingsPatch();
+    patch['preferredFormat'] = parseAudioFormat(format);
+    settings = await api.updateSettings(patch);
+    notifyListeners();
+  }
+
+  /// Independent playback quality profile.
+  Future<void> setPlaybackQuality(String profile) async {
+    final patch = _settingsPatch();
+    patch['playbackQuality'] = parseQualityProfile(profile);
+    settings = await api.updateSettings(patch);
+    notifyListeners();
+  }
+
+  /// Bitrate floor and lossless preference implied by legacy preferredQuality.
   (int, bool) get downloadQualityOptions {
     switch (settings.preferredQuality) {
       case 'high':
@@ -656,15 +677,23 @@ class AppState extends ChangeNotifier {
     'defaultSearchSources': settings.defaultSearch,
     'enabledSources': settings.enabledSources,
     'preferredQuality': settings.preferredQuality,
+    'downloadProfile': settings.downloadProfile,
+    'preferredFormat': settings.preferredFormat,
+    'playbackQuality': settings.playbackQuality,
     'themeMode': settings.themeMode,
   };
 
-  Future<DownloadEnqueueResult> downloadSongs(List<Song> songs) async {
-    final (minBitrate, preferLossless) = downloadQualityOptions;
+  /// Downloads one or a batch of songs. [profile]/[format] override the saved
+  /// download quality profile for this request only (long-press menu).
+  Future<DownloadEnqueueResult> downloadSongs(
+    List<Song> songs, {
+    String? profile,
+    String? format,
+  }) async {
     final result = await api.download(
       songs,
-      minBitrate: minBitrate,
-      preferLossless: preferLossless,
+      profile: parseQualityProfile(profile ?? settings.downloadProfile),
+      format: parseAudioFormat(format ?? settings.preferredFormat),
     );
     await refreshDownloads();
     return result;

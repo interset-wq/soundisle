@@ -5,6 +5,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../theme.dart';
+import 'download_quality_sheet.dart';
 import 'common.dart';
 import 'song_table.dart' show formatBytes;
 
@@ -49,6 +50,8 @@ class _SourceQualityPanel extends StatefulWidget {
 
 class _SourceQualityPanelState extends State<_SourceQualityPanel> {
   String? _switching;
+  String? _qualitySource;
+  Future<List<SourceQualityReport>>? _qualityFuture;
 
   Song get song => widget.song;
 
@@ -138,18 +141,35 @@ class _SourceQualityPanelState extends State<_SourceQualityPanel> {
       .replaceAll(RegExp(r'\s+'), '')
       .replaceAll(RegExp(r'[\(（\[【].*?[\)）\]】]'), '');
 
+  Future<List<SourceQualityReport>> _qualityFor(
+    AppState app,
+    String source, {
+    bool refresh = false,
+  }) {
+    if (refresh || _qualityFuture == null || _qualitySource != source) {
+      _qualitySource = source;
+      _qualityFuture = app.api.fetchQualities(
+        sources: [source],
+        refresh: refresh,
+      );
+    }
+    return _qualityFuture!;
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final player = context.watch<PlayerController>();
     final live = player.current ?? song;
     final sources = app.enabledSources.where((s) => s.search).toList();
+    final preview = live.isPreview || live.extra['preview'] == 'true';
     final meta = [
       if (live.ext.isNotEmpty) live.ext.toUpperCase(),
       if (live.bitrate > 0) '${live.bitrate} kbps',
       if (live.size > 0) formatBytes(live.size),
       if (live.duration > 0) _duration(live.duration),
     ];
+    final actualFormat = live.ext.isEmpty ? '未知' : live.ext.toUpperCase();
 
     return SafeArea(
       top: false,
@@ -186,9 +206,60 @@ class _SourceQualityPanelState extends State<_SourceQualityPanel> {
             ),
             const SizedBox(height: 2),
             Text(
-              '当前播放来自 ${app.sourceName(live.source)}',
+              '当前播放来源 ${app.sourceName(live.source)}',
               style: TextStyle(fontSize: 11.5, color: context.neutral(0.4)),
             ),
+            const SizedBox(height: 14),
+            _label(context, '当前实际音质'),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _InfoPill(
+                  icon: Icons.audio_file_rounded,
+                  label: actualFormat,
+                  tone: preview ? const Color(0xFFFFC857) : null,
+                ),
+                if (live.bitrate > 0)
+                  _InfoPill(
+                    icon: Icons.speed_rounded,
+                    label: '${live.bitrate} kbps',
+                  ),
+                if (live.size > 0)
+                  _InfoPill(
+                    icon: Icons.sd_storage_outlined,
+                    label: formatBytes(live.size),
+                  ),
+                if (live.isVip)
+                  const _InfoPill(
+                    icon: Icons.workspace_premium_outlined,
+                    label: 'VIP',
+                    tone: Color(0xFFFFC857),
+                  ),
+              ],
+            ),
+            if (preview) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFC857).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: const Color(0xFFFFC857).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: const Text(
+                  '当前是试听片段：下载会拒绝 preview 结果，请切换到完整音源。',
+                  style: TextStyle(fontSize: 11, height: 1.4),
+                ),
+              ),
+            ],
             const SizedBox(height: 18),
             _label(context, '切换音源'),
             const SizedBox(height: 8),
@@ -209,47 +280,115 @@ class _SourceQualityPanelState extends State<_SourceQualityPanel> {
             ),
             const SizedBox(height: 8),
             Text(
-              '换源会用「歌名 + 歌手」在该音源重新检索同一首歌，'
-              '保留播放进度和队列顺序；找不到同名歌曲时不会乱播别的版本。',
+              '同名歌曲在不同音源可能是不同版本、码率和格式，切换后实际音质以播放结果为准。',
               style: TextStyle(
                 fontSize: 11,
                 height: 1.45,
                 color: context.neutral(0.32),
               ),
             ),
-            const SizedBox(height: 20),
-            _label(context, '音质偏好'),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(child: _label(context, '该音源可用音质')),
+                IconButton(
+                  tooltip: '刷新音质探测',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  onPressed: () {
+                    setState(() {
+                      _qualityFuture = _qualityFor(
+                        app,
+                        live.source,
+                        refresh: true,
+                      );
+                    });
+                  },
+                ),
+              ],
+            ),
+            FutureBuilder<List<SourceQualityReport>>(
+              future: _qualityFor(app, live.source),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return Row(
+                    children: [
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 1.8),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '正在探测当前账号可用的音质档位…',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: context.neutral(0.46),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                if (snapshot.hasError) {
+                  return Text(
+                    '无法读取音质信息：${snapshot.error}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.45,
+                      color: context.neutral(0.46),
+                    ),
+                  );
+                }
+                final reports = snapshot.data ?? const <SourceQualityReport>[];
+                if (reports.isEmpty) {
+                  return Text(
+                    '该音源暂无音质信息。',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: context.neutral(0.46),
+                    ),
+                  );
+                }
+                final report = reports.first;
+                return _QualityReportBlock(report: report);
+              },
+            ),
+            const SizedBox(height: 18),
+            _label(context, '播放音质偏好'),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                _Chip(
-                  label: '跟随音源',
-                  selected: app.settings.preferredQuality == 'best',
-                  onTap: () => app.setPreferredQuality('best'),
-                ),
-                _Chip(
-                  label: '高品质 320k',
-                  selected: app.settings.preferredQuality == 'high',
-                  onTap: () => app.setPreferredQuality('high'),
-                ),
-                _Chip(
-                  label: '无损优先',
-                  selected: app.settings.preferredQuality == 'lossless',
-                  onTap: () => app.setPreferredQuality('lossless'),
-                ),
+                for (final id in kQualityProfileIds)
+                  _Chip(
+                    label: qualityProfileLabel(id),
+                    selected: app.settings.playbackQuality == id,
+                    onTap: () => app.setPlaybackQuality(id),
+                  ),
               ],
             ),
             const SizedBox(height: 8),
             Text(
-              '播放取流由音源决定，这里约束的是下载：'
-              '「高品质」要求 320 kbps 以上，「无损优先」优先拿 FLAC/WAV，'
-              '音源没有无损时会退回最高可用档。',
+              '播放音质：${qualityProfileSummary(app.settings.playbackQuality)}。'
+              '播放与下载音质互相独立；下载音质在「设置 → 本地库与下载」中调整。',
               style: TextStyle(
                 fontSize: 11,
                 height: 1.45,
                 color: context.neutral(0.32),
+              ),
+            ),
+            const SizedBox(height: 14),
+            _label(context, '下载音质偏好'),
+            const SizedBox(height: 8),
+            Text(
+              '${qualityProfileLabel(app.settings.downloadProfile)} · '
+              '${qualityProfileSummary(app.settings.downloadProfile)}'
+              '${app.settings.preferredFormat.isEmpty ? ' · 任意格式' : ' · 目标格式 ${formatLabel(app.settings.preferredFormat)}'}',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: context.neutral(0.46),
               ),
             ),
           ],
@@ -272,6 +411,150 @@ class _SourceQualityPanelState extends State<_SourceQualityPanel> {
     final m = seconds ~/ 60;
     final s = seconds % 60;
     return '$m:${s.toString().padLeft(2, '0')}';
+  }
+}
+
+class _InfoPill extends StatelessWidget {
+  const _InfoPill({required this.icon, required this.label, this.tone});
+
+  final IconData icon;
+  final String label;
+  final Color? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = tone ?? AppColors.accent;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: tone,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QualityReportBlock extends StatelessWidget {
+  const _QualityReportBlock({required this.report});
+
+  final SourceQualityReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusText = switch (report.status) {
+      'available' =>
+        report.vipGated
+            ? '当前账号可用；标有 VIP 的档位属于会员权益，实际可下载档位以探测结果为准。'
+            : '已按当前账号/登录状态探测到可用的档位与格式。',
+      'preview_only' => '该音源仅提供试听片段，不会返回完整音频。',
+      'login_required' => '需要登录 Cookie / 会员权益才能探测与选择音质档位。',
+      'unsupported' => '该音源不暴露可选音质接口，使用音源默认音质。',
+      _ => report.hint.isEmpty ? '暂无可用的完整音质档位。' : report.hint,
+    };
+    final warning = report.status != 'available';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: warning
+                ? const Color(0xFFFFC857).withValues(alpha: 0.12)
+                : context.subtleFill,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: warning
+                  ? const Color(0xFFFFC857).withValues(alpha: 0.35)
+                  : context.subtleBorder,
+            ),
+          ),
+          child: Text(
+            statusText,
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.4,
+              color: warning ? null : context.neutral(0.55),
+            ),
+          ),
+        ),
+        if (report.tiers.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final tier in report.tiers)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.subtleFill,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: context.subtleBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            tier.label.isEmpty ? tier.value : tier.label,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (tier.vip) ...[
+                            const SizedBox(width: 5),
+                            const Icon(
+                              Icons.workspace_premium_outlined,
+                              size: 12,
+                              color: Color(0xFFFFC857),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          if (tier.format.isNotEmpty) tier.format.toUpperCase(),
+                          if (tier.bitrate > 0) '${tier.bitrate} kbps',
+                          if (tier.vip) 'VIP',
+                        ].join(' · '),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: context.neutral(0.45),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
   }
 }
 

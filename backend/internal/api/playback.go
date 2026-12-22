@@ -19,7 +19,7 @@ import (
 // decoders need random access for seeking. temp=true means the caller owns the
 // file and must remove it once playback moves on.
 func (s *Service) PlaybackFile(ctx context.Context, song model.Song) (path string, temp bool, err error) {
-	entry, _, err := s.Streams.Resolve(ctx, song)
+	entry, _, err := s.Streams.ResolveWithOptions(ctx, song, s.effectivePlaybackQuality())
 	if err != nil {
 		return "", false, err
 	}

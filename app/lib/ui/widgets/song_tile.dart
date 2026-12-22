@@ -14,6 +14,7 @@ import '../responsive.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
+import 'download_quality_sheet.dart';
 import 'local_toolbox_sheet.dart';
 
 import 'bilibili_meta_dialog.dart';
@@ -536,7 +537,10 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                               '音乐库 → 本地可离线播放，不会重复下载',
                               style: TextStyle(fontSize: 11),
                             )
-                          : null,
+                          : const Text(
+                              '可按本次下载临时选择音质/格式（默认遵循设置）',
+                              style: TextStyle(fontSize: 11),
+                            ),
                       onTap: () async {
                         Navigator.pop(sheetContext);
                         if (downloaded) {
@@ -559,15 +563,27 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                           target = edited;
                         }
                         try {
-                          final result = await app.downloadSongs([target]);
-                          if (context.mounted) {
+                          final choice = await showDownloadQualitySheet(
+                            pageContext,
+                            initialProfile: app.settings.downloadProfile,
+                            initialFormat: app.settings.preferredFormat,
+                          );
+                          if (choice == null) return;
+                          final result = await app.downloadSongs(
+                            [target],
+                            profile: choice.profile,
+                            format: choice.format,
+                          );
+                          if (pageContext.mounted) {
                             showAppSnack(
-                              context,
+                              pageContext,
                               app.describeDownloadEnqueue(result),
                             );
                           }
                         } catch (error) {
-                          if (context.mounted) showAppSnack(context, '$error');
+                          if (pageContext.mounted) {
+                            showAppSnack(pageContext, '$error');
+                          }
                         }
                       },
                     ),

@@ -741,6 +741,17 @@ class DownloadTask {
     this.dir = '',
     this.minBitrate = 0,
     this.preferLossless = false,
+    this.profile = '',
+    this.requestedFormat = '',
+    this.chosenTier = '',
+    this.chosenTierLabel = '',
+    this.sourceFormat = '',
+    this.outputFormat = '',
+    this.downgraded = false,
+    this.upgraded = false,
+    this.transcodeNeeded = false,
+    this.fallbackSteps = const [],
+    this.qualityReason = '',
     this.song,
     this.raw = const {},
   });
@@ -784,6 +795,17 @@ class DownloadTask {
   final String dir;
   final int minBitrate;
   final bool preferLossless;
+  final String profile;
+  final String requestedFormat;
+  final String chosenTier;
+  final String chosenTierLabel;
+  final String sourceFormat;
+  final String outputFormat;
+  final bool downgraded;
+  final bool upgraded;
+  final bool transcodeNeeded;
+  final List<String> fallbackSteps;
+  final String qualityReason;
 
   /// Full song object the task belongs to, when the core included it.
   final Song? song;
@@ -822,6 +844,19 @@ class DownloadTask {
     dir: '${json['dir'] ?? ''}',
     minBitrate: (json['minBitrate'] as num?)?.toInt() ?? 0,
     preferLossless: json['preferLossless'] == true,
+    profile: '${json['profile'] ?? ''}',
+    requestedFormat: parseAudioFormat('${json['requestedFormat'] ?? ''}'),
+    chosenTier: '${json['chosenTier'] ?? ''}',
+    chosenTierLabel: '${json['chosenTierLabel'] ?? ''}',
+    sourceFormat: parseAudioFormat('${json['sourceFormat'] ?? ''}'),
+    outputFormat: parseAudioFormat('${json['outputFormat'] ?? ''}'),
+    downgraded: json['downgraded'] == true,
+    upgraded: json['upgraded'] == true,
+    transcodeNeeded: json['transcodeNeeded'] == true,
+    fallbackSteps: (json['fallbackSteps'] as List? ?? const [])
+        .map((e) => '$e')
+        .toList(),
+    qualityReason: '${json['qualityReason'] ?? ''}',
     song: json['song'] is Map
         ? Song.fromJson((json['song'] as Map).cast<String, dynamic>())
         : null,
@@ -857,6 +892,9 @@ class AppSettings {
     this.loudnessMode = 'off',
     this.loudnessTarget = -14,
     this.preferredQuality = 'best',
+    this.downloadProfile = 'best',
+    this.preferredFormat = '',
+    this.playbackQuality = 'best',
     this.musicDirs = const [],
     this.raw = const {},
   });
@@ -890,11 +928,19 @@ class AppSettings {
   /// Target integrated loudness for normalisation, in LUFS (-18..-12).
   final double loudnessTarget;
 
-  /// How picky the library is about audio quality. `best` takes whatever the
-  /// source serves, `high` floors downloads at 320 kbps, `lossless` prefers
-  /// FLAC/WAV and falls back when the source has none. Playback streams are
-  /// resolved by the source itself, so this only steers downloads.
+  /// Legacy download quality alias (`best`/`high`/`lossless`); kept in sync
+  /// by the core and migrated from old settings.
   final String preferredQuality;
+
+  /// Product quality profile for downloads: compact, standard, high, lossless
+  /// or best. Independent from playback quality where the source allows it.
+  final String downloadProfile;
+
+  /// Optional target format preference (for example `mp3`), or empty for any.
+  final String preferredFormat;
+
+  /// Playback stream quality profile: compact, standard, high, lossless or best.
+  final String playbackQuality;
 
   /// Extra folders the local library scans besides the system Music folder.
   /// Desktop users keep their library anywhere; each entry must exist at scan
@@ -915,6 +961,11 @@ class AppSettings {
     exportAssetsToSongFolder: json['exportAssetsToSongFolder'] == true,
     assetCacheDir: '${json['assetCacheDir'] ?? ''}',
     preferredQuality: parsePreferredQuality(json['preferredQuality']),
+    downloadProfile: parseQualityProfile(
+      json['downloadProfile'] ?? json['preferredQuality'],
+    ),
+    preferredFormat: parseAudioFormat('${json['preferredFormat'] ?? ''}'),
+    playbackQuality: parseQualityProfile(json['playbackQuality'] ?? 'best'),
     loudnessMode: parseLoudnessMode(json['loudnessMode']),
     loudnessTarget: ((json['loudnessTargetLufs'] as num?)?.toDouble() ?? -14)
         .clamp(-18.0, -12.0)
@@ -934,6 +985,162 @@ String parsePreferredQuality(Object? raw) {
     return 'lossless';
   }
   return 'best';
+}
+
+/// Product quality profile: compact, standard, high, lossless or best.
+/// Accepts the legacy preferredQuality aliases while migrating old settings.
+String parseQualityProfile(Object? raw) {
+  final value = '$raw'.trim().toLowerCase();
+  switch (value) {
+    case 'compact':
+    case 'small':
+    case 'low':
+      return 'compact';
+    case 'standard':
+    case 'normal':
+    case 'medium':
+      return 'standard';
+    case 'high':
+    case 'hq':
+    case '320':
+    case '320k':
+      return 'high';
+    case 'lossless':
+    case 'flac':
+    case 'sq':
+      return 'lossless';
+    default:
+      return 'best';
+  }
+}
+
+String parseAudioFormat(Object? raw) {
+  final value = '${raw ?? ''}'.trim().toLowerCase().replaceFirst('.', '');
+  switch (value) {
+    case 'mpeg':
+      return 'mp3';
+    case 'mp4':
+      return 'm4a';
+    case 'vorbis':
+    case 'oga':
+      return 'ogg';
+    case 'wave':
+      return 'wav';
+    case 'mp3':
+    case 'm4a':
+    case 'aac':
+    case 'ogg':
+    case 'opus':
+    case 'wma':
+    case 'flac':
+    case 'wav':
+    case 'ape':
+    case 'alac':
+    case 'aiff':
+      return value;
+    default:
+      return '';
+  }
+}
+
+String qualityProfileLabel(String profile) => switch (profile) {
+  'compact' => '紧凑',
+  'standard' => '标准',
+  'high' => '高品质',
+  'lossless' => '无损',
+  _ => '自动（起源）',
+};
+
+String qualityProfileSummary(String profile) => switch (profile) {
+  'compact' => '最小体积（约 64-128 kbps），适合存储紧张',
+  'standard' => '均衡音质（约 128-192 kbps）',
+  'high' => '高品质（约 256-320 kbps）',
+  'lossless' => 'FLAC/WAV/ALAC，无无损时降级为高码率有损',
+  _ => '按音源默认：优先无损与最高码率',
+};
+
+/// One selectable quality tier reported by GET /api/qualities.
+class SourceQualityTier {
+  const SourceQualityTier({
+    required this.value,
+    this.label = '',
+    this.format = '',
+    this.bitrate = 0,
+    this.vip = false,
+    this.available = true,
+    this.raw = const {},
+  });
+
+  final String value;
+  final String label;
+  final String format;
+  final int bitrate;
+  final bool vip;
+  final bool available;
+  final Map<String, dynamic> raw;
+
+  factory SourceQualityTier.fromJson(Map<String, dynamic> json) =>
+      SourceQualityTier(
+        value: '${json['value'] ?? ''}',
+        label: '${json['label'] ?? ''}',
+        format: parseAudioFormat('${json['format'] ?? ''}'),
+        bitrate: (json['bitrate'] as num?)?.toInt() ?? 0,
+        vip: json['vip'] == true,
+        available: json['available'] != false,
+        raw: Map<String, dynamic>.from(json),
+      );
+}
+
+/// Runtime quality capability / entitlement report for one source.
+class SourceQualityReport {
+  const SourceQualityReport({
+    required this.source,
+    this.name = '',
+    this.status = 'unavailable',
+    this.supported = false,
+    this.previewOnly = false,
+    this.loginRequired = false,
+    this.vipGated = false,
+    this.tiers = const [],
+    this.hint = '',
+    this.error = '',
+    this.raw = const {},
+  });
+
+  final String source;
+  final String name;
+  final String status;
+  final bool supported;
+  final bool previewOnly;
+  final bool loginRequired;
+  final bool vipGated;
+  final List<SourceQualityTier> tiers;
+  final String hint;
+  final String error;
+  final Map<String, dynamic> raw;
+
+  bool get available => status == 'available' && tiers.isNotEmpty;
+
+  factory SourceQualityReport.fromJson(Map<String, dynamic> json) =>
+      SourceQualityReport(
+        source: '${json['source'] ?? ''}',
+        name: '${json['name'] ?? ''}',
+        status: '${json['status'] ?? 'unavailable'}',
+        supported: json['supported'] == true,
+        previewOnly: json['previewOnly'] == true,
+        loginRequired: json['loginRequired'] == true,
+        vipGated: json['vipGated'] == true,
+        tiers: (json['tiers'] as List? ?? const [])
+            .map(
+              (e) => SourceQualityTier.fromJson(
+                (e as Map).cast<String, dynamic>(),
+              ),
+            )
+            .toList(),
+        hint: '${json['hint'] ?? ''}',
+        error: '${json['error'] ?? ''}',
+        raw: Map<String, dynamic>.from(json),
+      );
 }
 
 /// One row of the core's play history: which song started, and when.

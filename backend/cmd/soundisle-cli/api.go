@@ -111,8 +111,12 @@ func (a *API) Search(ctx context.Context, query string, sources []string, typ st
 
 // DownloadOptions mirrors the quality parameters accepted by POST /api/download.
 type DownloadOptions struct {
-	MinBitrate     int  `json:"minBitrate,omitempty"`
-	PreferLossless bool `json:"preferLossless,omitempty"`
+	MinBitrate     int    `json:"minBitrate,omitempty"`
+	PreferLossless bool   `json:"preferLossless,omitempty"`
+	Profile        string `json:"profile,omitempty"`
+	Format         string `json:"format,omitempty"`
+	Tier           string `json:"tier,omitempty"`
+	Bitrate        int    `json:"bitrate,omitempty"`
 }
 
 func (a *API) Download(ctx context.Context, songs []model.Song, opts DownloadOptions) (DownloadResponse, error) {
@@ -123,6 +127,18 @@ func (a *API) Download(ctx context.Context, songs []model.Song, opts DownloadOpt
 	}
 	if opts.PreferLossless {
 		body["preferLossless"] = true
+	}
+	if opts.Profile != "" {
+		body["profile"] = opts.Profile
+	}
+	if opts.Format != "" {
+		body["format"] = opts.Format
+	}
+	if opts.Tier != "" {
+		body["tier"] = opts.Tier
+	}
+	if opts.Bitrate > 0 {
+		body["bitrate"] = opts.Bitrate
 	}
 	err := a.client.postJSON(ctx, "/api/download", body, &out)
 	return out, err
@@ -272,10 +288,10 @@ func actionArgs(args map[string]any, keys ...string) map[string]any {
 
 const (
 	actionInputKeys      = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit"
-	actionBatchInputKeys = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|continueOnError"
-	actionPlayKeys       = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|mode|startIndex|index|loop|continueOnError|idempotencyKey"
-	actionDownloadKeys   = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|minBitrate|preferLossless|wait|timeoutSeconds|dryRun|continueOnError|idempotencyKey"
-	actionStreamKeys     = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|continueOnError"
+	actionBatchInputKeys = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|continueOnError|profile|format|tier|bitrate"
+	actionPlayKeys       = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|mode|startIndex|index|loop|profile|format|tier|bitrate|continueOnError|idempotencyKey"
+	actionDownloadKeys   = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|minBitrate|preferLossless|profile|format|tier|bitrate|wait|timeoutSeconds|dryRun|continueOnError|idempotencyKey"
+	actionStreamKeys     = "query|queries|songs|refs|playlist|toplist|album|sources|quality|limit|profile|format|tier|bitrate|continueOnError"
 	actionImportKeys     = "kind|text|path|content|name|create|sources|quality|limit|continueOnError|idempotencyKey"
 	actionLibraryKeys    = "action|path|paths|name|artist|album|song|query|sources|quality|limit|apply|continueOnError|idempotencyKey"
 	actionFindKeys       = "query|queries|type|sources|limit|quality"

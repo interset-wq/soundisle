@@ -60,13 +60,13 @@ Common error codes: `invalid_arguments`, `no_match`, `no_trustworthy_match`,
 | --- | --- | --- |
 | `find` | Search and browse discovery surfaces; read-only | `action` (`search` default, `toplists`, `toplist_songs`, `recommend`, `categories`, `category`, `hot`, `user_playlists`), `query`/`queries[]`, `type`, `sources[]`/`source`, `id`, `page`, `limit`, `quality` |
 | `play` | Resolve inputs, edit/start the player queue in one call | `query`/`queries[]`/`songs[]`/`refs[]`, `playlist`, `toplist:{source,id}`, `album:{source,id}`, `sources[]`, `quality`, `mode` (`replace` default, `append`, `insert`), `startIndex`, `index`, `loop`, `continueOnError`, `idempotencyKey` |
-| `download` | Resolve and download one or many songs | Same input selectors as `play`; `quality`, `minBitrate`, `preferLossless`, `dryRun`, `wait`, `timeoutSeconds`, `continueOnError`, `idempotencyKey` |
+| `download` | Resolve and download one or many songs | Same input selectors as `play`; `quality`, `minBitrate`, `preferLossless`, `profile`, `format`, `tier`, `bitrate`, `dryRun`, `wait`, `timeoutSeconds`, `continueOnError`, `idempotencyKey` |
 | `playlists` | Local collections + text/M3U import + M3U export | `action` (`list`, `show`, `create`, `rename`, `delete`, `add`, `remove_song`, `import_list`, `import_m3u`, `export_m3u`), `id`, `name`, `query`/`queries[]`/`songs[]`/`refs[]`, `sources`, `quality`, `limit`, `songId`, `source`, `text`, `path`, `create`, `collection`, `queue`, `confirm`, `continueOnError`, `idempotencyKey` |
 | `library` | Local library list/scan/edit/complete/duplicates/dedupe/trash | `action`, `query`, `offset`, `limit`, `path`/`paths[]`, `songId`, `name`, `artist`, `album`, `sources`, `quality`, `song`, `apply`, `continueOnError`, `idempotencyKey` |
 | `player` | Player transport, queue read/edit | `action` (`status`, `queue`, `play`, `pause`, `toggle`, `next`, `previous`, `stop`, `seek`, `volume`, `replace`, `append`, `insert`, `set`, `remove`, `jump`, `shuffle`, `clear`), plus song selectors/`index`/`indices`/`startIndex`/`loop`/`position`/`volumePercent`/`enabled` |
 | `jobs` | Download task list/wait/manage | `action` (`downloads` default, `wait`, `cancel`, `retry`, `repair`, `repair_all`), `status`, `ids[]`/`id`, `timeoutSeconds`, `confirm` |
 | `tools` | Desktop media toolbox (ffmpeg) | `action` (`capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`), `inputs[]`/`paths[]`/`path`, format/bitrate/trim/repair options, `wait`, `timeoutSeconds` |
-| `system` | Status, diagnostics, settings, events, history, stream resolve | `action` (`status` default, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve`), settings fields, event cursor/filter, song selectors |
+| `system` | Status, diagnostics, settings, events, history, stream resolve | `action` (`status` default, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve`), settings fields (`downloadProfile`, `preferredFormat`, `playbackQuality`, legacy `preferredQuality`), event cursor/filter, song selectors + quality policy for `resolve` |
 
 ## Batch inputs
 
@@ -108,6 +108,7 @@ shortcuts and MCP use the same resolution and safety rules:
 | `POST /api/v1/actions/stream` | Batch stream URL resolution |
 | `POST /api/v1/actions/import` | Preview/apply text-list or M3U import |
 | `POST /api/v1/actions/library` | Batch metadata edits, asset completion, dedupe/trash |
+| `GET /api/v1/qualities` | Runtime per-source quality tiers, format/bitrate, preview/login/VIP entitlement reports (cached; `refresh=true`) |
 
 Action failures use structured errors `{error:{code,message,hint,nextAction},
 details}` while raw endpoints keep their existing contracts.
@@ -127,6 +128,35 @@ Example: one-call batch query play:
 ```json
 {"queries":["artist - song a","artist - song b"],"mode":"replace","loop":"playlist"}
 ```
+
+## Quality profiles and format compatibility
+
+`download` accepts `profile: compact|standard|high|lossless|best` and optional
+`format` (for example `mp3`), `tier` or `bitrate`; legacy `minBitrate` and
+`preferLossless` still work. `system action=resolve` accepts the same policy
+fields and returns a `quality` report per stream. The defaults come from
+`settings.downloadProfile` / `settings.preferredFormat`, independent from
+`settings.playbackQuality`.
+
+- `compact` picks the smallest lossy stream; `standard` stays around 128–192
+  kbps; `high` prefers 256–320 kbps; `lossless` prefers FLAC/WAV/ALAC/hi-res
+  and marks downgrade when only lossy is available; `best` is the source
+  default (prefer lossless then highest bitrate).
+- With `format:"mp3"`, direct MP3 tiers are preferred over larger OGG/FLAC
+  tiers; if no compatible tier exists the task reports `transcodeNeeded:true`,
+  `sourceFormat`, `requestedFormat` and `outputFormat` instead of pretending
+  the container already matches.
+- Download tasks returned by `wait:true` include `profile`, `requestedFormat`,
+  `chosenTier`, `chosenTierLabel`, `sourceFormat`, `outputFormat`, `downgraded`,
+  `upgraded`, `transcodeNeeded`, `fallbackSteps` and `qualityReason` alongside
+  existing `actualExt` / `actualBitrate` / `lossless` / `preview` / `fallback`.
+- `GET /api/v1/qualities?source=qq&refresh=true` reports runtime tiers for the
+  configured account: `status` is `available`, `preview_only`,
+  `login_required`, `unsupported`, `unavailable` or `error`; tiers carry
+  `label`, `format`, `bitrate`, `vip` and `available`. Apple/Spotify are
+  preview-only; cookie/VIP gated sources report login/entitlement hints. Use
+  this before promising a lossless/MP3 tier; never treat a preview result as a
+  full download.
 
 ## Safety and confirmation
 

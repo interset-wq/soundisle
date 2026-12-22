@@ -67,10 +67,26 @@ type DownloadTask struct {
 	// download folder in the app UI).
 	Dir string `json:"dir,omitempty"`
 
-	// Quality options are kept with the task so a retry uses the same floor and
-	// preference instead of silently falling back to any version.
-	MinBitrate     int  `json:"minBitrate,omitempty"`
-	PreferLossless bool `json:"preferLossless,omitempty"`
+	// Quality options are kept with the task so a retry uses the same policy
+	// instead of silently falling back to any version.
+	MinBitrate      int    `json:"minBitrate,omitempty"`
+	PreferLossless  bool   `json:"preferLossless,omitempty"`
+	Profile         string `json:"profile,omitempty"`
+	RequestedFormat string `json:"requestedFormat,omitempty"`
+	RequestedTier   string `json:"requestedTier,omitempty"`
+	TargetBitrate   int    `json:"targetBitrate,omitempty"`
+
+	// Resolution report persisted with the task: chosen source tier/format,
+	// planned output format, and downgrade/upgrade/transcode/fallback reasons.
+	ChosenTier      string   `json:"chosenTier,omitempty"`
+	ChosenTierLabel string   `json:"chosenTierLabel,omitempty"`
+	SourceFormat    string   `json:"sourceFormat,omitempty"`
+	OutputFormat    string   `json:"outputFormat,omitempty"`
+	Downgraded      bool     `json:"downgraded,omitempty"`
+	Upgraded        bool     `json:"upgraded,omitempty"`
+	TranscodeNeeded bool     `json:"transcodeNeeded,omitempty"`
+	FallbackSteps   []string `json:"fallbackSteps,omitempty"`
+	QualityReason   string   `json:"qualityReason,omitempty"`
 }
 
 type DownloadManager struct {
@@ -580,6 +596,8 @@ func (m *DownloadManager) EnqueueWithOptions(songs []model.Song, opts QualityOpt
 			Cover: song.Cover, Source: song.Source, Status: "waiting",
 			CreatedAt: now, UpdatedAt: now, Song: song,
 			MinBitrate: opts.MinBitrate, PreferLossless: opts.PreferLossless,
+			Profile: opts.Profile, RequestedFormat: opts.targetFormat(),
+			RequestedTier: opts.Tier, TargetBitrate: opts.Bitrate,
 			Dir: outDir,
 		}
 		m.tasks[id] = task
@@ -885,14 +903,34 @@ func (m *DownloadManager) process(id string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
-	entry, _, err := m.streams.ResolveForDownloadWithOptions(ctx, task.Song, QualityOptions{
-		MinBitrate:     task.MinBitrate,
-		PreferLossless: task.PreferLossless,
-	})
+	options := QualityOptions{
+		MinBitrate: task.MinBitrate, PreferLossless: task.PreferLossless,
+		Profile: task.Profile, Format: task.RequestedFormat,
+		Tier: task.RequestedTier, Bitrate: task.TargetBitrate,
+	}
+	entry, _, err := m.streams.ResolveForDownloadWithOptions(ctx, task.Song, options)
 	if err != nil {
 		m.fail(id, err)
 		return
 	}
+	report := reportFromEntry(entry, options)
+	m.Update(id, func(t *DownloadTask) {
+		if t.Profile == "" {
+			t.Profile = report.Profile
+		}
+		if t.RequestedFormat == "" {
+			t.RequestedFormat = report.RequestedFormat
+		}
+		t.ChosenTier = report.ChosenTier
+		t.ChosenTierLabel = report.ChosenTierLabel
+		t.SourceFormat = report.SourceFormat
+		t.OutputFormat = report.OutputFormat
+		t.Downgraded = report.Downgraded
+		t.Upgraded = report.Upgraded
+		t.TranscodeNeeded = report.TranscodeNeeded
+		t.FallbackSteps = append([]string(nil), report.FallbackSteps...)
+		t.QualityReason = report.Reason
+	})
 	ext := strings.TrimSpace(entry.Ext)
 	if ext == "" {
 		ext = "mp3"
@@ -1054,6 +1092,21 @@ func (m *DownloadManager) process(id string) {
 		t.ActualExt = ext
 		t.ActualBitrate = actualBitrate
 		t.Lossless = lossless
+		t.SourceFormat = normalizeAudioFormat(ext)
+		outputFormat := normalizeAudioFormat(ext)
+		if t.TranscodeNeeded && t.RequestedFormat != "" {
+			outputFormat = t.RequestedFormat
+		}
+		t.OutputFormat = outputFormat
+		if actualBitrate > 0 {
+			t.Song.Bitrate = actualBitrate
+		}
+		if t.RequestedFormat != "" && normalizeAudioFormat(ext) != t.RequestedFormat {
+			t.TranscodeNeeded = true
+			if t.QualityReason == "" {
+				t.QualityReason = "resolved file format " + normalizeAudioFormat(ext) + " differs from requested " + t.RequestedFormat + "; transcode needed"
+			}
+		}
 	})
 	if task.MinBitrate > 0 && !lossless && actualBitrate > 0 &&
 		actualBitrate*10 < task.MinBitrate*9 {

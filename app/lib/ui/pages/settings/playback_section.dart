@@ -342,15 +342,16 @@ class _EqBandSlider extends StatelessWidget {
           ),
         ),
         SizedBox(
-          width: 34,
+          // A phone needs a wider grab area than a mouse-driven 34dp track.
+          width: 44,
           height: 104,
           child: RotatedBox(
             quarterTurns: 3,
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 3,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
                 inactiveTrackColor: context.neutral(0.12),
                 activeTrackColor: accent,
                 thumbColor: accent,

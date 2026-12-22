@@ -62,8 +62,9 @@ type LibraryResponse struct {
 }
 
 type SourcesResponse struct {
-	Sources  []coreapi.SourceInfo `json:"sources"`
-	Defaults []string             `json:"defaults"`
+	Sources      []coreapi.SourceInfo       `json:"sources"`
+	Defaults     []string                   `json:"defaults"`
+	Capabilities map[string]map[string]bool `json:"capabilities,omitempty"`
 }
 
 type HealthResponse struct {

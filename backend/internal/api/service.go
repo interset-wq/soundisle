@@ -13,12 +13,14 @@ import (
 )
 
 type SearchGroup struct {
-	Source    string           `json:"source"`
-	Name      string           `json:"name"`
-	Songs     []model.Song     `json:"songs,omitempty"`
-	Playlists []model.Playlist `json:"playlists,omitempty"`
-	Error     string           `json:"error,omitempty"`
-	TookMs    int64            `json:"tookMs"`
+	Source     string           `json:"source"`
+	Name       string           `json:"name"`
+	Songs      []model.Song     `json:"songs,omitempty"`
+	Playlists  []model.Playlist `json:"playlists,omitempty"`
+	Error      string           `json:"error,omitempty"`
+	Skipped    bool             `json:"skipped,omitempty"`
+	SkipReason string           `json:"skipReason,omitempty"`
+	TookMs     int64            `json:"tookMs"`
 }
 
 type SearchResponse struct {
@@ -45,10 +47,12 @@ type DetailResponse struct {
 }
 
 type TopListGroup struct {
-	Source string          `json:"source"`
-	Name   string          `json:"name"`
-	Lists  []model.TopList `json:"lists"`
-	Error  string          `json:"error,omitempty"`
+	Source     string          `json:"source"`
+	Name       string          `json:"name"`
+	Lists      []model.TopList `json:"lists"`
+	Error      string          `json:"error,omitempty"`
+	Skipped    bool            `json:"skipped,omitempty"`
+	SkipReason string          `json:"skipReason,omitempty"`
 }
 
 type CategoryGroup struct {
@@ -56,6 +60,8 @@ type CategoryGroup struct {
 	Name       string                   `json:"name"`
 	Categories []model.PlaylistCategory `json:"categories"`
 	Error      string                   `json:"error,omitempty"`
+	Skipped    bool                     `json:"skipped,omitempty"`
+	SkipReason string                   `json:"skipReason,omitempty"`
 }
 
 func (s *Service) provider(source string) (*provider, error) {
@@ -90,7 +96,7 @@ func normalizeSources(requested []string) []string {
 func (s *Service) Search(ctx context.Context, query, searchType string, sources []string, limit int, quality string) SearchResponse {
 	started := time.Now()
 	query = strings.TrimSpace(query)
-	searchType = strings.TrimSpace(searchType)
+	searchType = strings.ToLower(strings.TrimSpace(searchType))
 	quality = strings.TrimSpace(quality)
 	if searchType == "" {
 		searchType = "song"
@@ -98,44 +104,61 @@ func (s *Service) Search(ctx context.Context, query, searchType string, sources 
 	if limit <= 0 || limit > 100 {
 		limit = 30
 	}
-	sources = normalizeSources(sources)
-	if len(sources) == 0 {
-		// Default search uses enabled search-capable sources.
+	feature := FeatureSearchSong
+	switch searchType {
+	case "playlist":
+		feature = FeatureSearchPlaylist
+	case "album":
+		feature = FeatureSearchAlbum
+	}
+	requested := normalizeSources(sources)
+	if len(requested) == 0 {
 		enabled := map[string]bool{}
 		for _, id := range s.Store.EnabledSources() {
 			enabled[id] = true
 		}
-		for _, info := range SourceInfos() {
-			if info.Search && enabled[info.ID] {
-				sources = append(sources, info.ID)
+		for _, info := range sourceInfos {
+			if info.Search && enabled[info.ID] && sourceSupportsFeature(info, feature) {
+				requested = append(requested, info.ID)
 			}
 		}
-		if len(sources) == 0 {
-			for _, info := range SourceInfos() {
-				if info.Search {
-					sources = append(sources, info.ID)
+		if len(requested) == 0 {
+			for _, info := range sourceInfos {
+				if info.Search && sourceSupportsFeature(info, feature) {
+					requested = append(requested, info.ID)
 				}
 			}
 		}
 	}
-	resp := SearchResponse{Query: query, Type: searchType, Quality: quality, Groups: make([]SearchGroup, len(sources))}
+	resp := SearchResponse{Query: query, Type: searchType, Quality: quality, Groups: make([]SearchGroup, len(requested))}
 	if query == "" {
 		resp.TookMs = time.Since(started).Milliseconds()
 		return resp
 	}
 
-	// Remember provider rows for stable source:id refs even before ranking.
-
 	var wg sync.WaitGroup
-	for i, source := range sources {
+	for i, source := range requested {
 		wg.Add(1)
 		go func(i int, source string) {
 			defer wg.Done()
 			group := SearchGroup{Source: source, Name: source}
 			groupStart := time.Now()
+			info, known := sourceInfo(source)
+			if known {
+				group.Name = info.Name
+			}
+			if !known || !sourceSupportsFeature(info, feature) {
+				label := firstNonEmpty(featureLabels[feature], feature)
+				group.Skipped = true
+				group.SkipReason = fmt.Sprintf("%s 不支持%s", group.Name, label)
+				group.TookMs = time.Since(groupStart).Milliseconds()
+				resp.Groups[i] = group
+				return
+			}
 			p, err := s.provider(source)
 			if err != nil {
 				group.Error = err.Error()
+				s.recordSourceError(source, err)
 				resp.Groups[i] = group
 				return
 			}
@@ -150,35 +173,24 @@ func (s *Service) Search(ctx context.Context, query, searchType string, sources 
 				defer close(done)
 				switch searchType {
 				case "playlist":
-					if p.searchList == nil {
-						runErr = errors.New("该平台不支持歌单搜索")
-						return
-					}
 					lists, runErr = p.searchList(query)
 				case "album":
-					if p.searchAlbum == nil {
-						runErr = errors.New("该平台不支持专辑搜索")
-						return
-					}
 					lists, runErr = p.searchAlbum(query)
 				default:
-					if p.search == nil {
-						runErr = errors.New("该平台不支持歌曲搜索")
-						return
-					}
 					songs, runErr = p.search(query)
 				}
 			}()
 			select {
 			case <-done:
 			case <-ctx.Done():
-				runErr = errors.New("搜索超时")
+				runErr = errors.New("请求超时")
 			}
 			if runErr != nil {
 				group.Error = runErr.Error()
+				s.recordSourceError(source, runErr)
+			} else {
+				s.recordSourceSuccess(source)
 			}
-			// Raw provider rows are relayed in provider order and count. limit
-			// only caps the additive ranked results below, never groups.
 			group.Songs, group.Playlists = songs, lists
 			group.TookMs = time.Since(groupStart).Milliseconds()
 			resp.Groups[i] = group
@@ -210,41 +222,47 @@ func (s *Service) Search(ctx context.Context, query, searchType string, sources 
 }
 
 func (s *Service) PlaylistSongs(source, id string) (DetailResponse, error) {
-	p, err := s.provider(source)
-	if err != nil {
+	source = strings.ToLower(strings.TrimSpace(source))
+	if err := s.requireFeature(source, FeaturePlaylist); err != nil {
 		return DetailResponse{}, err
 	}
-	if p.listSongs == nil {
-		return DetailResponse{}, errors.New("该平台不支持歌单")
+	p, err := s.provider(source)
+	if err != nil {
+		s.recordSourceError(source, err)
+		return DetailResponse{}, err
 	}
 	songs, err := p.listSongs(id)
 	if err != nil {
-		return DetailResponse{}, err
+		s.recordSourceError(source, err)
+		return DetailResponse{}, fmt.Errorf("%s 歌单读取失败: %w", p.name, err)
 	}
+	s.recordSourceSuccess(source)
 	decorateRelaySongs(songs, source)
 	s.rememberSongs(songs)
 	return DetailResponse{Type: "playlist", Source: source, Songs: songs, Playlist: &model.Playlist{ID: id, Source: source}}, nil
 }
 
 func (s *Service) AlbumSongs(source, id string) (DetailResponse, error) {
-	p, err := s.provider(source)
-	if err != nil {
+	source = strings.ToLower(strings.TrimSpace(source))
+	if err := s.requireFeature(source, FeatureAlbum); err != nil {
 		return DetailResponse{}, err
 	}
-	if p.albumSongs == nil {
-		return DetailResponse{}, errors.New("该平台不支持专辑")
+	p, err := s.provider(source)
+	if err != nil {
+		s.recordSourceError(source, err)
+		return DetailResponse{}, err
 	}
 	songs, err := p.albumSongs(id)
 	if err != nil {
-		return DetailResponse{}, err
+		s.recordSourceError(source, err)
+		return DetailResponse{}, fmt.Errorf("%s 专辑读取失败: %w", p.name, err)
 	}
+	s.recordSourceSuccess(source)
 	decorateRelaySongs(songs, source)
 	s.rememberSongs(songs)
 	return DetailResponse{Type: "album", Source: source, Songs: songs, Playlist: &model.Playlist{ID: id, Source: source}}, nil
 }
 
-// decorateRelaySongs adds only additive product metadata (Bilibili display
-// helpers). Raw provider fields, including an empty Source, stay unchanged.
 func decorateRelaySongs(songs []model.Song, source string) {
 	if source != "bilibili" {
 		return
@@ -255,29 +273,35 @@ func decorateRelaySongs(songs []model.Song, source string) {
 }
 
 func (s *Service) TopLists(ctx context.Context, sources []string) []TopListGroup {
-	sources = normalizeSources(sources)
-	if len(sources) == 0 {
-		sources = []string{"netease", "qq", "kugou", "kuwo", "migu", "soda", "apple", "spotify"}
+	requested := normalizeSources(sources)
+	if len(requested) == 0 {
+		requested = SourcesSupporting(FeatureTopLists)
 	}
-	groups := make([]TopListGroup, len(sources))
+	groups := make([]TopListGroup, len(requested))
 	var wg sync.WaitGroup
-	for i, source := range sources {
+	for i, source := range requested {
 		wg.Add(1)
 		go func(i int, source string) {
 			defer wg.Done()
-			g := TopListGroup{Source: source, Name: source}
+			g := TopListGroup{Source: source, Name: source, Lists: []model.TopList{}}
+			info, known := sourceInfo(source)
+			if known {
+				g.Name = info.Name
+			}
+			if !known || !sourceSupportsFeature(info, FeatureTopLists) || !sourceSupportsFeature(info, FeatureTopListSongs) {
+				g.Skipped = true
+				g.SkipReason = fmt.Sprintf("%s 不支持榜单", g.Name)
+				groups[i] = g
+				return
+			}
 			p, err := s.provider(source)
 			if err != nil {
 				g.Error = err.Error()
+				s.recordSourceError(source, err)
 				groups[i] = g
 				return
 			}
 			g.Name = p.name
-			if p.topLists == nil {
-				g.Error = "该平台不支持排行榜"
-				groups[i] = g
-				return
-			}
 			ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 			defer cancel()
 			ch := make(chan struct{})
@@ -292,6 +316,9 @@ func (s *Service) TopLists(ctx context.Context, sources []string) []TopListGroup
 			}
 			if err != nil {
 				g.Error = err.Error()
+				s.recordSourceError(source, err)
+			} else {
+				s.recordSourceSuccess(source)
 			}
 			groups[i] = g
 		}(i, source)
@@ -301,46 +328,56 @@ func (s *Service) TopLists(ctx context.Context, sources []string) []TopListGroup
 }
 
 func (s *Service) TopListSongs(source, id string) ([]model.Song, error) {
-	p, err := s.provider(source)
-	if err != nil {
+	source = strings.ToLower(strings.TrimSpace(source))
+	if err := s.requireFeature(source, FeatureTopListSongs); err != nil {
 		return nil, err
 	}
-	if p.topListSongs == nil {
-		return nil, errors.New("该平台不支持排行榜")
+	p, err := s.provider(source)
+	if err != nil {
+		s.recordSourceError(source, err)
+		return nil, err
 	}
 	songs, err := p.topListSongs(id)
 	if err != nil {
+		s.recordSourceError(source, err)
 		return nil, err
 	}
+	s.recordSourceSuccess(source)
 	decorateRelaySongs(songs, source)
 	s.rememberSongs(songs)
 	return songs, nil
 }
 
 func (s *Service) Categories(ctx context.Context, sources []string) []CategoryGroup {
-	sources = normalizeSources(sources)
-	if len(sources) == 0 {
-		sources = []string{"netease", "qq", "kugou", "kuwo", "migu", "qianqian", "joox", "soda", "apple", "spotify"}
+	requested := normalizeSources(sources)
+	if len(requested) == 0 {
+		requested = SourcesSupporting(FeatureCategories)
 	}
-	groups := make([]CategoryGroup, len(sources))
+	groups := make([]CategoryGroup, len(requested))
 	var wg sync.WaitGroup
-	for i, source := range sources {
+	for i, source := range requested {
 		wg.Add(1)
 		go func(i int, source string) {
 			defer wg.Done()
-			g := CategoryGroup{Source: source, Name: source}
+			g := CategoryGroup{Source: source, Name: source, Categories: []model.PlaylistCategory{}}
+			info, known := sourceInfo(source)
+			if known {
+				g.Name = info.Name
+			}
+			if !known || !sourceSupportsFeature(info, FeatureCategories) || !sourceSupportsFeature(info, FeatureCategoryLists) {
+				g.Skipped = true
+				g.SkipReason = fmt.Sprintf("%s 不支持歌单分类", g.Name)
+				groups[i] = g
+				return
+			}
 			p, err := s.provider(source)
 			if err != nil {
 				g.Error = err.Error()
+				s.recordSourceError(source, err)
 				groups[i] = g
 				return
 			}
 			g.Name = p.name
-			if p.categories == nil {
-				g.Error = "该平台不支持歌单分类"
-				groups[i] = g
-				return
-			}
 			ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 			defer cancel()
 			ch := make(chan struct{})
@@ -355,6 +392,9 @@ func (s *Service) Categories(ctx context.Context, sources []string) []CategoryGr
 			}
 			if err != nil {
 				g.Error = err.Error()
+				s.recordSourceError(source, err)
+			} else {
+				s.recordSourceSuccess(source)
 			}
 			groups[i] = g
 		}(i, source)
@@ -364,12 +404,14 @@ func (s *Service) Categories(ctx context.Context, sources []string) []CategoryGr
 }
 
 func (s *Service) CategoryPlaylists(source, categoryID string, page, limit int) ([]model.Playlist, error) {
-	p, err := s.provider(source)
-	if err != nil {
+	source = strings.ToLower(strings.TrimSpace(source))
+	if err := s.requireFeature(source, FeatureCategoryLists); err != nil {
 		return nil, err
 	}
-	if p.catPlaylists == nil {
-		return nil, errors.New("该平台不支持歌单分类")
+	p, err := s.provider(source)
+	if err != nil {
+		s.recordSourceError(source, err)
+		return nil, err
 	}
 	if page <= 0 {
 		page = 1
@@ -379,47 +421,58 @@ func (s *Service) CategoryPlaylists(source, categoryID string, page, limit int) 
 	}
 	lists, err := p.catPlaylists(categoryID, page, limit)
 	if err != nil {
+		s.recordSourceError(source, err)
 		return nil, err
 	}
+	s.recordSourceSuccess(source)
 	return lists, nil
 }
 
 func (s *Service) Recommend(source string) ([]model.Playlist, error) {
-	p, err := s.provider(source)
-	if err != nil {
+	source = strings.ToLower(strings.TrimSpace(source))
+	if err := s.requireFeature(source, FeatureRecommend); err != nil {
 		return nil, err
 	}
-	if p.recommend == nil {
-		return nil, errors.New("该平台不支持推荐歌单")
+	p, err := s.provider(source)
+	if err != nil {
+		s.recordSourceError(source, err)
+		return nil, err
 	}
 	lists, err := p.recommend()
 	if err != nil {
+		s.recordSourceError(source, err)
 		return nil, err
 	}
+	s.recordSourceSuccess(source)
 	return lists, nil
 }
 
 func (s *Service) HotSongs(source string, limit int) ([]model.Song, error) {
-	p, err := s.provider(source)
-	if err != nil {
+	source = strings.ToLower(strings.TrimSpace(source))
+	if err := s.requireFeature(source, FeatureHotSongs); err != nil {
 		return nil, err
 	}
-	if p.hotSongs == nil {
-		return nil, errors.New("该平台不支持热门单曲")
+	p, err := s.provider(source)
+	if err != nil {
+		s.recordSourceError(source, err)
+		return nil, err
 	}
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
 	songs, err := p.hotSongs(limit)
 	if err != nil {
+		s.recordSourceError(source, err)
 		return nil, err
 	}
+	s.recordSourceSuccess(source)
 	decorateRelaySongs(songs, source)
 	s.rememberSongs(songs)
 	return songs, nil
 }
 
 func (s *Service) Lyrics(source string, song model.Song) (string, error) {
+	source = strings.ToLower(strings.TrimSpace(source))
 	if source == "local" {
 		path := strings.TrimSpace(song.Link)
 		if path == "" && song.Extra != nil {
@@ -430,21 +483,26 @@ func (s *Service) Lyrics(source string, song model.Song) (string, error) {
 		}
 		return s.Library.Lyrics(path)
 	}
-	p, err := s.provider(source)
-	if err != nil {
+	if err := s.requireFeature(source, FeatureLyrics); err != nil {
 		return "", err
 	}
-	if p.lyric == nil {
-		return "", errors.New("该平台不支持歌词")
+	p, err := s.provider(source)
+	if err != nil {
+		s.recordSourceError(source, err)
+		return "", err
 	}
 	if song.Source == "" {
 		song.Source = source
 	}
-	return p.lyric(&song)
+	lrc, err := p.lyric(&song)
+	if err != nil {
+		s.recordSourceError(source, err)
+		return "", err
+	}
+	s.recordSourceSuccess(source)
+	return lrc, nil
 }
 
-// UpdateLocalMeta stores user-edited metadata for a local track and returns the
-// refreshed song so the app can update its queue without a full rescan.
 func (s *Service) UpdateLocalMeta(path, name, artist, album string) (model.Song, error) {
 	if s.Library == nil {
 		return model.Song{}, errors.New("本地音乐库未初始化")
@@ -478,21 +536,24 @@ func (s *Service) ApplyLocalAssets(path string, song model.Song) (model.Song, er
 }
 
 func (s *Service) UserPlaylists(source string) ([]model.Playlist, error) {
-	p, err := s.provider(source)
-	if err != nil {
+	source = strings.ToLower(strings.TrimSpace(source))
+	if err := s.requireFeature(source, FeatureUserPlaylists); err != nil {
 		return nil, err
 	}
-	if p.userPlaylists == nil {
-		return nil, errors.New("该平台不支持个人歌单")
+	p, err := s.provider(source)
+	if err != nil {
+		s.recordSourceError(source, err)
+		return nil, err
 	}
 	lists, err := p.userPlaylists(1, 100)
 	if err != nil {
+		s.recordSourceError(source, err)
 		return nil, err
 	}
+	s.recordSourceSuccess(source)
 	return lists, nil
 }
 
-// DetectSource maps a share link to a provider id.
 func DetectSource(link string) string {
 	link = strings.ToLower(strings.TrimSpace(link))
 	switch {
@@ -535,8 +596,12 @@ func (s *Service) ParseLink(link string) (DetailResponse, error) {
 	if source == "" {
 		return DetailResponse{}, errors.New("无法识别链接来源")
 	}
+	if err := s.requireFeature(source, FeatureParseLink); err != nil {
+		return DetailResponse{}, err
+	}
 	p, err := s.provider(source)
 	if err != nil {
+		s.recordSourceError(source, err)
 		return DetailResponse{}, err
 	}
 	// Try playlist, then album, then a single song. Platforms return errors or
@@ -547,6 +612,7 @@ func (s *Service) ParseLink(link string) (DetailResponse, error) {
 		if pl, songs, err := pi.ParsePlaylist(link); err == nil && pl != nil {
 			decorateRelaySongs(songs, source)
 			if len(songs) > 0 {
+				s.recordSourceSuccess(source)
 				return DetailResponse{Type: "playlist", Source: source, Playlist: pl, Songs: songs}, nil
 			}
 		}
@@ -557,6 +623,7 @@ func (s *Service) ParseLink(link string) (DetailResponse, error) {
 		if al, songs, err := ai.ParseAlbum(link); err == nil && al != nil {
 			decorateRelaySongs(songs, source)
 			if len(songs) > 0 {
+				s.recordSourceSuccess(source)
 				return DetailResponse{Type: "album", Source: source, Playlist: al, Songs: songs}, nil
 			}
 		}
@@ -568,6 +635,7 @@ func (s *Service) ParseLink(link string) (DetailResponse, error) {
 			dec := []model.Song{*song}
 			decorateRelaySongs(dec, source)
 			*song = dec[0]
+			s.recordSourceSuccess(source)
 			return DetailResponse{Type: "song", Source: source, Song: song, Songs: []model.Song{*song}}, nil
 		}
 	}

@@ -245,11 +245,56 @@ func printSources(resp SourcesResponse) {
 		if defaults[source.ID] {
 			marker = " *default"
 		}
-		note := ""
-		if source.Note != "" {
-			note = "  " + source.Note
+		var features []string
+		if source.SearchSong {
+			features = append(features, "search")
 		}
-		fmt.Printf("%-10s %s%s%s\n", source.ID, source.Name, marker, note)
+		if source.TopLists && source.TopListSongs {
+			features = append(features, "charts")
+		}
+		if source.HotSongs {
+			features = append(features, "hot")
+		}
+		if source.Categories && source.CategoryLists {
+			features = append(features, "categories")
+		}
+		if source.Recommend {
+			features = append(features, "recommend")
+		}
+		if source.UserPlaylist {
+			features = append(features, "account-playlists")
+		}
+		if source.ParseLink {
+			features = append(features, "parse-link")
+		}
+		if source.Lyrics {
+			features = append(features, "lyrics")
+		}
+		if source.QualityTiers {
+			features = append(features, "quality-tiers")
+		}
+		if source.QRLogin {
+			features = append(features, "qr-login")
+		}
+		if source.CookieLogin {
+			features = append(features, "cookie-login")
+		}
+		if source.PreviewOnly {
+			features = append(features, "preview-only")
+		}
+		note := ""
+		for _, candidate := range []string{source.Note, source.CredentialHint} {
+			if strings.TrimSpace(candidate) != "" {
+				if note != "" {
+					note += " · "
+				}
+				note += strings.TrimSpace(candidate)
+			}
+		}
+		if note != "" {
+			note = "  " + note
+		}
+		fmt.Printf("%-10s %s%s  [%s]%s\n", source.ID, source.Name, marker, strings.Join(features, "/"), note)
 	}
 }
 

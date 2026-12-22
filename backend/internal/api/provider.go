@@ -20,47 +20,156 @@ import (
 	"github.com/guohuiyuan/music-lib/spotify"
 )
 
-// SourceInfo describes one upstream music provider and the capabilities the UI
-// can rely on. Keep this in sync with music-lib's README.
+// SourceInfo describes one upstream music provider and the detailed
+// capabilities the UI and agents can rely on. The support booleans are derived
+// from the pinned music-lib provider implementation (newProvider) instead of a
+// hand-maintained table, so unsupported features are never advertised.
 type SourceInfo struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Search       bool   `json:"search"`
-	Playlist     bool   `json:"playlist"`
-	Album        bool   `json:"album"`
-	TopList      bool   `json:"topList"`
-	Category     bool   `json:"category"`
-	Recommend    bool   `json:"recommend"`
-	UserPlaylist bool   `json:"userPlaylist"`
-	QRLogin      bool   `json:"qrLogin"`
-	Note         string `json:"note,omitempty"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Search         bool     `json:"search"`
+	Playlist       bool     `json:"playlist"`
+	Album          bool     `json:"album"`
+	TopList        bool     `json:"topList"`
+	Category       bool     `json:"category"`
+	Recommend      bool     `json:"recommend"`
+	UserPlaylist   bool     `json:"userPlaylist"`
+	QRLogin        bool     `json:"qrLogin"`
+	Note           string   `json:"note,omitempty"`
+	SearchSong     bool     `json:"searchSong"`
+	SearchPlaylist bool     `json:"searchPlaylist"`
+	SearchAlbum    bool     `json:"searchAlbum"`
+	TopLists       bool     `json:"topLists"`
+	TopListSongs   bool     `json:"topListSongs"`
+	HotSongs       bool     `json:"hotSongs"`
+	Categories     bool     `json:"categories"`
+	CategoryLists  bool     `json:"categoryPlaylists"`
+	ParseLink      bool     `json:"parseLink"`
+	Lyrics         bool     `json:"lyrics"`
+	QualityTiers   bool     `json:"qualityTiers"`
+	QualitySummary string   `json:"qualitySummary"`
+	PreviewOnly    bool     `json:"previewOnly"`
+	NeedsConfig    bool     `json:"needsConfig"`
+	CookieLogin    bool     `json:"cookieLogin"`
+	QRLoginTypes   []string `json:"qrLoginTypes,omitempty"`
+	CredentialHint string   `json:"credentialHint,omitempty"`
+	Caveats        []string `json:"caveats,omitempty"`
 }
 
-var sourceInfos = []SourceInfo{
-	{ID: "netease", Name: "网易云音乐", Search: true, Playlist: true, Album: true, TopList: true, Category: true, Recommend: true, UserPlaylist: true, QRLogin: true},
-	{ID: "qq", Name: "QQ 音乐", Search: true, Playlist: true, Album: true, TopList: true, Category: true, Recommend: true, UserPlaylist: true, QRLogin: true, Note: "支持 QQ / 微信扫码"},
-	{ID: "kugou", Name: "酷狗音乐", Search: true, Playlist: true, Album: true, TopList: true, Category: true, Recommend: true, UserPlaylist: true, QRLogin: true},
-	{ID: "kuwo", Name: "酷我音乐", Search: true, Playlist: true, Album: true, TopList: true, Category: true, Recommend: true},
-	{ID: "migu", Name: "咪咕音乐", Search: true, Playlist: true, Album: true, TopList: true, Category: true},
-	{ID: "qianqian", Name: "千千音乐", Search: true, Playlist: true, Album: true, Category: true, Note: "歌单搜索可能为空"},
-	{ID: "soda", Name: "汽水音乐", Search: true, Playlist: true, Album: true, TopList: true, Category: true, Recommend: true, UserPlaylist: true, QRLogin: false, Note: "会员整曲需 Cookie 与本机签名器"},
-	{ID: "bilibili", Name: "哔哩哔哩", Search: true, Playlist: true, QRLogin: true},
-	{ID: "joox", Name: "JOOX", Search: true, Playlist: true, Album: true, Category: true},
-	{ID: "jamendo", Name: "Jamendo", Search: true, Playlist: true, Album: true, Note: "CC 授权音乐"},
-	{ID: "fivesing", Name: "5sing", Search: true, Playlist: true},
-	{ID: "apple", Name: "Apple Music", Search: true, Playlist: true, Album: true, TopList: true, Category: true, Note: "仅提供试听片段"},
-	{ID: "spotify", Name: "Spotify", Search: true, Playlist: true, Album: true, TopList: true, Category: true, Recommend: true, UserPlaylist: true, Note: "未配置凭据时使用匿名接口，仅试听"},
+// sourceCatalog carries the human-facing metadata and runtime caveats that are
+// not discoverable from the provider function table.
+type sourceCatalogEntry struct {
+	ID             string
+	Name           string
+	Note           string
+	PreviewOnly    bool
+	NeedsConfig    bool
+	CookieLogin    bool
+	QRLoginTypes   []string
+	CredentialHint string
+	Caveats        []string
 }
+
+var sourceCatalog = []sourceCatalogEntry{
+	{ID: "netease", Name: "网易云音乐", CookieLogin: true, QRLoginTypes: []string{"qr"}, CredentialHint: "VIP/高音质与部分版权歌曲需要登录或 Cookie", Caveats: []string{"部分高音质/无损档位需要 VIP 登录；未登录仍可搜索与试听可用曲目"}},
+	{ID: "qq", Name: "QQ 音乐", CookieLogin: true, QRLoginTypes: []string{"qq", "wx"}, CredentialHint: "支持 QQ / 微信扫码；VIP/高音质需要对应账号权益", Caveats: []string{"支持 QQ / 微信扫码登录；高码率/无损需要 VIP 权益"}},
+	{ID: "kugou", Name: "酷狗音乐", CookieLogin: true, QRLoginTypes: []string{"qr"}, CredentialHint: "高音质/VIP 曲目需要登录或 Cookie", Caveats: []string{"部分高码率/无损档位需要登录或 VIP"}},
+	{ID: "kuwo", Name: "酷我音乐", CookieLogin: true, CredentialHint: "Cookie 可改善登录/VIP 曲目可用性", Caveats: []string{"部分高音质/VIP 曲目需要 Cookie 或会员权益"}},
+	{ID: "migu", Name: "咪咕音乐", CookieLogin: true, CredentialHint: "Cookie 可改善登录/VIP 曲目可用性", Caveats: []string{"部分高音质/VIP 曲目需要登录或 Cookie"}},
+	{ID: "qianqian", Name: "千千音乐", Note: "歌单搜索可能为空", CredentialHint: "公开接口；不提供榜单与热门，部分歌单/分类接口可能为空", Caveats: []string{"不提供榜单与热门；歌单搜索或分类列表可能为空"}},
+	{ID: "soda", Name: "汽水音乐", CookieLogin: true, CredentialHint: "会员整曲需 Cookie 与本机签名器", Caveats: []string{"会员整曲需 Cookie 与本机签名器；部分能力受区域/登录状态影响"}},
+	{ID: "bilibili", Name: "哔哩哔哩", CookieLogin: true, QRLoginTypes: []string{"qr"}, CredentialHint: "扫码/Cookie 可获取登录后内容", Caveats: []string{"下载前必须确认真实歌名/歌手并设置 extra.meta_confirmed=true；不提供专辑/榜单/分类"}},
+	{ID: "joox", Name: "JOOX", CredentialHint: "公开接口；部分内容可能受地区/登录限制", Caveats: []string{"不提供榜单/推荐/个人歌单；部分内容受地区或登录限制"}},
+	{ID: "jamendo", Name: "Jamendo", Note: "CC 授权音乐", Caveats: []string{"仅 CC 授权音乐；不提供榜单/热门/分类/推荐"}},
+	{ID: "fivesing", Name: "5sing", Caveats: []string{"仅支持歌曲与歌单；不提供专辑/榜单/热门/分类"}},
+	{ID: "apple", Name: "Apple Music", Note: "仅提供试听片段", PreviewOnly: true, NeedsConfig: true, CookieLogin: true, CredentialHint: "需要 Apple Music 凭据/订阅；未配置时仅返回试听片段", Caveats: []string{"仅提供试听片段，不能作为完整下载来源；完整播放需凭据/订阅"}},
+	{ID: "spotify", Name: "Spotify", Note: "未配置凭据时使用匿名接口，仅试听", PreviewOnly: true, NeedsConfig: true, CookieLogin: true, CredentialHint: "需要 Spotify 凭据；未配置时仅返回试听片段", Caveats: []string{"仅提供试听片段；部分能力需凭据，不能承诺完整音质"}},
+}
+
+func buildSourceInfos() []SourceInfo {
+	out := make([]SourceInfo, 0, len(sourceCatalog))
+	for _, entry := range sourceCatalog {
+		p, err := newProvider(entry.ID, "")
+		if err != nil {
+			continue
+		}
+		info := SourceInfo{
+			ID: entry.ID, Name: entry.Name, Note: entry.Note,
+			PreviewOnly: entry.PreviewOnly, NeedsConfig: entry.NeedsConfig,
+			CookieLogin: entry.CookieLogin, CredentialHint: entry.CredentialHint,
+			QRLoginTypes: append([]string(nil), entry.QRLoginTypes...),
+			Caveats:      append([]string(nil), entry.Caveats...),
+		}
+		info.SearchSong = p.search != nil
+		info.SearchPlaylist = p.searchList != nil
+		info.SearchAlbum = p.searchAlbum != nil
+		info.Search = info.SearchSong
+		info.Playlist = p.listSongs != nil
+		info.Album = p.albumSongs != nil
+		info.TopLists = p.topLists != nil
+		info.TopListSongs = p.topListSongs != nil
+		info.TopList = info.TopLists && info.TopListSongs
+		info.HotSongs = p.hotSongs != nil
+		info.Categories = p.categories != nil
+		info.CategoryLists = p.catPlaylists != nil
+		info.Category = info.Categories && info.CategoryLists
+		info.Recommend = p.recommend != nil
+		info.UserPlaylist = p.userPlaylists != nil
+		info.QRLogin = len(entry.QRLoginTypes) > 0
+		info.Lyrics = p.lyric != nil
+		info.QualityTiers = p.availableQualities != nil
+		if entry.PreviewOnly {
+			info.QualitySummary = "preview_only"
+		} else if info.QualityTiers {
+			info.QualitySummary = "selectable_tiers"
+		} else {
+			info.QualitySummary = "source_default"
+		}
+		info.ParseLink = sourceSupportsLinkParse(p.instance)
+		out = append(out, info)
+	}
+	return out
+}
+
+func sourceSupportsLinkParse(instance any) bool {
+	if instance == nil {
+		return false
+	}
+	if _, ok := instance.(interface {
+		ParsePlaylist(string) (*model.Playlist, []model.Song, error)
+	}); ok {
+		return true
+	}
+	if _, ok := instance.(interface {
+		ParseAlbum(string) (*model.Playlist, []model.Song, error)
+	}); ok {
+		return true
+	}
+	if _, ok := instance.(interface {
+		Parse(string) (*model.Song, error)
+	}); ok {
+		return true
+	}
+	return false
+}
+
+var sourceInfos = buildSourceInfos()
 
 func SourceInfos() []SourceInfo {
 	out := make([]SourceInfo, len(sourceInfos))
-	copy(out, sourceInfos)
+	for i, info := range sourceInfos {
+		info.QRLoginTypes = append([]string(nil), info.QRLoginTypes...)
+		info.Caveats = append([]string(nil), info.Caveats...)
+		out[i] = info
+	}
 	return out
 }
 
 func sourceInfo(id string) (SourceInfo, bool) {
 	for _, s := range sourceInfos {
 		if s.ID == id {
+			s.QRLoginTypes = append([]string(nil), s.QRLoginTypes...)
+			s.Caveats = append([]string(nil), s.Caveats...)
 			return s, true
 		}
 	}

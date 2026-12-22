@@ -96,7 +96,8 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 
 - `find {action:"toplists", sources:["qq","kugou"]}`, `find {action:"toplist_songs", source:"qq", id:"26"}`.
 - `find {action:"recommend", source:"netease"}`, `find {action:"categories", sources:[...]}`, `find {action:"category", source:"qq", id:"...", page:1}`, `find {action:"hot", source:"netease", limit:50}`, `find {action:"user_playlists", source:"netease"}`.
-- Some sources need login or do not support a feature; surface the explicit error/empty result instead of fabricating data.
+- Capability truth comes from `system {action:"sources"}` or `soundisle://sources` (or HTTP `GET /api/v1/sources`): detailed static booleans plus a `capabilities` matrix derived from pinned `music-lib`. Batch discovery and typed `find` return unsupported sources as `skipped:true` with `skipReason` without querying them; single-source endpoints return structured `unsupported_feature` (HTTP 422) with supported `alternatives`. Never loop retrying an unsupported feature or fabricate data.
+- Runtime availability is separate: `GET /api/v1/sources/status` reports `ready`/`needs_login`/`needs_config`/`preview_only`/`degraded`, last classified error (`timeout`, `rate_limit`, `auth`, `network`), credentials and probe freshness. Transient failures never change static capabilities; Apple/Spotify are preview-only.
 
 ### Media toolbox
 
@@ -108,7 +109,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 
 ### System
 
-- `system {action:"status"}`, `system {action:"doctor"}`, `system {action:"sources"}`, `system {action:"events", since:0, waitSeconds:25, types:["download.done"]}`.
+- `system {action:"status"}`, `system {action:"doctor"}`, `system {action:"sources"}` (rich capabilities/caveats), `system {action:"events", since:0, waitSeconds:25, types:["download.done"]}`.
 - `system {action:"settings"}` reads; `system {action:"update_settings", downloadProfile:"high", preferredFormat:"mp3", playbackQuality:"standard", ...}` merges fields onto current settings. `downloadProfile` and `playbackQuality` are independent; legacy `preferredQuality` maps to the matching download profile. Use `GET /api/v1/qualities` (or the app source sheet) to check preview-only/login/VIP tiers before promising a format.
 - `system {action:"history", mode:"recent"|"stats"}` for recent plays/stats.
 - `system {action:"resolve", songs:[...]}` or `queries:[...]` resolves playable stream URLs in one batch; report fallback fields honestly.
@@ -132,7 +133,8 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 | `insufficient_space` | Export destination lacks free space | Show estimated vs free size and ask; free space or pass `allowInsufficientSpace:true` only with user consent |
 | `ffmpeg_unavailable` / `unsupported_format` | Export encoder unavailable | Report the capability reason; don't promise M4A/FLAC/MP3 conversion |
 | `preview=true` | Preview clip | Choose a full-version result; Bilibili is never preview |
-| `cookies: not logged in` / platform unsupported | Login or provider limitation | Run `system {action:"doctor"}`; log in via the App or choose another source |
+| `unsupported_feature` | Provider does not implement that feature | Read `alternatives` from the error or `system {action:"sources"}`; choose a supported source; do not retry the same call |
+| `cookies: not logged in` / platform limitation | Login or provider limitation | Run `system {action:"doctor"}` or check `GET /api/v1/sources/status`; log in via the App or choose another source |
 
 ## Examples
 

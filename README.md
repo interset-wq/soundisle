@@ -9,6 +9,7 @@
 ## 核心能力
 
 - **播放与聚合**：跨音源搜索歌曲/歌单/专辑、链接解析、播放队列、歌词、下载与本地库管理。
+- **音源能力透明**：内置 `music-lib` 能力矩阵（榜单、热门、分类、推荐、个人歌单、链接解析、歌词、登录/试听限制），界面和 Agent 接口自动隐藏不支持的入口，运行时状态与静态能力分离（`/api/v1/sources`、`/api/v1/sources/status`）。
 - **音质与兼容**：按场景选择 `compact`/`standard`/`high`/`lossless`/`best` 音质档位与目标格式（如 MP3），下载与播放返回实际音质、来源格式及降级/转码提示，适配车载、MP3/MP4 播放器与 TF 卡。
 - **Agent 友好**：提供 `soundisle-cli`、MCP Server、Skill 与本地 HTTP/JSON API，可用于查询、播放控制、队列与工具任务。
 - **本地工具箱**：格式转换、音频修复、裁剪、视频提取音频；支持任务队列、拖拽输入与预设。桌面端内置 LGPL FFmpeg/FFprobe（可回退系统 ffmpeg）。
@@ -64,6 +65,7 @@ MCP 任务工具与批量调用：[`docs/mcp.md`](docs/mcp.md)。
 ## 文档
 
 - [`docs/roadmap.md`](docs/roadmap.md)：里程碑与发布计划（规划事实来源）
+- [`docs/capabilities.md`](docs/capabilities.md)：音源能力矩阵、运行时状态与不支持功能的错误约定
 - [`docs/design.md`](docs/design.md)：设计与实现说明
 - [`docs/release.md`](docs/release.md)：发布流程与产物说明
 - [`AGENTS.md`](AGENTS.md)：仓库协作与工程规则

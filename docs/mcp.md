@@ -24,8 +24,10 @@ tool call on polling:
 
 - `soundisle://skill` — the same bundled Markdown as `soundisle-cli skill`
   (the full operating guide);
-- `soundisle://sources` — available sources and configured default search
-  sources;
+- `soundisle://sources` — available sources with detailed static
+  capabilities, caveats/credential hints, the `capabilities` matrix and
+  configured default search sources (read `GET /api/v1/sources/status` for
+  runtime login/config/degraded state and probes);
 - `soundisle://player` — current player state and queue;
 - `soundisle://jobs` — download, media toolbox and device export jobs;
 - `soundisle://settings` — current download, quality, theme and search
@@ -52,7 +54,7 @@ core if the wait is canceled. `tools/call` returns:
 Common error codes: `invalid_arguments`, `no_match`, `no_trustworthy_match`,
 `no_local_match`, `unknown_ref`, `needs_metadata`, `player_unavailable`,
 `player_idle`, `confirm_required`, `not_found`, `not_local`, `canceled`,
-`unknown_tool`, `tool_error`.
+`unsupported_feature`, `unknown_tool`, `tool_error`.
 
 ## Tools
 
@@ -151,6 +153,14 @@ fields and returns a `quality` report per stream. The defaults come from
   `chosenTier`, `chosenTierLabel`, `sourceFormat`, `outputFormat`, `downgraded`,
   `upgraded`, `transcodeNeeded`, `fallbackSteps` and `qualityReason` alongside
   existing `actualExt` / `actualBitrate` / `lossless` / `preview` / `fallback`.
+- `GET /api/v1/sources/status?source=qq&probe=true&refresh=true` reports runtime
+  `ready` / `needs_login` / `needs_config` / `preview_only` / `degraded`
+  status, classified last error (`timeout`, `rate_limit`, `auth`, `network`),
+  probe freshness and static capabilities; transient errors never flip static
+  support. `find` discovery actions return unsupported requested sources as
+  `skipped:true` with `skipReason`; single-source HTTP calls return
+  `unsupported_feature` with `alternatives`. See
+  [`docs/capabilities.md`](capabilities.md) for the matrix.
 - `GET /api/v1/qualities?source=qq&refresh=true` reports runtime tiers for the
   configured account: `status` is `available`, `preview_only`,
   `login_required`, `unsupported`, `unavailable` or `error`; tiers carry

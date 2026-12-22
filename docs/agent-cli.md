@@ -129,6 +129,12 @@ the CLI displays "试听", and download strict mode rejects such clips outright.
 Bilibili is a video site and its uploads are complete audio, so its `results`
 entry is always `"false"`.
 
+Typed search (`--type song|playlist|album`) only queries sources whose static
+capability matrix implements that search type; requested sources that do not
+are returned with `skipped:true` and `skipReason` (never as provider errors and
+never queried). Check `soundisle-cli sources --json` or
+`GET /api/v1/sources` for per-source capabilities before choosing `--source`.
+
 Bilibili raw provider fields are preserved: `name` stays the raw video title,
 `artist` the uploader and `album` the provider value. Additive `extra` fields
 `display_name`, `display_artist`, `raw_title`, `uploader` and
@@ -299,7 +305,9 @@ soundisle-cli discover category --source qq --id <category-id> --page 1 --limit 
 soundisle-cli discover user --source netease
 ```
 
-Returned playlist / song objects can be passed directly to `download --song-json`, `playlists add`, or `queue replace`. Charts, categories, and `「我的歌单」` depend on the corresponding source's login state; when not logged in, the core returns that source's error instead of faking an empty result.
+Returned playlist / song objects can be passed directly to `download --song-json`, `playlists add`, or `queue replace`. Charts, categories, and `「我的歌单」` depend on the source's static capability and login state. Batch discovery endpoints return unsupported requested sources as `skipped:true` with `skipReason` without querying them; single-source endpoints return a structured `unsupported_feature` error (HTTP 422) with supported `alternatives` when the provider does not implement the feature. Public/no-login sources stay usable without cookies; credential/preview caveats are reported by `soundisle-cli sources` and `GET /api/v1/sources/status`.
+
+`GET /api/v1/sources` (and `soundisle-cli sources --json`) now returns detailed static capabilities per source plus a `capabilities` matrix. `soundisle-cli sources` prints a compact feature summary per source. `GET /api/v1/sources/status?source=qq&probe=true&refresh=true` separates runtime availability (`ready`, `needs_login`, `needs_config`, `preview_only`, `degraded`), classified last errors (`timeout`, `rate_limit`, `auth`, `network`) and probe freshness from static support; transient failures never rewrite capability booleans. See [`docs/capabilities.md`](capabilities.md) for the full matrix, caveats and error shape.
 
 ### playlists
 
@@ -334,7 +342,7 @@ GET /api/v1/health         # Running status and apiVersion, no token required
 
 `/api/v1/<path>` and `/api/<path>` behave identically; the latter is for the bundled app, while the former is the compatibility promise for scripts and agents. Authentication still uses `X-Music-Token` or `?token=`; the only public paths are health, version, OpenAPI, audio streams, and local file streams.
 
-Task-oriented `/api/v1/actions/*` endpoints wrap the same compound operations used by MCP and CLI shortcuts: `find`, `resolve`, `play`, `download`, `stream`, `import` and `library`. They accept batch arrays/selectors, return `summary` plus per-item `items`, support `continueOnError` and `Idempotency-Key`/`idempotencyKey`, and report failures as `{error:{code,message,hint,nextAction},details}` instead of raw strings. Raw provider/player/library endpoints keep their existing contracts and `music-lib` field fidelity. See [`docs/mcp.md`](mcp.md) for the request/response shapes.
+Source capability truth is exposed by `/api/v1/sources` and `/api/v1/sources/status` and documented in [`docs/capabilities.md`](capabilities.md). Task-oriented `/api/v1/actions/*` endpoints wrap the same compound operations used by MCP and CLI shortcuts: `find`, `resolve`, `play`, `download`, `stream`, `import` and `library`. They accept batch arrays/selectors, return `summary` plus per-item `items`, support `continueOnError` and `Idempotency-Key`/`idempotencyKey`, and report failures as `{error:{code,message,hint,nextAction},details}` instead of raw strings. Raw provider/player/library endpoints keep their existing contracts and `music-lib` field fidelity. See [`docs/mcp.md`](mcp.md) for the request/response shapes.
 
 ### player
 

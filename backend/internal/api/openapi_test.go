@@ -131,6 +131,7 @@ func TestOpenAPIDocumentsToolsSurface(t *testing.T) {
 		"/api/v1/actions/import":              {"post"},
 		"/api/v1/actions/library":             {"post"},
 		"/api/v1/qualities":                   {"get"},
+		"/api/v1/sources/status":              {"get"},
 		"/api/v1/exports":                     {"get", "post"},
 		"/api/v1/exports/preview":             {"post"},
 		"/api/v1/exports/presets":             {"get", "post"},
@@ -157,6 +158,8 @@ func TestOpenAPIDocumentsToolsSurface(t *testing.T) {
 		"ToolRepairRecord", "ActionSummary", "ActionItem", "ActionRequest",
 		"ActionResponse", "StructuredActionError", "ResolutionReport",
 		"SourceQualityTier", "SourceQualityReport", "QualityProfileInfo",
+		"SourceInfo", "SourceCapabilityMatrix", "SourceStatus",
+		"UnsupportedFeatureError",
 		"ExportPreset", "ExportOptions", "ExportItem", "ExportSummary",
 		"ExportJob", "ExportRequest",
 	} {

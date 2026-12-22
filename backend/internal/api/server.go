@@ -53,6 +53,9 @@ type Service struct {
 	providerHook func(source string) (*provider, error)
 	Refs         *SongRefStore
 
+	sourceHealthMu sync.Mutex
+	sourceHealth   map[string]sourceHealthRecord
+
 	actionCacheMu sync.Mutex
 	actionCache   map[string]actionCacheEntry
 }
@@ -68,10 +71,11 @@ func NewService(dataDir, authToken string) (*Service, error) {
 		DataDir: dataDir, Token: authToken, CoverToken: token(), Store: store, Streams: streams, Library: library,
 		Downloads: NewDownloadManager(store, streams), Player: NewPlayerBroker(),
 		History: NewHistoryStore(dataDir), Events: NewEventHub(eventBufferLimit),
-		Loudness:    NewLoudnessAnalyzer(dataDir),
-		Refs:        NewSongRefStore(),
-		actionCache: map[string]actionCacheEntry{},
-		startedAt:   time.Now(),
+		Loudness:     NewLoudnessAnalyzer(dataDir),
+		Refs:         NewSongRefStore(),
+		sourceHealth: map[string]sourceHealthRecord{},
+		actionCache:  map[string]actionCacheEntry{},
+		startedAt:    time.Now(),
 	}
 	s.Qualities = NewQualityCatalog(s.provider)
 	s.Streams.SetQualityCatalog(s.Qualities)
@@ -87,6 +91,7 @@ func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/sources", s.handleSources)
+	mux.HandleFunc("GET /api/sources/status", s.handleSourcesStatus)
 	mux.HandleFunc("GET /api/settings", s.handleSettings)
 	mux.HandleFunc("PUT /api/settings", s.handleUpdateSettings)
 	mux.HandleFunc("GET /api/cookies", s.handleCookies)
@@ -302,8 +307,24 @@ func (s *Service) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handleSources(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"sources":  SourceInfos(),
-		"defaults": s.Store.Settings().DefaultSearch,
+		"sources":      SourceInfos(),
+		"defaults":     s.Store.Settings().DefaultSearch,
+		"capabilities": SourceCapabilityMatrix(),
+	})
+}
+
+func (s *Service) handleSourcesStatus(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	sources := append([]string{}, q["sources"]...)
+	sources = append(sources, q["source"]...)
+	probe := q.Get("probe") == "1" || q.Get("probe") == "true"
+	refresh := q.Get("refresh") == "1" || q.Get("refresh") == "true"
+	statuses := s.SourceStatuses(sources, probe, refresh)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"sources":              statuses,
+		"total":                len(statuses),
+		"probedAt":             time.Now().UTC(),
+		"probeFreshForSeconds": 600,
 	})
 }
 
@@ -367,6 +388,9 @@ func (s *Service) handlePlaylist(w http.ResponseWriter, r *http.Request) {
 	}
 	detail, err := s.PlaylistSongs(source, id)
 	if err != nil {
+		if writeCapabilityAwareError(w, err) {
+			return
+		}
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
@@ -381,6 +405,9 @@ func (s *Service) handleAlbum(w http.ResponseWriter, r *http.Request) {
 	}
 	detail, err := s.AlbumSongs(source, id)
 	if err != nil {
+		if writeCapabilityAwareError(w, err) {
+			return
+		}
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
@@ -403,6 +430,9 @@ func (s *Service) handleTopListSongs(w http.ResponseWriter, r *http.Request) {
 	}
 	songs, err := s.TopListSongs(source, id)
 	if err != nil {
+		if writeCapabilityAwareError(w, err) {
+			return
+		}
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
@@ -429,19 +459,57 @@ func (s *Service) handleCategory(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	lists, err := s.CategoryPlaylists(source, id, page, limit)
 	if err != nil {
+		if writeCapabilityAwareError(w, err) {
+			return
+		}
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"playlists": lists, "total": len(lists)})
 }
 
+func sourceName(source string) string {
+	if info, ok := sourceInfo(source); ok {
+		return info.Name
+	}
+	return source
+}
+
 func (s *Service) handleRecommend(w http.ResponseWriter, r *http.Request) {
-	source := r.URL.Query().Get("source")
+	q := r.URL.Query()
+	if raw := q["sources"]; len(raw) > 0 {
+		groups := make([]map[string]any, 0)
+		for _, source := range normalizeSources(raw) {
+			group := map[string]any{"source": source, "name": source, "playlists": []model.Playlist{}}
+			if info, ok := sourceInfo(source); ok {
+				group["name"] = info.Name
+			}
+			if !Supports(source, FeatureRecommend) {
+				group["skipped"] = true
+				group["skipReason"] = firstNonEmpty(sourceName(source), source) + " 不支持推荐歌单"
+				groups = append(groups, group)
+				continue
+			}
+			lists, err := s.Recommend(source)
+			if err != nil {
+				group["error"] = err.Error()
+			} else {
+				group["playlists"] = lists
+			}
+			groups = append(groups, group)
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"groups": groups})
+		return
+	}
+	source := q.Get("source")
 	if source == "" {
 		source = "netease"
 	}
 	lists, err := s.Recommend(source)
 	if err != nil {
+		if writeCapabilityAwareError(w, err) {
+			return
+		}
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
@@ -449,9 +517,37 @@ func (s *Service) handleRecommend(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) handleUserPlaylists(w http.ResponseWriter, r *http.Request) {
-	source := r.URL.Query().Get("source")
+	q := r.URL.Query()
+	if raw := q["sources"]; len(raw) > 0 {
+		groups := make([]map[string]any, 0)
+		for _, source := range normalizeSources(raw) {
+			group := map[string]any{"source": source, "name": source, "playlists": []model.Playlist{}}
+			if info, ok := sourceInfo(source); ok {
+				group["name"] = info.Name
+			}
+			if !Supports(source, FeatureUserPlaylists) {
+				group["skipped"] = true
+				group["skipReason"] = firstNonEmpty(sourceName(source), source) + " 不支持个人歌单"
+				groups = append(groups, group)
+				continue
+			}
+			lists, err := s.UserPlaylists(source)
+			if err != nil {
+				group["error"] = err.Error()
+			} else {
+				group["playlists"] = lists
+			}
+			groups = append(groups, group)
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"groups": groups})
+		return
+	}
+	source := q.Get("source")
 	lists, err := s.UserPlaylists(source)
 	if err != nil {
+		if writeCapabilityAwareError(w, err) {
+			return
+		}
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
@@ -459,10 +555,38 @@ func (s *Service) handleUserPlaylists(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) handleHotSongs(w http.ResponseWriter, r *http.Request) {
-	source := r.URL.Query().Get("source")
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	q := r.URL.Query()
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	if raw := q["sources"]; len(raw) > 0 {
+		groups := make([]map[string]any, 0)
+		for _, source := range normalizeSources(raw) {
+			group := map[string]any{"source": source, "name": source, "songs": []model.Song{}}
+			if info, ok := sourceInfo(source); ok {
+				group["name"] = info.Name
+			}
+			if !Supports(source, FeatureHotSongs) {
+				group["skipped"] = true
+				group["skipReason"] = firstNonEmpty(sourceName(source), source) + " 不支持热门歌曲"
+				groups = append(groups, group)
+				continue
+			}
+			songs, err := s.HotSongs(source, limit)
+			if err != nil {
+				group["error"] = err.Error()
+			} else {
+				group["songs"] = songs
+			}
+			groups = append(groups, group)
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"groups": groups})
+		return
+	}
+	source := q.Get("source")
 	songs, err := s.HotSongs(source, limit)
 	if err != nil {
+		if writeCapabilityAwareError(w, err) {
+			return
+		}
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
@@ -472,6 +596,9 @@ func (s *Service) handleHotSongs(w http.ResponseWriter, r *http.Request) {
 func (s *Service) handleParse(w http.ResponseWriter, r *http.Request) {
 	detail, err := s.ParseLink(r.URL.Query().Get("url"))
 	if err != nil {
+		if writeCapabilityAwareError(w, err) {
+			return
+		}
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
@@ -497,6 +624,9 @@ func (s *Service) handleLyric(w http.ResponseWriter, r *http.Request) {
 	}
 	lrc, err := s.Lyrics(req.Song.Source, req.Song)
 	if err != nil {
+		if writeCapabilityAwareError(w, err) {
+			return
+		}
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
@@ -1031,8 +1161,12 @@ func (w *wxQR) CheckQRLogin(key string) (*model.QRLoginResult, error) {
 }
 
 func (s *Service) handleLoginCreate(w http.ResponseWriter, r *http.Request) {
-	source := r.PathValue("source")
+	source := strings.ToLower(strings.TrimSpace(r.PathValue("source")))
 	loginType := r.URL.Query().Get("type")
+	if err := s.requireFeature(source, FeatureQRLogin); err != nil {
+		writeCapabilityAwareError(w, err)
+		return
+	}
 	p, err := s.qrProvider(source, loginType)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -1051,11 +1185,15 @@ func (s *Service) handleLoginCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) handleLoginCheck(w http.ResponseWriter, r *http.Request) {
-	source := r.PathValue("source")
+	source := strings.ToLower(strings.TrimSpace(r.PathValue("source")))
 	loginType := r.URL.Query().Get("type")
 	key := r.URL.Query().Get("key")
 	if key == "" {
 		writeError(w, http.StatusBadRequest, "key is required")
+		return
+	}
+	if err := s.requireFeature(source, FeatureQRLogin); err != nil {
+		writeCapabilityAwareError(w, err)
 		return
 	}
 	p, err := s.qrProvider(source, loginType)

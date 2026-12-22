@@ -329,39 +329,86 @@
       },
       "SourceInfo": {
         "type": "object",
+        "description": "Static source metadata, coarse legacy booleans and detailed capabilities derived from the pinned music-lib provider implementation. Static capability booleans never change on transient failures; runtime status lives on /api/v1/sources/status.",
+        "required": ["id", "name"],
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "search": {
-            "type": "boolean"
-          },
-          "playlist": {
-            "type": "boolean"
-          },
-          "album": {
-            "type": "boolean"
-          },
-          "topList": {
-            "type": "boolean"
-          },
-          "category": {
-            "type": "boolean"
-          },
-          "recommend": {
-            "type": "boolean"
-          },
-          "userPlaylist": {
-            "type": "boolean"
-          },
-          "qrLogin": {
-            "type": "boolean"
-          },
-          "note": {
-            "type": "string"
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "search": {"type": "boolean"},
+          "searchSong": {"type": "boolean"},
+          "searchPlaylist": {"type": "boolean"},
+          "searchAlbum": {"type": "boolean"},
+          "playlist": {"type": "boolean"},
+          "album": {"type": "boolean"},
+          "parseLink": {"type": "boolean"},
+          "topList": {"type": "boolean", "description": "Legacy alias: toplists and toplist songs are both supported."},
+          "topLists": {"type": "boolean"},
+          "topListSongs": {"type": "boolean"},
+          "hotSongs": {"type": "boolean"},
+          "category": {"type": "boolean", "description": "Legacy alias: categories and category playlists are both supported."},
+          "categories": {"type": "boolean"},
+          "categoryPlaylists": {"type": "boolean"},
+          "recommend": {"type": "boolean"},
+          "userPlaylist": {"type": "boolean"},
+          "qrLogin": {"type": "boolean"},
+          "qrLoginTypes": {"type": "array", "items": {"type": "string"}, "description": "QR login flows such as qr, qq or wx."},
+          "cookieLogin": {"type": "boolean"},
+          "needsConfig": {"type": "boolean"},
+          "previewOnly": {"type": "boolean"},
+          "qualityTiers": {"type": "boolean"},
+          "qualitySummary": {"type": "string", "enum": ["preview_only", "selectable_tiers", "source_default"]},
+          "lyrics": {"type": "boolean"},
+          "note": {"type": "string"},
+          "credentialHint": {"type": "string"},
+          "caveats": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "SourceCapabilityMatrix": {
+        "type": "object",
+        "description": "source id -> stable feature name -> static support boolean",
+        "additionalProperties": {"type": "object", "additionalProperties": {"type": "boolean"}}
+      },
+      "SourceStatus": {
+        "type": "object",
+        "required": ["source", "status", "capabilities"],
+        "properties": {
+          "source": {"type": "string"},
+          "name": {"type": "string"},
+          "status": {"type": "string", "enum": ["ready", "needs_login", "needs_config", "preview_only", "degraded"]},
+          "needsLogin": {"type": "boolean"},
+          "needsConfig": {"type": "boolean"},
+          "previewOnly": {"type": "boolean"},
+          "cookieConfigured": {"type": "boolean"},
+          "credentialHint": {"type": "string"},
+          "caveats": {"type": "array", "items": {"type": "string"}},
+          "lastError": {"type": "string"},
+          "lastErrorKind": {"type": "string", "enum": ["timeout", "rate_limit", "auth", "network"]},
+          "lastErrorAt": {"type": "string", "format": "date-time"},
+          "lastSuccessAt": {"type": "string", "format": "date-time"},
+          "probedAt": {"type": "string", "format": "date-time"},
+          "probeFreshForSeconds": {"type": "integer"},
+          "capabilities": {"type": "object", "additionalProperties": {"type": "boolean"}},
+          "qualitySummary": {"type": "string"},
+          "quality": {"$ref": "#/components/schemas/SourceQualityReport"}
+        }
+      },
+      "UnsupportedFeatureError": {
+        "type": "object",
+        "description": "Structured 422 response when a single-source endpoint requests a feature the provider does not implement. The provider is never queried.",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "hint", "nextAction", "source", "feature", "alternatives"],
+            "properties": {
+              "code": {"type": "string", "const": "unsupported_feature"},
+              "message": {"type": "string"},
+              "hint": {"type": "string"},
+              "nextAction": {"type": "string"},
+              "source": {"type": "string"},
+              "feature": {"type": "string"},
+              "alternatives": {"type": "array", "items": {"type": "string"}}
+            }
           }
         }
       },
@@ -389,6 +436,8 @@
           "error": {
             "type": "string"
           },
+          "skipped": {"type": "boolean", "description": "True when the source does not implement the requested feature/search type and was not queried."},
+          "skipReason": {"type": "string", "description": "Human-readable reason for a skipped source."},
           "tookMs": {
             "type": "integer"
           }
@@ -2051,7 +2100,7 @@
     },
     "/api/v1/sources": {
       "get": {
-        "summary": "List music sources and the default search set",
+        "summary": "List music sources, defaults and the static capability matrix",
         "responses": {
           "200": {
             "description": "Sources",
@@ -2071,7 +2120,40 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "capabilities": {
+                      "$ref": "#/components/schemas/SourceCapabilityMatrix"
                     }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sources/status": {
+      "get": {
+        "summary": "Report runtime source availability, credentials, probe freshness and capabilities",
+        "description": "Static capabilities describe what each provider implements and never change on transient failures. status reports ready/needs_login/needs_config/preview_only/degraded plus the classified last error (timeout, rate_limit, auth, network). Pass probe=true to probe runtime quality tiers through the provider facade and refresh=true to bypass its cache; freshness is reported via probedAt/probeFreshForSeconds.",
+        "parameters": [
+          {"name": "source", "in": "query", "schema": {"type": "string"}, "description": "Source id; repeat or pass comma-separated values. Omitted reports all known sources."},
+          {"name": "sources", "in": "query", "schema": {"type": "string"}, "description": "Comma-separated ids (alias for source)."},
+          {"name": "probe", "in": "query", "schema": {"type": "boolean", "default": false}, "description": "Also probe runtime quality tiers."},
+          {"name": "refresh", "in": "query", "schema": {"type": "boolean", "default": false}, "description": "Bypass the quality probe cache."}
+        ],
+        "responses": {
+          "200": {
+            "description": "Runtime source statuses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sources": {"type": "array", "items": {"$ref": "#/components/schemas/SourceStatus"}},
+                    "total": {"type": "integer"},
+                    "probedAt": {"type": "string", "format": "date-time"},
+                    "probeFreshForSeconds": {"type": "integer"}
                   }
                 }
               }
@@ -2082,7 +2164,8 @@
     },
     "/api/v1/search": {
       "get": {
-        "summary": "Search songs or playlists across sources",
+        "summary": "Search songs, playlists or albums across sources",
+        "description": "Typed search queries only sources implementing that search type. Unsupported requested sources are returned as skipped groups with skipReason and are never queried; raw rows for supported sources keep provider order, count and fields.",
         "parameters": [
           {
             "name": "q",
@@ -3591,6 +3674,7 @@
     },
     "/api/v1/recommend": {
       "get": {
+        "description": "Single source: unsupported sources return 422 unsupported_feature. With sources=[...] or comma-separated source, unsupported sources are skipped and reported with skipped=true and skipReason.",
         "summary": "List editorial recommendations for a source",
         "parameters": [
           {
@@ -3623,12 +3707,23 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Source does not implement this feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/v1/toplists": {
       "get": {
+        "description": "With sources=[...] or comma-separated source, unsupported sources are not queried and are returned with skipped=true and skipReason. Without parameters only sources supporting toplists are queried.",
         "summary": "List charts grouped by source",
         "parameters": [
           {
@@ -3666,6 +3761,7 @@
     },
     "/api/v1/toplist": {
       "get": {
+        "description": "Unsupported sources return 422 unsupported_feature with supported alternatives and are never queried.",
         "summary": "List songs in one chart",
         "parameters": [
           {
@@ -3706,12 +3802,23 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Source does not implement this feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/v1/categories": {
       "get": {
+        "description": "With sources=[...] or comma-separated source, unsupported sources are not queried and are returned with skipped=true and skipReason.",
         "summary": "List playlist categories grouped by source",
         "parameters": [
           {
@@ -3749,6 +3856,7 @@
     },
     "/api/v1/category": {
       "get": {
+        "description": "Unsupported sources return 422 unsupported_feature with supported alternatives and are never queried.",
         "summary": "List playlists in one category",
         "parameters": [
           {
@@ -3802,12 +3910,23 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Source does not implement this feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/v1/hot": {
       "get": {
+        "description": "Single source: unsupported sources return 422 unsupported_feature. With sources=[...] or comma-separated source, unsupported sources are skipped and reported with skipped=true and skipReason.",
         "summary": "List a source's current popular songs",
         "parameters": [
           {
@@ -3846,12 +3965,23 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Source does not implement this feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/v1/user_playlists": {
       "get": {
+        "description": "Single source: unsupported sources return 422 unsupported_feature. With sources=[...] or comma-separated source, unsupported sources are skipped and reported with skipped=true and skipReason.",
         "summary": "List playlists in the signed-in account of a source",
         "parameters": [
           {
@@ -3880,6 +4010,16 @@
                       "type": "integer"
                     }
                   }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Source does not implement this feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
                 }
               }
             }

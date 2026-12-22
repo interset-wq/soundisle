@@ -212,7 +212,9 @@ final class PlatformTools: NSObject {
             }
             let bitrate = Int(track.estimatedDataRate / 1000)
             if bitrate > 0 { trackDict["bitrateKbps"] = bitrate }
-            if !track.languageCode.isEmpty { trackDict["language"] = track.languageCode }
+            if let language = track.languageCode, !language.isEmpty {
+                trackDict["language"] = language
+            }
             for item in track.metadata {
                 if item.commonKey == .commonKeyTitle, let value = item.value as? String {
                     trackDict["title"] = value

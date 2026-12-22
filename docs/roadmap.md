@@ -893,7 +893,10 @@ GitHub release contains `soundisle-android-arm64.apk`,
 `soundisle-android-universal.apk`, `soundisle-android-certs.txt`,
 `soundisle-windows-x64.zip(.sha256)`, `soundisle-linux-x64.tar.gz(.sha256)`,
 `soundisle-macos.dmg(.sha256)`, `soundisle-ios.ipa(.sha256)` and a complete
-`update.json`. Physical Android/iOS device smoke remains deferred.
+`update.json`. The Android emulator (Medium_Phone, API 37, real platform
+codecs) then verified MP3→M4A conversion, video→audio extraction, trim with
+fade in/out (measured with `volumedetect`) and live job progress; physical
+Android/iOS device smoke remains deferred.
 
 Mobile tools are intentionally last: they need platform codecs or an
 in-process LGPL audio library, on-device storage handling and real

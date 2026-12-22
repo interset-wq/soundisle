@@ -153,10 +153,21 @@ in Xcode after binding the optional `AVAssetTrack.languageCode` before
 complete `update.json` (`linux-x64`, `windows-x64`, `ios`, `macos`,
 `android-arm64`, `android-universal`).
 
-Item deferred to post-release device testing (not claimed as verified for
-v2.0.0):
+Android emulator verification (Medium_Phone AVD, API 37, x86_64, real platform
+codecs through the in-app worker):
 
-1. On a physical Android phone and iPhone, select a video via the system
-   picker (and an app-downloaded video), extract to M4A/WAV, trim with fades,
-   verify playback/audible output, cancel a running job, and confirm a queued
-   job resumes when the app is reopened.
+- Format conversion of a library MP3 to M4A (AAC 44.1 kHz stereo, 192 kbps)
+  completed; `ffprobe` reported a valid 166.5 s M4A.
+- Video to audio: a picked MP4 was inspected (`aac · mono`), extracted to
+  M4A and the output probed as valid 6.06 s AAC.
+- Trim with 1.9 s fade in/out produced a valid M4A; `volumedetect` measured
+  about -91 dB in the first 0.3 s, -15 dB mid-track and -79 dB in the last
+  0.3 s, confirming both fades.
+- The running job card showed live progress and a cancel action, and the
+  output files stayed under `files/soundisle/downloads/Toolbox/`.
+
+Item deferred to physical device testing (not claimed as verified):
+
+1. The same flows on a physical Android phone and iPhone, including the
+   system picker, audible output, and a queued job resuming after reopening
+   the app.

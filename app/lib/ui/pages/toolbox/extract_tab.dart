@@ -177,7 +177,9 @@ class _ExtractTabState extends State<ExtractTab> {
       '音轨 ${track.index + 1}',
       if (track.codec.isNotEmpty) track.codec,
       if (track.channels > 0) _channelsLabel(track.channels),
-      if (track.language.isNotEmpty) track.language,
+      // 'und' is the extractor's "undetermined" placeholder, not a language.
+      if (track.language.isNotEmpty && track.language != 'und')
+        track.language,
       if (track.title.isNotEmpty) track.title,
     ];
     return parts.join(' · ');

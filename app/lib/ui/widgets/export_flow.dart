@@ -9,6 +9,7 @@ import '../../core/app_state.dart';
 import '../../core/platform_actions.dart';
 import 'page_scaffold.dart';
 import '../pages/toolbox/toolbox_common.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'song_table.dart' show formatBytes;
@@ -149,7 +150,7 @@ class _ExportFlowState extends State<ExportFlow> {
     if (_presetId.isNotEmpty) return;
     ExportPreset? chosen;
     for (final preset in presets) {
-      if (preset.id == 'tf-card-mp3') {
+      if (preset.id == 'tf-card-mp3' && preset.available) {
         chosen = preset;
         break;
       }
@@ -157,7 +158,9 @@ class _ExportFlowState extends State<ExportFlow> {
     chosen ??= presets.isNotEmpty
         ? presets.firstWhere((p) => p.available, orElse: () => presets.first)
         : null;
-    if (chosen != null) _applyPreset(chosen, preview: true);
+    // Previewing an unavailable preset only produces an error banner; keep
+    // the selection for context and explain it under the chips instead.
+    if (chosen != null) _applyPreset(chosen, preview: chosen.available);
   }
 
   ExportPreset? _presetById(List<ExportPreset> presets, String id) {
@@ -641,6 +644,19 @@ class _ExportFlowState extends State<ExportFlow> {
                       ),
                   ],
                 ),
+              if (presets.isNotEmpty && presets.every((p) => !p.available)) ...[
+                const SizedBox(height: 10),
+                Text(
+                  isMobilePlatform(context)
+                      ? '手机平台编解码器只能输出 M4A/WAV，这些 MP3 预设在此设备上不可用。可改用「格式转换」输出 M4A/WAV，或在桌面版导出 TF 卡/车载 MP3。'
+                      : '当前编码器无法生成这些预设，请检查 ffmpeg 是否带有对应编码器。',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.45,
+                    color: context.neutral(0.55),
+                  ),
+                ),
+              ],
               if (selected != null) ...[
                 const SizedBox(height: 10),
                 Row(

@@ -347,13 +347,19 @@ class SettingsRow extends StatelessWidget {
       color: tint ?? Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        hoverColor: scheme.primary.withValues(alpha: 0.045),
+        hoverColor: scheme.primary.withValues(alpha: 0.04),
+        splashColor: scheme.primary.withValues(alpha: 0.06),
         child: Container(
-          constraints: BoxConstraints(minHeight: dense ? 50 : 58),
-          padding: EdgeInsets.fromLTRB(16, dense ? 8 : 11, 14, dense ? 8 : 11),
+          constraints: BoxConstraints(minHeight: dense ? 52 : 62),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            dense ? 10 : 13,
+            14,
+            dense ? 10 : 13,
+          ),
           child: Row(
             children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 12)],
+              if (leading != null) ...[leading!, const SizedBox(width: 14)],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -361,20 +367,21 @@ class SettingsRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        fontSize: 13.5,
+                      style: TextStyle(
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                         height: 1.3,
+                        color: scheme.onSurface,
                       ),
                     ),
                     if (subtitle != null) ...[
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Text(
                         subtitle!,
                         style: TextStyle(
                           fontSize: 12,
-                          height: 1.45,
-                          color: context.neutral(0.48),
+                          height: 1.5,
+                          color: context.neutral(0.46),
                         ),
                       ),
                     ],
@@ -383,8 +390,14 @@ class SettingsRow extends StatelessWidget {
               ),
               if (trailing != null) ...[
                 const SizedBox(width: 12),
-                // trailing 用 Flexible 兜底：窄窗口时控件收缩而不是把行撑溢出。
                 Flexible(child: trailing!),
+              ] else if (onTap != null) ...[
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: context.neutral(0.28),
+                ),
               ],
             ],
           ),

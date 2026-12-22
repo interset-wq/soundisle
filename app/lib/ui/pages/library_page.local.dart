@@ -150,6 +150,7 @@ class _LocalTabState extends State<_LocalTab> {
     if (paths.isEmpty) return showAppSnack(context, '选中的歌曲没有本地文件');
     await showLocalToolboxSheet(context, paths, onChoose: _exitSelection);
   }
+
   Future<void> _deleteSelected(
     AppState app,
     PlayerController player,
@@ -238,7 +239,8 @@ class _LocalTabState extends State<_LocalTab> {
     // The phone shell pins only the large title and the tab strip.
     final middle = wide
         ? <Widget>[
-            if (_selecting) selectionBar
+            if (_selecting)
+              selectionBar
             // 空库不画工具条：那一行只会写「0 首歌曲」，和下面的空态重复一遍，
             // 还把动作并排摆两处。标题、计数、入口全部交给空态自己说。
             else if (allSongs.isNotEmpty)
@@ -300,7 +302,10 @@ class _LocalTabState extends State<_LocalTab> {
     }
     if (songs.isEmpty) {
       return [
-        SliverFillRemaining(hasScrollBody: false, child: _emptySearch(allSongs.length)),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: _emptySearch(allSongs.length),
+        ),
       ];
     }
     if (_groupMode == LocalGroupMode.none) {
@@ -444,10 +449,8 @@ class _LocalTabState extends State<_LocalTab> {
           ),
           if (canOpenDirectories)
             OutlinedButton.icon(
-              onPressed: () => openInFileManager(
-                context,
-                app.settings.downloadDir,
-              ),
+              onPressed: () =>
+                  openInFileManager(context, app.settings.downloadDir),
               icon: const Icon(Icons.folder_open_rounded, size: 18),
               label: const Text('打开音乐目录'),
             ),
@@ -468,7 +471,6 @@ class _LocalTabState extends State<_LocalTab> {
     );
   }
 
-
   /// 空态里的「重新扫描」：库是空的，扫描就是唯一的自救动作，值得一个按钮。
   Future<void> _rescanFromEmpty(AppState app) async {
     try {
@@ -484,280 +486,293 @@ class _LocalTabState extends State<_LocalTab> {
   Widget _wideBar(AppState app, List<Song> allSongs, List<Song> visible) {
     final sorting = _sortMode;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       child: LayoutBuilder(
         builder: (context, constraints) {
           // 工具行整体固定约 800px：队列面板等把内容列压窄（~570px）时
           // 单行放不下，分两行——分组 pills 独占一行，操作组一行。
           final actions = <Widget>[
-          _searchOpen
-              ? Expanded(
-                  child: SizedBox(
-                    height: 30,
-                    child: TextField(
-                      controller: _searchController,
-                      autofocus: true,
-                      onChanged: (value) => setState(() => _query = value),
-                      style: const TextStyle(fontSize: 12.5),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: '在音乐库中搜索',
-                        hintStyle: TextStyle(
-                          fontSize: 12.5,
-                          color: context.neutral(0.34),
-                        ),
-                        prefixIcon: Icon(
-                          Icons.search_rounded,
-                          size: 15,
-                          color: context.neutral(0.38),
-                        ),
-                        prefixIconConstraints: const BoxConstraints(minWidth: 32),
-                        suffixIcon: InkWell(
-                          onTap: () {
-                            _searchController.clear();
-                            setState(() {
-                              _query = '';
-                              _searchOpen = false;
-                            });
-                          },
-                          child: Icon(
-                            Icons.close_rounded,
-                            size: 14,
-                            color: context.neutral(0.4),
-                          ),
-                        ),
-                        suffixIconConstraints: const BoxConstraints(minWidth: 26),
-                        filled: true,
-                        fillColor: context.neutral(0.05),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: context.neutral(0.07)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: context.neutral(0.07)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(
-                            color: AppColors.accent.withValues(alpha: 0.5),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              : IconButton(
-                  tooltip: '在音乐库中搜索',
-                  onPressed: () => setState(() => _searchOpen = true),
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.search_rounded, size: 20),
-                  color: context.neutral(0.55),
-                ),
-          const SizedBox(width: 8),
-          PopupMenuButton<LocalSortMode>(
-            tooltip: '排序方式',
-            initialValue: sorting,
-            onSelected: _setSortMode,
-            position: PopupMenuPosition.under,
-            itemBuilder: (context) => [
-              for (final mode in LocalSortMode.values)
-                PopupMenuItem<LocalSortMode>(
-                  value: mode,
-                  height: 36,
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 22,
-                        child: mode == sorting
-                            ? const Icon(Icons.check_rounded, size: 15)
-                            : null,
-                      ),
-                      Text(
-                        localSortLabel(mode),
+            _searchOpen
+                ? Expanded(
+                    child: SizedBox(
+                      height: 30,
+                      child: TextField(
+                        controller: _searchController,
+                        autofocus: true,
+                        onChanged: (value) => setState(() => _query = value),
                         style: const TextStyle(fontSize: 12.5),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: '在音乐库中搜索',
+                          hintStyle: TextStyle(
+                            fontSize: 12.5,
+                            color: context.neutral(0.34),
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            size: 15,
+                            color: context.neutral(0.38),
+                          ),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 32,
+                          ),
+                          suffixIcon: InkWell(
+                            onTap: () {
+                              _searchController.clear();
+                              setState(() {
+                                _query = '';
+                                _searchOpen = false;
+                              });
+                            },
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 14,
+                              color: context.neutral(0.4),
+                            ),
+                          ),
+                          suffixIconConstraints: const BoxConstraints(
+                            minWidth: 26,
+                          ),
+                          filled: true,
+                          fillColor: context.neutral(0.05),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 6,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                              color: context.neutral(0.07),
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                              color: context.neutral(0.07),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                              color: AppColors.accent.withValues(alpha: 0.5),
+                            ),
+                          ),
+                        ),
                       ),
-                    ],
+                    ),
+                  )
+                : IconButton(
+                    tooltip: '在音乐库中搜索',
+                    onPressed: () => setState(() => _searchOpen = true),
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.search_rounded, size: 20),
+                    color: context.neutral(0.55),
                   ),
-                ),
-            ],
-            child: Chip(
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.sort_rounded,
-                    size: 14,
-                    color: context.neutral(0.45),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    localSortLabel(sorting),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: context.neutral(0.7),
+            const SizedBox(width: 8),
+            PopupMenuButton<LocalSortMode>(
+              tooltip: '排序方式',
+              initialValue: sorting,
+              onSelected: _setSortMode,
+              position: PopupMenuPosition.under,
+              itemBuilder: (context) => [
+                for (final mode in LocalSortMode.values)
+                  PopupMenuItem<LocalSortMode>(
+                    value: mode,
+                    height: 36,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 22,
+                          child: mode == sorting
+                              ? const Icon(Icons.check_rounded, size: 15)
+                              : null,
+                        ),
+                        Text(
+                          localSortLabel(mode),
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.expand_more_rounded,
-                    size: 15,
-                    color: context.neutral(0.35),
-                  ),
-                ],
-              ),
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              labelPadding: const EdgeInsets.symmetric(horizontal: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              side: BorderSide(color: context.neutral(0.1)),
-              backgroundColor: Colors.transparent,
-            ),
-          ),
-          const SizedBox(width: 6),
-          PopupMenuButton<String>(
-            tooltip: '更多',
-            position: PopupMenuPosition.under,
-            onSelected: (value) {
-              switch (value) {
-                case 'play':
-                  playSongList(context, visible, 0);
-                case 'import-m3u':
-                  unawaited(importM3UAsPlaylist(context));
-                case 'm3u':
-                  // Exports what is on screen (search + sort applied), which is
-                  // what "this list" means to the person looking at it.
-                  unawaited(
-                    exportSongsAsM3U(
-                      context,
-                      name: '曲库 ${visible.length} 首',
-                      songs: visible,
+              ],
+              child: Chip(
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.sort_rounded,
+                      size: 14,
+                      color: context.neutral(0.45),
                     ),
-                  );
-                case 'dupes':
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const DuplicatesPage()),
-                  );
-                case 'folder':
-                  openInFileManager(context, app.settings.downloadDir);
-                case 'import':
-                  _importFromMusic(app);
-                case 'scan':
-                  unawaited(_rescan(app));
-                case 'select':
-                  _enterSelection();
-              }
-            },
-            itemBuilder: (context) => [
-              if (visible.isNotEmpty)
-                const PopupMenuItem(
-                  value: 'play',
-                  height: 38,
-                  child: _MenuRow(icon: Icons.play_arrow_rounded, label: '播放全部'),
+                    const SizedBox(width: 6),
+                    Text(
+                      localSortLabel(sorting),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.neutral(0.7),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.expand_more_rounded,
+                      size: 15,
+                      color: context.neutral(0.35),
+                    ),
+                  ],
                 ),
-              const PopupMenuItem(
-                value: 'import-m3u',
-                height: 38,
-                child: _MenuRow(
-                  icon: Icons.playlist_play_rounded,
-                  label: '从 m3u 导入歌单',
-                ),
-              ),
-              if (visible.isNotEmpty)
-                const PopupMenuItem(
-                  value: 'm3u',
-                  height: 38,
-                  child: _MenuRow(
-                    icon: Icons.playlist_add_rounded,
-                    label: '另存为 m3u 播放列表',
-                  ),
-                ),
-              if (canOpenDirectories)
-                const PopupMenuItem(
-                  value: 'folder',
-                  height: 38,
-                  child: _MenuRow(
-                    icon: Icons.folder_open_rounded,
-                    label: '打开本地音乐目录',
-                  ),
-                ),
-              if (StorageBridge.supported)
-                PopupMenuItem(
-                  value: 'import',
-                  height: 38,
-                  enabled: !app.importingExported,
-                  child: const _MenuRow(
-                    icon: Icons.library_music_rounded,
-                    label: '从 Music/Soundisle 导入',
-                  ),
-                ),
-              PopupMenuItem(
-                value: 'scan',
-                height: 38,
-                enabled: !app.scanning,
-                child: const _MenuRow(
-                  icon: Icons.refresh_rounded,
-                  label: '重新扫描',
-                ),
-              ),
-              if (allSongs.isNotEmpty)
-                const PopupMenuItem(
-                  value: 'dupes',
-                  height: 38,
-                  child: _MenuRow(
-                    icon: Icons.copy_all_rounded,
-                    label: '查找重复歌曲',
-                  ),
-                ),
-              if (allSongs.isNotEmpty)
-                const PopupMenuItem(
-                  value: 'select',
-                  height: 38,
-                  child: _MenuRow(
-                    icon: Icons.checklist_rounded,
-                    label: '批量管理',
-                  ),
-                ),
-            ],
-            child: SizedBox(
-              width: 30,
-              height: 30,
-              child: Icon(
-                Icons.more_horiz_rounded,
-                size: 20,
-                color: context.neutral(0.55),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          if (visible.isNotEmpty)
-            FilledButton.icon(
-              onPressed: () => playSongList(context, visible, 0),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.onAccent,
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                textStyle: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 10),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
+                side: BorderSide(color: context.neutral(0.1)),
+                backgroundColor: Colors.transparent,
               ),
-              icon: const Icon(Icons.play_arrow_rounded, size: 17),
-              label: const Text('播放全部'),
             ),
+            const SizedBox(width: 6),
+            PopupMenuButton<String>(
+              tooltip: '更多',
+              position: PopupMenuPosition.under,
+              onSelected: (value) {
+                switch (value) {
+                  case 'play':
+                    playSongList(context, visible, 0);
+                  case 'import-m3u':
+                    unawaited(importM3UAsPlaylist(context));
+                  case 'm3u':
+                    // Exports what is on screen (search + sort applied), which is
+                    // what "this list" means to the person looking at it.
+                    unawaited(
+                      exportSongsAsM3U(
+                        context,
+                        name: '曲库 ${visible.length} 首',
+                        songs: visible,
+                      ),
+                    );
+                  case 'dupes':
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const DuplicatesPage()),
+                    );
+                  case 'folder':
+                    openInFileManager(context, app.settings.downloadDir);
+                  case 'import':
+                    _importFromMusic(app);
+                  case 'scan':
+                    unawaited(_rescan(app));
+                  case 'select':
+                    _enterSelection();
+                }
+              },
+              itemBuilder: (context) => [
+                if (visible.isNotEmpty)
+                  const PopupMenuItem(
+                    value: 'play',
+                    height: 38,
+                    child: _MenuRow(
+                      icon: Icons.play_arrow_rounded,
+                      label: '播放全部',
+                    ),
+                  ),
+                const PopupMenuItem(
+                  value: 'import-m3u',
+                  height: 38,
+                  child: _MenuRow(
+                    icon: Icons.playlist_play_rounded,
+                    label: '从 m3u 导入歌单',
+                  ),
+                ),
+                if (visible.isNotEmpty)
+                  const PopupMenuItem(
+                    value: 'm3u',
+                    height: 38,
+                    child: _MenuRow(
+                      icon: Icons.playlist_add_rounded,
+                      label: '另存为 m3u 播放列表',
+                    ),
+                  ),
+                if (canOpenDirectories)
+                  const PopupMenuItem(
+                    value: 'folder',
+                    height: 38,
+                    child: _MenuRow(
+                      icon: Icons.folder_open_rounded,
+                      label: '打开本地音乐目录',
+                    ),
+                  ),
+                if (StorageBridge.supported)
+                  PopupMenuItem(
+                    value: 'import',
+                    height: 38,
+                    enabled: !app.importingExported,
+                    child: const _MenuRow(
+                      icon: Icons.library_music_rounded,
+                      label: '从 Music/Soundisle 导入',
+                    ),
+                  ),
+                PopupMenuItem(
+                  value: 'scan',
+                  height: 38,
+                  enabled: !app.scanning,
+                  child: const _MenuRow(
+                    icon: Icons.refresh_rounded,
+                    label: '重新扫描',
+                  ),
+                ),
+                if (allSongs.isNotEmpty)
+                  const PopupMenuItem(
+                    value: 'dupes',
+                    height: 38,
+                    child: _MenuRow(
+                      icon: Icons.copy_all_rounded,
+                      label: '查找重复歌曲',
+                    ),
+                  ),
+                if (allSongs.isNotEmpty)
+                  const PopupMenuItem(
+                    value: 'select',
+                    height: 38,
+                    child: _MenuRow(
+                      icon: Icons.checklist_rounded,
+                      label: '批量管理',
+                    ),
+                  ),
+              ],
+              child: SizedBox(
+                width: 30,
+                height: 30,
+                child: Icon(
+                  Icons.more_horiz_rounded,
+                  size: 20,
+                  color: context.neutral(0.55),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            if (visible.isNotEmpty)
+              FilledButton.icon(
+                onPressed: () => playSongList(context, visible, 0),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  foregroundColor: AppColors.onAccent,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  textStyle: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                label: const Text('播放全部'),
+              ),
           ];
-          if (constraints.maxWidth >= 860) {
+          if (constraints.maxWidth >= 520) {
             return Row(
               children: [
-                SizedBox(width: 340, child: _groupPills()),
-                const Spacer(),
+                Expanded(child: _groupPills()),
+                const SizedBox(width: 10),
                 ...actions,
               ],
             );
@@ -874,23 +889,19 @@ class _LocalTabState extends State<_LocalTab> {
   Widget _songTable(List<Song> songs, PlayerController player) {
     final app = context.read<AppState>();
     final playingKey = player.current?.key;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SongTableHeader(
-          selecting: _selecting,
-          showSize: true,
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      slivers: [
+        SliverToBoxAdapter(
+          child: SongTableHeader(selecting: _selecting, showSize: true),
         ),
-        Expanded(
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            padding: const EdgeInsets.only(bottom: 130),
-            itemCount: songs.length,
-            // 行本体 kSongRowExtent + 上下 margin 各 4，与歌单 pill 一致。
+        SliverPadding(
+          padding: const EdgeInsets.only(bottom: 130),
+          sliver: SliverFixedExtentList(
             itemExtent: kSongRowExtent + 8,
-            itemBuilder: (context, index) {
+            delegate: SliverChildBuilderDelegate((context, index) {
               final song = songs[index];
               final selected = _selecting
                   ? _selected.contains(song.key)
@@ -901,7 +912,8 @@ class _LocalTabState extends State<_LocalTab> {
                 coverUrl: app.api.coverUrl(song.cover, source: song.source),
                 selected: selected,
                 selecting: _selecting,
-                playing: !_selecting && player.playing && playingKey == song.key,
+                playing:
+                    !_selecting && player.playing && playingKey == song.key,
                 onTap: _selecting
                     ? () => _toggle(song)
                     : () => playSongList(context, songs, index),
@@ -909,7 +921,7 @@ class _LocalTabState extends State<_LocalTab> {
                 onMore: () => showSongActions(context, song),
                 showSize: true,
               );
-            },
+            }, childCount: songs.length),
           ),
         ),
       ],
@@ -941,97 +953,96 @@ class _LocalTabState extends State<_LocalTab> {
       ),
       padding: const EdgeInsets.only(bottom: 130),
       itemCount: rows.length,
-            itemBuilder: (context, index) {
-              final row = rows[index];
-              if (row is SongGroup) {
-                final expanded =
-                    _selecting || _expandedGroups.contains(row.key);
-                final selectedCount = row.songs
-                    .where((song) => _selected.contains(song.key))
-                    .length;
-                final onTap = _selecting
-                    ? () => _toggleGroup(row)
-                    : () => _toggleExpanded(row);
-                final onPlay = _selecting
-                    ? null
-                    : () => playSongList(context, row.songs, 0);
-                // 歌手分组用主流的圆形首字头像行；专辑分组用封面缩略图行；
-                // 文件夹沿用表格行。
-                if (_groupMode == LocalGroupMode.artist) {
-                  return _ArtistGroupHeader(
-                    title: row.title,
-                    count: row.songs.length,
-                    selectedCount: selectedCount,
-                    expanded: expanded,
-                    selecting: _selecting,
-                    onTap: onTap,
-                    onPlay: onPlay,
-                  );
-                }
-                if (_groupMode == LocalGroupMode.album) {
-                  final withCover = row.songs.firstWhere(
-                    (song) => song.cover.isNotEmpty,
-                    orElse: () => row.songs.first,
-                  );
-                  return _AlbumGroupHeader(
-                    title: row.title,
-                    subtitle: row.subtitle,
-                    count: row.songs.length,
-                    coverUrl: app.api.coverUrl(
-                      withCover.cover,
-                      source: withCover.source,
-                    ),
-                    selectedCount: selectedCount,
-                    expanded: expanded,
-                    selecting: _selecting,
-                    onTap: onTap,
-                    onPlay: onPlay,
-                  );
-                }
-                if (_groupMode == LocalGroupMode.folder) {
-                  return _FolderGroupHeader(
-                    title: row.title,
-                    subtitle: row.subtitle,
-                    count: row.songs.length,
-                    selectedCount: selectedCount,
-                    expanded: expanded,
-                    selecting: _selecting,
-                    onTap: onTap,
-                    onPlay: onPlay,
-                  );
-                }
-                return _GroupHeader(
-                  title: row.title,
-                  subtitle: row.subtitle.isEmpty
-                      ? '${row.songs.length} 首'
-                      : '${row.subtitle} · ${row.songs.length} 首',
-                  total: row.songs.length,
-                  selectedCount: selectedCount,
-                  expanded: expanded,
-                  selecting: _selecting,
-                  onTap: onTap,
-                  onPlay: onPlay,
-                );
-              }
-              final entry = row as _GroupedSong;
-              final song = entry.song;
-              final selected = _selecting
-                  ? _selected.contains(song.key)
-                  : playingKey == song.key;
-              return SongTableRow(
-                song: song,
-                index: entry.index,
-                coverUrl: app.api.coverUrl(song.cover, source: song.source),
-                selected: selected,
-                selecting: _selecting,
-                playing: !_selecting && player.playing && playingKey == song.key,
-                showSize: true,
-                onTap: _selecting
-                    ? () => _toggle(song)
-                    : () => playSongList(context, songs, songs.indexOf(song)),
-                onLongPress: _selecting ? null : () => _enterSelection(song),
-                onMore: () => showSongActions(context, song),
-              );
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        if (row is SongGroup) {
+          final expanded = _selecting || _expandedGroups.contains(row.key);
+          final selectedCount = row.songs
+              .where((song) => _selected.contains(song.key))
+              .length;
+          final onTap = _selecting
+              ? () => _toggleGroup(row)
+              : () => _toggleExpanded(row);
+          final onPlay = _selecting
+              ? null
+              : () => playSongList(context, row.songs, 0);
+          // 歌手分组用主流的圆形首字头像行；专辑分组用封面缩略图行；
+          // 文件夹沿用表格行。
+          if (_groupMode == LocalGroupMode.artist) {
+            return _ArtistGroupHeader(
+              title: row.title,
+              count: row.songs.length,
+              selectedCount: selectedCount,
+              expanded: expanded,
+              selecting: _selecting,
+              onTap: onTap,
+              onPlay: onPlay,
+            );
+          }
+          if (_groupMode == LocalGroupMode.album) {
+            final withCover = row.songs.firstWhere(
+              (song) => song.cover.isNotEmpty,
+              orElse: () => row.songs.first,
+            );
+            return _AlbumGroupHeader(
+              title: row.title,
+              subtitle: row.subtitle,
+              count: row.songs.length,
+              coverUrl: app.api.coverUrl(
+                withCover.cover,
+                source: withCover.source,
+              ),
+              selectedCount: selectedCount,
+              expanded: expanded,
+              selecting: _selecting,
+              onTap: onTap,
+              onPlay: onPlay,
+            );
+          }
+          if (_groupMode == LocalGroupMode.folder) {
+            return _FolderGroupHeader(
+              title: row.title,
+              subtitle: row.subtitle,
+              count: row.songs.length,
+              selectedCount: selectedCount,
+              expanded: expanded,
+              selecting: _selecting,
+              onTap: onTap,
+              onPlay: onPlay,
+            );
+          }
+          return _GroupHeader(
+            title: row.title,
+            subtitle: row.subtitle.isEmpty
+                ? '${row.songs.length} 首'
+                : '${row.subtitle} · ${row.songs.length} 首',
+            total: row.songs.length,
+            selectedCount: selectedCount,
+            expanded: expanded,
+            selecting: _selecting,
+            onTap: onTap,
+            onPlay: onPlay,
+          );
+        }
+        final entry = row as _GroupedSong;
+        final song = entry.song;
+        final selected = _selecting
+            ? _selected.contains(song.key)
+            : playingKey == song.key;
+        return SongTableRow(
+          song: song,
+          index: entry.index,
+          coverUrl: app.api.coverUrl(song.cover, source: song.source),
+          selected: selected,
+          selecting: _selecting,
+          playing: !_selecting && player.playing && playingKey == song.key,
+          showSize: true,
+          onTap: _selecting
+              ? () => _toggle(song)
+              : () => playSongList(context, songs, songs.indexOf(song)),
+          onLongPress: _selecting ? null : () => _enterSelection(song),
+          onMore: () => showSongActions(context, song),
+        );
       },
     );
   }
@@ -1239,10 +1250,7 @@ class _LocalTabState extends State<_LocalTab> {
                 const PopupMenuItem(
                   value: 'select',
                   height: 38,
-                  child: _MenuRow(
-                    icon: Icons.checklist_rounded,
-                    label: '批量管理',
-                  ),
+                  child: _MenuRow(icon: Icons.checklist_rounded, label: '批量管理'),
                 ),
             ],
           ),
@@ -1251,4 +1259,3 @@ class _LocalTabState extends State<_LocalTab> {
     );
   }
 }
-

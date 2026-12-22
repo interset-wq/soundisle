@@ -884,8 +884,16 @@ passed with `PATH` cleared; `scripts/build_mobile_core.ps1 android` rebuilt
 `musiccore.aar` and `flutter build apk --debug` produced `app-debug.apk`.
 `CHANGELOG.md` has the 2.0.0 entry. Physical device smoke was explicitly
 waived by the maintainer for v2.0.0 (no device available), so the release gate
-proceeds with the automated/desktop/Android-build checks and tag CI (which
-compiles the iOS Runner in Xcode on macOS) before the version bump/tag.
+proceeded with the automated/desktop/Android-build checks and tag CI.
+
+v2.0.0 shipped: version `2.0.0+25`, tag `v2.0.0` at `5a253f0` (after unwrapping
+optional `AVAssetTrack.languageCode` in iOS `PlatformTools.swift`). All tag CI
+workflows passed (Android, Windows, Linux, macOS, iOS Xcode build), and the
+GitHub release contains `soundisle-android-arm64.apk`,
+`soundisle-android-universal.apk`, `soundisle-android-certs.txt`,
+`soundisle-windows-x64.zip(.sha256)`, `soundisle-linux-x64.tar.gz(.sha256)`,
+`soundisle-macos.dmg(.sha256)`, `soundisle-ios.ipa(.sha256)` and a complete
+`update.json`. Physical Android/iOS device smoke remains deferred.
 
 Mobile tools are intentionally last: they need platform codecs or an
 in-process LGPL audio library, on-device storage handling and real

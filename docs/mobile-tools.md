@@ -144,17 +144,19 @@ Release waiver for v2.0.0: physical Android/iOS device smoke was explicitly
 skipped by the maintainer because no physical device was available on this
 Windows host. The release therefore relies on the automated Go/Flutter suites,
 the Android AAR + debug APK build, the real-core platform worker protocol
-smoke, the cleared-`PATH` Windows bundle smoke, and the tag-push CI where the
-iOS Runner (including `PlatformTools.swift`) is compiled in Xcode on macOS.
+smoke, the cleared-`PATH` Windows bundle smoke, and the tag-push CI.
 
-Items deferred to post-release device testing (not claimed as verified for
+v2.0.0 tag CI verification: all platform workflows (Android, Windows, Linux,
+macOS, iOS) completed successfully. The iOS Runner compiled `PlatformTools.swift`
+in Xcode after binding the optional `AVAssetTrack.languageCode` before
+`.isEmpty`, and the published `v2.0.0` release contains every asset plus a
+complete `update.json` (`linux-x64`, `windows-x64`, `ios`, `macos`,
+`android-arm64`, `android-universal`).
+
+Item deferred to post-release device testing (not claimed as verified for
 v2.0.0):
 
-1. Run the iOS Runner build log from the tag CI and fix any Swift/AVFoundation
-   issue if the macOS build reports one.
-2. On a physical Android phone and iPhone, select a video via the system
+1. On a physical Android phone and iPhone, select a video via the system
    picker (and an app-downloaded video), extract to M4A/WAV, trim with fades,
    verify playback/audible output, cancel a running job, and confirm a queued
    job resumes when the app is reopened.
-3. Verify the published assets, checksums and `update.json` from the tag CI
-   release workflows.

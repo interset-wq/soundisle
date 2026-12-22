@@ -700,7 +700,7 @@ class SearchPageState extends State<SearchPage>
           Padding(
             padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, 2),
             child: SizedBox(
-              height: 34,
+              height: 40,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: supported.length,

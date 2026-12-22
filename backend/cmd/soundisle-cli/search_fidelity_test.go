@@ -153,7 +153,7 @@ func TestMCPSearchJSONPreservesRawProviderFields(t *testing.T) {
 
 	client := &Client{BaseURL: server.URL, Token: "token"}
 	mcp := &mcpServer{api: newAPI(client), client: client}
-	out, err := mcp.callTool(context.Background(), "search", map[string]any{
+	out, err := mcp.callTool(context.Background(), "find", map[string]any{
 		"query": "周杰伦 晴天", "sources": []any{"qq", "bilibili", "kugou"},
 	})
 	if err != nil {

@@ -22,9 +22,9 @@ func TestEmbeddedSkill(t *testing.T) {
 		t.Error("skill frontmatter must have a description")
 	}
 	for _, want := range []string{
-		"queue_control", "player_status", "wait_downloads", "minBitrate",
-		"extra.preview", "quality=studio", "extra.uploader", "tools",
-		"repair_preview", "repair_apply", "repair_rollback",
+		"find", "play", "download", "queries", "refs", "player", "jobs", "system",
+		"minBitrate", "extra.preview", "quality", "extra.uploader", "tools",
+		"repair_preview", "repair_apply", "repair_rollback", "confirm:true",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("skill should mention %q", want)

@@ -360,7 +360,7 @@ download.done        done       <task> 320kbps
 playback.changed     playing    周杰伦 - 稻香
 ```
 
-When `--since` is omitted only new events are received; passing `0` replays the core buffer (up to 500 entries) first and then switches to live. Event types: `download.queued`, `download.started`, `download.progress`, `download.done`, `download.failed`, `download.canceled`, `tools.queued`, `tools.started`, `tools.progress`, `tools.done`, `tools.failed`, `tools.canceled`, `playback.changed`, `settings.changed`, `collection.changed`. `settings.changed` is published when settings such as the download directory and loudness are modified by the app/CLI/MCP, and `collection.changed` is published when a playlist is created, renamed, deleted, or has songs added/removed. `playback.changed` is only published when the song, play/pause, load state, queue position, or loop/shuffle changes, so it does not spam every second with progress reports; read `player_status` when you need exact progress.
+When `--since` is omitted only new events are received; passing `0` replays the core buffer (up to 500 entries) first and then switches to live. Event types: `download.queued`, `download.started`, `download.progress`, `download.done`, `download.failed`, `download.canceled`, `tools.queued`, `tools.started`, `tools.progress`, `tools.done`, `tools.failed`, `tools.canceled`, `playback.changed`, `settings.changed`, `collection.changed`. `settings.changed` is published when settings such as the download directory and loudness are modified by the app/CLI/MCP, and `collection.changed` is published when a playlist is created, renamed, deleted, or has songs added/removed. `playback.changed` is only published when the song, play/pause, load state, queue position, or loop/shuffle changes, so it does not spam every second with progress reports; read `player` with `action:"status"` when you need exact progress.
 
 Corresponding HTTP endpoints (`/api/v1` prefix behaves the same):
 
@@ -385,7 +385,7 @@ soundisle-cli doctor
 soundisle-cli doctor --json
 ```
 
-Checks: discovery file and core health, write permissions for the data directory and download directory, library count, whether the desktop app is connected, available sources and default sources, and sources with logged-in cookies (reports presence only, never prints cookie values). Only `fail` makes the command exit non-zero; `warn` means the feature works but needs user action, for example the app is not running, the library is empty, or you are not logged in. `cliVersion` and the `health` check's version are the same `X.Y.Z` as `app/pubspec.yaml`. The corresponding MCP tool is `doctor`.
+Checks: discovery file and core health, write permissions for the data directory and download directory, library count, whether the desktop app is connected, available sources and default sources, and sources with logged-in cookies (reports presence only, never prints cookie values). Only `fail` makes the command exit non-zero; `warn` means the feature works but needs user action, for example the app is not running, the library is empty, or you are not logged in. `cliVersion` and the `health` check's version are the same `X.Y.Z` as `app/pubspec.yaml`. The corresponding MCP tool is `system {action:"doctor"}`.
 
 ### library dedupe
 
@@ -526,41 +526,35 @@ The MCP server likewise discovers or starts the core on startup; when the MCP pr
 
 ### Tools
 
+MCP exposes nine task-oriented tools over one action surface. Full schemas,
+batch inputs, refs, confirmation rules and examples live in
+[`docs/mcp.md`](mcp.md).
+
 | Tool | Description |
 | --- | --- |
-| `search` | Cross-source search, supports `quality=studio` |
-| `download` | Download by keyword or explicit song object; `wait` waits synchronously; supports `minBitrate` / `preferLossless` |
-| `downloads` | Task list, including `fallback`, `actualSource`, `actualBitrate`, `lossless`, and `preview` |
-| `download_manage` | Manage tasks: `cancel`/`retry`/`repair`/`repair_all`; does not delete completed audio |
-| `wait_downloads` | Wait for specified tasks (or all in-progress tasks) to finish, returning final state and `timedOut` |
-| `events` | Read or long-poll the event stream; `since` resumes, `types` filters, `waitSeconds` up to 25 seconds |
-| `settings` | Read or merge-update download directory, filename template, asset cache and export, default sources, quality, theme, and loudness |
-| `discover` | Home discovery: `recommend`/`toplists`/`categories`/`category`/`hot`/`user` |
-| `library` | Local library list; `scan=true` rescans; `limit` defaults to 50, use `limit=0` for everything |
-| `library_cleanup` | Find duplicates or quarantine specified files: `action=dedupe` quarantines as `*.dup`, `action=trash` quarantines `paths` as `*.trash`; both dry run by default and only execute with `apply=true` |
-| `library_edit` | Edit a single local track: `meta` overwrites title/artist/album, `complete` fills cover and lyrics from online matches |
-| `history` | Recently played (`recent`) and play count statistics (`stats`) |
-| `export_m3u` | Write a playlist (`collection` with an id or unique name), the current queue (`queue`), or directly supplied song JSON (`songs` / `songsFile`) to an `.m3u8` under `exports/` in the core data directory, returning an absolute `path`; only one of the four can be chosen |
-| `import_m3u` | Read an `.m3u`/`.m3u8` (`path` points to a file on the core's machine), match against the local library by path, returning matched songs and entries not found; online links are counted separately and skipped. Reports only by default; only with `create` does it create a playlist and add the matched songs |
-| `import_list` | Import pasted text list into a new playlist: one "artist - song title" or plain song title per line, searched online line by line taking the first result, with `text` carrying the list content; returns a per-line match report by default and only creates the playlist with `create`. CLI equivalent: `import list <file>` |
-| `playlists` | Local playlists: `list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song` |
-| `status` | Core version, base URL, data directory, pid |
-| `doctor` | Self-check health, discovery, directory write access, app connection, sources, and login cookies; warnings do not stop the check |
-| `sources` | Available sources and default search set |
-| `resolve` | Resolve a song into a temporary playable URL, and report whether fallback occurred |
-| `player_status` | Current song, playback state, progress, volume, and queue position |
-| `player_control` | Control playback: `play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume` |
-| `queue_status` | Queue songs, current index, loop and shuffle state |
-| `queue_control` | Edit the queue: `replace`/`append`/`insert`/`set`/`remove` (`index` or `indices`)/`jump`/`next`/`previous`/`shuffle`/`clear`; returns `{command, applied, queue}`, no need to call `queue_status` again |
-| `tools` | Desktop media toolbox through one `action` enum: `capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`. Job payloads keep `id / status / progress / error / input / output` |
+| `find` | Search songs/playlists/albums (single `query` or batch `queries[]`) and browse charts, recommendations, categories, hot songs, user playlists (`action`). Raw `groups` preserve provider rows; `results` is the additive ranked list. |
+| `play` | Resolve queries, batch queries, songs, refs, a local playlist, a chart or an album and queue/start playback in one call (`mode` replace/append/insert, `startIndex`, `loop`). Returns command, applied state and queue. |
+| `download` | Resolve the same batch inputs and enqueue downloads in one call; `wait:true` returns final tasks, paths and actual bitrate/fallback fields; supports `minBitrate` / `preferLossless`. |
+| `playlists` | Local playlists (`list`/`show`/`create`/`rename`/`delete`/`add`/`remove_song`), batch `add`, `import_list`, `import_m3u`, `export_m3u`. |
+| `library` | Local library `list`/`scan`/`meta`/`complete` (batch `paths[]`)/`duplicates`/`dedupe`/`trash`. Dedupe/trash default to dry run; `apply:true` quarantines. |
+| `player` | Player `status`/`queue`, transport controls (`play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume`) and queue edits (`replace`/`append`/`insert`/`set`/`remove`/`jump`/`shuffle`/`clear`) with one-call confirmation. |
+| `jobs` | Download tasks `downloads`, `wait` (blocks for `ids` or all active), `cancel`, `retry`, `repair`, `repair_all`. |
+| `tools` | Desktop media toolbox through one `action` enum: `capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`. Batch `inputs[]`; job fields keep `id/status/progress/error/input/output`. |
+| `system` | `status`, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve` (batch stream resolution). |
+
+Task tools return a `summary` plus per-item `items` for batch inputs, follow
+MCP annotations, and use structured errors (`code`, `hint`, `nextAction`) in
+their `structuredContent`. Pass full song objects unchanged or `source:id`
+refs remembered from earlier `find` results. Prefer one batch call over a
+shell/Python loop; partial failures are reported per item.
 
 Typical agent flow for `download`:
 
-1. Use `search` to get `results` (do not download results with `extra.preview=true`);
-2. Pass the selected song object to `download` (or pass `query` directly);
-3. When lossless or a minimum bitrate is needed, pass `minBitrate` / `preferLossless`;
-4. Wait for completion with `wait_downloads`, or first long-poll `download.done` / `download.failed` using the `cursor` from `events`;
-5. Check `status`, `fallback`, and `actualBitrate`;
+1. Use `find` with `query` or `queries[]` to get `results` (never download results with `extra.preview=true`);
+2. Pass the selected song objects or `refs` to `download`, or pass `query`/`queries[]` directly;
+3. Add `minBitrate` / `preferLossless` when needed;
+4. Use `wait:true` on `download` (or `jobs {action:"wait", ids:[...]}`) instead of polling;
+5. Check `status`, `fallback`, `actualBitrate`, `lossless`, `preview` and final `path`;
 6. Use `library` to confirm the file is in the library.
 
 ### Skill (agent operating guide)

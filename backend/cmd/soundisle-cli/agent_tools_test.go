@@ -16,15 +16,27 @@ import (
 
 func TestMCPExposesAgentTools(t *testing.T) {
 	want := map[string][]string{
-		"download_manage": {"cancel", "retry", "repair", "repair_all"},
-		"settings":        {"get", "update"},
-		"discover":        {"recommend", "toplists", "categories", "category", "hot", "user"},
-		"library_edit":    {"meta", "complete"},
-		"library_cleanup": {"duplicates", "dedupe", "trash"},
+		"find":      {"search", "toplists", "toplist_songs", "recommend", "categories", "category", "hot", "user_playlists"},
+		"playlists": {"list", "show", "create", "rename", "delete", "add", "remove_song", "import_list", "import_m3u", "export_m3u"},
+		"library":   {"list", "scan", "meta", "complete", "duplicates", "dedupe", "trash"},
+		"player":    {"status", "queue", "play", "pause", "toggle", "next", "previous", "stop", "seek", "volume", "replace", "append", "insert", "set", "remove", "jump", "shuffle", "clear"},
+		"jobs":      {"downloads", "wait", "cancel", "retry", "repair", "repair_all"},
+		"system":    {"status", "doctor", "sources", "settings", "update_settings", "events", "history", "stats", "resolve"},
 	}
 	tools := map[string]mcpTool{}
 	for _, tool := range mcpTools() {
 		tools[tool.Name] = tool
+	}
+	if len(tools) != 9 {
+		t.Fatalf("expected 9 task tools, got %d: %+v", len(tools), tools)
+	}
+	for _, name := range []string{"find", "play", "download", "playlists", "library", "player", "jobs", "tools", "system"} {
+		if _, ok := tools[name]; !ok {
+			t.Fatalf("%s tool is not exposed", name)
+		}
+		if len(tools[name].Annotations) == 0 {
+			t.Fatalf("%s has no MCP annotations", name)
+		}
 	}
 	for name, actions := range want {
 		tool, ok := tools[name]
@@ -44,6 +56,15 @@ func TestMCPExposesAgentTools(t *testing.T) {
 			}
 			if !found {
 				t.Fatalf("%s is missing action %q", name, wantAction)
+			}
+		}
+	}
+	// Batch inputs are part of the schema for the three task tools that accept them.
+	for _, name := range []string{"play", "download"} {
+		properties := tools[name].InputSchema["properties"].(map[string]any)
+		for _, key := range []string{"queries", "songs", "refs", "playlist", "toplist", "album"} {
+			if _, ok := properties[key]; !ok {
+				t.Fatalf("%s is missing batch property %q", name, key)
 			}
 		}
 	}
@@ -115,14 +136,14 @@ func TestDownloadManageRetryAndRepairAll(t *testing.T) {
 
 	client := &Client{BaseURL: server.URL, Token: "token"}
 	s := &mcpServer{api: newAPI(client), client: client}
-	task, err := s.downloadManageTool(context.Background(), map[string]any{"action": "retry", "id": "dl_1"})
+	task, err := s.callTool(context.Background(), "jobs", map[string]any{"action": "retry", "id": "dl_1"})
 	if err != nil {
 		t.Fatalf("retry: %v", err)
 	}
 	if task.(coreapi.DownloadTask).Status != "waiting" {
 		t.Fatalf("retry task = %+v", task)
 	}
-	queued, err := s.downloadManageTool(context.Background(), map[string]any{"action": "repair_all"})
+	queued, err := s.callTool(context.Background(), "jobs", map[string]any{"action": "repair_all"})
 	if err != nil {
 		t.Fatalf("repair all: %v", err)
 	}
@@ -145,8 +166,8 @@ func TestDownloadManageCancelFailsWhenMissing(t *testing.T) {
 
 	client := &Client{BaseURL: server.URL, Token: "token"}
 	s := &mcpServer{api: newAPI(client), client: client}
-	if _, err := s.downloadManageTool(context.Background(), map[string]any{
-		"action": "cancel", "id": "missing",
+	if _, err := s.callTool(context.Background(), "jobs", map[string]any{
+		"action": "cancel", "id": "missing", "confirm": true,
 	}); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Fatalf("cancel missing = %v, want a clear not-found error", err)
 	}
@@ -165,7 +186,7 @@ func TestDiscoverTopListsPassesSources(t *testing.T) {
 
 	client := &Client{BaseURL: server.URL, Token: "token"}
 	s := &mcpServer{api: newAPI(client), client: client}
-	if _, err := s.discoverTool(context.Background(), map[string]any{
+	if _, err := s.callTool(context.Background(), "find", map[string]any{
 		"action":  "toplists",
 		"sources": []any{"qq", "kugou"},
 	}); err != nil {
@@ -317,7 +338,7 @@ func TestQueueControlShuffleToggles(t *testing.T) {
 
 	client := &Client{BaseURL: server.URL, Token: "token"}
 	s := &mcpServer{api: newAPI(client), client: client}
-	if _, err := s.queueTool(context.Background(), map[string]any{"action": "shuffle"}); err != nil {
+	if _, err := s.callTool(context.Background(), "player", map[string]any{"action": "shuffle"}); err != nil {
 		t.Fatalf("shuffle toggle: %v", err)
 	}
 	if body["action"] != "queue_shuffle" || body["shuffle"] != true {
@@ -339,13 +360,22 @@ func TestMCPResourcesExposeEmbeddedSkill(t *testing.T) {
 	if _, ok := capabilities["resources"]; !ok {
 		t.Fatalf("initialize capabilities missing resources: %+v", capabilities)
 	}
+	if _, ok := capabilities["prompts"]; !ok {
+		t.Fatalf("initialize capabilities missing prompts: %+v", capabilities)
+	}
 
 	listed, rpcErr := s.handle(context.Background(), rpcRequest{JSONRPC: "2.0", Method: "resources/list"})
 	if rpcErr != nil {
 		t.Fatalf("resources/list: %+v", rpcErr)
 	}
 	resources := listed.(map[string]any)["resources"].([]map[string]any)
-	if len(resources) != 1 || resources[0]["uri"] != skillResourceURI {
+	foundSkill := false
+	for _, resource := range resources {
+		if resource["uri"] == skillResourceURI {
+			foundSkill = true
+		}
+	}
+	if !foundSkill || len(resources) != 5 {
 		t.Fatalf("resources = %+v", resources)
 	}
 
@@ -386,7 +416,7 @@ func TestLibraryCleanupTrashForwardsPaths(t *testing.T) {
 
 	client := &Client{BaseURL: server.URL, Token: "token"}
 	s := &mcpServer{api: newAPI(client), client: client}
-	if _, err := s.callTool(context.Background(), "library_cleanup", map[string]any{
+	if _, err := s.callTool(context.Background(), "library", map[string]any{
 		"action": "trash",
 		"paths":  []any{"/music/Artist - Song.mp3"},
 	}); err != nil {
@@ -428,7 +458,7 @@ func TestDoctorReportsChecksWithoutAborting(t *testing.T) {
 
 	client := &Client{BaseURL: server.URL, Token: "token"}
 	s := &mcpServer{api: newAPI(client), client: client}
-	out, err := s.callTool(context.Background(), "doctor", nil)
+	out, err := s.callTool(context.Background(), "system", map[string]any{"action": "doctor"})
 	if err != nil {
 		t.Fatalf("doctor: %v", err)
 	}
@@ -483,9 +513,9 @@ func TestAgentMCPFlowSmoke(t *testing.T) {
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"resources/list"}`,
 		`{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"soundisle://skill"}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search","arguments":{"query":"周杰伦 七里香","quality":"studio"}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"find","arguments":{"query":"周杰伦 七里香","quality":"studio"}}}`,
 		fmt.Sprintf(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"download","arguments":{"songs":[%s],"wait":true}}}`, songJSON),
-		fmt.Sprintf(`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"queue_control","arguments":{"action":"replace","songs":[%s],"startIndex":0,"loop":"playlist"}}}`, songJSON),
+		fmt.Sprintf(`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"play","arguments":{"songs":[%s],"mode":"replace","startIndex":0,"loop":"playlist"}}}`, songJSON),
 	}
 	var out strings.Builder
 	if err := s.serve(context.Background(), strings.NewReader(strings.Join(lines, "\n")), &out); err != nil {

@@ -47,6 +47,8 @@ flutter test
 
 Agent/CLI 用法见 [`docs/agent-cli.md`](docs/agent-cli.md)。
 
+MCP 任务工具与批量调用：[`docs/mcp.md`](docs/mcp.md)。
+
 ## 文档
 
 - [`docs/roadmap.md`](docs/roadmap.md)：里程碑与发布计划（规划事实来源）

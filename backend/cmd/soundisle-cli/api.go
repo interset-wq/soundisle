@@ -45,9 +45,10 @@ type SearchResponse struct {
 }
 
 type DownloadResponse struct {
-	Tasks   []coreapi.DownloadTask `json:"tasks"`
-	Total   int                    `json:"total"`
-	Skipped int                    `json:"skipped"`
+	Tasks         []coreapi.DownloadTask `json:"tasks"`
+	Total         int                    `json:"total"`
+	Skipped       int                    `json:"skipped"`
+	NeedsMetadata int                    `json:"needsMetadata,omitempty"`
 }
 
 type DownloadsResponse struct {
@@ -244,6 +245,18 @@ func (a *API) TopListSongs(ctx context.Context, source, id string) ([]model.Song
 		Songs []model.Song `json:"songs"`
 	}
 	err := a.client.getJSON(ctx, "/api/toplist", values, &out)
+	return out.Songs, err
+}
+
+// AlbumSongs returns the tracks of an online album.
+func (a *API) AlbumSongs(ctx context.Context, source, id string) ([]model.Song, error) {
+	values := url.Values{}
+	values.Set("source", source)
+	values.Set("id", id)
+	var out struct {
+		Songs []model.Song `json:"songs"`
+	}
+	err := a.client.getJSON(ctx, "/api/album", values, &out)
 	return out.Songs, err
 }
 

@@ -3,268 +3,201 @@ package main
 import "encoding/json"
 
 func mcpTools() []mcpTool {
+	batchInputProps := func() map[string]any {
+		return map[string]any{
+			"query":    stringProp("Single search phrase to resolve and play/download"),
+			"queries":  arrayProp("Batch search phrases; each is resolved once in the same call"),
+			"songs":    songArrayProp("Explicit song objects returned by search; passed unchanged"),
+			"refs":     arrayProp("Song refs in source:id form collected from a previous find result"),
+			"playlist": stringProp("Local collection id or unique name"),
+			"toplist": map[string]any{
+				"type":        "object",
+				"description": "Chart selector {source, id}",
+				"properties": map[string]any{
+					"source": stringProp("Source id such as qq or kugou"),
+					"id":     stringProp("Chart id from find action=toplists"),
+				},
+			},
+			"album": map[string]any{
+				"type":        "object",
+				"description": "Album selector {source, id}",
+				"properties": map[string]any{
+					"source": stringProp("Source id"),
+					"id":     stringProp("Album id"),
+				},
+			},
+			"sources": arrayProp("Source ids used when resolving query/queries"),
+			"limit":   numberProp("Candidates per query or playlist/chart limit"),
+		}
+	}
+	merge := func(base map[string]any, extra map[string]any) map[string]any {
+		out := make(map[string]any, len(base)+len(extra))
+		for k, v := range base {
+			out[k] = v
+		}
+		for k, v := range extra {
+			out[k] = v
+		}
+		return out
+	}
+
 	return []mcpTool{
 		{
-			Name:        "search",
-			Description: "Search songs across music sources. Results are ranked with studio recordings first; pass quality=studio to drop live/remix/ringtone versions.",
+			Name:  "find",
+			Title: "Find music",
+			Description: "Read-only music discovery: search songs/playlists/albums across sources, list charts, chart songs, recommendations, categories, category playlists, hot songs or a signed-in user's playlists. " +
+				"Pass queries:[...] to search several phrases in one call; pass query for a single search. Result groups keep raw music-lib rows in provider order and count.",
+			Annotations: readOnlyAnnotations(true),
 			InputSchema: objectSchema(map[string]any{
-				"query":   stringProp("Search keywords, e.g. 周杰伦 七里香"),
-				"sources": arrayProp("Source ids such as qq, kugou, netease. Defaults to the configured sources."),
-				"type":    stringProp("song (default), playlist or album"),
-				"limit":   numberProp("Maximum results (default 20)"),
-				"quality": stringProp("studio to drop inferior versions"),
-			}, "query"),
+				"action":  enumProp("Search (default) or a discovery surface", "search", "toplists", "toplist_songs", "recommend", "categories", "category", "hot", "user_playlists"),
+				"query":   stringProp("Single search phrase"),
+				"queries": arrayProp("Batch search phrases; returns one search result per phrase"),
+				"type":    enumProp("Search kind for action=search", "song", "playlist", "album"),
+				"sources": arrayProp("Source ids such as qq, kugou, netease; defaults to the configured sources"),
+				"source":  stringProp("Source id for discovery actions"),
+				"id":      stringProp("Chart id for toplist_songs or category id for category"),
+				"limit":   numberProp("Maximum ranked results or songs/playlists"),
+				"page":    numberProp("Category page (1-based)"),
+				"quality": stringProp("studio to drop live/remix/ringtone versions; omit for every version"),
+			}),
 		},
 		{
-			Name:        "download",
-			Description: "Download one or more songs. Provide query to pick the best studio match, or songs with explicit song objects from search. Strict matching prevents silently substituting a live/remix/unrelated track.",
-			InputSchema: objectSchema(map[string]any{
-				"query":          stringProp("Search keywords when songs is not supplied"),
-				"songs":          songArrayProp("Explicit song objects returned by search"),
-				"sources":        arrayProp("Source ids used for query search"),
-				"limit":          numberProp("Candidates to search (default 10)"),
-				"quality":        stringProp("studio (default) or any"),
+			Name:  "play",
+			Title: "Play music",
+			Description: "Play or enqueue music in one call: resolve a query, batch queries, explicit songs, refs, a local playlist, a chart or an album, then replace/append/insert the player queue and return the applied queue state. " +
+				"The desktop app or a --headless core must be running. Batch inputs are processed in one call; partial matches are reported in items.",
+			Annotations: actionAnnotations(false, false, false),
+			InputSchema: objectSchema(merge(batchInputProps(), map[string]any{
+				"quality":    stringProp("studio (default) or any for query resolution"),
+				"mode":       enumProp("Queue mode: replace (default), append or insert", "replace", "append", "insert"),
+				"startIndex": numberProp("Start position for mode=replace (default 0)"),
+				"index":      numberProp("Insert position for mode=insert (-1 or omitted means after the current track)"),
+				"loop":       enumProp("Repeat mode for mode=replace", "none", "playlist", "track"),
+			})),
+		},
+		{
+			Name:  "download",
+			Title: "Download music",
+			Description: "Download one or many songs in one call. Provide explicit song objects/refs, a local playlist, a chart, an album, a query, or a batch of queries. " +
+				"Strict matching rejects live/remix/unrelated substitutes; batch queries continue past individual misses and return summary + per-item results. " +
+				"Pass wait:true to block until the queued tasks finish and receive final paths, actual bitrate and fallback flags.",
+			Annotations: actionAnnotations(false, false, true),
+			InputSchema: objectSchema(merge(batchInputProps(), map[string]any{
+				"quality":        stringProp("studio (default) or any for query resolution"),
 				"minBitrate":     numberProp("Hard floor in kbps; versions below it fail instead of being saved"),
 				"preferLossless": boolProp("Prefer flac/wav/ape when available (lossy is still used as fallback)"),
 				"wait":           boolProp("Wait for completion before returning"),
 				"timeoutSeconds": numberProp("Wait timeout (default 180)"),
-			}),
+			})),
 		},
 		{
-			Name:        "downloads",
-			Description: "List download tasks and whether the audio came from another source via fallback.",
+			Name:  "playlists",
+			Title: "Manage playlists",
+			Description: "Manage local playlists (collections) and import/export playlists. Regular playlists only hold local songs; favorites may hold online songs. " +
+				"Import actions are dry runs unless create is supplied. Deleting a playlist requires confirm:true after the user agrees.",
+			Annotations: actionAnnotations(false, true, false),
 			InputSchema: objectSchema(map[string]any{
-				"status": stringProp("done, failed, waiting or downloading"),
-			}),
-		},
-		{
-			Name:        "download_manage",
-			Description: "Manage download tasks without deleting audio files: cancel removes a task from the list, retry re-queues a failed or interrupted task, repair fetches missing lyrics/cover for one task, repair_all does it for every finished task that needs it.",
-			InputSchema: objectSchema(map[string]any{
-				"action": enumProp("cancel, retry, repair or repair_all", "cancel", "retry", "repair", "repair_all"),
-				"id":     stringProp("Download task id from downloads"),
+				"action":     enumProp("Playlist action", "list", "show", "create", "rename", "delete", "add", "remove_song", "import_list", "import_m3u", "export_m3u"),
+				"id":         stringProp("Playlist id from action=list"),
+				"name":       stringProp("Playlist name for create/rename"),
+				"query":      stringProp("Single search phrase for action=add"),
+				"queries":    arrayProp("Batch search phrases for action=add"),
+				"songs":      songArrayProp("Explicit song objects for action=add"),
+				"refs":       arrayProp("Song refs for action=add"),
+				"sources":    arrayProp("Sources used for action=add search"),
+				"quality":    stringProp("studio (default) or any for add search"),
+				"limit":      numberProp("Candidates to search per query (default 10)"),
+				"songId":     stringProp("Song id to remove with remove_song"),
+				"source":     stringProp("Song source for remove_song; inferred when unambiguous"),
+				"text":       stringProp("Pasted song list for import_list: one 'artist - title' or title per line"),
+				"path":       stringProp("M3U/M3U8 file path on the core machine for import_m3u"),
+				"create":     stringProp("Import into a new playlist with this name; omit for a dry run"),
+				"collection": stringProp("Collection id or unique name for export_m3u"),
+				"queue":      boolProp("Export the current queue with export_m3u"),
+				"confirm":    boolProp("Required true for destructive delete after user confirmation"),
 			}, "action"),
 		},
 		{
-			Name:        "settings",
-			Description: "Read or update installation preferences shared with the desktop app: download folder, filename template, asset caching, default search sources, preferred quality and theme. Updates merge onto the current values. Lyrics and covers live in the app's asset cache by default; exportAssetsToSongFolder writes .lrc/.cover files next to audio for other players.",
+			Name:  "library",
+			Title: "Local library",
+			Description: "Search the local music library, rescan roots, edit local metadata overrides, fill missing cover/lyrics from an online match, find duplicates, or quarantine duplicates/files. " +
+				"Audio bytes are never rewritten; dedupe and trash are dry runs unless apply:true, and trash renames to *.trash instead of deleting. Batch completion accepts paths:[...].",
+			Annotations: actionAnnotations(false, true, false),
 			InputSchema: objectSchema(map[string]any{
-				"action":           enumProp("get (default) or update", "get", "update"),
-				"downloadDir":      stringProp("Folder new downloads are written to"),
-				"filenameTemplate": stringProp("File name pattern such as {artist} - {name}"),
-				"embedLyrics":      boolProp("Download and cache lyrics/cover art"),
-				"exportAssetsToSongFolder": boolProp(
-					"Also write .lrc/.cover files next to downloaded audio",
-				),
-				"assetCacheDir": stringProp("Folder for cached lyrics/cover art"),
-				"loudnessMode": enumProp(
-					"Loudness normalisation: off, track or album",
-					"off", "track", "album",
-				),
-				"loudnessTargetLufs": numberProp("Target loudness in LUFS (-18..-12)"),
-				"sources":            arrayProp("Default search sources, e.g. qq, kugou, netease"),
-				"preferredQuality":   stringProp("Preferred download quality, e.g. best or studio"),
-				"themeMode":          enumProp("system, light or dark", "system", "light", "dark"),
-			}),
-		},
-		{
-			Name:        "discover",
-			Description: "Browse like the desktop home page instead of only searching: recommendations, charts, chart songs, categories, category playlists, hot songs and the signed-in user's playlists. Combine with playlist/add or download using the returned objects.",
-			InputSchema: objectSchema(map[string]any{
-				"action":  enumProp("recommend (default), toplists, categories, category, hot or user", "recommend", "toplists", "categories", "category", "hot", "user"),
-				"source":  stringProp("Source id such as netease, qq or kugou"),
-				"sources": arrayProp("Sources for toplists/categories; defaults to the configured set"),
-				"id":      stringProp("Chart id for toplists, or category id for category"),
-				"page":    numberProp("Category page"),
-				"limit":   numberProp("Maximum songs or playlists"),
-			}),
-		},
-		{
-			Name:        "library",
-			Description: "List the local music library, or rescan the configured folders.",
-			InputSchema: objectSchema(map[string]any{
-				"query":  stringProp("Filter local songs"),
-				"offset": numberProp("Pagination offset"),
-				"limit":  numberProp("Maximum songs (default 50)"),
-				"scan":   boolProp("Rescan the music folders first"),
-			}),
-		},
-		{
-			Name:        "playlists",
-			Description: "Manage the app's local playlists (collections). Use action=list to find ids, action=add with a query or explicit songs, and action=remove_song to take one song out. favorites is the built-in liked-songs playlist.",
-			InputSchema: objectSchema(map[string]any{
-				"action":  enumProp("list, show, create, rename, delete, add or remove_song", "list", "show", "create", "rename", "delete", "add", "remove_song"),
-				"id":      stringProp("Playlist id from action=list"),
-				"name":    stringProp("Playlist name for create or rename"),
-				"query":   stringProp("Search keywords for add when songs is not supplied"),
-				"songs":   songArrayProp("Explicit song objects from search for add"),
-				"sources": arrayProp("Source ids used for add search"),
-				"limit":   numberProp("Candidates to search (default 10)"),
-				"quality": stringProp("studio (default) or any, for add search"),
-				"songId":  stringProp("Song id to remove with remove_song"),
-				"source":  stringProp("Song source for remove_song; inferred when unambiguous"),
-			}, "action"),
-		},
-		{
-			Name:        "history",
-			Description: "Recent plays and play-count stats from the desktop player. Use mode=recent (default) for the latest entries and mode=stats for aggregated counts, e.g. to ground recommendations in what the user actually plays.",
-			InputSchema: objectSchema(map[string]any{
-				"mode":  enumProp("recent (default) or stats", "recent", "stats"),
-				"limit": numberProp("Maximum recent entries (default 50)"),
-			}),
-		},
-		{
-			Name:        "export_m3u",
-			Description: "Write a song list as an extended .m3u8 playlist that other players (foobar2000, VLC, MusicPlayer2) can open. Pick exactly one source: collection (id or unique name), queue, or songs (a JSON array, either inline or a path on the core machine). The file lands in the core data directory under exports/ and the returned path is absolute.",
-			InputSchema: objectSchema(map[string]any{
-				"collection": stringProp("Collection id or unique name to export"),
-				"queue":      boolProp("Export the current play queue"),
-				"songs":      stringProp("JSON array of song objects to export"),
-				"songsFile":  stringProp("Path on the core machine to a JSON song array file"),
-				"name":       stringProp("Playlist name; defaults to the collection name or 播放队列"),
-			}),
-		},
-		{
-			Name:        "import_m3u",
-			Description: "Read an .m3u/.m3u8 playlist file on the core machine and match its entries against the local library. Returns matched songs plus the entries that were not found, so the user can see what is missing. Nothing is saved unless create is passed, and only local files can match: online links are skipped and counted separately.",
-			InputSchema: objectSchema(map[string]any{
-				"path":   stringProp("Absolute path of the playlist file on the core machine"),
-				"create": stringProp("Name of a new playlist to save the matched songs into; omit for a dry run"),
-			}),
-		},
-		{
-			Name:        "import_list",
-			Description: "Import a pasted text list of songs into a new playlist: one song per line as 'artist - title' or a bare title. Each line is searched online and the first result wins, so keep lines specific. The default is a dry run returning the per-line match report; pass create to save the matched songs into a new playlist.",
-			InputSchema: objectSchema(map[string]any{
-				"text":   stringProp("The list content, one song per line; '#' or '//' lines are ignored"),
-				"create": stringProp("Name of a new playlist to save the matched songs into; omit for a dry run"),
-				"limit":  numberProp("Search candidates considered per line (default 3)"),
-			}),
-		},
-		{
-			Name:        "status",
-			Description: "Show the core version, base URL, data directory and discovery file.",
-			InputSchema: objectSchema(map[string]any{}),
-		},
-		{
-			Name:        "doctor",
-			Description: "Diagnose why a request may fail: core health, discovery file, data/download directory write access, library, desktop-app connection, available sources and login cookies. Failures are reported as checks instead of aborting the whole report.",
-			InputSchema: objectSchema(map[string]any{}),
-		},
-		{
-			Name:        "sources",
-			Description: "List available music sources and the default search set.",
-			InputSchema: objectSchema(map[string]any{}),
-		},
-		{
-			Name:        "resolve",
-			Description: "Resolve a song to a temporary playable stream URL and report whether another source was used.",
-			InputSchema: objectSchema(map[string]any{
-				"query":   stringProp("Search keywords when song is not supplied"),
-				"song":    objectProp("Explicit song object from search"),
-				"sources": arrayProp("Source ids used for query search"),
-				"limit":   numberProp("Candidates to search (default 10)"),
-			}),
-		},
-		{
-			Name:        "player_status",
-			Description: "Show what the running player (the desktop app, or a core started with --headless) is playing: current song, play/pause, position, duration, volume and queue position.",
-			InputSchema: objectSchema(map[string]any{}),
-		},
-		{
-			Name:        "player_control",
-			Description: "Control playback in the running player (the desktop app, or a core started with --headless). Use player_status first to check whether it is connected.",
-			InputSchema: objectSchema(map[string]any{
-				"action":        enumProp("play, pause, toggle, next, previous, stop, seek or volume", "play", "pause", "toggle", "next", "previous", "stop", "seek", "volume"),
-				"position":      numberProp("Seek target in seconds (only for seek)"),
-				"volumePercent": numberProp("Volume percentage 0-100 (only for volume)"),
-			}, "action"),
-		},
-		{
-			Name:        "library_cleanup",
-			Description: "Find duplicates or quarantine explicit local files. action=dedupe keeps the lossless/largest copy and renames extras to *.dup; action=trash renames the given paths to *.trash. Both default to a dry run; pass apply=true only after the user agrees. Trash never hard-deletes audio and rejects files outside the music roots.",
-			InputSchema: objectSchema(map[string]any{
-				"action": enumProp("duplicates (default), dedupe or trash", "duplicates", "dedupe", "trash"),
-				"apply":  boolProp("With action=dedupe/trash, actually rename instead of dry run"),
-				"paths":  arrayProp("Local paths or local: song ids for action=trash"),
-			}),
-		},
-		{
-			Name:        "library_edit",
-			Description: "Edit one local track without rewriting audio: action=meta overrides artist/title/album in the library, action=complete fetches missing cover and lyrics from an online match. Accepts a filesystem path or the local: song id from library.",
-			InputSchema: objectSchema(map[string]any{
-				"action":  enumProp("meta (default) or complete", "meta", "complete"),
-				"path":    stringProp("Absolute path or local: song id from library"),
+				"action":  enumProp("Library action", "list", "scan", "meta", "complete", "duplicates", "dedupe", "trash"),
+				"query":   stringProp("Filter local songs for action=list"),
+				"offset":  numberProp("Pagination offset"),
+				"limit":   numberProp("Maximum songs (default 50)"),
+				"path":    stringProp("Absolute local path or local: song id for meta/complete"),
+				"paths":   arrayProp("Local paths for complete (batch), dedupe or trash"),
 				"songId":  stringProp("Alias for path"),
 				"name":    stringProp("New title for action=meta"),
 				"artist":  stringProp("New artist for action=meta"),
 				"album":   stringProp("New album for action=meta"),
-				"query":   stringProp("Online search keywords for action=complete; inferred from the local tags when omitted"),
-				"sources": arrayProp("Sources for the complete search"),
-				"song":    objectProp("Explicit online song object for action=complete"),
-				"quality": stringProp("studio (default) or any, for the complete search"),
-				"limit":   numberProp("Candidates to search (default 10)"),
-			}),
-		},
-		{
-			Name:        "wait_downloads",
-			Description: "Wait until the given download ids finish, or until no download is active when ids is empty. Returns the final tasks and timedOut instead of making the agent poll.",
-			InputSchema: objectSchema(map[string]any{
-				"ids":            arrayProp("Download task ids to wait for; omit to wait for all active tasks"),
-				"timeoutSeconds": numberProp("Wait timeout (default 180)"),
-			}),
-		},
-		{
-			Name:        "events",
-			Description: "Read recent core events, or long-poll for new ones. Types are download.queued/started/progress/done/failed/canceled, tools.queued/started/progress/done/failed/canceled, playback.changed, settings.changed and collection.changed. Pass the returned cursor back as since so nothing is missed.",
-			InputSchema: objectSchema(map[string]any{
-				"since":       numberProp("Sequence number to resume after; omit for live-only"),
-				"types":       arrayProp("Filter, e.g. download.done or a bare prefix like download"),
-				"waitSeconds": numberProp("Long-poll seconds (0-25, default 0)"),
-				"limit":       numberProp("Maximum events to return (default 200)"),
-			}),
-		},
-		{
-			Name:        "queue_status",
-			Description: "Show the running player's playback queue: songs, current index, loop mode and shuffle. queue_control already returns the resulting queue, so use this only when you need a fresh read.",
-			InputSchema: objectSchema(map[string]any{}),
-		},
-		{
-			Name:        "queue_control",
-			Description: "Edit the running player's queue and get the result back. action=replace with songs or query starts playing from scratch; append/insert add songs; set replaces one entry in place; remove takes index or indices; jump uses a zero-based index. Indexes are zero-based and match the queue array. Returns {command, applied, queue} so no follow-up queue_status is needed. Works even when nothing is playing.",
-			InputSchema: objectSchema(map[string]any{
-				"action":     enumProp("replace, append, insert, set, remove, jump, next, previous, shuffle or clear", "replace", "append", "insert", "set", "remove", "jump", "next", "previous", "shuffle", "clear"),
-				"songs":      songArrayProp("Explicit song objects from search; batch replace/append/insert/set"),
-				"query":      stringProp("Search keywords when songs is not supplied"),
-				"sources":    arrayProp("Source ids for query search"),
-				"limit":      numberProp("Candidates to search (default 10)"),
-				"quality":    stringProp("studio (default) or any, for query search"),
-				"index":      numberProp("Zero-based position for set/remove/jump, or insert position for insert"),
-				"indices":    numberArrayProp("Remove several zero-based positions in one atomic edit"),
-				"startIndex": numberProp("Start position for replace (default 0)"),
-				"loop":       enumProp("Repeat mode applied with replace", "none", "playlist", "track"),
-				"enabled":    boolProp("For shuffle: true to enable, false to disable; omit to toggle"),
+				"sources": arrayProp("Sources for complete online search"),
+				"quality": stringProp("studio (default) or any for complete search"),
+				"song":    objectProp("Explicit online song object for complete"),
+				"apply":   boolProp("With dedupe/trash, actually quarantine instead of dry run"),
 			}, "action"),
 		},
 		{
-			Name: "tools",
+			Name:  "player",
+			Title: "Player and queue",
+			Description: "Inspect or control the running player and edit its queue. Actions status/queue read state; play/pause/toggle/next/previous/stop/seek/volume send transport commands; " +
+				"replace/append/insert/set/remove/jump/shuffle/clear edit the queue and return command + applied + resulting queue so no follow-up read is needed. Queue indices are zero-based.",
+			Annotations: actionAnnotations(false, false, false),
+			InputSchema: objectSchema(map[string]any{
+				"action":        enumProp("Player action", "status", "queue", "play", "pause", "toggle", "next", "previous", "stop", "seek", "volume", "replace", "append", "insert", "set", "remove", "jump", "shuffle", "clear"),
+				"position":      numberProp("Seek target in seconds"),
+				"volumePercent": numberProp("Volume percentage 0-100"),
+				"query":         stringProp("Single search phrase for replace/append/insert/set"),
+				"queries":       arrayProp("Batch queries for queue edits"),
+				"songs":         songArrayProp("Explicit song objects for queue edits"),
+				"refs":          arrayProp("Song refs for queue edits"),
+				"sources":       arrayProp("Sources for query resolution"),
+				"quality":       stringProp("studio (default) or any for query resolution"),
+				"index":         numberProp("Zero-based position for set/remove/jump or start position for replace"),
+				"indices":       numberArrayProp("Zero-based positions to remove in one command"),
+				"startIndex":    numberProp("Start position for replace (default 0)"),
+				"loop":          enumProp("Repeat mode for replace", "none", "playlist", "track"),
+				"enabled":       boolProp("For shuffle: true/false; omit to toggle"),
+			}, "action"),
+		},
+		{
+			Name:  "jobs",
+			Title: "Download jobs",
+			Description: "Inspect download tasks, wait for completion, or manage tasks without polling: action=wait blocks until the given task ids finish (or all active downloads when ids are omitted). " +
+				"cancel removes a task from the list without deleting audio files; retry re-queues failed/interrupted tasks; repair fills missing lyrics/cover.",
+			Annotations: actionAnnotations(false, true, false),
+			InputSchema: objectSchema(map[string]any{
+				"action":         enumProp("Download job action", "downloads", "wait", "cancel", "retry", "repair", "repair_all"),
+				"status":         stringProp("Filter downloads by status: waiting, downloading, done, failed or canceled"),
+				"ids":            arrayProp("Download task ids to wait for; omit to wait for all active tasks"),
+				"id":             stringProp("Download task id for cancel/retry/repair"),
+				"timeoutSeconds": numberProp("Wait timeout (default 180)"),
+				"confirm":        boolProp("Required true for destructive cancel/remove after user confirmation"),
+			}, "action"),
+		},
+		{
+			Name:  "tools",
+			Title: "Media toolbox",
 			Description: "Desktop media toolbox: convert audio, trim clips, extract audio from video, and repair mojibake names/.lrc/local_meta. " +
-				"Use action=capabilities first to check ffmpeg and output formats, then convert/trim/extract with wait=true to get finished jobs and output paths. " +
-				"Jobs list shows id/status/progress/error/input/output; cancel/retry/remove/clear manage them. " +
+				"Use action=capabilities first to check ffmpeg and output formats, then convert/trim/extract with an inputs array and wait:true. " +
 				"Repair is preview-first and never rewrites audio bytes: repair_preview shows planned changes, repair_apply writes them and returns a rollback record, repair_rollback restores it. " +
 				"Originals are never overwritten; outputs go to outputDir or the library's Soundisle/Toolbox folder.",
+			Annotations: actionAnnotations(false, true, false),
 			InputSchema: objectSchema(map[string]any{
 				"action": enumProp(
-					"capabilities, inspect, jobs, convert, trim, extract, repair_preview, repair_apply, repairs, repair_rollback, cancel, retry, remove or clear",
+					"Tool action",
 					"capabilities", "inspect", "jobs", "convert", "trim", "extract",
 					"repair_preview", "repair_apply", "repairs", "repair_rollback",
 					"cancel", "retry", "remove", "clear",
 				),
-				"inputs":         arrayProp("Input file paths for convert, trim and extract"),
+				"inputs":         arrayProp("Input file paths for convert, trim and extract (batch supported)"),
 				"paths":          arrayProp("Local file paths for inspect or repair_*; accepts local: song ids"),
 				"path":           stringProp("Single input path for inspect"),
 				"outputDir":      stringProp("Output folder; defaults to the library's Soundisle/Toolbox"),
-				"format":         enumProp("Output format: mp3, m4a, flac, wav or ogg (extract: mp3, m4a, flac, wav)", "mp3", "m4a", "flac", "wav", "ogg"),
+				"format":         enumProp("Output format", "mp3", "m4a", "flac", "wav", "ogg"),
 				"bitrateKbps":    numberProp("Lossy bitrate in kbps (32-320); ignored for lossless formats"),
 				"sampleRate":     numberProp("Sample rate in Hz, or 0 to keep the source rate"),
 				"channels":       enumProp("Channel layout", "keep", "mono", "stereo"),
@@ -285,6 +218,53 @@ func mcpTools() []mcpTool {
 				"timeoutSeconds": numberProp("Wait timeout (default 600)"),
 			}, "action"),
 		},
+		{
+			Name:  "system",
+			Title: "System and settings",
+			Description: "Read status/doctor/sources/settings, update settings (merges onto current values), read events or history/stats, and resolve stream URLs for one or many songs. " +
+				"Settings are shared with the desktop app; events support a since cursor and long-poll waitSeconds; resolve accepts queries/queries[]/songs/refs in one batch call.",
+			Annotations: actionAnnotations(false, false, false),
+			InputSchema: objectSchema(map[string]any{
+				"action":                   enumProp("System action", "status", "doctor", "sources", "settings", "update_settings", "events", "history", "stats", "resolve"),
+				"since":                    numberProp("Event sequence to resume after"),
+				"types":                    arrayProp("Event type filter, e.g. download.done or a bare prefix like download"),
+				"waitSeconds":              numberProp("Event long-poll seconds (0-25)"),
+				"limit":                    numberProp("Limit for history/resolution candidates"),
+				"mode":                     enumProp("For history: recent (default) or stats", "recent", "stats"),
+				"query":                    stringProp("Single search phrase for resolve"),
+				"queries":                  arrayProp("Batch search phrases for resolve"),
+				"songs":                    songArrayProp("Explicit song objects for resolve"),
+				"refs":                     arrayProp("Song refs for resolve"),
+				"sources":                  arrayProp("Sources for resolve query search"),
+				"downloadDir":              stringProp("Folder new downloads are written to"),
+				"filenameTemplate":         stringProp("File name pattern such as {artist} - {name}"),
+				"embedLyrics":              boolProp("Download and cache lyrics/cover art"),
+				"exportAssetsToSongFolder": boolProp("Also write .lrc/.cover files next to downloaded audio"),
+				"assetCacheDir":            stringProp("Folder for cached lyrics/cover art"),
+				"loudnessMode":             enumProp("Loudness normalisation", "off", "track", "album"),
+				"loudnessTargetLufs":       numberProp("Target loudness in LUFS (-18..-12)"),
+				"preferredQuality":         stringProp("Preferred download quality: best, high, lossless (and compact/standard later)"),
+				"themeMode":                enumProp("Theme", "system", "light", "dark"),
+			}, "action"),
+		},
+	}
+}
+
+func readOnlyAnnotations(openWorld bool) map[string]any {
+	return map[string]any{
+		"readOnlyHint":    true,
+		"destructiveHint": false,
+		"idempotentHint":  true,
+		"openWorldHint":   openWorld,
+	}
+}
+
+func actionAnnotations(readOnly, destructive, openWorld bool) map[string]any {
+	return map[string]any{
+		"readOnlyHint":    readOnly,
+		"destructiveHint": destructive,
+		"idempotentHint":  false,
+		"openWorldHint":   openWorld,
 	}
 }
 
@@ -425,7 +405,7 @@ func stringListArg(args map[string]any, keys ...string) []string {
 	return out
 }
 
-// intListArg reads a numeric array such as queue_control indices, accepting the
+// intListArg reads a numeric array such as queue indices, accepting the
 // float64 and json.Number shapes a JSON-RPC client may produce.
 func intListArg(args map[string]any, key string) []int {
 	if args == nil {

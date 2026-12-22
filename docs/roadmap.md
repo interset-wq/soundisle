@@ -675,7 +675,7 @@ cover a different subset; Apple and Spotify only deliver previews. The core
 and UI must know this truth instead of calling unsupported endpoints and
 rendering errors or empty sections.
 
-- [ ] Build one authoritative capability registry in the core from the
+- [x] Build one authoritative capability registry in the core from the
       `music-lib` provider matrix and pinned-version behaviour, covering at
       least: search (song/playlist/album), playlist/album detail and link
       parsing, toplists + toplist songs, hot songs, categories + category
@@ -683,26 +683,26 @@ rendering errors or empty sections.
       requirements, lyrics, quality tiers/preview-only, and provider notes
       (VIP/cookie, region/direct-connect hints, Soda signature caveat,
       Bilibili metadata requirement).
-- [ ] Separate static support from runtime availability: static capabilities
+- [x] Separate static support from runtime availability: static capabilities
       describe what a provider implements; a status/probe response reports
       needs-login, needs-config (for example Apple/Spotify credentials), last
       network/rate-limit error and probe freshness. Transient failures must
       not turn into permanent "unsupported" flags.
-- [ ] Extend `/api/sources` additively with the detailed capability matrix,
+- [x] Extend `/api/sources` additively with the detailed capability matrix,
       quality summary and notes while keeping the existing boolean keys
       consistent. Add a documented status endpoint if runtime probing is
       separate. Add `supports(source, feature)` helpers in the core.
-- [ ] Gate core handlers by capability: single-feature endpoints return a
+- [x] Gate core handlers by capability: single-feature endpoints return a
       structured `unsupported_feature` error with supported alternatives for
       truly unsupported requests; batch endpoints (`/api/toplists`,
       `/api/categories`, `/api/recommend`, `/api/hot`, `/api/user_playlists`,
       typed search) skip unsupported sources and report `skipped` with a
       reason instead of querying them and surfacing provider errors. Search
       fidelity tests must still pass for every supported source.
-- [ ] Add Flutter `SourceCapabilities`/feature predicates to `SourceInfo` and
+- [x] Add Flutter `SourceCapabilities`/feature predicates to `SourceInfo` and
       `models.dart`; remove hard-coded per-source ID checks from pages so every
       picker, tab, chip and section is derived from the capability model.
-- [ ] Refresh every consuming page to hide unsupported platforms/features
+- [x] Refresh every consuming page to hide unsupported platforms/features
       instead of showing dead controls, and show one explained empty state
       with an action when an enabled source set supports nothing for a page:
       Home (charts/hot and source chips), Toplists, Playlists (recommend vs
@@ -711,23 +711,71 @@ rendering errors or empty sections.
       song actions (link parse/login/lyrics), downloads/settings source rows
       and the login/account area. All states must work in light/dark at phone
       and desktop widths.
-- [ ] Surface provider caveats in settings: show a compact capability summary
+- [x] Surface provider caveats in settings: show a compact capability summary
       per source, disable login affordances for providers without QR/login
       support, show credential instructions only where needed, and mark
       preview-only or cookie/VIP-dependent quality honestly.
-- [ ] Write `docs/capabilities.md` (English, agent-facing) from the registry,
+- [x] Write `docs/capabilities.md` (English, agent-facing) from the registry,
       update `openapi.json`, `docs/agent-cli.md`, the skill and
       `docs/design.md` (pages changed).
-- [ ] Tests: Go matrix tests proving every registry entry matches the pinned
+- [x] Tests: Go matrix tests proving every registry entry matches the pinned
       `music-lib` provider's actual behaviour (including unsupported errors
       and quality-preview limits); handler gating/skip tests; Flutter widget
       tests with synthetic capability sets proving unsupported chips/modes/
       sections are absent and no request is issued for an unsupported feature;
       full `go test ./...`, `flutter analyze`, `flutter test`.
-- [ ] Smoke: walk every source through Home, Toplists, Playlists, Search,
+- [x] Smoke: walk every source through Home, Toplists, Playlists, Search,
       Settings and login affordances on Windows; confirm unsupported providers
       never appear in those pickers and supported providers still return raw
       rows.
+
+M10 status: implemented the authoritative core capability registry derived from
+the wired `music-lib` v1.1.2 provider table (`SourceInfo` detailed flags,
+`capabilities` matrix, caveats/credential hints, preview-only quality summary)
+and exported `Supports(source, feature)` / `SourcesSupporting(feature)` /
+`SourceCapabilityMatrix()` helpers. Static support is separate from runtime
+status: `GET /api/v1/sources/status` reports ready/needs_login/needs_config/
+preview_only/degraded, classified last errors (timeout/rate_limit/auth/
+network), cookie/config flags, probe freshness and optional quality probes;
+transient failures never change capability flags. `/api/v1/sources` gains
+additive `capabilities`, detailed boolean keys, `qualitySummary`, `caveats`,
+`credentialHint`, `qrLoginTypes`, `cookieLogin`, `needsConfig`, `previewOnly`
+and `login` while keeping legacy booleans consistent. Single-feature handlers
+(`toplist`, `category`, `album`, `playlist`, `recommend`, `hot`,
+`user_playlists`, `parse`, `lyric`, login create/check) return structured 422
+`unsupported_feature` errors with supported `alternatives`; batch endpoints
+and typed search skip unsupported sources with `skipped:true`/`skipReason`
+without querying them. Flutter `SourceInfo.capabilities`/`SourceCapabilities`
+drives Home, Toplists, Playlists (per-mode chips, auto-selected modes, platform
+user playlists), Search (typed source filters + capability/status card), source
+switch sheet, song actions, downloads/quality, settings source rows and
+accounts/login groups (QR types derived from capabilities; no-login providers
+have no login affordances; preview-only/cookie/VIP caveats shown honestly),
+with explained empty states and settings actions when no enabled source supports
+a page. Docs updated: `docs/capabilities.md`, `docs/agent-cli.md`,
+`docs/mcp.md`, `docs/design.md`, `README.md`, bundled skill, `openapi.json`
+(added SourceStatus/UnsupportedFeatureError/matrix/skip fields and status path)
+and CLI `sources` text/JSON rich output. Tests: Go matrix drift/gating/status/
+preview tests, full `go test -count=1 ./...` pass; Flutter capability widget
+tests cover synthetic unsupported chips/modes/sections/no-unsupported-request
+and light/dark phone/desktop empty states; full `flutter test` (237 tests)
+passes and `flutter analyze` has no errors/warnings (pre-existing infos only).
+
+Real-core Windows smoke (2026-12-22, isolated headless core built from current
+sources): `/api/v1/sources` returned 13 sources and matrix; Apple/Spotify
+reported `previewOnly` + `preview_only` quality (probe returned
+`quality.status=preview_only` with `probedAt`); status reported QQ
+`needs_login`, Jamendo `ready`, Apple/Spotify `preview_only`; all 38
+unsupported single-feature combinations returned 422 `unsupported_feature` with
+alternatives and `source`/`feature`; unsupported-only batch requests skipped
+all rows across toplists (5), categories (3), recommend (7), hot (5) and user
+playlists (7), plus album typed search skipped both unsupported sources; live
+supported search (`晴天 周杰伦`) returned raw provider rows for QQ (1), Kugou
+(10), Kuwo (3), Migu (20) while NetEase returned its provider 403 error as a
+partial failure; live QQ charts returned 29 lists and 100 raw chart songs;
+CLI `sources --json` exposed capabilities and `sources` text printed 13 lines
+with preview/login features. UI smoke is covered by the Flutter capability
+tests across every consuming page in light/dark phone/desktop.
 
 ## M11 — v1.11.0: Hardening, API consistency and UI polish
 

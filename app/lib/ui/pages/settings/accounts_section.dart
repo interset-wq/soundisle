@@ -53,7 +53,11 @@ class _AccountsSectionState extends State<AccountsSection> {
     ];
     final manualSources = [
       for (final s in app.sources)
-        if (!s.qrLogin) s,
+        if (!s.qrLogin && s.loginSupported) s,
+    ];
+    final noLoginSources = [
+      for (final s in app.sources)
+        if (!s.loginSupported) s,
     ];
     final loggedIn = app.sources
         .where((e) => (_cookies[e.id] ?? '').isNotEmpty)
@@ -68,27 +72,43 @@ class _AccountsSectionState extends State<AccountsSection> {
           subtitle: '\u641c\u7d22\u5df2\u9ed8\u8ba4\u4f7f\u7528\u5168\u90e8\u97f3\u6e90\u3002\u767b\u5f55\u540e\u53ef\u83b7\u53d6\u4f1a\u5458\u97f3\u8d28\u5e76\u540c\u6b65\u6211\u7684\u6b4c\u5355\u3002',
         ),
         const SizedBox(height: 4),
-        _accountGroup(
-          context: context,
-          app: app,
-          id: 'accounts_qr',
-          icon: Icons.qr_code_scanner_rounded,
-          title: '\u626b\u7801\u767b\u5f55',
-          subtitle: '\u652f\u6301 App \u626b\u7801\u7684\u5e73\u53f0',
-          badge: '$loggedIn / ${app.sources.length} \u5df2\u767b\u5f55',
-          sources: qrSources,
-        ),
-        const SizedBox(height: 12),
-        _accountGroup(
-          context: context,
-          app: app,
-          id: 'accounts_manual',
-          icon: Icons.cookie_outlined,
-          title: '\u624b\u52a8 Cookie',
-          subtitle: '\u6682\u4e0d\u652f\u6301\u626b\u7801\uff0c\u53ef\u624b\u52a8\u586b\u5199 Cookie',
-          badge: '${manualSources.length} \u4e2a\u5e73\u53f0',
-          sources: manualSources,
-        ),
+        if (qrSources.isNotEmpty) ...[
+          _accountGroup(
+            context: context,
+            app: app,
+            id: 'accounts_qr',
+            icon: Icons.qr_code_scanner_rounded,
+            title: '扫码登录',
+            subtitle: '支持 App 或微信扫码的平台',
+            badge: '$loggedIn / ${qrSources.length} 已登录',
+            sources: qrSources,
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (manualSources.isNotEmpty) ...[
+          _accountGroup(
+            context: context,
+            app: app,
+            id: 'accounts_manual',
+            icon: Icons.cookie_outlined,
+            title: 'Cookie 登录',
+            subtitle: '不提供扫码或可用 Cookie 补充登录的平台',
+            badge: '${manualSources.length} 个平台',
+            sources: manualSources,
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (noLoginSources.isNotEmpty)
+          _accountGroup(
+            context: context,
+            app: app,
+            id: 'accounts_public',
+            icon: Icons.public_rounded,
+            title: '免登录音源',
+            subtitle: '公开接口，不提供扫码或 Cookie 登录；部分功能受地区或版权限制',
+            badge: '${noLoginSources.length} 个平台',
+            sources: noLoginSources,
+          ),
         if (loggedIn > 0) ...[
           const SizedBox(height: 12),
           SettingsAnchor(
@@ -165,110 +185,120 @@ class _AccountsSectionState extends State<AccountsSection> {
         ? const Color(0xFF54D68C)
         : const Color(0xFF158A52);
     final status = hasCookie
-        ? '\u5df2\u767b\u5f55'
-        : (source.qrLogin
-              ? '\u652f\u6301\u626b\u7801'
-              : '\u4ec5\u652f\u6301 Cookie');
+        ? '已登录'
+        : !source.loginSupported
+        ? '无需登录'
+        : source.qrLogin
+        ? '支持扫码'
+        : '仅支持 Cookie';
     final statusColor = hasCookie ? success : context.neutral(0.45);
-    final actionLabel = hasCookie ? '\u7ba1\u7406' : '\u767b\u5f55';
+    final actionLabel = hasCookie ? '管理' : '登录';
+    final content = Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: hasCookie
+              ? AppColors.accent.withValues(alpha: 0.22)
+              : context.subtleBorder,
+        ),
+      ),
+      child: Row(
+        children: [
+          _SourceAvatar(
+            name: source.name,
+            sourceId: source.id,
+            active: hasCookie,
+            size: 42,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  source.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        status,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: statusColor,
+                          fontWeight: hasCookie
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (source.loginSupported)
+            OutlinedButton(
+              onPressed: () => _showAccountSheet(app, source, hasCookie),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                side: BorderSide(
+                  color: hasCookie
+                      ? context.subtleBorder
+                      : AppColors.accent.withValues(alpha: 0.35),
+                ),
+                foregroundColor: hasCookie
+                    ? scheme.onSurface
+                    : AppColors.accent,
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: Text(actionLabel),
+            ),
+        ],
+      ),
+    );
+    if (!source.loginSupported)
+      return Material(
+        color: scheme.surfaceContainerLow.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: content,
+      );
     return Material(
       color: scheme.surfaceContainerLow.withValues(alpha: 0.72),
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: () => _showAccountSheet(app, source, hasCookie),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: hasCookie
-                  ? AppColors.accent.withValues(alpha: 0.22)
-                  : context.subtleBorder,
-            ),
-          ),
-          child: Row(
-            children: [
-              _SourceAvatar(
-                name: source.name,
-                sourceId: source.id,
-                active: hasCookie,
-                size: 42,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      source.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: statusColor,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            status,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: statusColor,
-                              fontWeight: hasCookie
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              OutlinedButton(
-                onPressed: () => _showAccountSheet(app, source, hasCookie),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  side: BorderSide(
-                    color: hasCookie
-                        ? context.subtleBorder
-                        : AppColors.accent.withValues(alpha: 0.35),
-                  ),
-                  foregroundColor: hasCookie
-                      ? scheme.onSurface
-                      : AppColors.accent,
-                  textStyle: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                child: Text(actionLabel),
-              ),
-            ],
-          ),
-        ),
+        child: content,
       ),
     );
   }
@@ -359,9 +389,15 @@ class _AccountsSectionState extends State<AccountsSection> {
                             Text(
                               hasCookie
                                   ? '已登录 · 会员歌曲可用'
-                                  : (source.note.isNotEmpty
-                                        ? '未登录 · ${source.note}'
-                                        : '未登录 · 扫码或填写 Cookie'),
+                                  : !source.loginSupported
+                                  ? '免登录 · ${source.previewOnly ? '仅提供试听片段' : (source.note.isNotEmpty ? source.note : '公开接口')}'
+                                  : (source.previewOnly
+                                        ? '未登录 · 仅提供试听片段'
+                                        : (source.credentialHint.isNotEmpty
+                                              ? '未登录 · ${source.credentialHint}'
+                                              : (source.qrLogin
+                                                    ? '未登录 · 可扫码或填写 Cookie'
+                                                    : '未登录 · 请填写 Cookie'))),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -382,40 +418,57 @@ class _AccountsSectionState extends State<AccountsSection> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  if (source.qrLogin)
+                  if (source.previewOnly || source.needsConfig)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        source.credentialHint.isNotEmpty
+                            ? source.credentialHint
+                            : '该音源需要平台凭据；未配置时功能受限。',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.45,
+                          color: context.neutral(0.52),
+                        ),
+                      ),
+                    ),
+                  for (final type
+                      in (source.qrLoginTypes.isEmpty
+                          ? (source.qrLogin ? const ['qr'] : const <String>[])
+                          : source.qrLoginTypes))
+                    if (type == 'wx')
+                      _SheetAction(
+                        icon: Icons.wechat_rounded,
+                        tone: success,
+                        title: '微信扫码登录',
+                        subtitle: '使用微信扫码，适合只登录过微信的账号',
+                        onTap: () async {
+                          Navigator.pop(sheetContext);
+                          await _qrLogin(source, type: 'wx');
+                        },
+                      )
+                    else
+                      _SheetAction(
+                        icon: Icons.qr_code_scanner_rounded,
+                        tone: AppColors.accent,
+                        title: '扫码登录',
+                        subtitle: '使用 ${source.name} App 扫码',
+                        onTap: () async {
+                          Navigator.pop(sheetContext);
+                          await _qrLogin(source);
+                        },
+                      ),
+                  if (source.cookieLogin || source.qrLogin)
                     _SheetAction(
-                      icon: Icons.qr_code_scanner_rounded,
-                      tone: AppColors.accent,
-                      title: '扫码登录',
-                      subtitle: source.id == 'qq'
-                          ? '使用 QQ 音乐 App 扫码'
-                          : '使用 ${source.name} App 扫码',
+                      icon: Icons.key_rounded,
+                      tone: AppColors.accentAlt,
+                      title: hasCookie ? '更新 Cookie' : '手动填写 Cookie',
+                      subtitle: '从浏览器开发者工具复制 Cookie 请求头',
                       onTap: () async {
                         Navigator.pop(sheetContext);
-                        await _qrLogin(source);
+                        await _editCookie(source, hasCookie);
                       },
                     ),
-                  if (source.id == 'qq')
-                    _SheetAction(
-                      icon: Icons.wechat_rounded,
-                      tone: success,
-                      title: '微信扫码登录',
-                      subtitle: '使用微信扫码，适合只登录过微信的账号',
-                      onTap: () async {
-                        Navigator.pop(sheetContext);
-                        await _qrLogin(source, type: 'wx');
-                      },
-                    ),
-                  _SheetAction(
-                    icon: Icons.key_rounded,
-                    tone: AppColors.accentAlt,
-                    title: hasCookie ? '更新 Cookie' : '手动填写 Cookie',
-                    subtitle: '从浏览器开发者工具复制 Cookie 请求头',
-                    onTap: () async {
-                      Navigator.pop(sheetContext);
-                      await _editCookie(source, hasCookie);
-                    },
-                  ),
                   if (hasCookie)
                     _SheetAction(
                       icon: Icons.logout_rounded,

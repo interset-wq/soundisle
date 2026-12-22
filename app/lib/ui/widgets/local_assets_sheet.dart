@@ -68,12 +68,15 @@ class _LocalMetaSheet extends StatefulWidget {
 }
 
 class _LocalMetaSheetState extends State<_LocalMetaSheet> {
-  late final TextEditingController _name =
-      TextEditingController(text: widget.song.name);
-  late final TextEditingController _artist =
-      TextEditingController(text: widget.song.artist);
-  late final TextEditingController _album =
-      TextEditingController(text: widget.song.album);
+  late final TextEditingController _name = TextEditingController(
+    text: widget.song.name,
+  );
+  late final TextEditingController _artist = TextEditingController(
+    text: widget.song.artist,
+  );
+  late final TextEditingController _album = TextEditingController(
+    text: widget.song.album,
+  );
   bool _saving = false;
   String? _error;
 
@@ -204,8 +207,9 @@ class _LocalAssetsSheet extends StatefulWidget {
 }
 
 class _LocalAssetsSheetState extends State<_LocalAssetsSheet> {
-  late final TextEditingController _query =
-      TextEditingController(text: _initialQuery());
+  late final TextEditingController _query = TextEditingController(
+    text: _initialQuery(),
+  );
   List<Song> _results = const [];
   bool _loading = false;
   String? _error;
@@ -235,7 +239,7 @@ class _LocalAssetsSheetState extends State<_LocalAssetsSheet> {
   List<String> _searchSources(AppState app) {
     final searchable = [
       for (final source in app.sources)
-        if (source.search && source.id != 'local') source.id,
+        if (source.searchSong && source.id != 'local') source.id,
     ];
     final preferred = [
       for (final id in app.defaultSources)
@@ -370,7 +374,11 @@ class _LocalAssetsSheetState extends State<_LocalAssetsSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.search_off_rounded, size: 32, color: context.neutral(0.3)),
+              Icon(
+                Icons.search_off_rounded,
+                size: 32,
+                color: context.neutral(0.3),
+              ),
               const SizedBox(height: 10),
               Text(
                 _error!,

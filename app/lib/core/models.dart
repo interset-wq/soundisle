@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+export 'source_capabilities.dart';
+
 @immutable
 class Song {
   const Song({
@@ -455,51 +457,6 @@ class CategoryGroup {
   }
 }
 
-class SourceInfo {
-  const SourceInfo({
-    required this.id,
-    required this.name,
-    this.search = false,
-    this.playlist = false,
-    this.album = false,
-    this.topList = false,
-    this.category = false,
-    this.recommend = false,
-    this.userPlaylist = false,
-    this.qrLogin = false,
-    this.note = '',
-    this.raw = const {},
-  });
-
-  final String id;
-  final String name;
-  final bool search;
-  final bool playlist;
-  final bool album;
-  final bool topList;
-  final bool category;
-  final bool recommend;
-  final bool userPlaylist;
-  final bool qrLogin;
-  final String note;
-  final Map<String, dynamic> raw;
-
-  factory SourceInfo.fromJson(Map<String, dynamic> json) => SourceInfo(
-    id: '${json['id'] ?? ''}',
-    name: '${json['name'] ?? ''}',
-    search: json['search'] == true,
-    playlist: json['playlist'] == true,
-    album: json['album'] == true,
-    topList: json['topList'] == true,
-    category: json['category'] == true,
-    recommend: json['recommend'] == true,
-    userPlaylist: json['userPlaylist'] == true,
-    qrLogin: json['qrLogin'] == true,
-    note: '${json['note'] ?? ''}',
-    raw: Map<String, dynamic>.from(json),
-  );
-}
-
 class SourceResult {
   const SourceResult({
     required this.source,
@@ -507,6 +464,8 @@ class SourceResult {
     this.songs = const [],
     this.playlists = const [],
     this.error = '',
+    this.skipped = false,
+    this.skipReason = '',
     this.tookMs = 0,
     this.raw = const {},
   });
@@ -516,6 +475,8 @@ class SourceResult {
   final List<Song> songs;
   final List<Playlist> playlists;
   final String error;
+  final bool skipped;
+  final String skipReason;
   final int tookMs;
   final Map<String, dynamic> raw;
 
@@ -541,6 +502,8 @@ class SourceResult {
           )
           .toList(),
       error: '${json['error'] ?? ''}',
+      skipped: json['skipped'] == true,
+      skipReason: '${json['skipReason'] ?? ''}',
       tookMs: (json['tookMs'] as num?)?.toInt() ?? 0,
       raw: Map<String, dynamic>.from(json),
     );

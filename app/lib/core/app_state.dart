@@ -26,6 +26,9 @@ class AppState extends ChangeNotifier {
 
   List<SourceInfo> sources = const [];
   List<String> defaultSources = const [];
+  Map<String, SourceStatus> sourceStatuses = const {};
+  bool sourceStatusLoading = false;
+  String sourceStatusError = '';
   AppSettings settings = const AppSettings();
   List<Collection> collections = const [];
   List<Song> localSongs = const [];
@@ -253,6 +256,49 @@ class AppState extends ChangeNotifier {
   List<SourceInfo> get orderedEnabledSources => enabledSources;
 
   String sourceName(String id) => sourceInfo(id)?.name ?? id;
+
+  SourceStatus? sourceStatus(String id) => sourceStatuses[id];
+
+  /// Enabled sources supporting a capability feature (`search_song`,
+  /// `search_playlist`, `search_album`, `toplists`, `hot_songs`, `categories`,
+  /// `category_playlists`, `recommend`, `user_playlists`, `qr_login`, ...).
+  List<SourceInfo> enabledSourcesSupporting(String feature) => [
+    for (final source in enabledSources)
+      if (source.supports(feature)) source,
+  ];
+
+  /// Fetches runtime source status/probes from the core. Failures stay
+  /// non-fatal: pages keep using the static capability registry and show a
+  /// retry/status hint instead of breaking.
+  Future<void> refreshSourceStatuses({
+    List<String> sources = const [],
+    bool probe = false,
+    bool refresh = false,
+  }) async {
+    if (sourceStatusLoading) return;
+    sourceStatusLoading = true;
+    sourceStatusError = '';
+    notifyListeners();
+    try {
+      final rows = await api.fetchSourceStatuses(
+        sources: sources.isEmpty
+            ? enabledSources.map((e) => e.id).toList(growable: false)
+            : sources,
+        probe: probe,
+        refresh: refresh,
+      );
+      if (_disposed) return;
+      sourceStatuses = {for (final row in rows) row.source: row};
+    } catch (error) {
+      if (_disposed) return;
+      sourceStatusError = error is ApiException ? error.message : '$error';
+    } finally {
+      if (!_disposed) {
+        sourceStatusLoading = false;
+        notifyListeners();
+      }
+    }
+  }
 
   /// Two-phase boot so the first screen is not blocked by heavy payloads:
   /// settings and sources resolve first (the shell needs both), playlists and

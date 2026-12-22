@@ -273,3 +273,32 @@ space, and honest error/loading states.
   state through `ExportService` (`export.*` events/polling).
 - Layouts are checked in light/dark at 390px phone and wide desktop widths;
   content scrolls in a `ListView`/bottom sheet so neither width overflows.
+
+
+## Capability truth refresh (v1.10.0)
+
+Source-aware surfaces now derive controls from the core capability registry
+(`SourceInfo` detailed booleans and `SourceStatus`) instead of hard-coded
+source ids:
+
+- **Home / Toplists**: source chips include only sources implementing charts
+  (and hot songs for Home); when none are enabled, one `EmptyState` explains
+  why and offers 「去音源设置」.
+- **Playlists**: mode toggle appears only when recommend and/or category
+  sources exist (auto-selects the available mode), source pills are per-mode,
+  platform user playlists appear only for capable sources, and unsupported
+  requests are never issued.
+- **Search**: per-type filter chips only list sources supporting that search
+  type; the landing page shows a compact capability/status card sourced from
+  `/api/sources/status` (caveats, preview-only/login hints, refresh) and link
+  parsing hides/refuses when no enabled source supports it.
+- **Player / song actions**: source-switch section and action appear only when
+  another search-capable source exists; preview-only songs show an honest
+  「仅提供试听片段」 row instead of a download action.
+- **Settings**: source rows show compact capability summaries and caveats;
+  account groups split QR login, cookie login and public/no-login sources,
+  with login affordances hidden for no-login providers and QR flows derived
+  from `qrLoginTypes` (QQ + WeChat).
+- All states were checked in light/dark at phone (390px) and desktop widths;
+  synthetic capability widget tests cover unsupported chips/modes/sections and
+  assert no request is made for unsupported features.

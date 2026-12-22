@@ -13,6 +13,7 @@ import '../widgets/failure_text.dart';
 import '../widgets/pills.dart';
 import '../widgets/song_tile.dart';
 import 'toplists_page.dart';
+import 'settings/settings_shell.dart';
 
 part 'home_page.widgets.dart';
 
@@ -48,6 +49,16 @@ class _HomePageState extends State<HomePage> {
   /// Full song lists fetched for "播放全部" on charts other than the featured one.
   final Map<String, List<Song>> _chartSongs = {};
   bool _started = false;
+  bool _autoScheduled = false;
+  int _loadToken = 0;
+
+  List<SourceInfo> _homeSources(AppState app) => [
+    for (final s in app.enabledSources)
+      if ((s.topLists && s.topListSongs) || s.hotSongs) s,
+  ];
+
+  bool _hasCharts(SourceInfo? info) =>
+      info != null && info.topLists && info.topListSongs;
 
   @override
   void didChangeDependencies() {
@@ -61,53 +72,47 @@ class _HomePageState extends State<HomePage> {
   /// and keeps the first one that actually returned charts, so home works even
   /// before the source list has arrived.
   Future<void> _load({String? source}) async {
+    final app = context.read<AppState>();
     final api = context.read<ApiClient>();
-    // Home only ever shows a platform the user kept switched on. Without this
-    // an empty source asked the core for everything and the spotlight could
-    // land on a platform that is hidden from every picker (a stale 汽水音乐
-    // was the first group to answer).
-    final enabled = context
-        .read<AppState>()
-        .enabledSources
-        .map((s) => s.id)
-        .toList(growable: false);
+    // Home only ever shows a platform the user kept switched on and that
+    // actually implements charts or hot songs.
+    final available = _homeSources(app);
     var request = source ?? _source;
-    if (request.isNotEmpty &&
-        enabled.isNotEmpty &&
-        !enabled.contains(request)) {
-      request = enabled.first;
+    if (request.isNotEmpty && !available.any((e) => e.id == request)) {
+      request = '';
     }
+    if (request.isEmpty && available.isNotEmpty) request = available.first.id;
+    final token = ++_loadToken;
     setState(() {
       _loading = true;
       _error = null;
-      if (source != null) {
-        _source = source;
-        _charts = const [];
-        _featured = const [];
-        _hot = const [];
-        // 清空后立即显示骨架屏（LoadingList），不保留旧内容。
-      }
+      _source = request;
+      _charts = const [];
+      _featured = const [];
+      _hot = const [];
     });
-
+    if (request.isEmpty) {
+      setState(() => _loading = false);
+      return;
+    }
+    final info = app.sourceInfo(request);
     List<TopList> charts = const [];
     List<Song> featured = const [];
     List<Song> hot = const [];
     String? error;
-    String resolved = request;
 
-    try {
-      final groups = await api.topLists(
-        sources: request.isEmpty ? enabled : [request],
-      );
-      final group = groups.firstWhere(
-        (g) => g.lists.isNotEmpty,
-        orElse: () => const TopListGroup(source: '', name: ''),
-      );
-      charts = group.lists;
-      resolved = request.isEmpty ? group.source : request;
-      if (group.lists.isEmpty && group.error.isNotEmpty) error = group.error;
-    } catch (e) {
-      error = '$e';
+    if (_hasCharts(info)) {
+      try {
+        final groups = await api.topLists(sources: [request]);
+        final group = groups.firstWhere(
+          (g) => g.lists.isNotEmpty,
+          orElse: () => const TopListGroup(source: '', name: ''),
+        );
+        charts = group.lists;
+        if (group.lists.isEmpty && group.error.isNotEmpty) error = group.error;
+      } catch (e) {
+        error = '$e';
+      }
     }
 
     final featuredChart = charts.isNotEmpty ? charts.first : null;
@@ -116,28 +121,29 @@ class _HomePageState extends State<HomePage> {
         () async {
           try {
             final songs = await api.toplistSongs(
-              featuredChart.source.isEmpty ? resolved : featuredChart.source,
+              featuredChart.source.isEmpty ? request : featuredChart.source,
               featuredChart.id,
             );
             _chartSongs[_chartKey(featuredChart)] = songs;
             featured = songs.take(_featuredRows).toList();
           } catch (_) {}
         }(),
-      () async {
-        try {
-          hot = await api.hotSongs(resolved, limit: 10);
-        } catch (_) {}
-      }(),
+      if (info?.hotSongs == true)
+        () async {
+          try {
+            hot = await api.hotSongs(request, limit: 10);
+          } catch (_) {}
+        }(),
     ]);
 
-    if (!mounted || resolved != _source && request.isNotEmpty) return;
+    if (!mounted || token != _loadToken) return;
     setState(() {
-      _source = resolved;
+      _source = request;
       _charts = charts;
       _featured = featured;
       _hot = hot;
       _loading = false;
-      if (charts.isEmpty && hot.isEmpty) {
+      if (charts.isEmpty && hot.isEmpty && error != null) {
         _error = friendlyFailure(error);
       }
     });
@@ -191,6 +197,16 @@ class _HomePageState extends State<HomePage> {
     final twoPane = !narrow && width >= 1040;
 
     final chartSources = _chartSources(app);
+    final homeSources = _homeSources(app);
+    if (homeSources.isNotEmpty &&
+        !homeSources.any((e) => e.id == _source) &&
+        !_autoScheduled) {
+      _autoScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _autoScheduled = false;
+        if (mounted) _load(source: homeSources.first.id);
+      });
+    }
     final featured = _charts.isNotEmpty ? _charts.first : null;
     final more = _charts.skip(1).toList();
 
@@ -286,20 +302,31 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
-      if (_loading && _charts.isEmpty)
+      if (homeSources.isEmpty)
+        SliverToBoxAdapter(
+          child: EmptyState(
+            icon: Icons.leaderboard_outlined,
+            title: '当前没有支持榜单或热门的音源',
+            subtitle: '已启用的音源都不提供榜单或热门歌曲。可以到「设置 → 音源」开启网易云、QQ 音乐、酷狗等支持榜单的音源。',
+            action: FilledButton(
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+              child: const Text('去音源设置'),
+            ),
+          ),
+        )
+      else if (_loading && _charts.isEmpty)
         const SliverToBoxAdapter(child: _ToplistSkeleton())
       else if (_charts.isEmpty && _hot.isEmpty)
         SliverToBoxAdapter(
-          child: SizedBox(
-            height: 320,
-            child: EmptyState(
-              icon: Icons.wifi_off_rounded,
-              title: '榜单没有加载出来',
-              subtitle: '${_error ?? '可能是网络问题'}\n也可以先换个音源。',
-              action: FilledButton(
-                onPressed: () => _load(),
-                child: const Text('重试'),
-              ),
+          child: EmptyState(
+            icon: Icons.wifi_off_rounded,
+            title: '榜单没有加载出来',
+            subtitle: '${_error ?? '可能是网络问题'}\n也可以先换个音源。',
+            action: FilledButton(
+              onPressed: () => _load(),
+              child: const Text('重试'),
             ),
           ),
         )
@@ -482,7 +509,7 @@ class _HomePageState extends State<HomePage> {
     // Follow the order the user set for search sources, then append the rest.
     final ordered = <SourceInfo>[];
     void add(SourceInfo? info) {
-      if (info == null || !info.topList) return;
+      if (info == null || !(info.topLists && info.topListSongs)) return;
       if (ordered.any((e) => e.id == info.id)) return;
       ordered.add(info);
     }

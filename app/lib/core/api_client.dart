@@ -236,6 +236,30 @@ class ApiClient {
     return (sources: sources, defaults: defaults);
   }
 
+  Future<List<SourceStatus>> fetchSourceStatuses({
+    List<String> sources = const [],
+    bool probe = false,
+    bool refresh = false,
+  }) async {
+    final json = await _request(
+      'GET',
+      '/api/sources/status',
+      query: {
+        'sources': sources,
+        if (probe) 'probe': '1',
+        if (refresh) 'refresh': '1',
+      },
+      timeout: const Duration(seconds: 45),
+    ) as Map<String, dynamic>;
+    var rows = (json['sources'] as List? ?? const [])
+        .map((e) => SourceStatus.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+    if (rows.isEmpty && json['status'] is String && json['source'] is String) {
+      rows = [SourceStatus.fromJson(json)];
+    }
+    return rows;
+  }
+
   Future<Map<String, dynamic>> health() async {
     final json = await _request('GET', '/api/health') as Map<String, dynamic>;
     return json;

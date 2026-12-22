@@ -14,6 +14,7 @@ import '../widgets/export_flow.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/song_list_locator.dart';
 import '../widgets/song_tile.dart';
+import 'settings/settings_shell.dart';
 
 class TopListsPage extends StatefulWidget {
   const TopListsPage({super.key});
@@ -23,10 +24,11 @@ class TopListsPage extends StatefulWidget {
 }
 
 class _TopListsPageState extends State<TopListsPage> {
-  String _source = 'netease';
+  String _source = '';
   List<TopList> _lists = const [];
   bool _loading = true;
   String? _error;
+  bool _autoScheduled = false;
 
   @override
   void initState() {
@@ -34,7 +36,27 @@ class _TopListsPageState extends State<TopListsPage> {
     _load();
   }
 
+  List<SourceInfo> _chartSources(AppState app) => [
+    for (final source in app.enabledSources)
+      if (source.topLists && source.topListSongs) source,
+  ];
+
   Future<void> _load() async {
+    final app = context.read<AppState>();
+    final sources = _chartSources(app);
+    if (sources.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _lists = const [];
+          _loading = false;
+          _error = null;
+        });
+      }
+      return;
+    }
+    if (!sources.any((e) => e.id == _source)) {
+      _source = sources.first.id;
+    }
     final api = context.read<ApiClient>();
     setState(() {
       _loading = true;
@@ -64,9 +86,25 @@ class _TopListsPageState extends State<TopListsPage> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final sources = app.enabledSources.where((e) => e.topList).toList();
+    final sources = _chartSources(app);
     if (sources.isNotEmpty && !sources.any((e) => e.id == _source)) {
       _source = sources.first.id;
+      if (!_autoScheduled) {
+        _autoScheduled = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _autoScheduled = false;
+          if (mounted) _load();
+        });
+      }
+    } else if (sources.isEmpty && !_loading && _lists.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _lists = const [];
+            _error = null;
+          });
+        }
+      });
     }
     return Scaffold(
       body: SafeArea(
@@ -90,112 +128,131 @@ class _TopListsPageState extends State<TopListsPage> {
                   ),
                 ],
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                  child: Text(
-                    _loading
-                        ? '\u6b63\u5728\u52a0\u8f7d\u699c\u5355\u2026'
-                        : '${_lists.length} \u4e2a\u699c\u5355',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: context.neutral(0.46),
-                    ),
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final source in sources) ...[
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(source.name),
-                              selected: source.id == _source,
-                              onSelected: (_) {
-                                setState(() => _source = source.id);
-                                _load();
-                              },
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              if (_loading)
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  sliver: SliverGrid(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 280,
-                          mainAxisExtent: 96,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                        ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => const _TopListSkeletonCard(),
-                      childCount: 8,
-                    ),
-                  ),
-                )
-              else if (_error != null)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: EmptyState(
-                    icon: Icons.cloud_off_rounded,
-                    title: '\u52a0\u8f7d\u5931\u8d25',
-                    subtitle: _error,
-                    action: FilledButton(
-                      onPressed: _load,
-                      child: const Text('\u91cd\u8bd5'),
-                    ),
-                  ),
-                )
-              else if (_lists.isEmpty)
+              if (sources.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: EmptyState(
                     icon: Icons.leaderboard_outlined,
-                    title: '\u6682\u65e0\u699c\u5355',
-                    subtitle: '\u5f53\u524d\u97f3\u6e90\u6ca1\u6709\u8fd4\u56de\u699c\u5355\u3002',
+                    title: '当前没有支持榜单的音源',
+                    subtitle:
+                        '已启用的音源都不提供榜单功能。可以到「设置 → 音源」开启网易云、QQ 音乐、酷狗等支持榜单的音源。',
                     action: FilledButton(
-                      onPressed: _load,
-                      child: const Text('\u91cd\u65b0\u52a0\u8f7d'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const SettingsPage()),
+                      ),
+                      child: const Text('去音源设置'),
                     ),
                   ),
                 )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  sliver: SliverGrid(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 320,
-                          mainAxisExtent: 96,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                        ),
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      final topList = _lists[index];
-                      return _TopListRow(
-                        topList: topList,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => TopListSongsPage(topList: topList),
-                          ),
-                        ),
-                      );
-                    }, childCount: _lists.length),
+              else ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    child: Text(
+                      _loading
+                          ? '\u6b63\u5728\u52a0\u8f7d\u699c\u5355\u2026'
+                          : '${_lists.length} \u4e2a\u699c\u5355',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.neutral(0.46),
+                      ),
+                    ),
                   ),
                 ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final source in sources) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(source.name),
+                                selected: source.id == _source,
+                                onSelected: (_) {
+                                  setState(() => _source = source.id);
+                                  _load();
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (_loading)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 280,
+                            mainAxisExtent: 96,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                          ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) => const _TopListSkeletonCard(),
+                        childCount: 8,
+                      ),
+                    ),
+                  )
+                else if (_error != null)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyState(
+                      icon: Icons.cloud_off_rounded,
+                      title: '\u52a0\u8f7d\u5931\u8d25',
+                      subtitle: _error,
+                      action: FilledButton(
+                        onPressed: _load,
+                        child: const Text('\u91cd\u8bd5'),
+                      ),
+                    ),
+                  )
+                else if (_lists.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyState(
+                      icon: Icons.leaderboard_outlined,
+                      title: '\u6682\u65e0\u699c\u5355',
+                      subtitle: '\u5f53\u524d\u97f3\u6e90\u6ca1\u6709\u8fd4\u56de\u699c\u5355\u3002',
+                      action: FilledButton(
+                        onPressed: _load,
+                        child: const Text('\u91cd\u65b0\u52a0\u8f7d'),
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 320,
+                            mainAxisExtent: 96,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                          ),
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final topList = _lists[index];
+                        return _TopListRow(
+                          topList: topList,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  TopListSongsPage(topList: topList),
+                            ),
+                          ),
+                        );
+                      }, childCount: _lists.length),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

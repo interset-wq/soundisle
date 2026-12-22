@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +13,7 @@ import '../widgets/failure_text.dart';
 import '../widgets/pills.dart';
 import '../widgets/media_cards.dart';
 import '../widgets/song_tile.dart';
+import 'settings/settings_shell.dart';
 
 part 'playlists_page.widgets.dart';
 
@@ -70,6 +73,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   String? _moreError;
   int _catToken = 0;
 
+  // Signed-in platform playlists for the current source.
+  List<Playlist> _userLists = const [];
+  bool _userLoading = false;
+  String? _userError;
+  int _userToken = 0;
+
   bool _bootstrapped = false;
 
   /// 骨架屏最短展示时长：本地核心响应太快，骨架会一闪而过甚至完全
@@ -107,13 +116,27 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     _ensureBootstrapped();
   }
 
+  List<SourceInfo> _sourcesFor(AppState app, _Browse mode) => _orderedSources(
+    app,
+    mode == _Browse.recommend
+        ? (s) => s.recommend
+        : (s) => s.categories && s.categoryPlaylists,
+  );
+
   void _ensureBootstrapped() {
     if (_bootstrapped || !widget.active) return;
     final app = context.read<AppState>();
-    final sources = _orderedSources(app, (s) => s.recommend || s.category);
-    if (sources.isEmpty) return;
+    final rec = _sourcesFor(app, _Browse.recommend);
+    final cat = _sourcesFor(app, _Browse.category);
+    if (rec.isEmpty && cat.isEmpty) return;
     _bootstrapped = true;
-    _source = sources.first.id;
+    if (_mode == _Browse.recommend && rec.isEmpty) {
+      _mode = _Browse.category;
+    } else if (_mode == _Browse.category && cat.isEmpty) {
+      _mode = _Browse.recommend;
+    }
+    final sources = _mode == _Browse.recommend ? rec : cat;
+    if (sources.isNotEmpty) _source = sources.first.id;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _loadCurrent();
@@ -165,7 +188,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         });
       }
     } else {
-      if (info.category) {
+      if (info.categories && info.categoryPlaylists) {
         await _loadCategories();
       } else {
         setState(() {
@@ -177,6 +200,42 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
           _hasMore = false;
         });
       }
+    }
+    unawaited(_loadUserPlaylists(info));
+  }
+
+  Future<void> _loadUserPlaylists(SourceInfo info) async {
+    final source = _source;
+    final token = ++_userToken;
+    if (!info.userPlaylists || source.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _userLists = const [];
+          _userLoading = false;
+          _userError = null;
+        });
+      }
+      return;
+    }
+    final api = context.read<ApiClient>();
+    setState(() {
+      _userLoading = true;
+      _userError = null;
+    });
+    try {
+      final lists = await api.userPlaylists(source);
+      if (!mounted || token != _userToken || source != _source) return;
+      setState(() {
+        _userLists = lists;
+        _userLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || token != _userToken || source != _source) return;
+      setState(() {
+        _userLists = const [];
+        _userError = friendlyFailure(error);
+        _userLoading = false;
+      });
     }
   }
 
@@ -196,17 +255,37 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       _catError = null;
       _moreError = null;
       _hasMore = false;
+      _userLists = const [];
+      _userError = null;
+      _userLoading = false;
+      _userToken++;
     });
     _loadCurrent();
   }
 
   void _selectMode(_Browse mode) {
     if (mode == _mode) return;
-    setState(() => _mode = mode);
-    final ready = mode == _Browse.recommend
-        ? _rec.isNotEmpty
-        : _categories.isNotEmpty;
-    if (!ready) _loadCurrent();
+    final app = context.read<AppState>();
+    final sources = _sourcesFor(app, mode);
+    if (sources.isEmpty) return;
+    setState(() {
+      _mode = mode;
+      if (!sources.any((s) => s.id == _source)) {
+        _source = sources.first.id;
+      }
+      _rec = const [];
+      _recError = null;
+      _categories = const [];
+      _categoryId = '';
+      _catItems = const [];
+      _catError = null;
+      _moreError = null;
+      _hasMore = false;
+      _userLists = const [];
+      _userError = null;
+      _userToken++;
+    });
+    _loadCurrent();
   }
 
   // ---------------------------------------------------------------- recommend
@@ -396,15 +475,64 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final phone = width < 560;
     final horizontal = phone ? 16.0 : 24.0;
     final phoneShell = !usesDesktopShell(context);
-    final onlineSources = _orderedSources(
-      app,
-      (s) => s.recommend || s.category,
-    );
-    final toggle = _ModeToggle(mode: _mode, onSelect: _selectMode);
+    final recSources = _sourcesFor(app, _Browse.recommend);
+    final catSources = _sourcesFor(app, _Browse.category);
+    // If availability changed while mounted, move to a still-supported mode.
+    if (_bootstrapped &&
+        recSources.isEmpty &&
+        catSources.isEmpty &&
+        _source.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _source = '';
+            _rec = const [];
+            _categories = const [];
+            _catItems = const [];
+            _userLists = const [];
+            _recLoading = false;
+            _catLoading = false;
+            _userLoading = false;
+          });
+        }
+      });
+    } else if (_bootstrapped &&
+        recSources.isEmpty &&
+        _mode == _Browse.recommend &&
+        catSources.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _selectMode(_Browse.category);
+      });
+    } else if (_bootstrapped &&
+        catSources.isEmpty &&
+        _mode == _Browse.category &&
+        recSources.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _selectMode(_Browse.recommend);
+      });
+    }
+    final onlineSources = _mode == _Browse.recommend ? recSources : catSources;
+    if (onlineSources.isNotEmpty &&
+        !onlineSources.any((s) => s.id == _source) &&
+        !_bootstrapped) {
+      _ensureBootstrapped();
+    } else if (onlineSources.isNotEmpty &&
+        !onlineSources.any((s) => s.id == _source) &&
+        _bootstrapped) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _source != onlineSources.first.id) {
+          _selectSource(onlineSources.first.id);
+        }
+      });
+    }
+    final toggle = recSources.isNotEmpty && catSources.isNotEmpty
+        ? _ModeToggle(mode: _mode, onSelect: _selectMode)
+        : null;
 
     // 我的歌单 lives in 音乐库 now; this page is only the discovery channels,
     // so it opens straight into the source pills. The 推荐/分类 switch rides
     // the header on the phone shell and the chip row on wide windows.
+    final hasAnySources = recSources.isNotEmpty || catSources.isNotEmpty;
     final slivers = <Widget>[
       if (phoneShell)
         PageHeaderBar(
@@ -416,7 +544,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                 onPressed: widget.onOpenSearch,
                 icon: const Icon(Icons.search_rounded, size: 21),
               ),
-            Padding(padding: const EdgeInsets.only(right: 4), child: toggle),
+            if (toggle != null)
+              Padding(padding: const EdgeInsets.only(right: 4), child: toggle),
           ],
         ),
       if (!phoneShell)
@@ -450,13 +579,27 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                toggle,
+                if (toggle != null) ...[const SizedBox(width: 12), toggle],
               ],
             ),
           ),
         ),
-      if (onlineSources.isNotEmpty) ...[
+      if (!hasAnySources)
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: EmptyState(
+            icon: Icons.queue_music_rounded,
+            title: '当前没有支持在线歌单的音源',
+            subtitle: '已启用的音源都不提供推荐歌单或分类歌单。可以到「设置 → 音源」开启网易云、QQ 音乐、酷狗等支持歌单的音源。',
+            action: FilledButton(
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+              child: const Text('去音源设置'),
+            ),
+          ),
+        )
+      else if (onlineSources.isNotEmpty) ...[
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
             horizontal,
@@ -499,9 +642,48 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     required bool phone,
     required double horizontal,
   }) {
-    return _mode == _Browse.recommend
+    final info = app.sourceInfo(_source);
+    final user = <Widget>[];
+    if (info?.userPlaylists == true && (_userLoading || _userError != null)) {
+      user.add(
+        _block(
+          _userLoading
+              ? const _PlaylistGridSkeleton(rows: 1)
+              : _ErrorBlock(
+                  title: '平台歌单没有加载出来',
+                  message:
+                      '${app.sourceName(_source)}：${_userError ?? ''}\n个人歌单通常需要先在「设置 → 账号」登录对应平台。',
+                  onRetry: () => _loadUserPlaylists(info!),
+                ),
+          horizontal,
+          top: 18,
+        ),
+      );
+    } else if (_userLists.isNotEmpty) {
+      user.addAll([
+        _block(
+          _Head(
+            title: '我的平台歌单',
+            subtitle: '${app.sourceName(_source)} · ${_userLists.length} 个',
+          ),
+          horizontal,
+          top: 22,
+        ),
+        _block(
+          _PlaylistGrid(
+            playlists: _userLists,
+            minCardWidth: phone ? 130 : 168,
+            onOpen: (playlist) => openPlaylist(context, playlist),
+          ),
+          horizontal,
+          top: 0,
+        ),
+      ]);
+    }
+    final body = _mode == _Browse.recommend
         ? _recommendSlivers(app, phone: phone, horizontal: horizontal)
         : _categorySlivers(app, phone: phone, horizontal: horizontal);
+    return [...user, ...body];
   }
 
   Widget _block(Widget child, double horizontal, {double top = 16}) {
@@ -587,11 +769,15 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       return [
         _block(
           _ErrorBlock(
-            title: (info?.category ?? false) ? '分类列表没有加载出来' : '这个音源没有提供歌单分类',
-            message: (info?.category ?? false)
+            title: (info != null && info.categories && info.categoryPlaylists)
+                ? '分类列表没有加载出来'
+                : '这个音源没有提供歌单分类',
+            message: (info != null && info.categories && info.categoryPlaylists)
                 ? _catError
                 : '换一个音源再试，推荐歌单不受影响。',
-            onRetry: (info?.category ?? false) ? _loadCategories : null,
+            onRetry: (info != null && info.categories && info.categoryPlaylists)
+                ? _loadCategories
+                : null,
             action: _otherSource(app),
           ),
           horizontal,
@@ -719,8 +905,16 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
 
   /// "换成 QQ 音乐" — offered next to every error when another source exists.
   FilledButton? _otherSource(AppState app) {
-    final sources = _orderedSources(app, (s) => s.recommend || s.category);
-    final other = sources.where((s) => s.id != _source).toList();
+    final sources = [
+      ..._sourcesFor(app, _Browse.recommend),
+      ..._sourcesFor(app, _Browse.category),
+    ];
+    final seen = <String>{};
+    final unique = [
+      for (final s in sources)
+        if (seen.add(s.id)) s,
+    ];
+    final other = unique.where((s) => s.id != _source).toList();
     if (other.isEmpty) return null;
     return FilledButton(
       onPressed: () => _selectSource(other.first.id),

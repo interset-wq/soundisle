@@ -156,6 +156,161 @@ class _SearchChip extends StatelessWidget {
   }
 }
 
+class _SearchSourceStatusCard extends StatelessWidget {
+  const _SearchSourceStatusCard();
+
+  String _statusLabel(SourceStatus? status, SourceInfo source) {
+    if (status == null) {
+      if (source.previewOnly) return '仅试听';
+      if (source.needsConfig) return '需配置凭据';
+      return '就绪';
+    }
+    switch (status.status) {
+      case 'ready':
+        return status.cookieConfigured ? '就绪 · 已配置凭据' : '就绪';
+      case 'needs_login':
+        return '需登录';
+      case 'needs_config':
+        return '需配置凭据';
+      case 'preview_only':
+        return '仅试听';
+      case 'degraded':
+        return '暂不可用';
+      default:
+        return status.status;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final sources = app.enabledSources;
+    if (sources.isEmpty) return const SizedBox.shrink();
+    return SectionCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.hub_outlined, size: 17, color: AppColors.accent),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  '音源能力与状态',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (app.sourceStatusLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 1.8),
+                  ),
+                )
+              else
+                IconButton(
+                  tooltip: '刷新音源状态',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () =>
+                      app.refreshSourceStatuses(probe: true, refresh: true),
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '静态能力来自内置 music-lib 适配器；网络/限流错误只影响当前状态，不会变成永久不支持。',
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.4,
+              color: context.neutral(0.46),
+            ),
+          ),
+          if (app.sourceStatusError.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              '状态探测失败：${app.sourceStatusError}',
+              style: TextStyle(fontSize: 11, color: _warningInk(context)),
+            ),
+          ],
+          const SizedBox(height: 8),
+          for (final source in sources) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8, right: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 7,
+                    runSpacing: 4,
+                    children: [
+                      SourceBadge(name: source.name),
+                      Text(
+                        _statusLabel(app.sourceStatus(source.id), source),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: app.sourceStatus(source.id)?.degraded == true
+                              ? _warningInk(context)
+                              : context.neutral(0.56),
+                        ),
+                      ),
+                      Text(
+                        source.capabilitySummary,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.neutral(0.42),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_detail(source, app.sourceStatus(source.id))
+                      case final detail?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        detail,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          height: 1.35,
+                          color: context.neutral(0.4),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String? _detail(SourceInfo source, SourceStatus? status) {
+    if (status != null && status.lastError.isNotEmpty) {
+      return '最近失败：${status.lastError}'
+          '${status.lastErrorKind.isEmpty ? '' : '（${status.lastErrorKind}）'}';
+    }
+    if (status != null && status.needsLogin) {
+      final hint = source.credentialHint.isNotEmpty
+          ? source.credentialHint
+          : status.credentialHint;
+      if (hint.isNotEmpty) return hint;
+    }
+    if (source.credentialHint.isNotEmpty &&
+        (source.qrLogin || source.cookieLogin)) {
+      return source.credentialHint;
+    }
+    if (source.caveats.isNotEmpty) return source.caveats.join('；');
+    if (source.note.isNotEmpty) return source.note;
+    return null;
+  }
+}
+
 class _SourceStatusPanel extends StatelessWidget {
   const _SourceStatusPanel({required this.response, required this.kind});
 
@@ -174,6 +329,11 @@ class _SourceStatusPanel extends StatelessWidget {
     final errors = groups
         .where((g) => g.error.isNotEmpty)
         .map((g) => '${g.name.isEmpty ? g.source : g.name}：${g.error}')
+        .toSet()
+        .toList();
+    final skipped = groups
+        .where((g) => g.skipped)
+        .map((g) => '${g.name.isEmpty ? g.source : g.name}：${g.skipReason}')
         .toSet()
         .toList();
     return SectionCard(
@@ -195,6 +355,17 @@ class _SourceStatusPanel extends StatelessWidget {
                 ),
             ],
           ),
+          if (skipped.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              '已跳过不支持该功能的音源：${skipped.join('；')}',
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.4,
+                color: context.neutral(0.46),
+              ),
+            ),
+          ],
           if (errors.isNotEmpty) ...[
             const SizedBox(height: 10),
             Container(
@@ -253,6 +424,7 @@ class _SourceStatChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final failed = group.error.isNotEmpty;
+    final skipped = group.skipped;
     final displayName = group.name.isEmpty ? group.source : group.name;
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -271,7 +443,9 @@ class _SourceStatChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: context.neutral(failed && count == 0 ? 0.34 : 0.55),
+              color: context.neutral(
+                (failed || skipped) && count == 0 ? 0.34 : 0.55,
+              ),
             ),
           ),
           if (failed) ...[
@@ -281,12 +455,25 @@ class _SourceStatChip extends StatelessWidget {
               size: 14,
               color: _warningInk(context),
             ),
+          ] else if (skipped) ...[
+            const SizedBox(width: 5),
+            Icon(
+              Icons.remove_circle_outline_rounded,
+              size: 13,
+              color: context.neutral(0.38),
+            ),
           ],
         ],
       ),
     );
-    if (!failed) return chip;
-    return Tooltip(message: group.error, child: chip);
+    if (failed) return Tooltip(message: group.error, child: chip);
+    if (skipped) {
+      return Tooltip(
+        message: group.skipReason.isEmpty ? '该音源不支持此功能' : group.skipReason,
+        child: chip,
+      );
+    }
+    return chip;
   }
 }
 

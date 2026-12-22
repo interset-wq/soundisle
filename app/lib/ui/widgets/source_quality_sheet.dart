@@ -161,8 +161,18 @@ class _SourceQualityPanelState extends State<_SourceQualityPanel> {
     final app = context.watch<AppState>();
     final player = context.watch<PlayerController>();
     final live = player.current ?? song;
-    final sources = app.enabledSources.where((s) => s.search).toList();
+    final sources = app.enabledSourcesSupporting('search_song');
+    final sourceInfo = app.sourceInfo(live.source);
     final preview = live.isPreview || live.extra['preview'] == 'true';
+    final sourceNote = [
+      if (sourceInfo?.previewOnly == true) '该音源仅提供试听片段，完整播放或下载需订阅/凭据',
+      if (sourceInfo?.credentialHint.isNotEmpty == true)
+        sourceInfo!.credentialHint,
+      if (sourceInfo?.caveats.isNotEmpty == true) ...sourceInfo!.caveats,
+    ].where((e) => e.trim().isNotEmpty).toSet().join('；');
+    final canSwitch =
+        sources.length > 1 ||
+        (sources.isNotEmpty && !sources.any((s) => s.id == live.source));
     final meta = [
       if (live.ext.isNotEmpty) live.ext.toUpperCase(),
       if (live.bitrate > 0) '${live.bitrate} kbps',
@@ -260,33 +270,58 @@ class _SourceQualityPanelState extends State<_SourceQualityPanel> {
                 ),
               ),
             ],
-            const SizedBox(height: 18),
-            _label(context, '切换音源'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final source in sources)
-                  _Chip(
-                    label: source.name,
-                    selected: source.id == live.source,
-                    busy: _switching == source.id,
-                    onTap: _switching != null
-                        ? null
-                        : () => _switchTo(app, player, source.id),
+            if (sourceNote.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: context.subtleFill,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: context.subtleBorder),
+                ),
+                child: Text(
+                  sourceNote,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.4,
+                    color: context.neutral(0.58),
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '同名歌曲在不同音源可能是不同版本、码率和格式，切换后实际音质以播放结果为准。',
-              style: TextStyle(
-                fontSize: 11,
-                height: 1.45,
-                color: context.neutral(0.32),
+                ),
               ),
-            ),
+            ],
+            if (canSwitch) ...[
+              const SizedBox(height: 18),
+              _label(context, '切换音源'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final source in sources)
+                    _Chip(
+                      label: source.name,
+                      selected: source.id == live.source,
+                      busy: _switching == source.id,
+                      onTap: _switching != null
+                          ? null
+                          : () => _switchTo(app, player, source.id),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '同名歌曲在不同音源可能是不同版本、码率和格式，切换后实际音质以播放结果为准。',
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.45,
+                  color: context.neutral(0.32),
+                ),
+              ),
+            ],
             const SizedBox(height: 18),
             Row(
               children: [

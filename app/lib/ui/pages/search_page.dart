@@ -17,6 +17,7 @@ import '../widgets/media_cards.dart';
 import '../widgets/pills.dart';
 import '../widgets/song_tile.dart';
 import 'playlist_page.dart';
+import 'settings/settings_shell.dart';
 
 part 'search_page.widgets.dart';
 
@@ -65,6 +66,11 @@ class SearchPageState extends State<SearchPage>
   /// Aggregate presentation is the default; raw source groups are one tap
   /// away so no provider row is hidden behind deduplication.
   bool _bySource = false;
+
+  /// Per-type source filters. Missing/empty means every enabled source that
+  /// implements that search type.
+  final Map<String, Set<String>> _selectedSources = {};
+  bool _statusRequested = false;
 
   String get _currentType => _searchTypes[_tabController.index];
 
@@ -179,7 +185,67 @@ class SearchPageState extends State<SearchPage>
     await _searchType(_currentType);
   }
 
+  List<SourceInfo> _supportedSources(String type) {
+    final app = context.read<AppState>();
+    if (app.sources.isEmpty) return const [];
+    return [
+      for (final source in app.enabledSources)
+        if (source.searchFor(type)) source,
+    ];
+  }
+
+  List<String> _sourcesForType(String type) {
+    final app = context.read<AppState>();
+    if (app.sources.isEmpty) return const ['netease'];
+    final supported = _supportedSources(type);
+    if (supported.isEmpty) return const [];
+    final selected = _selectedSources[type];
+    if (selected == null || selected.isEmpty) {
+      return supported.map((e) => e.id).toList(growable: false);
+    }
+    final picked = [
+      for (final source in supported)
+        if (selected.contains(source.id)) source.id,
+    ];
+    return picked.isEmpty
+        ? supported.map((e) => e.id).toList(growable: false)
+        : picked;
+  }
+
+  Set<String> _selectedForType(String type, List<SourceInfo> supported) {
+    final selected = _selectedSources[type];
+    if (selected == null || selected.isEmpty) {
+      return supported.map((e) => e.id).toSet();
+    }
+    final picked = {
+      for (final source in supported)
+        if (selected.contains(source.id)) source.id,
+    };
+    return picked.isEmpty ? supported.map((e) => e.id).toSet() : picked;
+  }
+
+  void _toggleSourceFilter(String type, String id) {
+    final supported = _supportedSources(type);
+    if (supported.isEmpty) return;
+    final next = {..._selectedForType(type, supported)};
+    if (!next.remove(id)) next.add(id);
+    if (next.isEmpty) next.addAll(supported.map((e) => e.id));
+    setState(() {
+      _selectedSources[type] = next;
+      _results.remove(type);
+      _errors.remove(type);
+      _loadingTypes.remove(type);
+      _searchGeneration++;
+    });
+    if (_lastQuery.isNotEmpty) unawaited(_searchType(type));
+  }
+
   Future<void> _parseLink(String link) async {
+    final app = context.read<AppState>();
+    if (app.sources.isNotEmpty && !app.enabledSources.any((s) => s.parseLink)) {
+      showAppSnack(context, '当前启用的音源都不支持链接解析，可在「设置 → 音源」开启支持的平台');
+      return;
+    }
     final api = context.read<ApiClient>();
     setState(() {
       _parsingLink = true;
@@ -236,12 +302,18 @@ class SearchPageState extends State<SearchPage>
     if (_loadingTypes.contains(type)) return;
     if (_results.containsKey(type) && _errors[type] == null) return;
     final api = context.read<ApiClient>();
-    final sources = context
-        .read<AppState>()
-        .enabledSources
-        .where((e) => e.search)
-        .map((e) => e.id)
-        .toList();
+    final app = context.read<AppState>();
+    final sources = _sourcesForType(type);
+    if (app.sources.isNotEmpty && sources.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _results.remove(type);
+          _errors.remove(type);
+          _loadingTypes.remove(type);
+        });
+      }
+      return;
+    }
     final generation = _searchGeneration;
     final query = _lastQuery;
     setState(() {
@@ -288,6 +360,13 @@ class SearchPageState extends State<SearchPage>
   @override
   Widget build(BuildContext context) {
     final desktopShell = usesDesktopShell(context);
+    final app = context.watch<AppState>();
+    if (!_statusRequested && app.sources.isNotEmpty) {
+      _statusRequested = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(app.refreshSourceStatuses());
+      });
+    }
     final width = MediaQuery.sizeOf(context).width;
     final horizontal = width < 560 ? 16.0 : 24.0;
     final top = desktopShell ? 12.0 : 6.0;
@@ -470,11 +549,41 @@ class SearchPageState extends State<SearchPage>
   }
 
   Widget _buildTypeTab(String type) {
-    if (_lastQuery.isEmpty) {
-      return _buildLanding();
-    }
-    if (_parsingLink) {
-      return Padding(
+    final app = context.watch<AppState>();
+    final hasRegistry = app.sources.isNotEmpty;
+    final supported = _supportedSources(type);
+    final Widget body;
+    if (hasRegistry && supported.isEmpty) {
+      final label = type == 'album'
+          ? '专辑'
+          : type == 'playlist'
+          ? '歌单'
+          : '歌曲';
+      body = Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SectionCard(
+              child: EmptyState(
+                icon: Icons.tune_rounded,
+                title: '当前没有支持${label}搜索的音源',
+                subtitle: '已启用的音源都不实现${label}搜索。可以换一个搜索类型，或到「设置 → 音源」开启支持的平台。',
+                action: FilledButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SettingsPage()),
+                  ),
+                  child: const Text('去音源设置'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    } else if (_lastQuery.isEmpty) {
+      body = _buildLanding();
+    } else if (_parsingLink) {
+      body = Padding(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
         child: SectionCard(
           child: Column(
@@ -491,10 +600,8 @@ class SearchPageState extends State<SearchPage>
           ),
         ),
       );
-    }
-    final error = _errors[type];
-    if (error != null) {
-      return Center(
+    } else if (_errors[type] != null) {
+      body = Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
@@ -503,7 +610,7 @@ class SearchPageState extends State<SearchPage>
               child: EmptyState(
                 icon: Icons.cloud_off_rounded,
                 title: '搜索失败',
-                subtitle: error,
+                subtitle: _errors[type],
                 action: FilledButton(
                   onPressed: () => _searchType(type),
                   child: const Text('重试'),
@@ -513,14 +620,44 @@ class SearchPageState extends State<SearchPage>
           ),
         ),
       );
+    } else {
+      final response = _results[type];
+      body = response == null || _loadingTypes.contains(type)
+          ? _SearchResultsSkeleton(type: type)
+          : (type == 'song'
+                ? _buildSongResults(response)
+                : _buildListResults(response, type));
     }
-    final response = _results[type];
-    if (response == null || _loadingTypes.contains(type)) {
-      return _SearchResultsSkeleton(type: type);
-    }
-    return type == 'song'
-        ? _buildSongResults(response)
-        : _buildListResults(response, type);
+    if (!hasRegistry) return body;
+    final selected = _selectedForType(type, supported);
+    final horizontal = MediaQuery.sizeOf(context).width < 560 ? 16.0 : 24.0;
+    return Column(
+      children: [
+        if (supported.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, 2),
+            child: SizedBox(
+              height: 34,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: supported.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final source = supported[index];
+                  final active = selected.contains(source.id);
+                  return ChoiceChip(
+                    label: Text(source.name),
+                    selected: active,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => _toggleSourceFilter(type, source.id),
+                  );
+                },
+              ),
+            ),
+          ),
+        Expanded(child: body),
+      ],
+    );
   }
 
   Widget _buildLanding() {
@@ -630,6 +767,10 @@ class SearchPageState extends State<SearchPage>
           ),
         ),
         const SizedBox(height: 14),
+        if (context.watch<AppState>().sources.isNotEmpty) ...[
+          const _SearchSourceStatusCard(),
+          const SizedBox(height: 14),
+        ],
         if (_history.isNotEmpty) ...[
           SectionCard(
             padding: const EdgeInsets.fromLTRB(16, 12, 12, 16),
@@ -677,63 +818,67 @@ class SearchPageState extends State<SearchPage>
           ),
           const SizedBox(height: 14),
         ],
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                AppColors.accent.withValues(alpha: 0.14),
-                AppColors.accentAlt.withValues(alpha: 0.06),
+        if (context.read<AppState>().sources.isEmpty ||
+            context.read<AppState>().enabledSources.any((s) => s.parseLink))
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  AppColors.accent.withValues(alpha: 0.14),
+                  AppColors.accentAlt.withValues(alpha: 0.06),
+                ],
+              ),
+              border: Border.all(
+                color: AppColors.accent.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Icon(
+                    Icons.link_rounded,
+                    size: 19,
+                    color: AppColors.accent,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '粘贴链接直达',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '支持网易云、QQ 音乐、酷狗、酷我、B 站等平台的歌曲、歌单或专辑链接。',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.45,
+                          color: context.neutral(0.58),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
-            border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Icon(
-                  Icons.link_rounded,
-                  size: 19,
-                  color: AppColors.accent,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '粘贴链接直达',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '支持网易云、QQ 音乐、酷狗、酷我、B 站等平台的歌曲、歌单或专辑链接。',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.45,
-                        color: context.neutral(0.58),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }

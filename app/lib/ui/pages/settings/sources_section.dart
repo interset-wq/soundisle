@@ -294,24 +294,14 @@ class _SourcesSectionState extends State<SourcesSection> {
     required int index,
     required int total,
   }) {
-    final note = [
+    final capabilityNote = source.capabilitySummary;
+    final caveatNote = [
+      if (source.previewOnly) '仅提供试听片段，完整播放/下载需订阅或凭据',
+      if (source.needsConfig && !source.previewOnly) '需要配置平台凭据',
+      if (source.credentialHint.isNotEmpty) source.credentialHint,
+      if (source.caveats.isNotEmpty) ...source.caveats,
       if (source.note.isNotEmpty) source.note,
-      if (source.id == 'apple' || source.id == 'spotify')
-        '\u4ec5\u8bd5\u542c\u7247\u6bb5\uff0c\u9700\u8ba2\u9605/\u767b\u5f55',
-      if (const {
-        'qq',
-        'netease',
-        'kugou',
-        'kuwo',
-        'migu',
-        'joox',
-        'soda',
-      }.contains(source.id))
-        '\u90e8\u5206\u65e0\u635f/\u9ad8\u7801\u7387\u9700\u767b\u5f55\u6216 VIP',
-      if (source.search) '\u641c\u7d22',
-      if (source.topList) '\u699c\u5355',
-      if (source.playlist) '\u6b4c\u5355',
-    ].join(' \u00b7 ');
+    ].where((e) => e.trim().isNotEmpty).toSet().join(' · ');
     return Material(
       key: key,
       color: Colors.transparent,
@@ -350,14 +340,29 @@ class _SourcesSectionState extends State<SourcesSection> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      note.isEmpty ? source.id : note,
-                      maxLines: 1,
+                      capabilityNote,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: context.neutral(0.46),
+                        color: context.neutral(0.5),
                       ),
                     ),
+                    if (caveatNote.isNotEmpty || source.previewOnly) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        caveatNote.isEmpty ? '仅试听片段' : caveatNote,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          height: 1.35,
+                          color: source.previewOnly
+                              ? const Color(0xFFB8860B)
+                              : context.neutral(0.38),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

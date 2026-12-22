@@ -336,6 +336,13 @@ Future<void> showSongActions(BuildContext context, Song song) async {
               final favorite = app.isFavorite(song);
               final downloaded = app.isDownloaded(song);
               final downloading = !downloaded && app.isDownloading(song);
+              final sourceInfo = app.sourceInfo(song.source);
+              final previewOnly = sourceInfo?.previewOnly == true;
+              final canSwitch =
+                  song.source != 'local' &&
+                  app
+                      .enabledSourcesSupporting('search_song')
+                      .any((s) => s.id != song.source);
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -493,18 +500,19 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                         if (context.mounted) showAppSnack(context, '链接已复制');
                       },
                     ),
-                  ListTile(
-                    leading: const Icon(Icons.swap_horiz_rounded),
-                    title: const Text('切换音源 / 音质'),
-                    subtitle: const Text(
-                      '在其它音源里找同一首，保留播放进度',
-                      style: TextStyle(fontSize: 11),
+                  if (canSwitch)
+                    ListTile(
+                      leading: const Icon(Icons.swap_horiz_rounded),
+                      title: const Text('切换音源 / 音质'),
+                      subtitle: const Text(
+                        '在其它音源里找同一首，保留播放进度',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        showSourceQualitySheet(pageContext, song);
+                      },
                     ),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      showSourceQualitySheet(pageContext, song);
-                    },
-                  ),
                   ListTile(
                     leading: const Icon(Icons.devices_other_rounded),
                     title: const Text('导出到设备'),
@@ -532,7 +540,18 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                       showSongInfo(pageContext, song);
                     },
                   ),
-                  if (song.source != 'local')
+                  if (song.source != 'local' && previewOnly)
+                    ListTile(
+                      leading: const Icon(Icons.workspace_premium_outlined),
+                      title: const Text('仅提供试听片段'),
+                      subtitle: Text(
+                        sourceInfo?.credentialHint.isNotEmpty == true
+                            ? sourceInfo!.credentialHint
+                            : '该音源只返回试听片段，无法下载完整歌曲；请切换到其它完整音源。',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
+                  if (song.source != 'local' && !previewOnly)
                     ListTile(
                       leading: Icon(
                         downloading

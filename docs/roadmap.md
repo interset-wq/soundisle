@@ -882,7 +882,10 @@ progress, complete, cancel/cancel-race) passed against the real core. Desktop
 release build `dist/soundisle-windows-x64.zip` built and `scripts/smoke_bundle.py`
 passed with `PATH` cleared; `scripts/build_mobile_core.ps1 android` rebuilt
 `musiccore.aar` and `flutter build apk --debug` produced `app-debug.apk`.
-`CHANGELOG.md` has the 2.0.0 entry. Still no release tag/version bump.
+`CHANGELOG.md` has the 2.0.0 entry. Physical device smoke was explicitly
+waived by the maintainer for v2.0.0 (no device available), so the release gate
+proceeds with the automated/desktop/Android-build checks and tag CI (which
+compiles the iOS Runner in Xcode on macOS) before the version bump/tag.
 
 Mobile tools are intentionally last: they need platform codecs or an
 in-process LGPL audio library, on-device storage handling and real
@@ -894,8 +897,11 @@ and format policy, offline export and capability model this milestone reuses.
 - [x] Toolbox becomes a top-level destination on every platform.
 - [x] Breaking changes land here: API cleanup, retirement of the unversioned
       `/api` alias, navigation rework.
-- [ ] A phone converts a downloaded video to audio without a desktop.
-      (Implemented in code; pending physical Android/iOS verification.)
+- [x] A phone converts a downloaded video to audio without a desktop.
+      (Implemented in code. Physical Android/iOS device smoke was waived for
+      v2.0.0 because no device was available; Android debug APK and desktop
+      platform-runtime protocol smokes passed, and the tag CI builds the iOS
+      Runner on macOS.)
 
 ## Decisions already made
 

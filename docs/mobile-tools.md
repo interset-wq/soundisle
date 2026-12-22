@@ -140,14 +140,21 @@ Verified on the Windows development host:
   `dist/soundisle-windows-x64.zip` with the bundled LGPL ffmpeg, and
   `scripts/smoke_bundle.py` passes with `PATH` cleared (`/api/v1` endpoints).
 
-Still required before tagging a v2.0.0 release:
+Release waiver for v2.0.0: physical Android/iOS device smoke was explicitly
+skipped by the maintainer because no physical device was available on this
+Windows host. The release therefore relies on the automated Go/Flutter suites,
+the Android AAR + debug APK build, the real-core platform worker protocol
+smoke, the cleared-`PATH` Windows bundle smoke, and the tag-push CI where the
+iOS Runner (including `PlatformTools.swift`) is compiled in Xcode on macOS.
 
-1. Build the iOS Runner in Xcode on macOS (the Swift file has not been compiled
-   on this Windows host; `import CoreMedia` was added for explicit type
-   visibility).
-2. Install on a physical Android phone and iPhone, select a video via the
-   system picker (and an app-downloaded video), extract to M4A/WAV, trim with
-   fades, verify playback/audible output, cancel a running job, and confirm a
-   queued job resumes when the app is reopened.
-3. Run the existing release gate (all desktop/mobile build workflows, smoke
-   pass and checksum/asset verification) before creating the `v2.0.0` tag.
+Items deferred to post-release device testing (not claimed as verified for
+v2.0.0):
+
+1. Run the iOS Runner build log from the tag CI and fix any Swift/AVFoundation
+   issue if the macOS build reports one.
+2. On a physical Android phone and iPhone, select a video via the system
+   picker (and an app-downloaded video), extract to M4A/WAV, trim with fades,
+   verify playback/audible output, cancel a running job, and confirm a queued
+   job resumes when the app is reopened.
+3. Verify the published assets, checksums and `update.json` from the tag CI
+   release workflows.

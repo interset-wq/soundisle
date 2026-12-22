@@ -115,7 +115,7 @@ func exportSongPath(song model.Song) string {
 	if strings.EqualFold(song.Source, "local") && link != "" &&
 		!strings.HasPrefix(strings.ToLower(link), "http://") &&
 		!strings.HasPrefix(strings.ToLower(link), "https://") &&
-		!strings.HasPrefix(link, "/api/") {
+		!strings.HasPrefix(link, "/api/v1/") {
 		return link
 	}
 	if strings.HasPrefix(strings.TrimSpace(song.ID), "local:") {

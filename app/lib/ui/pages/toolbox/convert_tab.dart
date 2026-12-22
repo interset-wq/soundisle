@@ -66,8 +66,20 @@ class _ConvertTabState extends State<ConvertTab> {
     }
   }
 
-  bool _matchesPreset(ToolPreset preset) => preset.matches(
-    format: _format,
+  /// Picks the selected format when the active engine supports it, otherwise
+  /// the first available output format (for example M4A instead of MP3 on a
+  /// phone's platform codecs).
+  String _effectiveFormat(ToolCapabilities? caps) {
+    if (caps == null) return _format;
+    if (caps.output(_format)?.available == true) return _format;
+    for (final format in caps.outputFormats) {
+      if (format.available) return format.id;
+    }
+    return _format;
+  }
+
+  bool _matchesPreset(ToolPreset preset, {String? format}) => preset.matches(
+    format: format ?? _format,
     bitrateKbps: _bitrate,
     sampleRate: _sampleRate,
     channels: _channels,
@@ -87,9 +99,10 @@ class _ConvertTabState extends State<ConvertTab> {
   }
 
   Future<void> _savePreset(ToolsService tools) async {
-    final suggested = _format == 'flac'
+    final formatId = _effectiveFormat(tools.capabilities);
+    final suggested = formatId == 'flac'
         ? 'FLAC 无损归档'
-        : '${_format.toUpperCase()} $_bitrate kbps';
+        : '${formatId.toUpperCase()} $_bitrate kbps';
     final name = await showDialog<String>(
       context: context,
       builder: (_) => _SavePresetDialog(initialName: suggested),
@@ -98,7 +111,7 @@ class _ConvertTabState extends State<ConvertTab> {
     if (!mounted || trimmed.isEmpty) return;
     final preset = await tools.saveConvertPreset(
       name: trimmed,
-      format: _format,
+      format: formatId,
       bitrateKbps: _bitrate,
       sampleRate: _sampleRate,
       channels: _channels,
@@ -123,7 +136,8 @@ class _ConvertTabState extends State<ConvertTab> {
   }
 
   Future<void> _start(ToolsService tools, ToolCapabilities caps) async {
-    final format = caps.output(_format);
+    final formatId = _effectiveFormat(caps);
+    final format = caps.output(formatId);
     final lossy = format?.lossy ?? false;
     setState(() {
       _busy = true;
@@ -135,7 +149,7 @@ class _ConvertTabState extends State<ConvertTab> {
         'inputs': _inputs,
         'outputDir': _outputDir.isEmpty ? caps.defaultOutputDir : _outputDir,
         'options': {
-          'format': _format,
+          'format': formatId,
           if (lossy) 'bitrateKbps': _bitrate,
           'sampleRate': _sampleRate,
           'channels': _channels,
@@ -168,17 +182,18 @@ class _ConvertTabState extends State<ConvertTab> {
   Widget build(BuildContext context) {
     final tools = context.watch<ToolsService>();
     final caps = tools.capabilities;
-    final ready = caps != null && caps.ffmpegAvailable;
+    final ready = caps != null && caps.available;
+    final formatId = _effectiveFormat(caps);
     final outputFormats = caps?.outputFormats ?? const <ToolOutputFormat>[];
-    final selectedFormat = caps?.output(_format);
+    final selectedFormat = caps?.output(formatId);
     final lossy = selectedFormat?.lossy ?? false;
     final blockedReason = !ready
-        ? (caps?.message.isNotEmpty == true ? caps!.message : '正在检测 ffmpeg…')
+        ? (caps?.message.isNotEmpty == true ? caps!.message : '正在检测本地转码能力…')
         : null;
     final presets = tools.convertPresets;
     ToolPreset? activePreset;
     for (final preset in presets) {
-      if (_matchesPreset(preset)) {
+      if (_matchesPreset(preset, format: formatId)) {
         activePreset = preset;
         break;
       }
@@ -222,8 +237,7 @@ class _ConvertTabState extends State<ConvertTab> {
               ),
               const SizedBox(height: 8),
               Text(
-                activePreset?.description ??
-                    '一键套用常用参数；自定义预设会保存在本机，下次打开仍可使用。',
+                activePreset?.description ?? '一键套用常用参数；自定义预设会保存在本机，下次打开仍可使用。',
                 style: TextStyle(fontSize: 11.5, color: context.neutral(0.45)),
               ),
             ],
@@ -273,17 +287,17 @@ class _ConvertTabState extends State<ConvertTab> {
               for (final format in outputFormats)
                 ToolChoice(
                   label: format.label,
-                  selected: _format == format.id,
+                  selected: formatId == format.id,
                   onTap: format.available && !_busy
                       ? () => setState(() => _format = format.id)
                       : null,
                   disabledReason: format.reason.isEmpty
-                      ? '当前 ffmpeg 不支持该格式'
+                      ? '当前编码器不支持该格式'
                       : format.reason,
                 ),
               if (outputFormats.isEmpty)
                 Text(
-                  '等待 ffmpeg 检测结果…',
+                  '等待编码器检测结果…',
                   style: TextStyle(fontSize: 12, color: context.neutral(0.45)),
                 ),
             ],
@@ -376,7 +390,7 @@ class _ConvertTabState extends State<ConvertTab> {
         if (blockedReason != null) ...[
           ToolNotice(
             message: blockedReason,
-            tone: caps?.ffmpegAvailable == false
+            tone: caps?.available == false
                 ? ToolNoticeTone.warning
                 : ToolNoticeTone.info,
           ),
@@ -435,10 +449,7 @@ class _SavePresetDialogState extends State<_SavePresetDialog> {
           controller: _controller,
           autofocus: true,
           maxLength: 40,
-          decoration: const InputDecoration(
-            labelText: '预设名称',
-            counterText: '',
-          ),
+          decoration: const InputDecoration(labelText: '预设名称', counterText: ''),
           onSubmitted: (value) => Navigator.of(context).pop(value),
         ),
       ),

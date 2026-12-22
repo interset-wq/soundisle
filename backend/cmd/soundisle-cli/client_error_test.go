@@ -21,7 +21,7 @@ func TestClientParsesAdditiveRawErrorFields(t *testing.T) {
 	defer server.Close()
 	client := &Client{BaseURL: server.URL, Token: "t"}
 	var out map[string]any
-	err := client.getJSON(context.Background(), "/api/playlist", nil, &out)
+	err := client.getJSON(context.Background(), "/api/v1/playlist", nil, &out)
 	if err == nil {
 		t.Fatal("expected error")
 	}

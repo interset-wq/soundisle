@@ -10,12 +10,12 @@ import (
 	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
 )
 
-// HistoryResponse mirrors GET /api/history.
+// HistoryResponse mirrors GET /api/v1/history.
 type HistoryResponse struct {
 	History []coreapi.HistoryEntry `json:"history"`
 }
 
-// HistoryStatsResponse mirrors GET /api/stats.
+// HistoryStatsResponse mirrors GET /api/v1/stats.
 type HistoryStatsResponse struct {
 	TotalPlays  int                   `json:"totalPlays"`
 	UniqueSongs int                   `json:"uniqueSongs"`
@@ -28,13 +28,13 @@ func (a *API) History(ctx context.Context, limit int) (HistoryResponse, error) {
 		values["limit"] = []string{strconv.Itoa(limit)}
 	}
 	var out HistoryResponse
-	err := a.client.getJSON(ctx, "/api/history", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/history", values, &out)
 	return out, err
 }
 
 func (a *API) Stats(ctx context.Context) (map[string]any, error) {
 	var out map[string]any
-	err := a.client.getJSON(ctx, "/api/stats", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/stats", nil, &out)
 	return out, err
 }
 

@@ -21,7 +21,7 @@ type ExportPresetsResponse struct {
 
 func (a *API) ExportJobs(ctx context.Context) ([]coreapi.ExportJob, error) {
 	var out ExportJobsResponse
-	if err := a.client.getJSON(ctx, "/api/exports", nil, &out); err != nil {
+	if err := a.client.getJSON(ctx, "/api/v1/exports", nil, &out); err != nil {
 		return nil, err
 	}
 	if out.Jobs == nil {
@@ -36,7 +36,7 @@ func (a *API) ExportPresets(ctx context.Context, refresh bool) ([]coreapi.Export
 		values.Set("refresh", "1")
 	}
 	var out ExportPresetsResponse
-	if err := a.client.getJSON(ctx, "/api/exports/presets", values, &out); err != nil {
+	if err := a.client.getJSON(ctx, "/api/v1/exports/presets", values, &out); err != nil {
 		return nil, err
 	}
 	if out.Presets == nil {
@@ -47,42 +47,42 @@ func (a *API) ExportPresets(ctx context.Context, refresh bool) ([]coreapi.Export
 
 func (a *API) ExportJob(ctx context.Context, id string) (coreapi.ExportJob, error) {
 	var out coreapi.ExportJob
-	err := a.client.getJSON(ctx, "/api/exports/"+url.PathEscape(id), nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/exports/"+url.PathEscape(id), nil, &out)
 	return out, err
 }
 
 func (a *API) CreateExport(ctx context.Context, body map[string]any) (coreapi.ExportJob, error) {
 	var out coreapi.ExportJob
-	err := a.client.postJSON(ctx, "/api/exports", body, &out)
+	err := a.client.postJSON(ctx, "/api/v1/exports", body, &out)
 	return out, err
 }
 
 func (a *API) PreviewExport(ctx context.Context, body map[string]any) (coreapi.ExportJob, error) {
 	var out coreapi.ExportJob
-	err := a.client.postJSON(ctx, "/api/exports/preview", body, &out)
+	err := a.client.postJSON(ctx, "/api/v1/exports/preview", body, &out)
 	return out, err
 }
 
 func (a *API) CancelExport(ctx context.Context, id string) (coreapi.ExportJob, error) {
 	var out coreapi.ExportJob
-	err := a.client.postJSON(ctx, "/api/exports/"+url.PathEscape(id)+"/cancel", map[string]any{}, &out)
+	err := a.client.postJSON(ctx, "/api/v1/exports/"+url.PathEscape(id)+"/cancel", map[string]any{}, &out)
 	return out, err
 }
 
 func (a *API) RetryExport(ctx context.Context, id string) (coreapi.ExportJob, error) {
 	var out coreapi.ExportJob
-	err := a.client.postJSON(ctx, "/api/exports/"+url.PathEscape(id)+"/retry", map[string]any{}, &out)
+	err := a.client.postJSON(ctx, "/api/v1/exports/"+url.PathEscape(id)+"/retry", map[string]any{}, &out)
 	return out, err
 }
 
 func (a *API) SaveExportPreset(ctx context.Context, preset coreapi.ExportPreset) (coreapi.ExportPreset, error) {
 	var out coreapi.ExportPreset
-	err := a.client.postJSON(ctx, "/api/exports/presets", preset, &out)
+	err := a.client.postJSON(ctx, "/api/v1/exports/presets", preset, &out)
 	return out, err
 }
 
 func (a *API) DeleteExportPreset(ctx context.Context, id string) error {
-	return a.client.sendJSON(ctx, http.MethodDelete, "/api/exports/presets/"+url.PathEscape(id), nil, nil, nil)
+	return a.client.sendJSON(ctx, http.MethodDelete, "/api/v1/exports/presets/"+url.PathEscape(id), nil, nil, nil)
 }
 
 // decodeExportJobMap converts a typed job into the generic map shape the MCP

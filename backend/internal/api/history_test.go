@@ -22,7 +22,7 @@ func TestHistoryRecordsSongTransitions(t *testing.T) {
 	put := func(song *model.Song, playing bool) {
 		state := PlayerSnapshot{Playing: playing, Song: song}
 		raw, _ := json.Marshal(state)
-		resp, err := http.NewRequest(http.MethodPut, "/api/player", bytes.NewReader(raw))
+		resp, err := http.NewRequest(http.MethodPut, "/api/v1/player", bytes.NewReader(raw))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -31,12 +31,12 @@ func TestHistoryRecordsSongTransitions(t *testing.T) {
 		w := httptest.NewRecorder()
 		service.Handler().ServeHTTP(w, resp)
 		if w.Code != http.StatusOK {
-			t.Fatalf("PUT /api/player = %d: %s", w.Code, w.Body.String())
+			t.Fatalf("PUT /api/v1/player = %d: %s", w.Code, w.Body.String())
 		}
 	}
 
 	put(songA, true)
-	put(songA, true)  // 同一首歌的进度刷新不应重复记录
+	put(songA, true) // 同一首歌的进度刷新不应重复记录
 	put(songB, true)
 	put(songB, false) // 暂停不记录
 	put(nil, true)    // 无歌曲不记录
@@ -89,7 +89,7 @@ func TestHistoryHTTP(t *testing.T) {
 
 	server := httptest.NewServer(service.Handler())
 	defer server.Close()
-	for _, path := range []string{"/api/history", "/api/v1/history", "/api/stats", "/api/v1/stats"} {
+	for _, path := range []string{"/api/v1/history", "/api/v1/history", "/api/v1/stats", "/api/v1/stats"} {
 		req, err := http.NewRequest(http.MethodGet, server.URL+path, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -105,12 +105,12 @@ func TestHistoryHTTP(t *testing.T) {
 		}
 	}
 	// 未带 token 应被拒绝
-	resp, err := http.Get(server.URL + "/api/history")
+	resp, err := http.Get(server.URL + "/api/v1/history")
 	if err != nil {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("unauthenticated /api/history = %d", resp.StatusCode)
+		t.Fatalf("unauthenticated /api/v1/history = %d", resp.StatusCode)
 	}
 }

@@ -11,7 +11,7 @@ import (
 )
 
 // cmdSettings reads or updates the preferences shared with the desktop app.
-// The core treats PUT /api/settings as a full replacement, so every update
+// The core treats PUT /api/v1/settings as a full replacement, so every update
 // starts by reading the current object and merging only the supplied flags.
 func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 	fs := flag.NewFlagSet("settings", flag.ContinueOnError)

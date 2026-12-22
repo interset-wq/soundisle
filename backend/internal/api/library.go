@@ -275,7 +275,7 @@ func (l *Library) entryFor(path string, info os.FileInfo) *localEntry {
 		Ext:    strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), "."),
 		Size:   info.Size(),
 		Link:   path,
-		URL:    "/api/library/stream?path=" + url.QueryEscape(path),
+		URL:    "/api/v1/library/stream?path=" + url.QueryEscape(path),
 		Extra: map[string]string{
 			"path": path, "fileName": filepath.Base(path), "hasCover": "0",
 		},
@@ -327,7 +327,7 @@ func (l *Library) entryFor(path string, info os.FileInfo) *localEntry {
 			entry.coverMime = side.mime
 		}
 	}
-	coverURL := "/api/library/cover?path=" + url.QueryEscape(path)
+	coverURL := "/api/v1/library/cover?path=" + url.QueryEscape(path)
 	if len(entry.cover) > 0 {
 		song.Extra["hasCover"] = "1"
 		// Bump the URL whenever the artwork changes so the app's image cache

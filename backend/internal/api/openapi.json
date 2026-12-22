@@ -3,7 +3,7 @@
   "info": {
     "title": "Soundisle Core API",
     "version": "1.6.0",
-    "description": "Loopback JSON API shared by the Soundisle desktop app, soundisle-cli and MCP tools. Use the discovery file at $XDG_STATE_HOME/soundisle/core.json to find baseUrl and token. The /api/v1 prefix is the stable surface for external clients; /api without a version remains available for the bundled app.",
+    "description": "Loopback JSON API shared by the Soundisle desktop app, soundisle-cli and MCP tools. Use the discovery file at $XDG_STATE_HOME/soundisle/core.json to find baseUrl and token. /api/v1 is the only public API prefix; the unversioned /api alias was retired in v2.0.0.",
     "x-soundisle-api-version": "v1"
   },
   "servers": [
@@ -59,155 +59,451 @@
         "type": "object",
         "description": "Batch outcome counts. Partial success is normal; failed is the number of failed item entries.",
         "properties": {
-          "requested": {"type": "integer"},
-          "resolved": {"type": "integer"},
-          "failed": {"type": "integer"},
-          "duplicates": {"type": "integer"},
-          "queued": {"type": "integer"},
-          "skipped": {"type": "integer"},
-          "needsMetadata": {"type": "integer"},
-          "done": {"type": "integer"},
-          "failedTasks": {"type": "integer"},
-          "applied": {"type": "boolean"},
-          "timedOut": {"type": "boolean"}
+          "requested": {
+            "type": "integer"
+          },
+          "resolved": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "duplicates": {
+            "type": "integer"
+          },
+          "queued": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "needsMetadata": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "integer"
+          },
+          "failedTasks": {
+            "type": "integer"
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "timedOut": {
+            "type": "boolean"
+          }
         },
         "additionalProperties": true
       },
       "ActionItem": {
         "type": "object",
-        "required": ["status"],
+        "required": [
+          "status"
+        ],
         "properties": {
-          "input": {"type": "string"},
-          "kind": {"type": "string"},
-          "status": {"type": "string", "enum": ["resolved", "failed", "skipped"]},
-          "song": {"$ref": "#/components/schemas/Song"},
-          "ref": {"type": "string", "description": "Stable source:id song handle."},
-          "count": {"type": "integer"},
-          "code": {"type": "string"},
-          "error": {"type": "string"},
-          "hint": {"type": "string"}
+          "input": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "resolved",
+              "failed",
+              "skipped"
+            ]
+          },
+          "song": {
+            "$ref": "#/components/schemas/Song"
+          },
+          "ref": {
+            "type": "string",
+            "description": "Stable source:id song handle."
+          },
+          "count": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          }
         },
         "additionalProperties": true
       },
       "StructuredActionError": {
         "type": "object",
         "description": "Structured failure for /api/actions/*. Raw endpoints keep their string error body.",
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "properties": {
           "error": {
             "type": "object",
-            "required": ["code", "message"],
+            "required": [
+              "code",
+              "message"
+            ],
             "properties": {
-              "code": {"type": "string", "description": "Stable machine code such as no_match, no_trustworthy_match, player_unavailable, needs_metadata, confirm_required."},
-              "message": {"type": "string"},
-              "hint": {"type": "string"},
-              "nextAction": {"type": "string"}
+              "code": {
+                "type": "string",
+                "description": "Stable machine code such as no_match, no_trustworthy_match, player_unavailable, needs_metadata, confirm_required."
+              },
+              "message": {
+                "type": "string"
+              },
+              "hint": {
+                "type": "string"
+              },
+              "nextAction": {
+                "type": "string"
+              }
             }
           },
-          "details": {"type": "object", "additionalProperties": true}
+          "details": {
+            "type": "object",
+            "additionalProperties": true
+          }
         }
       },
       "ActionRequest": {
         "type": "object",
         "description": "Shared batch inputs for /actions/resolve, /actions/play, /actions/download and /actions/stream.",
         "properties": {
-          "query": {"type": "string"},
-          "queries": {"type": "array", "items": {"type": "string"}},
-          "songs": {"type": "array", "items": {"$ref": "#/components/schemas/Song"}},
-          "refs": {"type": "array", "items": {"type": "string", "description": "Stable source:id handles remembered from earlier search/discovery/actions."}},
-          "playlist": {"type": "string", "description": "Local collection id or unique name."},
-          "toplist": {"type": "object", "properties": {"source": {"type": "string"}, "id": {"type": "string"}}},
-          "album": {"type": "object", "properties": {"source": {"type": "string"}, "id": {"type": "string"}}},
-          "sources": {"type": "array", "items": {"type": "string"}, "description": "Provider ids, plus local/online markers."},
-          "type": {"type": "string"},
-          "quality": {"type": "string", "description": "studio (default for resolution) or any."},
-          "limit": {"type": "integer"},
-          "mode": {"type": "string", "enum": ["replace", "append", "insert"]},
-          "startIndex": {"type": "integer"},
-          "index": {"type": "integer"},
-          "loop": {"type": "string", "enum": ["none", "playlist", "track"]},
-          "minBitrate": {"type": "integer", "minimum": 0, "maximum": 10000},
-          "preferLossless": {"type": "boolean"},
-          "profile": {"type": "string", "enum": ["compact", "standard", "high", "lossless", "best"]},
-          "format": {"type": "string", "description": "Target format requirement, e.g. mp3."},
-          "tier": {"type": "string", "description": "Explicit source tier override."},
-          "bitrate": {"type": "integer", "description": "Optional lossy target bitrate cap in kbps."},
-          "wait": {"type": "boolean"},
-          "timeoutSeconds": {"type": "integer"},
-          "dryRun": {"type": "boolean"},
-          "localFirst": {"type": "boolean"},
-          "continueOnError": {"type": "boolean", "default": true},
-          "idempotencyKey": {"type": "string", "description": "Also accepted as the Idempotency-Key HTTP header."}
+          "query": {
+            "type": "string"
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Song"
+            }
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Stable source:id handles remembered from earlier search/discovery/actions."
+            }
+          },
+          "playlist": {
+            "type": "string",
+            "description": "Local collection id or unique name."
+          },
+          "toplist": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          "album": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Provider ids, plus local/online markers."
+          },
+          "type": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string",
+            "description": "studio (default for resolution) or any."
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "replace",
+              "append",
+              "insert"
+            ]
+          },
+          "startIndex": {
+            "type": "integer"
+          },
+          "index": {
+            "type": "integer"
+          },
+          "loop": {
+            "type": "string",
+            "enum": [
+              "none",
+              "playlist",
+              "track"
+            ]
+          },
+          "minBitrate": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "preferLossless": {
+            "type": "boolean"
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "standard",
+              "high",
+              "lossless",
+              "best"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "description": "Target format requirement, e.g. mp3."
+          },
+          "tier": {
+            "type": "string",
+            "description": "Explicit source tier override."
+          },
+          "bitrate": {
+            "type": "integer",
+            "description": "Optional lossy target bitrate cap in kbps."
+          },
+          "wait": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "localFirst": {
+            "type": "boolean"
+          },
+          "continueOnError": {
+            "type": "boolean",
+            "default": true
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "description": "Also accepted as the Idempotency-Key HTTP header."
+          }
         },
         "additionalProperties": true
       },
       "ActionResponse": {
         "type": "object",
-        "required": ["summary", "items"],
+        "required": [
+          "summary",
+          "items"
+        ],
         "properties": {
-          "summary": {"$ref": "#/components/schemas/ActionSummary"},
-          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ActionItem"}},
-          "songs": {"type": "array", "items": {"$ref": "#/components/schemas/Song"}},
-          "tasks": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
-          "command": {"type": "object", "additionalProperties": true},
-          "applied": {"type": "boolean"},
-          "queue": {"type": "object", "additionalProperties": true},
-          "player": {"type": "object", "additionalProperties": true},
-          "timedOut": {"type": "boolean"},
-          "dryRun": {"type": "boolean"}
+          "summary": {
+            "$ref": "#/components/schemas/ActionSummary"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionItem"
+            }
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Song"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "command": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "queue": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "player": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "timedOut": {
+            "type": "boolean"
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
         },
         "additionalProperties": true
       },
       "ActionSelector": {
         "type": "object",
         "description": "Selector identifying an online playlist, chart, album or downloaded item by source and id.",
-        "required": ["source", "id"],
+        "required": [
+          "source",
+          "id"
+        ],
         "properties": {
-          "source": {"type": "string"},
-          "id": {"type": "string"}
+          "source": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
         }
       },
       "SourceQualityTier": {
         "type": "object",
-        "required": ["value", "available"],
+        "required": [
+          "value",
+          "available"
+        ],
         "properties": {
-          "value": {"type": "string"},
-          "label": {"type": "string"},
-          "format": {"type": "string"},
-          "bitrate": {"type": "integer"},
-          "vip": {"type": "boolean"},
-          "available": {"type": "boolean"}
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "bitrate": {
+            "type": "integer"
+          },
+          "vip": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          }
         }
       },
       "SourceQualityReport": {
         "type": "object",
-        "required": ["source", "status", "supported", "tiers"],
+        "required": [
+          "source",
+          "status",
+          "supported",
+          "tiers"
+        ],
         "properties": {
-          "source": {"type": "string"},
-          "name": {"type": "string"},
-          "status": {"type": "string", "enum": ["available", "preview_only", "login_required", "unsupported", "unavailable", "error"]},
-          "supported": {"type": "boolean"},
-          "previewOnly": {"type": "boolean"},
-          "loginRequired": {"type": "boolean"},
-          "vipGated": {"type": "boolean"},
-          "tiers": {"type": "array", "items": {"$ref": "#/components/schemas/SourceQualityTier"}},
-          "hint": {"type": "string"},
-          "error": {"type": "string"},
-          "fetchedAt": {"type": "string", "format": "date-time"}
+          "source": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "preview_only",
+              "login_required",
+              "unsupported",
+              "unavailable",
+              "error"
+            ]
+          },
+          "supported": {
+            "type": "boolean"
+          },
+          "previewOnly": {
+            "type": "boolean"
+          },
+          "loginRequired": {
+            "type": "boolean"
+          },
+          "vipGated": {
+            "type": "boolean"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceQualityTier"
+            }
+          },
+          "hint": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "fetchedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "QualityProfileInfo": {
         "type": "object",
         "properties": {
-          "id": {"type": "string"},
-          "label": {"type": "string"},
-          "description": {"type": "string"},
-          "minBitrate": {"type": "integer"},
-          "maxBitrate": {"type": "integer"},
-          "losslessOnly": {"type": "boolean"},
-          "preferLossless": {"type": "boolean"},
-          "allowedFormats": {"type": "array", "items": {"type": "string"}},
-          "formatOrder": {"type": "array", "items": {"type": "string"}}
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "minBitrate": {
+            "type": "integer"
+          },
+          "maxBitrate": {
+            "type": "integer"
+          },
+          "losslessOnly": {
+            "type": "boolean"
+          },
+          "preferLossless": {
+            "type": "boolean"
+          },
+          "allowedFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "formatOrder": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       },
       "Song": {
@@ -350,84 +646,254 @@
       "SourceInfo": {
         "type": "object",
         "description": "Static source metadata, coarse legacy booleans and detailed capabilities derived from the pinned music-lib provider implementation. Static capability booleans never change on transient failures; runtime status lives on /api/v1/sources/status.",
-        "required": ["id", "name"],
+        "required": [
+          "id",
+          "name"
+        ],
         "properties": {
-          "id": {"type": "string"},
-          "name": {"type": "string"},
-          "search": {"type": "boolean"},
-          "searchSong": {"type": "boolean"},
-          "searchPlaylist": {"type": "boolean"},
-          "searchAlbum": {"type": "boolean"},
-          "playlist": {"type": "boolean"},
-          "album": {"type": "boolean"},
-          "parseLink": {"type": "boolean"},
-          "topList": {"type": "boolean", "description": "Legacy alias: toplists and toplist songs are both supported."},
-          "topLists": {"type": "boolean"},
-          "topListSongs": {"type": "boolean"},
-          "hotSongs": {"type": "boolean"},
-          "category": {"type": "boolean", "description": "Legacy alias: categories and category playlists are both supported."},
-          "categories": {"type": "boolean"},
-          "categoryPlaylists": {"type": "boolean"},
-          "recommend": {"type": "boolean"},
-          "userPlaylist": {"type": "boolean"},
-          "qrLogin": {"type": "boolean"},
-          "qrLoginTypes": {"type": "array", "items": {"type": "string"}, "description": "QR login flows such as qr, qq or wx."},
-          "cookieLogin": {"type": "boolean"},
-          "needsConfig": {"type": "boolean"},
-          "previewOnly": {"type": "boolean"},
-          "qualityTiers": {"type": "boolean"},
-          "qualitySummary": {"type": "string", "enum": ["preview_only", "selectable_tiers", "source_default"]},
-          "lyrics": {"type": "boolean"},
-          "note": {"type": "string"},
-          "credentialHint": {"type": "string"},
-          "caveats": {"type": "array", "items": {"type": "string"}}
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "search": {
+            "type": "boolean"
+          },
+          "searchSong": {
+            "type": "boolean"
+          },
+          "searchPlaylist": {
+            "type": "boolean"
+          },
+          "searchAlbum": {
+            "type": "boolean"
+          },
+          "playlist": {
+            "type": "boolean"
+          },
+          "album": {
+            "type": "boolean"
+          },
+          "parseLink": {
+            "type": "boolean"
+          },
+          "topList": {
+            "type": "boolean",
+            "description": "Legacy alias: toplists and toplist songs are both supported."
+          },
+          "topLists": {
+            "type": "boolean"
+          },
+          "topListSongs": {
+            "type": "boolean"
+          },
+          "hotSongs": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": "boolean",
+            "description": "Legacy alias: categories and category playlists are both supported."
+          },
+          "categories": {
+            "type": "boolean"
+          },
+          "categoryPlaylists": {
+            "type": "boolean"
+          },
+          "recommend": {
+            "type": "boolean"
+          },
+          "userPlaylist": {
+            "type": "boolean"
+          },
+          "qrLogin": {
+            "type": "boolean"
+          },
+          "qrLoginTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "QR login flows such as qr, qq or wx."
+          },
+          "cookieLogin": {
+            "type": "boolean"
+          },
+          "needsConfig": {
+            "type": "boolean"
+          },
+          "previewOnly": {
+            "type": "boolean"
+          },
+          "qualityTiers": {
+            "type": "boolean"
+          },
+          "qualitySummary": {
+            "type": "string",
+            "enum": [
+              "preview_only",
+              "selectable_tiers",
+              "source_default"
+            ]
+          },
+          "lyrics": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "credentialHint": {
+            "type": "string"
+          },
+          "caveats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       },
       "SourceCapabilityMatrix": {
         "type": "object",
         "description": "source id -> stable feature name -> static support boolean",
-        "additionalProperties": {"type": "object", "additionalProperties": {"type": "boolean"}}
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        }
       },
       "SourceStatus": {
         "type": "object",
-        "required": ["source", "status", "capabilities"],
+        "required": [
+          "source",
+          "status",
+          "capabilities"
+        ],
         "properties": {
-          "source": {"type": "string"},
-          "name": {"type": "string"},
-          "status": {"type": "string", "enum": ["ready", "needs_login", "needs_config", "preview_only", "degraded"]},
-          "needsLogin": {"type": "boolean"},
-          "needsConfig": {"type": "boolean"},
-          "previewOnly": {"type": "boolean"},
-          "cookieConfigured": {"type": "boolean"},
-          "credentialHint": {"type": "string"},
-          "caveats": {"type": "array", "items": {"type": "string"}},
-          "lastError": {"type": "string"},
-          "lastErrorKind": {"type": "string", "enum": ["timeout", "rate_limit", "auth", "network"]},
-          "lastErrorAt": {"type": "string", "format": "date-time"},
-          "lastSuccessAt": {"type": "string", "format": "date-time"},
-          "probedAt": {"type": "string", "format": "date-time"},
-          "probeFreshForSeconds": {"type": "integer"},
-          "capabilities": {"type": "object", "additionalProperties": {"type": "boolean"}},
-          "qualitySummary": {"type": "string"},
-          "quality": {"$ref": "#/components/schemas/SourceQualityReport"}
+          "source": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "needs_login",
+              "needs_config",
+              "preview_only",
+              "degraded"
+            ]
+          },
+          "needsLogin": {
+            "type": "boolean"
+          },
+          "needsConfig": {
+            "type": "boolean"
+          },
+          "previewOnly": {
+            "type": "boolean"
+          },
+          "cookieConfigured": {
+            "type": "boolean"
+          },
+          "credentialHint": {
+            "type": "string"
+          },
+          "caveats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "lastErrorKind": {
+            "type": "string",
+            "enum": [
+              "timeout",
+              "rate_limit",
+              "auth",
+              "network"
+            ]
+          },
+          "lastErrorAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSuccessAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "probedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "probeFreshForSeconds": {
+            "type": "integer"
+          },
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "qualitySummary": {
+            "type": "string"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/SourceQualityReport"
+          }
         }
       },
       "UnsupportedFeatureError": {
         "type": "object",
         "description": "Structured 422 response when a single-source endpoint requests a feature the provider does not implement. The provider is never queried.",
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "properties": {
           "error": {
             "type": "object",
-            "required": ["code", "message", "hint", "nextAction", "source", "feature", "alternatives"],
+            "required": [
+              "code",
+              "message",
+              "hint",
+              "nextAction",
+              "source",
+              "feature",
+              "alternatives"
+            ],
             "properties": {
-              "code": {"type": "string", "const": "unsupported_feature"},
-              "message": {"type": "string"},
-              "hint": {"type": "string"},
-              "nextAction": {"type": "string"},
-              "source": {"type": "string"},
-              "feature": {"type": "string"},
-              "alternatives": {"type": "array", "items": {"type": "string"}}
+              "code": {
+                "type": "string",
+                "const": "unsupported_feature"
+              },
+              "message": {
+                "type": "string"
+              },
+              "hint": {
+                "type": "string"
+              },
+              "nextAction": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "feature": {
+                "type": "string"
+              },
+              "alternatives": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
             }
           }
         }
@@ -456,8 +922,14 @@
           "error": {
             "type": "string"
           },
-          "skipped": {"type": "boolean", "description": "True when the source does not implement the requested feature/search type and was not queried."},
-          "skipReason": {"type": "string", "description": "Human-readable reason for a skipped source."},
+          "skipped": {
+            "type": "boolean",
+            "description": "True when the source does not implement the requested feature/search type and was not queried."
+          },
+          "skipReason": {
+            "type": "string",
+            "description": "Human-readable reason for a skipped source."
+          },
           "tookMs": {
             "type": "integer"
           }
@@ -595,21 +1067,54 @@
         "type": "object",
         "description": "Quality/format resolution report attached to play/stream/download results.",
         "properties": {
-          "profile": {"type": "string"},
-          "requestedFormat": {"type": "string"},
-          "chosenTier": {"type": "string"},
-          "chosenTierLabel": {"type": "string"},
-          "sourceFormat": {"type": "string"},
-          "outputFormat": {"type": "string"},
-          "bitrate": {"type": "integer"},
-          "sizeBytes": {"type": "integer"},
-          "downgraded": {"type": "boolean"},
-          "upgraded": {"type": "boolean"},
-          "transcodeNeeded": {"type": "boolean"},
-          "fallback": {"type": "boolean"},
-          "fallbackSteps": {"type": "array", "items": {"type": "string"}},
-          "reason": {"type": "string"},
-          "preview": {"type": "boolean"}
+          "profile": {
+            "type": "string"
+          },
+          "requestedFormat": {
+            "type": "string"
+          },
+          "chosenTier": {
+            "type": "string"
+          },
+          "chosenTierLabel": {
+            "type": "string"
+          },
+          "sourceFormat": {
+            "type": "string"
+          },
+          "outputFormat": {
+            "type": "string"
+          },
+          "bitrate": {
+            "type": "integer"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "downgraded": {
+            "type": "boolean"
+          },
+          "upgraded": {
+            "type": "boolean"
+          },
+          "transcodeNeeded": {
+            "type": "boolean"
+          },
+          "fallback": {
+            "type": "boolean"
+          },
+          "fallbackSteps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string"
+          },
+          "preview": {
+            "type": "boolean"
+          }
         }
       },
       "DownloadTask": {
@@ -1180,7 +1685,13 @@
           },
           "downloadProfile": {
             "type": "string",
-            "enum": ["compact", "standard", "high", "lossless", "best"],
+            "enum": [
+              "compact",
+              "standard",
+              "high",
+              "lossless",
+              "best"
+            ],
             "description": "Product quality profile for new downloads."
           },
           "preferredFormat": {
@@ -1189,7 +1700,13 @@
           },
           "playbackQuality": {
             "type": "string",
-            "enum": ["compact", "standard", "high", "lossless", "best"],
+            "enum": [
+              "compact",
+              "standard",
+              "high",
+              "lossless",
+              "best"
+            ],
             "description": "Playback quality profile, independent from download quality."
           },
           "themeMode": {
@@ -1271,192 +1788,646 @@
       },
       "ExportPreset": {
         "type": "object",
-        "required": ["id", "name", "format", "lossy", "embedCover", "sidecarLyrics", "playlistFile", "universal", "available"],
+        "required": [
+          "id",
+          "name",
+          "format",
+          "lossy",
+          "embedCover",
+          "sidecarLyrics",
+          "playlistFile",
+          "universal",
+          "available"
+        ],
         "properties": {
-          "id": {"type": "string"},
-          "name": {"type": "string"},
-          "description": {"type": "string"},
-          "format": {"type": "string"},
-          "lossy": {"type": "boolean"},
-          "qualityProfile": {"type": "string"},
-          "bitrateDefault": {"type": "integer"},
-          "bitrateOptions": {"type": "array", "items": {"type": "integer"}},
-          "sampleRate": {"type": "integer"},
-          "channels": {"type": "string", "enum": ["keep", "stereo", "mono"]},
-          "tagVersion": {"type": "string"},
-          "embedCover": {"type": "boolean"},
-          "sidecarLyrics": {"type": "boolean"},
-          "playlistFile": {"type": "boolean"},
-          "layout": {"type": "string", "enum": ["flat", "artist_album", "playlist"]},
-          "filenameTemplate": {"type": "string"},
-          "universal": {"type": "boolean", "description": "True for universal CBR MP3 44.1 kHz stereo ID3v2.3 presets; false presets carry explicit warnings."},
-          "warning": {"type": "string"},
-          "custom": {"type": "boolean"},
-          "available": {"type": "boolean"},
-          "reason": {"type": "string"}
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "lossy": {
+            "type": "boolean"
+          },
+          "qualityProfile": {
+            "type": "string"
+          },
+          "bitrateDefault": {
+            "type": "integer"
+          },
+          "bitrateOptions": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "sampleRate": {
+            "type": "integer"
+          },
+          "channels": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "stereo",
+              "mono"
+            ]
+          },
+          "tagVersion": {
+            "type": "string"
+          },
+          "embedCover": {
+            "type": "boolean"
+          },
+          "sidecarLyrics": {
+            "type": "boolean"
+          },
+          "playlistFile": {
+            "type": "boolean"
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "flat",
+              "artist_album",
+              "playlist"
+            ]
+          },
+          "filenameTemplate": {
+            "type": "string"
+          },
+          "universal": {
+            "type": "boolean",
+            "description": "True for universal CBR MP3 44.1 kHz stereo ID3v2.3 presets; false presets carry explicit warnings."
+          },
+          "warning": {
+            "type": "string"
+          },
+          "custom": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
         }
       },
       "ExportOptions": {
         "type": "object",
-        "required": ["preset", "format", "lossy", "embedCover", "sidecarLyrics", "playlistFile", "layout", "filenameTemplate", "universal"],
+        "required": [
+          "preset",
+          "format",
+          "lossy",
+          "embedCover",
+          "sidecarLyrics",
+          "playlistFile",
+          "layout",
+          "filenameTemplate",
+          "universal"
+        ],
         "properties": {
-          "preset": {"type": "string"},
-          "presetName": {"type": "string"},
-          "format": {"type": "string"},
-          "lossy": {"type": "boolean"},
-          "qualityProfile": {"type": "string"},
-          "bitrateKbps": {"type": "integer"},
-          "sampleRate": {"type": "integer"},
-          "channels": {"type": "string"},
-          "tagVersion": {"type": "string"},
-          "embedCover": {"type": "boolean"},
-          "sidecarLyrics": {"type": "boolean"},
-          "playlistFile": {"type": "boolean"},
-          "layout": {"type": "string", "enum": ["flat", "artist_album", "playlist"]},
-          "filenameTemplate": {"type": "string"},
-          "asciiFilenames": {"type": "boolean"},
-          "universal": {"type": "boolean"},
-          "warning": {"type": "string"}
+          "preset": {
+            "type": "string"
+          },
+          "presetName": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "lossy": {
+            "type": "boolean"
+          },
+          "qualityProfile": {
+            "type": "string"
+          },
+          "bitrateKbps": {
+            "type": "integer"
+          },
+          "sampleRate": {
+            "type": "integer"
+          },
+          "channels": {
+            "type": "string"
+          },
+          "tagVersion": {
+            "type": "string"
+          },
+          "embedCover": {
+            "type": "boolean"
+          },
+          "sidecarLyrics": {
+            "type": "boolean"
+          },
+          "playlistFile": {
+            "type": "boolean"
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "flat",
+              "artist_album",
+              "playlist"
+            ]
+          },
+          "filenameTemplate": {
+            "type": "string"
+          },
+          "asciiFilenames": {
+            "type": "boolean"
+          },
+          "universal": {
+            "type": "boolean"
+          },
+          "warning": {
+            "type": "string"
+          }
         }
       },
       "ExportItem": {
         "type": "object",
-        "required": ["index", "status", "progress"],
+        "required": [
+          "index",
+          "status",
+          "progress"
+        ],
         "properties": {
-          "index": {"type": "integer", "description": "Track output number (01, 02, ...); 0 for unresolved/skipped entries."},
-          "input": {"type": "string"},
-          "kind": {"type": "string"},
-          "ref": {"type": "string"},
-          "song": {"$ref": "#/components/schemas/Song"},
-          "folder": {"type": "string"},
-          "sourcePath": {"type": "string"},
-          "downloadTaskId": {"type": "string"},
-          "downloadQuality": {"$ref": "#/components/schemas/ResolutionReport"},
-          "status": {"type": "string", "enum": ["planned", "pending", "resolving", "downloading", "transcoding", "writing", "done", "skipped", "failed", "canceled"]},
-          "decision": {"type": "string", "enum": ["pending", "passthrough", "retag", "transcode"]},
-          "reason": {"type": "string"},
-          "sourceFormat": {"type": "string"},
-          "sourceBitrate": {"type": "integer"},
-          "targetFormat": {"type": "string"},
-          "outputPath": {"type": "string"},
-          "outputRel": {"type": "string"},
-          "outputBytes": {"type": "integer"},
-          "lyricsBytes": {"type": "integer"},
-          "estimatedBytes": {"type": "integer"},
-          "lyricsRel": {"type": "string"},
-          "coverEmbedded": {"type": "boolean"},
-          "progress": {"type": "number", "minimum": 0, "maximum": 1},
-          "error": {"type": "string"},
-          "code": {"type": "string"},
-          "hint": {"type": "string"},
-          "attempts": {"type": "integer"}
+          "index": {
+            "type": "integer",
+            "description": "Track output number (01, 02, ...); 0 for unresolved/skipped entries."
+          },
+          "input": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "song": {
+            "$ref": "#/components/schemas/Song"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "sourcePath": {
+            "type": "string"
+          },
+          "downloadTaskId": {
+            "type": "string"
+          },
+          "downloadQuality": {
+            "$ref": "#/components/schemas/ResolutionReport"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "pending",
+              "resolving",
+              "downloading",
+              "transcoding",
+              "writing",
+              "done",
+              "skipped",
+              "failed",
+              "canceled"
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "passthrough",
+              "retag",
+              "transcode"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "sourceFormat": {
+            "type": "string"
+          },
+          "sourceBitrate": {
+            "type": "integer"
+          },
+          "targetFormat": {
+            "type": "string"
+          },
+          "outputPath": {
+            "type": "string"
+          },
+          "outputRel": {
+            "type": "string"
+          },
+          "outputBytes": {
+            "type": "integer"
+          },
+          "lyricsBytes": {
+            "type": "integer"
+          },
+          "estimatedBytes": {
+            "type": "integer"
+          },
+          "lyricsRel": {
+            "type": "string"
+          },
+          "coverEmbedded": {
+            "type": "boolean"
+          },
+          "progress": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer"
+          }
         }
       },
       "ExportSummary": {
         "type": "object",
-        "required": ["requested", "resolved", "duplicates", "planned", "pending", "active", "done", "skipped", "failed", "canceled", "estimatedBytes", "outputBytes"],
+        "required": [
+          "requested",
+          "resolved",
+          "duplicates",
+          "planned",
+          "pending",
+          "active",
+          "done",
+          "skipped",
+          "failed",
+          "canceled",
+          "estimatedBytes",
+          "outputBytes"
+        ],
         "properties": {
-          "requested": {"type": "integer"},
-          "resolved": {"type": "integer"},
-          "duplicates": {"type": "integer"},
-          "planned": {"type": "integer"},
-          "pending": {"type": "integer"},
-          "active": {"type": "integer"},
-          "done": {"type": "integer"},
-          "skipped": {"type": "integer"},
-          "failed": {"type": "integer"},
-          "canceled": {"type": "integer"},
-          "estimatedBytes": {"type": "integer"},
-          "outputBytes": {"type": "integer"}
+          "requested": {
+            "type": "integer"
+          },
+          "resolved": {
+            "type": "integer"
+          },
+          "duplicates": {
+            "type": "integer"
+          },
+          "planned": {
+            "type": "integer"
+          },
+          "pending": {
+            "type": "integer"
+          },
+          "active": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "canceled": {
+            "type": "integer"
+          },
+          "estimatedBytes": {
+            "type": "integer"
+          },
+          "outputBytes": {
+            "type": "integer"
+          }
         }
       },
       "ExportJob": {
         "type": "object",
-        "required": ["id", "status", "options", "destination", "items", "summary", "freeSpaceKnown", "sufficientSpace", "progress", "createdAt", "updatedAt"],
+        "required": [
+          "id",
+          "status",
+          "options",
+          "destination",
+          "items",
+          "summary",
+          "freeSpaceKnown",
+          "sufficientSpace",
+          "progress",
+          "createdAt",
+          "updatedAt"
+        ],
         "properties": {
-          "id": {"type": "string"},
-          "status": {"type": "string", "enum": ["planned", "queued", "running", "done", "partial", "failed", "canceled"]},
-          "options": {"$ref": "#/components/schemas/ExportOptions"},
-          "destination": {"type": "string"},
-          "name": {"type": "string"},
-          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ExportItem"}},
-          "summary": {"$ref": "#/components/schemas/ExportSummary"},
-          "estimatedBytes": {"type": "integer"},
-          "actualBytes": {"type": "integer"},
-          "freeSpaceBytes": {"type": "integer"},
-          "freeSpaceKnown": {"type": "boolean"},
-          "sufficientSpace": {"type": "boolean"},
-          "blocked": {"type": "boolean"},
-          "warnings": {"type": "array", "items": {"type": "string"}},
-          "manifestPath": {"type": "string"},
-          "manifestRel": {"type": "string"},
-          "manifestTxtPath": {"type": "string"},
-          "manifestTxtRel": {"type": "string"},
-          "playlistPath": {"type": "string"},
-          "playlistRel": {"type": "string"},
-          "progress": {"type": "number", "minimum": 0, "maximum": 1},
-          "error": {"type": "string"},
-          "createdAt": {"type": "string", "format": "date-time"},
-          "updatedAt": {"type": "string", "format": "date-time"},
-          "finishedAt": {"type": "string", "format": "date-time"},
-          "dryRun": {"type": "boolean"},
-          "timedOut": {"type": "boolean"}
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "queued",
+              "running",
+              "done",
+              "partial",
+              "failed",
+              "canceled"
+            ]
+          },
+          "options": {
+            "$ref": "#/components/schemas/ExportOptions"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportItem"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ExportSummary"
+          },
+          "estimatedBytes": {
+            "type": "integer"
+          },
+          "actualBytes": {
+            "type": "integer"
+          },
+          "freeSpaceBytes": {
+            "type": "integer"
+          },
+          "freeSpaceKnown": {
+            "type": "boolean"
+          },
+          "sufficientSpace": {
+            "type": "boolean"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "manifestPath": {
+            "type": "string"
+          },
+          "manifestRel": {
+            "type": "string"
+          },
+          "manifestTxtPath": {
+            "type": "string"
+          },
+          "manifestTxtRel": {
+            "type": "string"
+          },
+          "playlistPath": {
+            "type": "string"
+          },
+          "playlistRel": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "error": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "timedOut": {
+            "type": "boolean"
+          }
         }
       },
       "ExportRequest": {
         "type": "object",
         "additionalProperties": true,
         "properties": {
-          "preset": {"type": "string", "description": "Built-in (tf-card-mp3, tf-card-compact, mp3-hifi, m4a-advanced, flac-lossless) or custom preset id; defaults to tf-card-mp3."},
-          "target": {"type": "string", "description": "Alias for preset."},
-          "to": {"type": "string", "description": "Destination folder / TF card folder."},
-          "destination": {"type": "string", "description": "Alias for to."},
-          "name": {"type": "string"},
-          "bitrate": {"type": "integer"},
-          "layout": {"type": "string", "enum": ["flat", "artist_album", "playlist"]},
-          "embedCover": {"type": "boolean"},
-          "sidecarLyrics": {"type": "boolean"},
-          "playlistFile": {"type": "boolean"},
-          "asciiFilenames": {"type": "boolean"},
-          "filenameTemplate": {"type": "string"},
-          "dryRun": {"type": "boolean"},
-          "wait": {"type": "boolean"},
-          "timeoutSeconds": {"type": "integer"},
-          "allowInsufficientSpace": {"type": "boolean"},
-          "idempotencyKey": {"type": "string"},
-          "query": {"type": "string"},
-          "queries": {"type": "array", "items": {"type": "string"}},
-          "songs": {"type": "array", "items": {"$ref": "#/components/schemas/Song"}},
-          "refs": {"type": "array", "items": {"type": "string"}},
-          "playlist": {"type": "string"},
-          "playlists": {"type": "array", "items": {"type": "string"}},
-          "toplist": {"$ref": "#/components/schemas/ActionSelector"},
-          "toplists": {"type": "array", "items": {"$ref": "#/components/schemas/ActionSelector"}},
-          "album": {"$ref": "#/components/schemas/ActionSelector"},
-          "albums": {"type": "array", "items": {"$ref": "#/components/schemas/ActionSelector"}},
-          "onlinePlaylists": {"type": "array", "items": {"$ref": "#/components/schemas/ActionSelector"}},
-          "sources": {"type": "array", "items": {"type": "string"}},
-          "quality": {"type": "string"},
-          "limit": {"type": "integer"},
-          "continueOnError": {"type": "boolean"},
-          "library": {"type": "boolean"},
-          "libraryQuery": {"type": "string"},
-          "localPaths": {"type": "array", "items": {"type": "string"}},
-          "downloadIds": {"type": "array", "items": {"type": "string"}},
-          "downloads": {"type": "boolean"},
-          "queue": {"type": "boolean"},
-          "history": {"type": "boolean"},
-          "historyLimit": {"type": "integer"},
-          "text": {"type": "string"},
-          "m3uPath": {"type": "string"},
-          "m3uPaths": {"type": "array", "items": {"type": "string"}},
-          "m3uContent": {"type": "string"},
-          "urls": {"type": "array", "items": {"type": "string"}}
+          "preset": {
+            "type": "string",
+            "description": "Built-in (tf-card-mp3, tf-card-compact, mp3-hifi, m4a-advanced, flac-lossless) or custom preset id; defaults to tf-card-mp3."
+          },
+          "target": {
+            "type": "string",
+            "description": "Alias for preset."
+          },
+          "to": {
+            "type": "string",
+            "description": "Destination folder / TF card folder."
+          },
+          "destination": {
+            "type": "string",
+            "description": "Alias for to."
+          },
+          "name": {
+            "type": "string"
+          },
+          "bitrate": {
+            "type": "integer"
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "flat",
+              "artist_album",
+              "playlist"
+            ]
+          },
+          "embedCover": {
+            "type": "boolean"
+          },
+          "sidecarLyrics": {
+            "type": "boolean"
+          },
+          "playlistFile": {
+            "type": "boolean"
+          },
+          "asciiFilenames": {
+            "type": "boolean"
+          },
+          "filenameTemplate": {
+            "type": "string"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "wait": {
+            "type": "boolean"
+          },
+          "timeoutSeconds": {
+            "type": "integer"
+          },
+          "allowInsufficientSpace": {
+            "type": "boolean"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Song"
+            }
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "playlist": {
+            "type": "string"
+          },
+          "playlists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "toplist": {
+            "$ref": "#/components/schemas/ActionSelector"
+          },
+          "toplists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionSelector"
+            }
+          },
+          "album": {
+            "$ref": "#/components/schemas/ActionSelector"
+          },
+          "albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionSelector"
+            }
+          },
+          "onlinePlaylists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionSelector"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "quality": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "continueOnError": {
+            "type": "boolean"
+          },
+          "library": {
+            "type": "boolean"
+          },
+          "libraryQuery": {
+            "type": "string"
+          },
+          "localPaths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "downloadIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "downloads": {
+            "type": "boolean"
+          },
+          "queue": {
+            "type": "boolean"
+          },
+          "history": {
+            "type": "boolean"
+          },
+          "historyLimit": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "m3uPath": {
+            "type": "string"
+          },
+          "m3uPaths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "m3uContent": {
+            "type": "string"
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       },
       "ToolCapabilities": {
         "type": "object",
         "required": [
+          "available",
+          "engine",
           "ffmpegAvailable",
           "ffprobeAvailable",
           "outputFormats",
@@ -1539,6 +2510,31 @@
           "probedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "True when the active encode engine can run toolbox jobs (desktop ffmpeg or mobile platform codecs)."
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "ffmpeg",
+              "platform",
+              "none"
+            ],
+            "description": "Active encode engine: desktop ffmpeg, in-app Android/iOS platform codecs, or none."
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "android",
+              "ios"
+            ],
+            "description": "Mobile platform when engine is platform."
+          },
+          "engineVersion": {
+            "type": "string",
+            "description": "Version string for the active engine."
           }
         }
       },
@@ -1719,6 +2715,10 @@
           "finishedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "cancelRequested": {
+            "type": "boolean",
+            "description": "True while an external platform worker has been asked to stop a running job."
           }
         }
       },
@@ -1923,6 +2923,69 @@
             "type": "boolean"
           }
         }
+      },
+      "ToolRuntimeRequest": {
+        "type": "object",
+        "required": [
+          "engine"
+        ],
+        "description": "Capability report registered by the in-app Android/iOS codec worker.",
+        "properties": {
+          "engine": {
+            "type": "string",
+            "enum": [
+              "platform"
+            ]
+          },
+          "platform": {
+            "type": "string",
+            "description": "android or ios"
+          },
+          "engineVersion": {
+            "type": "string"
+          },
+          "outputFormats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolOutputFormat"
+            }
+          },
+          "inputFormats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolInputFormat"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ToolWorkerReport": {
+        "type": "object",
+        "description": "Worker report body for progress, complete and fail job actions.",
+        "properties": {
+          "progress": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "output": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "errorKind": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
       }
     }
   },
@@ -1931,10 +2994,37 @@
       "post": {
         "summary": "Batch search",
         "description": "Search one or more queries in one call. Each item carries the complete SearchResponse, preserving raw provider groups and ranked results.",
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionRequest"}}}},
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {"description": "Batch search results", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
-          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Batch search results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid arguments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1942,11 +3032,47 @@
       "post": {
         "summary": "Resolve batch inputs to songs",
         "description": "Resolve queries, explicit songs, source:id refs, local playlists, charts and albums into song objects ready for play, download, playlist add or stream resolution. Partial failures are reported per item.",
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionRequest"}}}},
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {"description": "Resolved songs and item outcomes", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
-          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
-          "422": {"description": "No song resolved or continueOnError stopped on a failed item", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Resolved songs and item outcomes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid arguments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No song resolved or continueOnError stopped on a failed item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1954,12 +3080,57 @@
       "post": {
         "summary": "Resolve, queue and start playback in one call",
         "description": "Accepts one batch of selectors, queues replace/append/insert, waits briefly for the app or headless engine to apply it, and returns command, applied, queue and player state. Supports Idempotency-Key.",
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionRequest"}}}},
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {"description": "Queued command and resulting state", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
-          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
-          "409": {"description": "Player unavailable/idle", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
-          "422": {"description": "No song resolved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Queued command and resulting state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid arguments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Player unavailable/idle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No song resolved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1967,11 +3138,47 @@
       "post": {
         "summary": "Resolve and enqueue downloads in one batch",
         "description": "Accepts the same batch selectors as play plus quality constraints; dryRun previews resolution without queueing, wait polls until tasks finish or timeoutSeconds expires. Supports Idempotency-Key.",
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionRequest"}}}},
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {"description": "Batch resolution and download tasks", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
-          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
-          "422": {"description": "No trustworthy match or metadata needs confirmation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Batch resolution and download tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid arguments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No trustworthy match or metadata needs confirmation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1979,11 +3186,47 @@
       "post": {
         "summary": "Resolve playable stream URLs in one batch",
         "description": "Resolves selectors to songs and then to /api/stream tokens, reporting fallback and preview fields honestly.",
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionRequest"}}}},
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {"description": "Per-song stream entries", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
-          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
-          "422": {"description": "No song resolved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Per-song stream entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid arguments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No song resolved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1991,11 +3234,89 @@
       "post": {
         "summary": "Preview or apply playlist import from a text list or M3U",
         "description": "Dry run by default; create names the playlist to write. Text lists match local songs first and only local songs are added to a regular playlist. Supports Idempotency-Key.",
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["list", "m3u"]}, "text": {"type": "string"}, "path": {"type": "string"}, "content": {"type": "string"}, "name": {"type": "string"}, "create": {"type": "string"}, "sources": {"type": "array", "items": {"type": "string"}}, "quality": {"type": "string"}, "limit": {"type": "integer"}, "continueOnError": {"type": "boolean"}, "idempotencyKey": {"type": "string"}}}}}},
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "list",
+                      "m3u"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "create": {
+                    "type": "string"
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "quality": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "continueOnError": {
+                    "type": "boolean"
+                  },
+                  "idempotencyKey": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {"description": "Per-line/per-entry match report and optional created playlist", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
-          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
-          "422": {"description": "No local songs matched for create", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Per-line/per-entry match report and optional created playlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid arguments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No local songs matched for create",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -2003,11 +3324,106 @@
       "post": {
         "summary": "Batch local library edits and cleanup",
         "description": "action=meta edits metadata overrides for one or many paths; complete fills missing cover/lyrics from an explicit song, query or inferred tags; dedupe/trash are dry runs unless apply:true. Supports Idempotency-Key.",
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["action"], "properties": {"action": {"type": "string", "enum": ["meta", "complete", "dedupe", "trash"]}, "path": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}}, "name": {"type": "string"}, "artist": {"type": "string"}, "album": {"type": "string"}, "song": {"$ref": "#/components/schemas/Song"}, "query": {"type": "string"}, "sources": {"type": "array", "items": {"type": "string"}}, "quality": {"type": "string"}, "limit": {"type": "integer"}, "apply": {"type": "boolean"}, "continueOnError": {"type": "boolean"}, "idempotencyKey": {"type": "string"}}}}}},
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "meta",
+                      "complete",
+                      "dedupe",
+                      "trash"
+                    ]
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "paths": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "artist": {
+                    "type": "string"
+                  },
+                  "album": {
+                    "type": "string"
+                  },
+                  "song": {
+                    "$ref": "#/components/schemas/Song"
+                  },
+                  "query": {
+                    "type": "string"
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "quality": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "apply": {
+                    "type": "boolean"
+                  },
+                  "continueOnError": {
+                    "type": "boolean"
+                  },
+                  "idempotencyKey": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {"description": "Per-path outcomes or cleanup results", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ActionResponse"}}}},
-          "400": {"description": "Invalid arguments", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
-          "422": {"description": "All targeted edits failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Per-path outcomes or cleanup results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid arguments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "All targeted edits failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -2016,9 +3432,28 @@
         "summary": "Report runtime audio quality tiers and entitlement per source",
         "description": "Probes provider.AudioQualityProvider through the core facade (cached with a TTL; refresh=true bypasses the cache). Reports statuses for preview-only sources, login/cookie-gated accounts, unsupported sources and per-tier format/bitrate/VIP fields.",
         "parameters": [
-          {"name": "source", "in": "query", "schema": {"type": "string"}, "description": "Source id; repeat or pass comma-separated values. Defaults to configured enabled sources."},
-          {"name": "sources", "in": "query", "schema": {"type": "string"}},
-          {"name": "refresh", "in": "query", "schema": {"type": "boolean"}}
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Source id; repeat or pass comma-separated values. Defaults to configured enabled sources."
+          },
+          {
+            "name": "sources",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -2028,9 +3463,21 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "sources": {"type": "array", "items": {"$ref": "#/components/schemas/SourceQualityReport"}},
-                    "profiles": {"type": "array", "items": {"$ref": "#/components/schemas/QualityProfileInfo"}},
-                    "ttlSeconds": {"type": "integer"}
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SourceQualityReport"
+                      }
+                    },
+                    "profiles": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QualityProfileInfo"
+                      }
+                    },
+                    "ttlSeconds": {
+                      "type": "integer"
+                    }
                   }
                 }
               }
@@ -2157,10 +3604,40 @@
         "summary": "Report runtime source availability, credentials, probe freshness and capabilities",
         "description": "Static capabilities describe what each provider implements and never change on transient failures. status reports ready/needs_login/needs_config/preview_only/degraded plus the classified last error (timeout, rate_limit, auth, network). Pass probe=true to probe runtime quality tiers through the provider facade and refresh=true to bypass its cache; freshness is reported via probedAt/probeFreshForSeconds.",
         "parameters": [
-          {"name": "source", "in": "query", "schema": {"type": "string"}, "description": "Source id; repeat or pass comma-separated values. Omitted reports all known sources."},
-          {"name": "sources", "in": "query", "schema": {"type": "string"}, "description": "Comma-separated ids (alias for source)."},
-          {"name": "probe", "in": "query", "schema": {"type": "boolean", "default": false}, "description": "Also probe runtime quality tiers."},
-          {"name": "refresh", "in": "query", "schema": {"type": "boolean", "default": false}, "description": "Bypass the quality probe cache."}
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Source id; repeat or pass comma-separated values. Omitted reports all known sources."
+          },
+          {
+            "name": "sources",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated ids (alias for source)."
+          },
+          {
+            "name": "probe",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Also probe runtime quality tiers."
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Bypass the quality probe cache."
+          }
         ],
         "responses": {
           "200": {
@@ -2170,10 +3647,22 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "sources": {"type": "array", "items": {"$ref": "#/components/schemas/SourceStatus"}},
-                    "total": {"type": "integer"},
-                    "probedAt": {"type": "string", "format": "date-time"},
-                    "probeFreshForSeconds": {"type": "integer"}
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SourceStatus"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "probedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "probeFreshForSeconds": {
+                      "type": "integer"
+                    }
                   }
                 }
               }
@@ -2271,7 +3760,13 @@
                   },
                   "profile": {
                     "type": "string",
-                    "enum": ["compact", "standard", "high", "lossless", "best"]
+                    "enum": [
+                      "compact",
+                      "standard",
+                      "high",
+                      "lossless",
+                      "best"
+                    ]
                   },
                   "format": {
                     "type": "string"
@@ -2342,7 +3837,13 @@
                   },
                   "profile": {
                     "type": "string",
-                    "enum": ["compact", "standard", "high", "lossless", "best"],
+                    "enum": [
+                      "compact",
+                      "standard",
+                      "high",
+                      "lossless",
+                      "best"
+                    ],
                     "description": "Product quality profile; defaults to settings.downloadProfile when omitted."
                   },
                   "format": {
@@ -2800,56 +4301,56 @@
           }
         }
       },
-        "delete": {
-          "summary": "Delete one local library file by path",
-          "parameters": [
-            {
-              "name": "path",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
+      "delete": {
+        "summary": "Delete one local library file by path",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
-          ],
-          "responses": {
-            "200": {
-              "description": "Deleted",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "properties": {
-                      "ok": {
-                        "type": "boolean"
-                      }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
                     }
                   }
                 }
               }
-            },
-            "400": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "404": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           }
         }
+      }
     },
     "/api/v1/loudness": {
       "get": {
@@ -3619,7 +5120,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["paths"],
+                "required": [
+                  "paths"
+                ],
                 "properties": {
                   "paths": {
                     "type": "array",
@@ -4258,8 +5761,15 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "jobs": {"type": "array", "items": {"$ref": "#/components/schemas/ExportJob"}},
-                    "total": {"type": "integer"}
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ExportJob"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
                   }
                 }
               }
@@ -4272,13 +5782,55 @@
         "description": "With dryRun:true returns a write plan without creating a job or touching the destination. Otherwise queues a persistent job; pass wait:true (and timeoutSeconds) to block until terminal and receive final per-item results, or poll GET /api/v1/exports/{id}. Existing destination files are never overwritten; collision suffixes are added. Returns structured errors such as insufficient_space (507) or no_songs (422).",
         "requestBody": {
           "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportRequest"}}}
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          }
         },
         "responses": {
-          "200": {"description": "Completed export job (wait:true or dryRun)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
-          "202": {"description": "Queued export job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
-          "422": {"description": "No songs resolved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
-          "507": {"description": "Insufficient destination free space unless allowInsufficientSpace:true", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Completed export job (wait:true or dryRun)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJob"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Queued export job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJob"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No songs resolved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          },
+          "507": {
+            "description": "Insufficient destination free space unless allowInsufficientSpace:true",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -4287,18 +5839,50 @@
         "summary": "Resolve export selectors and return a write plan with size/free-space/warnings",
         "requestBody": {
           "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportRequest"}}}
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          }
         },
         "responses": {
-          "200": {"description": "Planned export (dryRun:true, status planned)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
-          "422": {"description": "No songs resolved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Planned export (dryRun:true, status planned)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJob"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No songs resolved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/api/v1/exports/presets": {
       "get": {
         "summary": "List built-in and saved custom export presets with encoder availability and warnings",
-        "parameters": [{"name": "refresh", "in": "query", "schema": {"type": "boolean"}}],
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Export presets",
@@ -4307,8 +5891,15 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "presets": {"type": "array", "items": {"$ref": "#/components/schemas/ExportPreset"}},
-                    "total": {"type": "integer"}
+                    "presets": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ExportPreset"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
                   }
                 }
               }
@@ -4320,59 +5911,208 @@
         "summary": "Save a custom export preset",
         "requestBody": {
           "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportPreset"}}}
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportPreset"
+              }
+            }
+          }
         },
         "responses": {
-          "201": {"description": "Saved preset", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportPreset"}}}},
-          "400": {"description": "Invalid preset", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "201": {
+            "description": "Saved preset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPreset"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid preset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/api/v1/exports/presets/{id}": {
       "delete": {
         "summary": "Delete a saved custom export preset",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {"description": "Deleted", "content": {"application/json": {"schema": {"type": "object", "properties": {"ok": {"type": "boolean"}, "id": {"type": "string"}}}}}},
-          "404": {"description": "Preset not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Preset not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/api/v1/exports/{id}": {
       "get": {
         "summary": "Read one export job with per-item status, paths, decisions and sizes",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {"description": "Export job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
-          "404": {"description": "Job not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Export job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJob"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Job not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/api/v1/exports/{id}/cancel": {
       "post": {
         "summary": "Cancel a queued or running export job; completed files are kept for retry",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": {"description": "Canceled/current export job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
-          "404": {"description": "Job not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "200": {
+            "description": "Canceled/current export job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJob"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Job not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/api/v1/exports/{id}/retry": {
       "post": {
         "summary": "Resume failed/canceled items of an export job without overwriting completed files",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "202": {"description": "Re-queued export job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportJob"}}}},
-          "404": {"description": "Job not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}},
-          "409": {"description": "Active job or nothing to retry", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StructuredActionError"}}}}
+          "202": {
+            "description": "Re-queued export job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJob"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Job not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Active job or nothing to retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredActionError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/api/v1/tools/capabilities": {
       "get": {
-        "summary": "Probe ffmpeg and supported codecs",
-        "description": "Reports whether ffmpeg is available, which output/input formats work and the default output directory. Pass refresh=1 to bypass the 30-second probe cache.",
+        "summary": "Probe the active encode engine and codecs",
+        "description": "Reports whether the active encode engine (desktop ffmpeg or mobile platform codecs) is available, which output/input formats work, the engine identity and the default output directory. Pass refresh=1 to bypass the desktop ffmpeg probe cache.",
         "parameters": [
           {
             "name": "refresh",
@@ -4611,12 +6351,48 @@
             }
           }
         }
+      },
+      "get": {
+        "summary": "Read one tool job",
+        "description": "Returns the current job snapshot including cancelRequested so an external worker can stop native work.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Job snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolJob"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Job not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/tools/jobs/{id}/{action}": {
       "post": {
-        "summary": "Cancel or retry a tool job",
-        "description": "cancel stops a running job or drops a queued one; retry re-queues a failed or canceled job with the same options.",
+        "summary": "Cancel, retry or report progress for a tool job",
+        "description": "cancel stops a queued/running job; retry re-queues a failed or canceled job; progress/complete/fail are called by the registered platform codec worker.",
         "parameters": [
           {
             "name": "id",
@@ -4634,7 +6410,10 @@
               "type": "string",
               "enum": [
                 "cancel",
-                "retry"
+                "retry",
+                "progress",
+                "complete",
+                "fail"
               ]
             }
           }
@@ -4657,6 +6436,26 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            }
+          },
+          "200": {
+            "description": "Worker report applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolJob"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolWorkerReport"
               }
             }
           }
@@ -4857,722 +6656,802 @@
         }
       }
     },
-      "/api/v1/cookies": {
-        "get": {
-          "summary": "List saved account cookies by source",
-          "responses": {
-            "200": {
-              "description": "Account cookies keyed by source id",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "properties": {
-                      "cookies": {
-                        "type": "object",
-                        "additionalProperties": {
-                          "type": "string"
-                        }
+    "/api/v1/cookies": {
+      "get": {
+        "summary": "List saved account cookies by source",
+        "responses": {
+          "200": {
+            "description": "Account cookies keyed by source id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cookies": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
                       }
                     }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Set or clear a source cookie",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional source id alias when not in the body."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "source"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "cookie": {
+                    "type": "string"
                   }
                 }
               }
             }
           }
         },
-        "put": {
-          "summary": "Set or clear a source cookie",
-          "parameters": [
-            {
-              "name": "source",
-              "in": "query",
-              "schema": {
-                "type": "string"
-              },
-              "description": "Optional source id alias when not in the body."
-            }
-          ],
-          "requestBody": {
-            "required": true,
+        "responses": {
+          "200": {
+            "description": "Saved",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "source"
-                  ],
                   "properties": {
-                    "source": {
-                      "type": "string"
-                    },
-                    "value": {
-                      "type": "string"
-                    },
-                    "cookie": {
-                      "type": "string"
+                    "ok": {
+                      "type": "boolean"
                     }
                   }
                 }
               }
             }
           },
-          "responses": {
-            "200": {
-              "description": "Saved",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "properties": {
-                      "ok": {
-                        "type": "boolean"
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/playlist": {
-        "get": {
-          "summary": "Get raw playlist detail and songs for one source",
-          "parameters": [
-            {
-              "name": "source",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            },
-            {
-              "name": "id",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Raw playlist detail",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "additionalProperties": true
-                  }
-                }
-              }
-            },
-            "422": {
-              "description": "Unsupported source feature",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/UnsupportedFeatureError"
-                  }
-                }
-              }
-            },
-            "502": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/album": {
-        "get": {
-          "summary": "Get raw album detail and songs for one source",
-          "parameters": [
-            {
-              "name": "source",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            },
-            {
-              "name": "id",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Raw album detail",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "additionalProperties": true
-                  }
-                }
-              }
-            },
-            "422": {
-              "description": "Unsupported source feature",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/UnsupportedFeatureError"
-                  }
-                }
-              }
-            },
-            "502": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/parse": {
-        "get": {
-          "summary": "Parse a supported music share link",
-          "parameters": [
-            {
-              "name": "url",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Parsed playlist, album or song",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "additionalProperties": true
-                  }
-                }
-              }
-            },
-            "422": {
-              "description": "Unsupported source feature",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/UnsupportedFeatureError"
-                  }
-                }
-              }
-            },
-            "502": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/lyric": {
-        "post": {
-          "summary": "Fetch lyrics for a song",
-          "requestBody": {
-            "required": true,
+          "400": {
+            "description": "Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "song"
-                  ],
-                  "properties": {
-                    "song": {
-                      "$ref": "#/components/schemas/Song"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "responses": {
-            "200": {
-              "description": "Lyrics result",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "properties": {
-                      "lyric": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "422": {
-              "description": "Unsupported source feature",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/UnsupportedFeatureError"
-                  }
-                }
-              }
-            },
-            "502": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/export/m3u": {
-        "post": {
-          "summary": "Write an M3U playlist from a collection or song list",
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "responses": {
-            "200": {
-              "description": "Written playlist path",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "properties": {
-                      "path": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/import/m3u": {
-        "post": {
-          "summary": "Import songs from an M3U file",
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "responses": {
-            "200": {
-              "description": "Import result",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "additionalProperties": true
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/stream/{token}": {
-        "get": {
-          "summary": "Stream resolved audio bytes for a short-lived token",
-          "parameters": [
-            {
-              "name": "token",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Audio stream",
-              "content": {
-                "application/octet-stream": {
-                  "schema": {
-                    "type": "string",
-                    "format": "binary"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "410": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/cover": {
-        "get": {
-          "summary": "Proxy a source cover image",
-          "parameters": [
-            {
-              "name": "url",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            },
-            {
-              "name": "source",
-              "in": "query",
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Cover image",
-              "content": {
-                "image/*": {
-                  "schema": {
-                    "type": "string",
-                    "format": "binary"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "502": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/library/stream": {
-        "get": {
-          "summary": "Stream a local library file",
-          "parameters": [
-            {
-              "name": "path",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Local audio stream",
-              "content": {
-                "application/octet-stream": {
-                  "schema": {
-                    "type": "string",
-                    "format": "binary"
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/library/cover": {
-        "get": {
-          "summary": "Serve a local song cover image",
-          "parameters": [
-            {
-              "name": "path",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Cover image",
-              "content": {
-                "image/*": {
-                  "schema": {
-                    "type": "string",
-                    "format": "binary"
-                  }
-                }
-              }
-            },
-            "404": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/library/delete": {
-        "post": {
-          "summary": "Delete a batch of local library files with preview/apply semantics",
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "responses": {
-            "200": {
-              "description": "Delete result",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "additionalProperties": true
-                  }
-                }
-              }
-            },
-            "400": {
-              "description": "Error",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/login/{source}/create": {
-        "post": {
-          "summary": "Create a QR login session for a source",
-          "parameters": [
-            {
-              "name": "source",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            },
-            {
-              "name": "type",
-              "in": "query",
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "QR login session",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "additionalProperties": true
-                  }
-                }
-              }
-            },
-            "422": {
-              "description": "Source has no QR login capability",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/UnsupportedFeatureError"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "/api/v1/login/{source}/check": {
-        "post": {
-          "summary": "Check a QR login session and save its cookie when complete",
-          "parameters": [
-            {
-              "name": "source",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            },
-            {
-              "name": "type",
-              "in": "query",
-              "schema": {
-                "type": "string"
-              }
-            },
-            {
-              "name": "key",
-              "in": "query",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Login status",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "additionalProperties": true
-                  }
-                }
-              }
-            },
-            "422": {
-              "description": "Source has no QR login capability",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/UnsupportedFeatureError"
-                  }
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           }
         }
       }
+    },
+    "/api/v1/playlist": {
+      "get": {
+        "summary": "Get raw playlist detail and songs for one source",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw playlist detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unsupported source feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/album": {
+      "get": {
+        "summary": "Get raw album detail and songs for one source",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw album detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unsupported source feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/parse": {
+      "get": {
+        "summary": "Parse a supported music share link",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Parsed playlist, album or song",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unsupported source feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lyric": {
+      "post": {
+        "summary": "Fetch lyrics for a song",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "song"
+                ],
+                "properties": {
+                  "song": {
+                    "$ref": "#/components/schemas/Song"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lyrics result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lyric": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unsupported source feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export/m3u": {
+      "post": {
+        "summary": "Write an M3U playlist from a collection or song list",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Written playlist path",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/import/m3u": {
+      "post": {
+        "summary": "Import songs from an M3U file",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Import result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stream/{token}": {
+      "get": {
+        "summary": "Stream resolved audio bytes for a short-lived token",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audio stream",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cover": {
+      "get": {
+        "summary": "Proxy a source cover image",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cover image",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library/stream": {
+      "get": {
+        "summary": "Stream a local library file",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local audio stream",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library/cover": {
+      "get": {
+        "summary": "Serve a local song cover image",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cover image",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library/delete": {
+      "post": {
+        "summary": "Delete a batch of local library files with preview/apply semantics",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Delete result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/login/{source}/create": {
+      "post": {
+        "summary": "Create a QR login session for a source",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "QR login session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Source has no QR login capability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/login/{source}/check": {
+      "post": {
+        "summary": "Check a QR login session and save its cookie when complete",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Login status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Source has no QR login capability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedFeatureError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/runtime": {
+      "post": {
+        "summary": "Register the in-app platform codec worker",
+        "description": "Called by the Android/iOS app after probing native codecs. Switches the toolbox queue to external execution and returns the effective capabilities.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolRuntimeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Registered capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCapabilities"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid capability report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/jobs/next": {
+      "post": {
+        "summary": "Claim the next queued tool job",
+        "description": "External platform workers claim the oldest queued job. The response carries the planned sanitized output path; job is null when nothing is queued.",
+        "responses": {
+          "200": {
+            "description": "Claimed job or idle response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/ToolJob"
+                        }
+                      ]
+                    },
+                    "outputPath": {
+                      "type": "string",
+                      "description": "Planned final output path when a job is claimed."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No platform runtime registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

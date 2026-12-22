@@ -162,7 +162,7 @@ flat split-pane look with the new bordered cards.
     hints and stops overwriting settings when directory settings are saved.
     Playback quality is an independent profile in 播放; the song/source sheet
     shows actual current format/bitrate/size, live runtime tiers and formats
-    from `/api/qualities`, plus preview/login hints; download rows show actual
+    from `/api/v1/qualities`, plus preview/login hints; download rows show actual
     format/bitrate/size, downgrade/transcode warnings and fallback source,
     while the long-press download action offers a one-off override picker.
     Shared picker, settings, sheet and download-tile tests run in light/dark
@@ -290,7 +290,7 @@ source ids:
   requests are never issued.
 - **Search**: per-type filter chips only list sources supporting that search
   type; the landing page shows a compact capability/status card sourced from
-  `/api/sources/status` (caveats, preview-only/login hints, refresh) and link
+  `/api/v1/sources/status` (caveats, preview-only/login hints, refresh) and link
   parsing hides/refuses when no enabled source supports it.
 - **Player / song actions**: source-switch section and action appear only when
   another search-capable source exists; preview-only songs show an honest
@@ -311,9 +311,30 @@ source ids:
   groups. Loading spinner and disabled state follow the Ink Glass pill/button
   styles.
 - Raw API errors are rendered with hint/nextAction where available by CLI/MCP;
-  the unversioned `/api` alias is documented as deprecated while `/api/v1`
-  stays the stable surface.
+  the unversioned `/api` alias was retired in v2.0.0 so `/api/v1` is the only
+  API surface.
 - Reviewed layouts in light/dark at phone (390px), narrow desktop and wide
   desktop through the existing widget suites plus new capability/retry tests;
   no fixed-chrome overflow or skeleton mismatch was introduced by the extra
   status/filter rows.
+
+
+## Mobile toolbox pass (v2.0.0 / M12)
+
+- 工具 is now a top-level phone tab (5th bottom-navigation destination) and
+  remains a desktop sidebar item. The mobile layout uses a plain tab column
+  (no second mini player), a wrapping pill toolbar for
+  格式转换/编码修复/剪辑/视频转音频/导出到设备/任务, and drag-and-drop only on
+  desktop platforms.
+- Capability UI is engine-neutral: `available` plus `engine`/`platform`/
+  `engineVersion` show either bundled/system ffmpeg or 平台编解码器 (Android
+  MediaCodec / iOS AVFoundation). Convert/extract auto-select the first
+  available output format (M4A on phones where MP3 is unavailable); disabled
+  formats show the engine reason. Trim '保持原格式' falls back to an available
+  format and the predicted output name matches it.
+- Local song menus on phones now expose 「用工具箱处理」, and library multi-select
+  shows the toolbox batch action on every screen size. Job cards keep the Ink
+  Glass panel/pill styling, with notes/cancel states flowing from the shared
+  job queue.
+- Reviewed light/dark at 390px phone width through the widget tests plus a new
+  phone-toggle/M4A fallback test; no overflow or duplicate mini player.

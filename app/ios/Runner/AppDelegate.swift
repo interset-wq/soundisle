@@ -8,6 +8,7 @@ import MusicCore
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let channelName = "app.soundisle/backend"
+  private var platformTools: PlatformTools?
 
   override func application(
     _ application: UIApplication,
@@ -18,6 +19,9 @@ import MusicCore
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let toolsRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "PlatformTools") {
+      platformTools = PlatformTools(messenger: toolsRegistrar.messenger())
+    }
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MusicCoreBridge") else {
       return
     }

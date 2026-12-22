@@ -12,7 +12,7 @@
 - **音源能力透明**：内置 `music-lib` 能力矩阵（榜单、热门、分类、推荐、个人歌单、链接解析、歌词、登录/试听限制），界面和 Agent 接口自动隐藏不支持的入口，运行时状态与静态能力分离（`/api/v1/sources`、`/api/v1/sources/status`）。
 - **音质与兼容**：按场景选择 `compact`/`standard`/`high`/`lossless`/`best` 音质档位与目标格式（如 MP3），下载与播放返回实际音质、来源格式及降级/转码提示，适配车载、MP3/MP4 播放器与 TF 卡。
 - **Agent 友好**：提供 `soundisle-cli`、MCP Server、Skill 与本地 HTTP/JSON API，可用于查询、播放控制、队列与工具任务。
-- **本地工具箱**：格式转换、音频修复、裁剪、视频提取音频；支持任务队列、拖拽输入与预设。桌面端内置 LGPL FFmpeg/FFprobe（可回退系统 ffmpeg）。
+- **本地工具箱**：格式转换、音频修复、裁剪、视频提取音频；支持任务队列、拖拽输入与预设，移动端也是顶层入口。桌面端内置 LGPL FFmpeg/FFprobe（可回退系统 ffmpeg）；Android/iOS 使用系统平台编解码器（MediaCodec / AVFoundation，输出 M4A/WAV），详见 [`docs/mobile-tools.md`](docs/mobile-tools.md)。
 - **无头模式**：可在无桌面环境运行 `soundisle-core --headless`，通过 CLI/MCP 控制播放。
 
 ## 支持平台
@@ -60,13 +60,14 @@ MCP 任务工具与批量调用：[`docs/mcp.md`](docs/mcp.md)。
 - **格式兼容优先**：MP3 目标会优先选择来源直接提供的 MP3 档位，避免下载更大的 OGG/FLAC 后再转码；只有没有兼容档位时才下载一个最佳候选并转码一次，每个条目的决策与原因都会记录。已有的目标文件、清单或歌词文件永不覆盖，重名自动追加 ` (2)` 等后缀。
 - **文件名与设备安全**：默认保留中文/表情并清理 FAT32 非法字符、尾随点/空格与设备保留名，可选 ASCII 安全文件名；支持平铺、按歌手/专辑、按歌单文件夹布局；完成后生成 JSON/文本清单与 `.m3u8` 播放列表。
 - **批量与恢复**：导出任务持久保存，可取消、重试失败/取消项并继续剩余条目；支持 CLI 一次调用（`soundisle-cli export --target tf-card-mp3 --bitrate 192 --to E:\Music --playlist pl_xxx --wait`，`--dry-run` 仅预览）与 MCP 一个 `export` 工具调用，无需逐首循环。
-- **说明**：通用 MP3 组合覆盖主流 TF 卡/车载/MP3/MP4 播放器，但廉价设备仍可能有码率、封面体积或目录深度限制，建议在真实设备上试播确认；移动端导出受平台 ffmpeg 能力限制，详见 [`docs/export.md`](docs/export.md)。
+- **说明**：通用 MP3 组合覆盖主流 TF 卡/车载/MP3/MP4 播放器，但廉价设备仍可能有码率、封面体积或目录深度限制，建议在真实设备上试播确认；移动端的格式转换、剪辑与视频提取音频由系统平台编解码器提供（M4A/WAV），导出转码仍取决于可用编码器，详见 [`docs/export.md`](docs/export.md) 与 [`docs/mobile-tools.md`](docs/mobile-tools.md)。
 
 ## 文档
 
 - [`docs/roadmap.md`](docs/roadmap.md)：里程碑与发布计划（规划事实来源）
 - [`docs/capabilities.md`](docs/capabilities.md)：音源能力矩阵、运行时状态与不支持功能的错误约定
-- [`docs/hardening.md`](docs/hardening.md)：1.x 加固、错误/弃用约定与 v2.0.0 延后项
+- [`docs/hardening.md`](docs/hardening.md)：1.x 加固、错误约定与 v2.0.0 变更
+- [`docs/mobile-tools.md`](docs/mobile-tools.md)：移动端平台编解码器、外部任务协议与真机验证清单
 - [`docs/design.md`](docs/design.md)：设计与实现说明
 - [`docs/release.md`](docs/release.md)：发布流程与产物说明
 - [`AGENTS.md`](AGENTS.md)：仓库协作与工程规则

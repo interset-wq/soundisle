@@ -90,14 +90,14 @@ func TestResolveQueueSongPrefersLocal(t *testing.T) {
 	var searched bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/library":
+		case "/api/v1/library":
 			_ = json.NewEncoder(w).Encode(LibraryResponse{
 				Total: 1,
 				Songs: []model.Song{
 					{ID: "local:a", Source: "local", Name: "稻香", Artist: "周杰伦"},
 				},
 			})
-		case "/api/search":
+		case "/api/v1/search":
 			searched = true
 			_ = json.NewEncoder(w).Encode(SearchResponse{
 				Results: []model.Song{{ID: "9", Source: "kugou", Name: "稻香", Artist: "周杰伦"}},
@@ -124,9 +124,9 @@ func TestResolveQueueSongPrefersLocal(t *testing.T) {
 func TestResolveQueueSongFallsBackOnline(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/library":
+		case "/api/v1/library":
 			_ = json.NewEncoder(w).Encode(LibraryResponse{})
-		case "/api/search":
+		case "/api/v1/search":
 			if got := r.URL.Query().Get("q"); got != "不存在 的歌" {
 				t.Errorf("query = %q", got)
 			}
@@ -153,10 +153,10 @@ func TestResolveQueueSongOnlineSkipsLibrary(t *testing.T) {
 	var libraryHit bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/library":
+		case "/api/v1/library":
 			libraryHit = true
 			_ = json.NewEncoder(w).Encode(LibraryResponse{})
-		case "/api/search":
+		case "/api/v1/search":
 			_ = json.NewEncoder(w).Encode(SearchResponse{
 				Results: []model.Song{{ID: "9", Source: "qq", Name: "稻香", Artist: "周杰伦"}},
 			})

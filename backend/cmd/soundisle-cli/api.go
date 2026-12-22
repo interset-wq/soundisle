@@ -106,11 +106,11 @@ func (a *API) Search(ctx context.Context, query string, sources []string, typ st
 		}
 	}
 	var out SearchResponse
-	err := a.client.getJSON(ctx, "/api/search", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/search", values, &out)
 	return out, err
 }
 
-// DownloadOptions mirrors the quality parameters accepted by POST /api/download.
+// DownloadOptions mirrors the quality parameters accepted by POST /api/v1/download.
 type DownloadOptions struct {
 	MinBitrate     int    `json:"minBitrate,omitempty"`
 	PreferLossless bool   `json:"preferLossless,omitempty"`
@@ -141,13 +141,13 @@ func (a *API) Download(ctx context.Context, songs []model.Song, opts DownloadOpt
 	if opts.Bitrate > 0 {
 		body["bitrate"] = opts.Bitrate
 	}
-	err := a.client.postJSON(ctx, "/api/download", body, &out)
+	err := a.client.postJSON(ctx, "/api/v1/download", body, &out)
 	return out, err
 }
 
 func (a *API) Downloads(ctx context.Context) (DownloadsResponse, error) {
 	var out DownloadsResponse
-	err := a.client.getJSON(ctx, "/api/downloads", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/downloads", nil, &out)
 	return out, err
 }
 
@@ -192,18 +192,18 @@ func (a *API) RepairDownloads(ctx context.Context) (int, error) {
 	var out struct {
 		Queued int `json:"queued"`
 	}
-	err := a.client.postJSON(ctx, "/api/downloads/repair", nil, &out)
+	err := a.client.postJSON(ctx, "/api/v1/downloads/repair", nil, &out)
 	return out.Queued, err
 }
 
 func downloadPath(id string) string {
-	return "/api/downloads/" + url.PathEscape(id)
+	return "/api/v1/downloads/" + url.PathEscape(id)
 }
 
 // Settings reads the installation preferences shared with the desktop app.
 func (a *API) Settings(ctx context.Context) (coreapi.Settings, error) {
 	var out coreapi.Settings
-	err := a.client.getJSON(ctx, "/api/settings", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/settings", nil, &out)
 	return out, err
 }
 
@@ -211,7 +211,7 @@ func (a *API) Settings(ctx context.Context) (coreapi.Settings, error) {
 // and merge, because the core treats this as a full update.
 func (a *API) UpdateSettings(ctx context.Context, settings coreapi.Settings) (coreapi.Settings, error) {
 	var out coreapi.Settings
-	err := a.client.sendJSON(ctx, http.MethodPut, "/api/settings", nil, settings, &out)
+	err := a.client.sendJSON(ctx, http.MethodPut, "/api/v1/settings", nil, settings, &out)
 	return out, err
 }
 
@@ -222,7 +222,7 @@ func (a *API) LibraryMeta(ctx context.Context, path, name, artist, album string)
 		Song model.Song `json:"song"`
 	}
 	body := map[string]any{"path": path, "name": name, "artist": artist, "album": album}
-	err := a.client.sendJSON(ctx, http.MethodPatch, "/api/library/meta", nil, body, &out)
+	err := a.client.sendJSON(ctx, http.MethodPatch, "/api/v1/library/meta", nil, body, &out)
 	return out.Song, err
 }
 
@@ -232,11 +232,11 @@ func (a *API) LibraryAssets(ctx context.Context, path string, song model.Song) (
 	var out struct {
 		Song model.Song `json:"song"`
 	}
-	err := a.client.postJSON(ctx, "/api/library/assets", map[string]any{"path": path, "song": song}, &out)
+	err := a.client.postJSON(ctx, "/api/v1/library/assets", map[string]any{"path": path, "song": song}, &out)
 	return out.Song, err
 }
 
-// Action calls one POST /api/actions/<name> task endpoint. Responses are
+// Action calls one POST /api/v1/actions/<name> task endpoint. Responses are
 // decoded as generic JSON objects so MCP tools can return structuredContent
 // without another translation layer.
 func (a *API) Action(ctx context.Context, name string, body map[string]any) (map[string]any, error) {
@@ -244,7 +244,7 @@ func (a *API) Action(ctx context.Context, name string, body map[string]any) (map
 		body = map[string]any{}
 	}
 	var out map[string]any
-	err := a.client.postJSON(ctx, "/api/actions/"+name, body, &out)
+	err := a.client.postJSON(ctx, "/api/v1/actions/"+name, body, &out)
 	if err != nil {
 		return nil, err
 	}
@@ -315,7 +315,7 @@ func (a *API) TopLists(ctx context.Context, sources []string) ([]coreapi.TopList
 	var out struct {
 		Groups []coreapi.TopListGroup `json:"groups"`
 	}
-	err := a.client.getJSON(ctx, "/api/toplists", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/toplists", values, &out)
 	return out.Groups, err
 }
 
@@ -327,7 +327,7 @@ func (a *API) TopListSongs(ctx context.Context, source, id string) ([]model.Song
 	var out struct {
 		Songs []model.Song `json:"songs"`
 	}
-	err := a.client.getJSON(ctx, "/api/toplist", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/toplist", values, &out)
 	return out.Songs, err
 }
 
@@ -339,7 +339,7 @@ func (a *API) AlbumSongs(ctx context.Context, source, id string) ([]model.Song, 
 	var out struct {
 		Songs []model.Song `json:"songs"`
 	}
-	err := a.client.getJSON(ctx, "/api/album", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/album", values, &out)
 	return out.Songs, err
 }
 
@@ -356,7 +356,7 @@ func (a *API) Categories(ctx context.Context, sources []string) ([]coreapi.Categ
 	var out struct {
 		Groups []coreapi.CategoryGroup `json:"groups"`
 	}
-	err := a.client.getJSON(ctx, "/api/categories", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/categories", values, &out)
 	return out.Groups, err
 }
 
@@ -374,7 +374,7 @@ func (a *API) CategoryPlaylists(ctx context.Context, source, id string, page, li
 	var out struct {
 		Playlists []model.Playlist `json:"playlists"`
 	}
-	err := a.client.getJSON(ctx, "/api/category", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/category", values, &out)
 	return out.Playlists, err
 }
 
@@ -387,7 +387,7 @@ func (a *API) Recommend(ctx context.Context, source string) ([]model.Playlist, e
 	var out struct {
 		Playlists []model.Playlist `json:"playlists"`
 	}
-	err := a.client.getJSON(ctx, "/api/recommend", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/recommend", values, &out)
 	return out.Playlists, err
 }
 
@@ -403,7 +403,7 @@ func (a *API) HotSongs(ctx context.Context, source string, limit int) ([]model.S
 	var out struct {
 		Songs []model.Song `json:"songs"`
 	}
-	err := a.client.getJSON(ctx, "/api/hot", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/hot", values, &out)
 	return out.Songs, err
 }
 
@@ -416,7 +416,7 @@ func (a *API) UserPlaylists(ctx context.Context, source string) ([]model.Playlis
 	var out struct {
 		Playlists []model.Playlist `json:"playlists"`
 	}
-	err := a.client.getJSON(ctx, "/api/user_playlists", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/user_playlists", values, &out)
 	return out.Playlists, err
 }
 
@@ -432,27 +432,27 @@ func (a *API) Library(ctx context.Context, query string, offset, limit int) (Lib
 		values.Set("limit", strconv.Itoa(limit))
 	}
 	var out LibraryResponse
-	err := a.client.getJSON(ctx, "/api/library", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/library", values, &out)
 	return out, err
 }
 
 func (a *API) ScanLibrary(ctx context.Context) (LibraryResponse, error) {
 	var out LibraryResponse
-	err := a.client.postJSON(ctx, "/api/library/scan", nil, &out)
+	err := a.client.postJSON(ctx, "/api/v1/library/scan", nil, &out)
 	return out, err
 }
 
 // LibraryDuplicates lists local files that share an artist and title.
 func (a *API) LibraryDuplicates(ctx context.Context) (coreapi.LibraryDuplicatesResponse, error) {
 	var out coreapi.LibraryDuplicatesResponse
-	err := a.client.getJSON(ctx, "/api/library/duplicates", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/library/duplicates", nil, &out)
 	return out, err
 }
 
 // LibraryDedupe reports groups and, when apply is true, quarantines extras.
 func (a *API) LibraryDedupe(ctx context.Context, apply bool) (coreapi.DedupeResult, error) {
 	var out coreapi.DedupeResult
-	err := a.client.postJSON(ctx, "/api/library/dedupe", map[string]any{"apply": apply}, &out)
+	err := a.client.postJSON(ctx, "/api/v1/library/dedupe", map[string]any{"apply": apply}, &out)
 	return out, err
 }
 
@@ -460,7 +460,7 @@ func (a *API) LibraryDedupe(ctx context.Context, apply bool) (coreapi.DedupeResu
 // explicit local files to *.trash. It never hard-deletes audio.
 func (a *API) LibraryTrash(ctx context.Context, paths []string, apply bool) (coreapi.TrashResult, error) {
 	var out coreapi.TrashResult
-	err := a.client.postJSON(ctx, "/api/library/trash", map[string]any{"paths": paths, "apply": apply}, &out)
+	err := a.client.postJSON(ctx, "/api/v1/library/trash", map[string]any{"paths": paths, "apply": apply}, &out)
 	return out, err
 }
 
@@ -470,7 +470,7 @@ func (a *API) Cookies(ctx context.Context) (map[string]string, error) {
 	var out struct {
 		Cookies map[string]string `json:"cookies"`
 	}
-	err := a.client.getJSON(ctx, "/api/cookies", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/cookies", nil, &out)
 	return out.Cookies, err
 }
 
@@ -480,7 +480,7 @@ func (a *API) Collections(ctx context.Context) ([]coreapi.Collection, error) {
 	var out struct {
 		Collections []coreapi.Collection `json:"collections"`
 	}
-	err := a.client.getJSON(ctx, "/api/collections", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/collections", nil, &out)
 	return out.Collections, err
 }
 
@@ -492,7 +492,7 @@ func (a *API) Collection(ctx context.Context, id string) (coreapi.Collection, er
 
 func (a *API) CreateCollection(ctx context.Context, name string) (coreapi.Collection, error) {
 	var out coreapi.Collection
-	err := a.client.postJSON(ctx, "/api/collections", map[string]any{"name": name}, &out)
+	err := a.client.postJSON(ctx, "/api/v1/collections", map[string]any{"name": name}, &out)
 	return out, err
 }
 
@@ -522,30 +522,30 @@ func (a *API) RemoveCollectionSong(ctx context.Context, id, source, songID strin
 }
 
 func collectionPath(id string) string {
-	return "/api/collections/" + url.PathEscape(id)
+	return "/api/v1/collections/" + url.PathEscape(id)
 }
 
 func (a *API) Sources(ctx context.Context) (SourcesResponse, error) {
 	var out SourcesResponse
-	err := a.client.getJSON(ctx, "/api/sources", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/sources", nil, &out)
 	return out, err
 }
 
 func (a *API) Health(ctx context.Context) (HealthResponse, error) {
 	var out HealthResponse
-	err := a.client.getJSON(ctx, "/api/health", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/health", nil, &out)
 	return out, err
 }
 
 func (a *API) Resolve(ctx context.Context, song model.Song) (ResolveResponse, error) {
 	var out ResolveResponse
-	err := a.client.postJSON(ctx, "/api/play", map[string]any{"song": song}, &out)
+	err := a.client.postJSON(ctx, "/api/v1/play", map[string]any{"song": song}, &out)
 	return out, err
 }
 
 func (a *API) PlayerState(ctx context.Context) (coreapi.PlayerSnapshot, error) {
 	var out coreapi.PlayerSnapshot
-	err := a.client.getJSON(ctx, "/api/player", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/player", nil, &out)
 	return out, err
 }
 
@@ -558,11 +558,11 @@ func (a *API) PlayerCommand(ctx context.Context, action string, position, volume
 	if volume != nil {
 		body["volume"] = *volume
 	}
-	err := a.client.postJSON(ctx, "/api/player/commands", body, &out)
+	err := a.client.postJSON(ctx, "/api/v1/player/commands", body, &out)
 	return out, err
 }
 
-// QueueState mirrors GET /api/queue.
+// QueueState mirrors GET /api/v1/queue.
 type QueueState struct {
 	Available     bool         `json:"available"`
 	Playing       bool         `json:"playing"`
@@ -577,7 +577,7 @@ type QueueState struct {
 
 func (a *API) Queue(ctx context.Context) (QueueState, error) {
 	var out QueueState
-	err := a.client.getJSON(ctx, "/api/queue", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/queue", nil, &out)
 	return out, err
 }
 
@@ -614,7 +614,7 @@ func (a *API) QueueEdit(ctx context.Context, edit QueueEditRequest) (coreapi.Pla
 	if edit.Loop != "" {
 		body["loop"] = edit.Loop
 	}
-	err := a.client.postJSON(ctx, "/api/player/commands", body, &out)
+	err := a.client.postJSON(ctx, "/api/v1/player/commands", body, &out)
 	return out, err
 }
 
@@ -645,7 +645,7 @@ func (a *API) WaitQueueApplied(ctx context.Context, id int64, timeout time.Durat
 // QueueShuffle asks the desktop app to turn shuffle on or off.
 func (a *API) QueueShuffle(ctx context.Context, enabled bool) (coreapi.PlayerCommand, error) {
 	var out coreapi.PlayerCommand
-	err := a.client.postJSON(ctx, "/api/player/commands", map[string]any{
+	err := a.client.postJSON(ctx, "/api/v1/player/commands", map[string]any{
 		"action":  "queue_shuffle",
 		"shuffle": enabled,
 	}, &out)
@@ -731,6 +731,6 @@ func (a *API) Events(ctx context.Context, since *int64, types []string, wait, li
 		values.Set("limit", strconv.Itoa(limit))
 	}
 	var out EventsResponse
-	err := a.client.getJSON(ctx, "/api/events/recent", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/events/recent", values, &out)
 	return out, err
 }

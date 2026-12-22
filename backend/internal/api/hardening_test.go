@@ -37,7 +37,7 @@ func TestRawHTTPStructuredErrorEnvelope(t *testing.T) {
 	server := httptest.NewServer(service.Handler())
 	defer server.Close()
 
-	for _, path := range []string{"/api/playlist", "/api/v1/playlist"} {
+	for _, path := range []string{"/api/v1/playlist"} {
 		status, _, body := hardeningRequest(t, server, http.MethodGet, path)
 		if status != http.StatusBadRequest {
 			t.Fatalf("%s status = %d body=%v", path, status, body)
@@ -64,23 +64,20 @@ func TestRawHTTPStructuredErrorEnvelope(t *testing.T) {
 	}
 }
 
-func TestUnversionedAPIDeprecationHeaders(t *testing.T) {
+func TestUnversionedAPIAliasRetired(t *testing.T) {
 	service := actionTestService(t)
 	server := httptest.NewServer(service.Handler())
 	defer server.Close()
 
-	status, headers, _ := hardeningRequest(t, server, http.MethodGet, "/api/health")
-	if status != http.StatusOK {
-		t.Fatalf("unversioned health status = %d", status)
+	status, headers, body := hardeningRequest(t, server, http.MethodGet, "/api/health")
+	if status != http.StatusNotFound || body["code"] != "not_found" || body["nextAction"] != "use_versioned_api" {
+		t.Fatalf("retired /api/health = %d %v", status, body)
 	}
-	if headers.Get("Deprecation") == "" || !strings.Contains(headers.Get("Warning"), "/api/v1") {
-		t.Fatalf("unversioned /api missing deprecation headers: %v", headers)
-	}
-	if !strings.Contains(headers.Get("Link"), "/api/v1/health") {
-		t.Fatalf("unversioned /api missing successor link: %v", headers)
+	if headers.Get("Deprecation") != "" {
+		t.Fatalf("retired alias should not emit 1.x deprecation headers: %v", headers)
 	}
 
-	status, headers, body := hardeningRequest(t, server, http.MethodGet, "/api/v1/health")
+	status, headers, body = hardeningRequest(t, server, http.MethodGet, "/api/v1/health")
 	if status != http.StatusOK || body["ok"] != true {
 		t.Fatalf("versioned health = %d %v", status, body)
 	}

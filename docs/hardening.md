@@ -8,8 +8,8 @@ deferred to v2.0.0.
 
 | Area | Finding | Action |
 | --- | --- | --- |
-| Raw HTTP errors | `/api/*` errors returned only `{ "error": "text" }`; clients had no stable code/hint even though `/api/v1/actions/*` already returned structured errors. | Add additive `code`, `hint` and `nextAction` to every raw error envelope while keeping the readable `error` string unchanged. |
-| Unversioned alias | `/api` worked like `/api/v1` with no deprecation signal. | Add `Deprecation`, `Warning` and `Link` response headers on `/api/*`; document `/api/v1` as the stable surface; keep `/api` through 1.x. |
+| Raw HTTP errors | `/api/v1/*` errors returned only `{ "error": "text" }`; clients had no stable code/hint even though `/api/v1/actions/*` already returned structured errors. | Add additive `code`, `hint` and `nextAction` to every raw error envelope while keeping the readable `error` string unchanged. |
+| Unversioned alias | `/api` worked like `/api/v1` with no deprecation signal. | Add `Deprecation`, `Warning` and `Link` response headers on `/api/v1/*`; document `/api/v1` as the stable surface; keep `/api` through 1.x. |
 | OpenAPI coverage | `openapi.json` missed 15 server routes (`cookies`, `playlist`, `album`, `parse`, `lyric`, M3U, stream/cover, local library delete/stream, login) and referenced an undeclared `ActionSelector` schema; tests checked only a subset. | Document every route, declare missing schemas, update `Error`/`SourceInfo`/`SourceStatus`/`UnsupportedFeatureError`, and add a contract test that walks every `mux.HandleFunc` route, validates response descriptions/content schemas and resolves every `$ref`. |
 | CLI error parity | CLI converted structured action errors but treated raw HTTP errors as plain strings. | Parse additive top-level error fields into `APIError` (`code`/`hint`/`nextAction`) while keeping `Error()` as the readable message. |
 | `doctor` | Reported discovery, health, write dirs, library, player, sources and cookies, but not core/CLI version parity, ffmpeg/bundled tool status or MCP readiness. | Add `version`, `ffmpeg` and `mcp` checks in one pass; keep warnings non-fatal. |
@@ -40,18 +40,14 @@ existing app/CLI/script clients keep working. Stable codes cover
 `internal_error`, `request_failed`. `unsupported_feature` keeps the nested
 `error` object with `alternatives`, `source` and `feature`.
 
-### Deprecation of unversioned `/api`
+### Unversioned `/api` alias retired in v2.0.0
 
-Requests under `/api/` (not `/api/v1/`) receive:
-
-```http
-Deprecation: true
-Warning: 299 - "Unversioned /api is deprecated; use /api/v1"
-Link: </api/v1/...>; rel="successor-version"
-```
-
-`/api/v1/*` requests receive no deprecation headers. The unversioned alias
-continues to work throughout 1.x; removal is deferred to v2.0.0.
+During 1.x, `/api/*` returned `Deprecation: true`, a `Warning` and a `Link`
+header while still behaving like `/api/v1/*`. In v2.0.0 that alias is
+retired: `/api/v1` is the only API prefix, and requests under `/api` return
+HTTP 404 with `code: not_found`, `nextAction: use_versioned_api` and a hint.
+There are no deprecation headers anymore. All bundled app/CLI/HTTP routes and
+generated stream/cover URLs use `/api/v1`.
 
 ### CLI and `doctor`
 
@@ -93,15 +89,29 @@ other raw provider rows unchanged.
 
 ## Intentionally deferred to v2.0.0
 
-These breaking changes are deferred and must not land in 1.x:
+These breaking changes were deferred to v2.0.0; the unversioned alias and
+platform codec/toolbox integration landed in M12 (see `docs/mobile-tools.md`):
 
-- Removing the unversioned `/api` alias and its compatibility rewrite.
 - Reworking navigation/shell structure and retiring legacy theme/UI shims.
 - Retiring legacy compatibility fields and error string-only envelopes.
-- Mobile codec/toolbox integration (M12) requiring native platform media
-  pipelines and device verification.
 - Any change that narrows `music-lib` raw provider fields, row order/count or
   additive capability/error contracts.
+
+## v2.0.0 (M12) hardening follow-up
+
+- Retired the unversioned `/api` alias entirely; `/api/v1` is the only prefix
+  and old paths get a structured 404 (`next_action: use_versioned_api`).
+- Added the platform codec worker protocol (`/api/v1/tools/runtime`,
+  `/api/v1/tools/jobs/next`, job read/progress/complete/fail) and capability
+  fields (`available`, `engine`, `platform`, `engineVersion`,
+  `cancelRequested`) while keeping all raw provider data untouched.
+- Mobile toolbox verification is implementation-level on this Windows host;
+  see `docs/mobile-tools.md` for remaining Android/iOS device checks.
+- Windows real-core smoke passed after the cutover: `/api/health` returned
+  structured 404 `use_versioned_api`; `/api/v1/health` and
+  `/api/v1/tools/capabilities` (`available:true, engine:ffmpeg`),
+  inspect/convert and CLI `doctor`/`tools capabilities` all succeeded over
+  `/api/v1`.
 
 ## Verification
 
@@ -110,7 +120,7 @@ These breaking changes are deferred and must not land in 1.x:
   deprecation header, CLI client parsing and OpenAPI contract tests.
 - `flutter analyze --no-fatal-infos` and full `flutter test` pass.
 - Windows real-core smoke (2026-12-22, isolated headless core + CLI built from
-  current sources): raw `/api/playlist` returned HTTP 400 with
+  current sources): raw `/api/v1/playlist` returned HTTP 400 with
   `error`/`code`/`hint`/`nextAction` and deprecation headers while
   `/api/v1/playlist` had no deprecation header; `doctor --json` passed
   version/health/sources/ffmpeg/mcp checks with expected warnings for

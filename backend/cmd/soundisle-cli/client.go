@@ -256,7 +256,7 @@ func (c *Client) stop() {
 func (c *Client) ping() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_, err := c.request(ctx, http.MethodGet, "/api/settings", nil, nil)
+	_, err := c.request(ctx, http.MethodGet, "/api/v1/settings", nil, nil)
 	return err
 }
 
@@ -337,7 +337,7 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 	return raw, nil
 }
 
-// APIError is a structured action error returned by /api/actions/*.
+// APIError is a structured action error returned by /api/v1/actions/*.
 type APIError struct {
 	Status     int
 	Code       string

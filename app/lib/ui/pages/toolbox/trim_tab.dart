@@ -104,11 +104,11 @@ class _TrimTabState extends State<TrimTab> {
       _notice = null;
     });
     try {
-      final info = await context.read<ApiClient>().inspectToolMedia(path);
+      final info = await context.read<ToolsService>().inspect(path);
       if (!mounted) return;
       if (info.durationMs <= 0) {
         setState(() {
-          _inspectError = '无法读取这个文件的时长，换一个文件或检查 ffmpeg 是否可用。';
+          _inspectError = '无法读取这个文件的时长，换一个文件或检查编码器是否可用。';
           _inspecting = false;
         });
         return;
@@ -126,6 +126,12 @@ class _TrimTabState extends State<TrimTab> {
       if (!mounted) return;
       setState(() {
         _inspectError = error.message;
+        _inspecting = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _inspectError = '$error';
         _inspecting = false;
       });
     }
@@ -265,10 +271,31 @@ class _TrimTabState extends State<TrimTab> {
     });
   }
 
-  String _outputName() {
+  String _outputName(ToolCapabilities? caps) {
     final path = _path;
     if (path == null) return '';
-    final ext = _format.isEmpty ? fileExtOf(path) : _format;
+    var ext = _format;
+    if (ext.isEmpty) {
+      final original = fileExtOf(path);
+      final preferred = switch (original) {
+        'mp3' => 'mp3',
+        'm4a' || 'aac' => 'm4a',
+        'flac' => 'flac',
+        'wav' => 'wav',
+        'ogg' || 'opus' => 'ogg',
+        _ => 'flac',
+      };
+      final candidates = [preferred, 'mp3', 'm4a', 'flac', 'wav', 'ogg'];
+      ext = preferred;
+      if (caps != null && caps.output(preferred)?.available != true) {
+        for (final id in candidates) {
+          if (caps.output(id)?.available == true) {
+            ext = id;
+            break;
+          }
+        }
+      }
+    }
     return '${baseStem(path)} - 剪辑.$ext';
   }
 
@@ -276,7 +303,7 @@ class _TrimTabState extends State<TrimTab> {
   Widget build(BuildContext context) {
     final tools = context.watch<ToolsService>();
     final caps = tools.capabilities;
-    final ready = caps != null && caps.ffmpegAvailable;
+    final ready = caps != null && caps.available;
     final validation = _validation;
     final canRun = ready && !_busy && _info != null && validation == null;
     final selected = _format.isEmpty ? null : caps?.output(_format);
@@ -292,7 +319,7 @@ class _TrimTabState extends State<TrimTab> {
         ],
         if (!ready && caps != null) ...[
           ToolNotice(
-            message: caps.message.isEmpty ? '未找到 ffmpeg，无法剪辑。' : caps.message,
+            message: caps.message.isEmpty ? '当前没有可用的编码器，无法剪辑。' : caps.message,
             tone: ToolNoticeTone.warning,
           ),
           const SizedBox(height: 12),
@@ -512,7 +539,7 @@ class _TrimTabState extends State<TrimTab> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '将输出：${_outputName()}',
+                  '将输出：${_outputName(caps)}',
                   style: TextStyle(fontSize: 11.5, color: context.neutral(0.5)),
                 ),
               ],

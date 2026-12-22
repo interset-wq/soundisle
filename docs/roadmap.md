@@ -114,7 +114,7 @@ only after the previous one shipped.
 | --- | --- | --- |
 | v1.0.15 | Foundation | English agent docs, honest release pipeline, version parity |
 | v1.1.0 | Tools | Media job engine + desktop toolbox (convert / repair / trim / video→audio) |
-| v1.2.0 | Agent surfaces | `/api/tools/*`, CLI `soundisle tools`, MCP `tools`, library batch entry |
+| v1.2.0 | Agent surfaces | `/api/v1/tools/*`, CLI `soundisle tools`, MCP `tools`, library batch entry |
 | v1.3.0 | UI refresh | Unified design system and visual baseline across shell, pages and toolbox |
 | v1.4.0 | Data fidelity | Relay music-lib payloads unchanged, repair search, pair API work with page polish |
 | v1.5.0 | Platform parity | Linux, macOS and iOS assets; Android universal APK |
@@ -171,8 +171,8 @@ about what it ships.
 
 ## M2 — v1.2.0: Agent surfaces and library batch
 
-- [x] `POST /api/tools/jobs`, `GET /api/tools/jobs`,
-      `DELETE /api/tools/jobs/{id}`, documented in `openapi.json`
+- [x] `POST /api/v1/tools/jobs`, `GET /api/v1/tools/jobs`,
+      `DELETE /api/v1/tools/jobs/{id}`, documented in `openapi.json`
       (with capabilities, inspect, cancel/retry/clear and repair routes).
 - [x] CLI `soundisle tools convert|repair|trim|extract` with `--wait`
       (plus capabilities, inspect, jobs, cancel, retry, remove, clear,
@@ -470,7 +470,7 @@ sources.
       `AvailableQualityOptions()` (cached with TTL and an explicit refresh
       path), including each tier's format and bitrate, and distinguish
       preview-only sources, cookie/VIP-gated tiers and unknown/unavailable
-      status. Add additive quality fields to `/api/sources` and/or a dedicated
+      status. Add additive quality fields to `/api/v1/sources` and/or a dedicated
       qualities endpoint in OpenAPI.
 - [x] Make the resolver quality- and format-aware for both streaming and
       downloads: request the chosen tier via tier-aware source methods where
@@ -666,7 +666,7 @@ directory limits and the lack of mobile ffmpeg execution).
 
 ## M10 — v1.10.0: Capability truth and source-aware UI
 
-`/api/sources` currently carries a static coarse capability table, while
+`/api/v1/sources` currently carries a static coarse capability table, while
 `music-lib` support differs per provider and per feature. At the pinned
 `music-lib` v1.1.x, for example, toplists and hot songs are unsupported on
 Qianqian, 5sing, Jamendo, JOOX and Bilibili; categories are unsupported on
@@ -688,14 +688,14 @@ rendering errors or empty sections.
       needs-login, needs-config (for example Apple/Spotify credentials), last
       network/rate-limit error and probe freshness. Transient failures must
       not turn into permanent "unsupported" flags.
-- [x] Extend `/api/sources` additively with the detailed capability matrix,
+- [x] Extend `/api/v1/sources` additively with the detailed capability matrix,
       quality summary and notes while keeping the existing boolean keys
       consistent. Add a documented status endpoint if runtime probing is
       separate. Add `supports(source, feature)` helpers in the core.
 - [x] Gate core handlers by capability: single-feature endpoints return a
       structured `unsupported_feature` error with supported alternatives for
-      truly unsupported requests; batch endpoints (`/api/toplists`,
-      `/api/categories`, `/api/recommend`, `/api/hot`, `/api/user_playlists`,
+      truly unsupported requests; batch endpoints (`/api/v1/toplists`,
+      `/api/v1/categories`, `/api/v1/recommend`, `/api/v1/hot`, `/api/v1/user_playlists`,
       typed search) skip unsupported sources and report `skipped` with a
       reason instead of querying them and surfacing provider errors. Search
       fidelity tests must still pass for every supported source.
@@ -856,24 +856,49 @@ error). Playback smoke succeeded on the headless core in this run.
 
 ## M12 — v2.0.0: Mobile tools
 
+M12 status (implementation): platform codec worker protocol added to the core
+(`POST /api/v1/tools/runtime`, `POST /api/v1/tools/jobs/next`, `GET
+/api/v1/tools/jobs/{id}`, and `progress|complete|fail` job reports) with
+`available`, `engine`, `platform`, `engineVersion` and `cancelRequested`
+fields. Android implements MediaExtractor/MediaCodec decoding plus MediaMuxer
+AAC M4A and PCM WAV output with trimming, fades, channel mixing/sample-rate
+conversion and content-URI staging; iOS implements AVFoundation
+AVAssetReader/AVAssetWriter M4A/WAV output with the same options. Kotlin
+compiles via `:app:compileDebugKotlin`; iOS Xcode compilation and physical
+device smoke remain pending on this Windows host. Flutter adds the app-side
+worker, engine-neutral capability UI, automatic M4A/WAV fallback, top-level
+phone 工具 destination (5-tab navigation) and mobile toolbox layout; the
+unversioned `/api` alias is retired and `/api/v1` is used by app, CLI, tests,
+generated URLs and docs. See `docs/mobile-tools.md` for the matrix, protocol
+and verification checklist. Automated verification so far: `go test ./...`
+passes, `flutter analyze` clean, `flutter test` passes (243 tests),
+`:app:compileDebugKotlin` succeeds, 303 Go/Dart files under the 1,500-line
+limit. Windows real-core smoke passed against current binaries: retired
+`/api/health` returned 404 `use_versioned_api`, `/api/v1/health` and `/api/v1`
+tools capabilities reported `available:true, engine:ffmpeg`, inspect/convert
+produced an MP3, and CLI `doctor`/`tools capabilities` used `/api/v1`. No
+release tag/version bump.
+
 Mobile tools are intentionally last: they need platform codecs or an
 in-process LGPL audio library, on-device storage handling and real
 Android/iOS verification. v1.7-v1.11 build the shared action layer, quality
 and format policy, offline export and capability model this milestone reuses.
 
-- [ ] Encode and trim on Android and iOS through platform codecs or a bundled
+- [x] Encode and trim on Android and iOS through platform codecs or a bundled
       LGPL ffmpeg, whichever fits the app-size budget.
-- [ ] Toolbox becomes a top-level destination on every platform.
-- [ ] Breaking changes land here: API cleanup, retirement of the unversioned
+- [x] Toolbox becomes a top-level destination on every platform.
+- [x] Breaking changes land here: API cleanup, retirement of the unversioned
       `/api` alias, navigation rework.
 - [ ] A phone converts a downloaded video to audio without a desktop.
+      (Implemented in code; pending physical Android/iOS verification.)
 
 ## Decisions already made
 
 These are settled; reopening one needs a written reason in this file.
 
-- **Toolbox entry**: desktop sidebar item in 1.x; hidden on mobile until the
-  tools can run there. No disabled buttons.
+- **Toolbox entry**: top-level destination on desktop and mobile since
+  v2.0.0; mobile tools appear once platform codec capabilities register.
+  Unsupported formats are disabled with a reason, never silently replaced.
 - **Encoding repair scope in 1.x**: rename files, fix `.lrc`, fix `local_meta`.
   Tag rewriting is a 2.x decision and needs a tag writer dependency.
 - **ffmpeg**: bundled LGPL build on desktop since v1.6.0 (pinned, audited,
@@ -937,9 +962,10 @@ These are settled; reopening one needs a written reason in this file.
   (search ranking/mutation is the clearest case). Each milestone must shrink
   the list; no new handler may add to it.
 - **Android storage.** File picking on Android yields content URIs, not paths;
-  the tools need a copy-into-app step or the existing `StorageBridge` export.
-- **iOS subprocess ban.** No `ffmpeg` subprocess on iOS; M12 depends on
-  AVFoundation or an in-process library.
+  M12 stages picked content URIs into app cache (`PlatformTools.stageInput`)
+  and the existing `StorageBridge` export/import still writes real paths.
+- **iOS subprocess ban.** No `ffmpeg` subprocess on iOS; M12 uses AVFoundation
+  (AVAssetReader/AVAssetWriter) in-process with M4A/WAV output.
 - **Queue semantics drift.** The download manager is the only job system today;
   the tools engine, export pipeline and shared action layer must reuse its
   shape rather than invent another.

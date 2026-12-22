@@ -69,7 +69,7 @@ func TestExportM3UHTTP(t *testing.T) {
 			{Name: "A", Artist: "X", Duration: 10, Link: `D:\a.mp3`, Source: "local"},
 		},
 	})
-	req, err := http.NewRequest(http.MethodPost, server.URL+"/api/export/m3u", bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/export/m3u", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestExportM3UHTTP(t *testing.T) {
 
 	// 空列表应被拒绝，而不是写一个只有表头的文件
 	empty, _ := json.Marshal(map[string]any{"name": "空", "songs": []model.Song{}})
-	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/export/m3u", bytes.NewReader(empty))
+	req, _ = http.NewRequest(http.MethodPost, server.URL+"/api/v1/export/m3u", bytes.NewReader(empty))
 	req.Header.Set("X-Music-Token", "test-token")
 	resp2, err := http.DefaultClient.Do(req)
 	if err != nil {

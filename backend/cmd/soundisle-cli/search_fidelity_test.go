@@ -102,7 +102,7 @@ const searchFidelityFixture = `{
 
 func TestCLISearchPreservesRawGroupsAndDerivedResults(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/search" {
+		if r.URL.Path != "/api/v1/search" {
 			t.Fatalf("unexpected path %s", r.URL.Path)
 		}
 		if got := r.URL.Query().Get("limit"); got != "2" {
@@ -144,7 +144,7 @@ func TestCLISearchPreservesRawGroupsAndDerivedResults(t *testing.T) {
 
 func TestMCPSearchJSONPreservesRawProviderFields(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/actions/find" {
+		if r.URL.Path != "/api/v1/actions/find" {
 			t.Fatalf("unexpected path %s", r.URL.Path)
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{

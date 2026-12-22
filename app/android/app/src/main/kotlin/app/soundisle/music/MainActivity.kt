@@ -41,7 +41,9 @@ class MainActivity : AudioServiceActivity() {
     private val permissionChannelName = "app.soundisle/permissions"
     private val mediaChannelName = "app.soundisle/media"
     private val updateChannelName = "app.soundisle/update"
+    private val toolsChannelName = "app.soundisle/tools"
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var platformTools: PlatformTools? = null
 
     private companion object {
         const val AUDIO_CHANNEL_ID = "app.soundisle.channel.audio"
@@ -109,6 +111,7 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+        platformTools = PlatformTools(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updateChannelName)
             .also { UpdateInstallBridge.channel = it }
             .setMethodCallHandler { call, result ->

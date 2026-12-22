@@ -6,13 +6,13 @@ import 'package:soundisle/core/models.dart';
 import 'package:soundisle/core/player_controller.dart';
 
 Song testSong(String id) => Song(
-      id: id,
-      name: 'Song $id',
-      artist: 'Artist',
-      album: 'Album',
-      duration: 200,
-      source: 'netease',
-    );
+  id: id,
+  name: 'Song $id',
+  artist: 'Artist',
+  album: 'Album',
+  duration: 200,
+  source: 'netease',
+);
 
 void main() {
   group('playback snapshot', () {
@@ -46,15 +46,17 @@ void main() {
     });
 
     test('clamps a stale index into range', () {
-      final restored = decodePlaybackSnapshot(jsonEncode({
-        'v': playbackSnapshotVersion,
-        'songs': [testSong('1').toJson()],
-        'index': 9,
-        'positionMs': 0,
-        'shuffle': false,
-        'repeat': 'off',
-        'speed': 1.0,
-      }));
+      final restored = decodePlaybackSnapshot(
+        jsonEncode({
+          'v': playbackSnapshotVersion,
+          'songs': [testSong('1').toJson()],
+          'index': 9,
+          'positionMs': 0,
+          'shuffle': false,
+          'repeat': 'off',
+          'speed': 1.0,
+        }),
+      );
       expect(restored, isNotNull);
       expect(restored!.index, 0);
     });
@@ -84,13 +86,15 @@ void main() {
     test('leaves provider and local-library songs alone', () {
       expect(directPlaybackUri(testSong('1')), isNull);
       expect(
-        directPlaybackUri(Song(
-          id: 'local:/music/a.mp3',
-          name: 'a',
-          artist: '',
-          source: 'local',
-          url: '/api/library/stream?path=%2Fmusic%2Fa.mp3',
-        )),
+        directPlaybackUri(
+          Song(
+            id: 'local:/music/a.mp3',
+            name: 'a',
+            artist: '',
+            source: 'local',
+            url: '/api/v1/library/stream?path=%2Fmusic%2Fa.mp3',
+          ),
+        ),
         isNull,
       );
     });
@@ -163,21 +167,23 @@ void main() {
       bool mediaSessionWatched = false,
       Duration position = const Duration(minutes: 1),
       Duration? duration = const Duration(minutes: 2),
-    }) =>
-        engineIdleAction(
-          hasCurrent: hasCurrent,
-          sessionStarted: sessionStarted,
-          stopping: stopping,
-          handlingCompletion: handlingCompletion,
-          loading: loading,
-          mediaSessionWatched: mediaSessionWatched,
-          position: position,
-          duration: duration,
-        );
+    }) => engineIdleAction(
+      hasCurrent: hasCurrent,
+      sessionStarted: sessionStarted,
+      stopping: stopping,
+      handlingCompletion: handlingCompletion,
+      loading: loading,
+      mediaSessionWatched: mediaSessionWatched,
+      position: position,
+      duration: duration,
+    );
 
     test('idle at the end of a track is a completion', () {
       expect(
-        decide(position: const Duration(minutes: 2), mediaSessionWatched: false),
+        decide(
+          position: const Duration(minutes: 2),
+          mediaSessionWatched: false,
+        ),
         EngineIdleAction.complete,
       );
     });
@@ -187,10 +193,7 @@ void main() {
     });
 
     test('a watched session turns a mid-track idle into an external stop', () {
-      expect(
-        decide(mediaSessionWatched: true),
-        EngineIdleAction.externalStop,
-      );
+      expect(decide(mediaSessionWatched: true), EngineIdleAction.externalStop);
     });
 
     test('idle during loading or completion handling is ignored', () {
@@ -215,7 +218,10 @@ void main() {
     });
 
     test('changes the upcoming order', () {
-      final originalRest = [...[0, 1, 2, 3], ...[5, 6, 7, 8, 9]];
+      final originalRest = [
+        ...[0, 1, 2, 3],
+        ...[5, 6, 7, 8, 9],
+      ];
       final result = shuffledOrder(10, 4, random: Random(7));
       expect(result.skip(1).toList(), isNot(equals(originalRest)));
     });
@@ -282,10 +288,11 @@ void main() {
 
     test('returns null when every candidate is already queued', () {
       final current = track('1');
-      final pick = pickRadioCandidate(current, [track('2')], [
-        track('1'),
-        track('2'),
-      ]);
+      final pick = pickRadioCandidate(
+        current,
+        [track('2')],
+        [track('1'), track('2')],
+      );
       expect(pick, isNull);
     });
   });

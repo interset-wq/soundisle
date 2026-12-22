@@ -255,7 +255,7 @@ func TestLoudnessEndpoint(t *testing.T) {
 	writeTestWAV(t, path, 48000, 3, 0.5)
 
 	get := func(query string, token string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "/api/loudness?"+query, nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/loudness?"+query, nil)
 		req.Header.Set("X-Music-Token", token)
 		w := httptest.NewRecorder()
 		service.Handler().ServeHTTP(w, req)
@@ -264,7 +264,7 @@ func TestLoudnessEndpoint(t *testing.T) {
 
 	w := get("path="+url.QueryEscape(path)+"&mode=track", "test-token")
 	if w.Code != http.StatusOK {
-		t.Fatalf("GET /api/loudness = %d: %s", w.Code, w.Body.String())
+		t.Fatalf("GET /api/v1/loudness = %d: %s", w.Code, w.Body.String())
 	}
 	var body struct {
 		Gain       float64 `json:"gainDb"`
@@ -350,7 +350,7 @@ func TestLoudnessEndpointFLAC(t *testing.T) {
 	writeTestFLAC(t, path, 44100, 5, 0.5)
 
 	get := func(p string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "/api/loudness?"+
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/loudness?"+
 			"path="+url.QueryEscape(p)+"&mode=track", nil)
 		req.Header.Set("X-Music-Token", "test-token")
 		w := httptest.NewRecorder()
@@ -360,7 +360,7 @@ func TestLoudnessEndpointFLAC(t *testing.T) {
 
 	w := get(path)
 	if w.Code != http.StatusOK {
-		t.Fatalf("GET /api/loudness (flac) = %d: %s", w.Code, w.Body.String())
+		t.Fatalf("GET /api/v1/loudness (flac) = %d: %s", w.Code, w.Body.String())
 	}
 	var body struct {
 		Integrated float64 `json:"integratedLufs"`
@@ -386,7 +386,7 @@ func TestLoudnessEndpointFLAC(t *testing.T) {
 	}
 	w = get(broken)
 	if w.Code != http.StatusOK {
-		t.Fatalf("GET /api/loudness (truncated flac) = %d: %s", w.Code, w.Body.String())
+		t.Fatalf("GET /api/v1/loudness (truncated flac) = %d: %s", w.Code, w.Body.String())
 	}
 	var brokenBody struct {
 		Measured bool `json:"measured"`

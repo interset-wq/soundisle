@@ -415,7 +415,7 @@ func (s *Service) handleActionStream(w http.ResponseWriter, r *http.Request) {
 			resolvedCount++
 			item["status"] = "resolved"
 			item["stream"] = map[string]any{
-				"url":            "/api/stream/" + streamToken,
+				"url":            "/api/v1/stream/" + streamToken,
 				"ext":            entry.Ext,
 				"preview":        entry.Preview,
 				"expiresIn":      int(streamTTL.Seconds()),

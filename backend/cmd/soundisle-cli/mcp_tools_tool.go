@@ -9,7 +9,7 @@ import (
 )
 
 // toolsTool exposes the desktop media toolbox to MCP clients through one tool
-// with an action enum, matching the HTTP /api/tools/* surface one to one.
+// with an action enum, matching the HTTP /api/v1/tools/* surface one to one.
 func (s *mcpServer) toolsTool(ctx context.Context, args map[string]any) (any, error) {
 	action := strings.ToLower(strings.TrimSpace(stringArg(args, "action")))
 	if action == "" {

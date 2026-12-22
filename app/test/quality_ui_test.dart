@@ -180,7 +180,7 @@ void main() {
     tester,
   ) async {
     final client = MockClient((request) async {
-      expect(request.url.path, '/api/qualities');
+      expect(request.url.path, '/api/v1/qualities');
       return http.Response(
         jsonEncode({
           'sources': [

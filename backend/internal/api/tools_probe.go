@@ -86,8 +86,17 @@ type ToolInputFormat struct {
 	Reason    string `json:"reason,omitempty"`
 }
 
-// ToolCapabilities is the result of probing the host for ffmpeg and codecs.
+// ToolCapabilities is the result of probing the host for an encoder engine
+// (bundled/system ffmpeg on desktop, or the app's registered platform codecs
+// on Android/iOS) and its codecs.
 type ToolCapabilities struct {
+	// Available is true when at least one encode engine is ready for jobs.
+	Available bool `json:"available"`
+	// Engine is "ffmpeg", "platform" or "none"; EngineVersion/Platform
+	// describe the active engine.
+	Engine           string             `json:"engine"`
+	Platform         string             `json:"platform,omitempty"`
+	EngineVersion    string             `json:"engineVersion,omitempty"`
 	FFmpegAvailable  bool               `json:"ffmpegAvailable"`
 	FFmpegPath       string             `json:"ffmpegPath,omitempty"`
 	FFmpegSource     string             `json:"ffmpegSource,omitempty"`
@@ -183,6 +192,7 @@ var (
 // probeToolCapabilities inspects the host ffmpeg without caching.
 func probeToolCapabilities() ToolCapabilities {
 	caps := ToolCapabilities{
+		Engine:        "none",
 		AudioInputs:   append([]string(nil), toolAudioInputs...),
 		VideoInputs:   append([]string(nil), toolVideoInputs...),
 		ProbedAt:      time.Now().UTC().Format(time.RFC3339),
@@ -206,10 +216,13 @@ func probeToolCapabilities() ToolCapabilities {
 		}
 		return caps
 	}
+	caps.Available = true
+	caps.Engine = "ffmpeg"
 	caps.FFmpegAvailable = true
 	caps.FFmpegPath = ffmpegBin.Path
 	caps.FFmpegSource = ffmpegBin.Source
 	caps.FFmpegVersion = ffmpegVersion(ffmpegBin.Path)
+	caps.EngineVersion = caps.FFmpegVersion
 	if probeBin, err := mediaexec.FFprobe(); err == nil {
 		caps.FFprobeAvailable = true
 		caps.FFprobePath = probeBin.Path

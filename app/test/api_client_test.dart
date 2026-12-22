@@ -6,7 +6,7 @@ import 'package:http/testing.dart';
 import 'package:soundisle/core/api_client.dart';
 
 void main() {
-  // The core registers /api/login/{source}/check as POST. The app used to send
+  // The core registers /api/v1/login/{source}/check as POST. The app used to send
   // GET, so every poll got a 405 and scanning never completed.
   test('loginCheck polls with POST', () async {
     late http.BaseRequest seen;
@@ -35,7 +35,7 @@ void main() {
     final status = await api.loginCheck('bilibili', 'key-1');
 
     expect(seen.method, 'POST');
-    expect(seen.url.path, '/api/login/bilibili/check');
+    expect(seen.url.path, '/api/v1/login/bilibili/check');
     expect(seen.url.queryParameters['key'], 'key-1');
     expect(status.status, 'waiting');
     expect(status.source, 'bilibili');

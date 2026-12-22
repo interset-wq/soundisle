@@ -11,7 +11,7 @@ import (
 	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
 )
 
-// ToolJobsResponse mirrors GET /api/tools/jobs.
+// ToolJobsResponse mirrors GET /api/v1/tools/jobs.
 type ToolJobsResponse struct {
 	Jobs []coreapi.ToolJob `json:"jobs"`
 }
@@ -23,33 +23,33 @@ func (a *API) ToolCapabilities(ctx context.Context, refresh bool) (coreapi.ToolC
 		values.Set("refresh", "1")
 	}
 	var out coreapi.ToolCapabilities
-	err := a.client.getJSON(ctx, "/api/tools/capabilities", values, &out)
+	err := a.client.getJSON(ctx, "/api/v1/tools/capabilities", values, &out)
 	return out, err
 }
 
 // InspectToolMedia reads duration, title and audio tracks for one input file.
 func (a *API) InspectToolMedia(ctx context.Context, path string) (coreapi.ToolMediaInfo, error) {
 	var out coreapi.ToolMediaInfo
-	err := a.client.postJSON(ctx, "/api/tools/inspect", map[string]any{"path": path}, &out)
+	err := a.client.postJSON(ctx, "/api/v1/tools/inspect", map[string]any{"path": path}, &out)
 	return out, err
 }
 
 // ToolJobs lists queued, running and finished media jobs newest first.
 func (a *API) ToolJobs(ctx context.Context) (ToolJobsResponse, error) {
 	var out ToolJobsResponse
-	err := a.client.getJSON(ctx, "/api/tools/jobs", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/tools/jobs", nil, &out)
 	return out, err
 }
 
 // EnqueueTools creates one job per accepted input.
 func (a *API) EnqueueTools(ctx context.Context, req coreapi.ToolEnqueueRequest) (coreapi.ToolEnqueueResult, error) {
 	var out coreapi.ToolEnqueueResult
-	err := a.client.postJSON(ctx, "/api/tools/jobs", req, &out)
+	err := a.client.postJSON(ctx, "/api/v1/tools/jobs", req, &out)
 	return out, err
 }
 
 func toolJobPath(id string) string {
-	return "/api/tools/jobs/" + url.PathEscape(id)
+	return "/api/v1/tools/jobs/" + url.PathEscape(id)
 }
 
 // CancelToolJob cancels a running job or removes a queued one.
@@ -76,7 +76,7 @@ func (a *API) ClearFinishedToolJobs(ctx context.Context) (int, error) {
 	var out struct {
 		Removed int `json:"removed"`
 	}
-	err := a.client.postJSON(ctx, "/api/tools/jobs/clear", nil, &out)
+	err := a.client.postJSON(ctx, "/api/v1/tools/jobs/clear", nil, &out)
 	return out.Removed, err
 }
 
@@ -84,7 +84,7 @@ func (a *API) ClearFinishedToolJobs(ctx context.Context) (int, error) {
 // without writing anything.
 func (a *API) ToolRepairPreview(ctx context.Context, req coreapi.RepairRequest) (coreapi.RepairPlan, error) {
 	var out coreapi.RepairPlan
-	err := a.client.postJSON(ctx, "/api/tools/repair/preview", req, &out)
+	err := a.client.postJSON(ctx, "/api/v1/tools/repair/preview", req, &out)
 	return out, err
 }
 
@@ -94,7 +94,7 @@ func (a *API) ToolRepairApply(ctx context.Context, req coreapi.RepairRequest) (c
 		Record coreapi.ToolRepairRecord `json:"record"`
 		Plan   coreapi.RepairPlan       `json:"plan"`
 	}
-	err := a.client.postJSON(ctx, "/api/tools/repair/apply", req, &out)
+	err := a.client.postJSON(ctx, "/api/v1/tools/repair/apply", req, &out)
 	return out.Record, out.Plan, err
 }
 
@@ -103,7 +103,7 @@ func (a *API) ToolRepairRecords(ctx context.Context) ([]coreapi.ToolRepairRecord
 	var out struct {
 		Records []coreapi.ToolRepairRecord `json:"records"`
 	}
-	err := a.client.getJSON(ctx, "/api/tools/repairs", nil, &out)
+	err := a.client.getJSON(ctx, "/api/v1/tools/repairs", nil, &out)
 	return out.Records, err
 }
 
@@ -112,7 +112,7 @@ func (a *API) ToolRepairRollback(ctx context.Context, id string) (coreapi.ToolRe
 	var out struct {
 		Record coreapi.ToolRepairRecord `json:"record"`
 	}
-	err := a.client.postJSON(ctx, "/api/tools/repairs/"+url.PathEscape(id)+"/rollback", nil, &out)
+	err := a.client.postJSON(ctx, "/api/v1/tools/repairs/"+url.PathEscape(id)+"/rollback", nil, &out)
 	return out.Record, err
 }
 

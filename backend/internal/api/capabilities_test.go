@@ -177,12 +177,12 @@ func TestCapabilityGatingAndBatchSkip(t *testing.T) {
 	// Single-feature endpoints return structured unsupported_feature errors
 	// without calling the provider.
 	unsupported := []string{
-		"/api/toplist?source=qianqian&id=top",
-		"/api/hot?source=fivesing",
-		"/api/category?source=jamendo&id=c1",
-		"/api/album?source=bilibili&id=al",
-		"/api/recommend?source=joox",
-		"/api/user_playlists?source=jamendo",
+		"/api/v1/toplist?source=qianqian&id=top",
+		"/api/v1/hot?source=fivesing",
+		"/api/v1/category?source=jamendo&id=c1",
+		"/api/v1/album?source=bilibili&id=al",
+		"/api/v1/recommend?source=joox",
+		"/api/v1/user_playlists?source=jamendo",
 	}
 	for _, path := range unsupported {
 		status, out := apiGetJSON(t, server, path)
@@ -201,7 +201,7 @@ func TestCapabilityGatingAndBatchSkip(t *testing.T) {
 	if calls["qianqian"] != 0 || calls["fivesing"] != 0 || calls["jamendo"] != 0 || calls["bilibili"] != 0 || calls["joox"] != 0 {
 		t.Fatalf("unsupported source was queried: %v", calls)
 	}
-	req, err := http.NewRequest(http.MethodPost, server.URL+"/api/login/jamendo/create", nil)
+	req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/login/jamendo/create", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestCapabilityGatingAndBatchSkip(t *testing.T) {
 	}
 
 	// Typed search skips unsupported sources and never queries them.
-	status, out := apiGetJSON(t, server, "/api/search?"+url.Values{
+	status, out := apiGetJSON(t, server, "/api/v1/search?"+url.Values{
 		"q": {"x"}, "type": {"album"}, "sources": {"netease,fivesing"},
 	}.Encode())
 	if status != http.StatusOK {
@@ -248,7 +248,7 @@ func TestCapabilityGatingAndBatchSkip(t *testing.T) {
 	}
 
 	// Batch discovery endpoints skip unsupported sources and report skipped.
-	status, out = apiGetJSON(t, server, "/api/toplists?sources=netease,qianqian")
+	status, out = apiGetJSON(t, server, "/api/v1/toplists?sources=netease,qianqian")
 	if status != http.StatusOK {
 		t.Fatalf("toplists status = %d", status)
 	}
@@ -259,19 +259,19 @@ func TestCapabilityGatingAndBatchSkip(t *testing.T) {
 	if len(groups[0].(map[string]any)["lists"].([]any)) != 1 {
 		t.Fatalf("netease toplists = %v", groups[0])
 	}
-	status, out = apiGetJSON(t, server, "/api/categories?sources=netease,jamendo")
+	status, out = apiGetJSON(t, server, "/api/v1/categories?sources=netease,jamendo")
 	if status != http.StatusOK || out["groups"].([]any)[1].(map[string]any)["skipped"] != true {
 		t.Fatalf("categories batch = %d %v", status, out)
 	}
-	status, out = apiGetJSON(t, server, "/api/recommend?sources=netease,jamendo")
+	status, out = apiGetJSON(t, server, "/api/v1/recommend?sources=netease,jamendo")
 	if status != http.StatusOK || out["groups"].([]any)[1].(map[string]any)["skipped"] != true {
 		t.Fatalf("recommend batch = %d %v", status, out)
 	}
-	status, out = apiGetJSON(t, server, "/api/hot?sources=netease,qianqian")
+	status, out = apiGetJSON(t, server, "/api/v1/hot?sources=netease,qianqian")
 	if status != http.StatusOK || out["groups"].([]any)[1].(map[string]any)["skipped"] != true {
 		t.Fatalf("hot batch = %d %v", status, out)
 	}
-	status, out = apiGetJSON(t, server, "/api/user_playlists?sources=netease,jamendo")
+	status, out = apiGetJSON(t, server, "/api/v1/user_playlists?sources=netease,jamendo")
 	if status != http.StatusOK || out["groups"].([]any)[1].(map[string]any)["skipped"] != true {
 		t.Fatalf("user playlists batch = %d %v", status, out)
 	}
@@ -303,7 +303,7 @@ func TestSourceCapabilitiesAndRuntimeStatus(t *testing.T) {
 	server := httptest.NewServer(service.Handler())
 	defer server.Close()
 
-	status, out := apiGetJSON(t, server, "/api/sources")
+	status, out := apiGetJSON(t, server, "/api/v1/sources")
 	if status != http.StatusOK {
 		t.Fatalf("sources status = %d", status)
 	}
@@ -326,7 +326,7 @@ func TestSourceCapabilitiesAndRuntimeStatus(t *testing.T) {
 	}
 
 	// Runtime status separates optional/required credentials and preview-only.
-	status, out = apiGetJSON(t, server, "/api/sources/status?source=apple,qq")
+	status, out = apiGetJSON(t, server, "/api/v1/sources/status?source=apple,qq")
 	if status != http.StatusOK {
 		t.Fatalf("status = %d", status)
 	}
@@ -351,7 +351,7 @@ func TestSourceCapabilitiesAndRuntimeStatus(t *testing.T) {
 	// capability flags.
 	service.recordSourceSuccess("qq")
 	service.recordSourceError("qq", errors.New("429 rate limit exceeded"))
-	_, out = apiGetJSON(t, server, "/api/sources/status?source=qq")
+	_, out = apiGetJSON(t, server, "/api/v1/sources/status?source=qq")
 	row := out["sources"].([]any)[0].(map[string]any)
 	if row["status"] != "degraded" || row["lastErrorKind"] != "rate_limit" || row["lastError"] == "" {
 		t.Fatalf("degraded status = %v", row)
@@ -363,7 +363,7 @@ func TestSourceCapabilitiesAndRuntimeStatus(t *testing.T) {
 	if err := service.Store.SetCookie("qq", "cookie=1"); err != nil {
 		t.Fatal(err)
 	}
-	_, out = apiGetJSON(t, server, "/api/sources/status?source=qq&probe=1")
+	_, out = apiGetJSON(t, server, "/api/v1/sources/status?source=qq&probe=1")
 	row = out["sources"].([]any)[0].(map[string]any)
 	if row["cookieConfigured"] != true || row["needsLogin"] != false || row["status"] != "ready" {
 		t.Fatalf("qq status after cookie = %v", row)

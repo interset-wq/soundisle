@@ -1,6 +1,6 @@
 # In-app tools: conversion, encoding repair, trimming, video/audio and device export
 
-Status: implemented in v1.1.0 (desktop) and v1.2.0 (CLI, MCP, OpenAPI, library actions).
+Status: implemented in v1.1.0 (desktop), v1.2.0 (CLI, MCP, OpenAPI, library actions) and v2.0.0 (Android/iOS platform codecs; see [`mobile-tools.md`](mobile-tools.md)).
 Schedule and versions: [`roadmap.md`](roadmap.md). Rules: [`AGENTS.md`](../AGENTS.md).
 
 ## Why
@@ -27,7 +27,9 @@ Later milestones reuse the engine instead of rebuilding it:
 - v1.7.0-v1.11.0: tool jobs join the shared action layer and batch
   orchestration, quality/format profiles, TF-card/offline-player export and
   capability/hardening work; no mobile execution yet;
-- v2.0.0: mobile execution and a top-level destination on every platform.
+- v2.0.0: mobile execution through Android MediaCodec / iOS AVFoundation,
+  top-level destination on every platform and retirement of the unversioned
+  `/api` alias.
 
 ## Functional requirements
 
@@ -80,7 +82,7 @@ Later milestones reuse the engine instead of rebuilding it:
 
 - Queue, percentage, cancel, failure reason, retry, clear finished.
 - Failure reasons distinguish corrupt input, unsupported format and missing
-  ffmpeg.
+  ffmpeg/platform codec capability.
 - Jobs persist across restarts with their result paths.
 - Event types: `tools.queued|started|progress|done|failed|canceled` on the
   existing event hub, so SSE and long-poll clients work unchanged.
@@ -119,24 +121,29 @@ Later milestones reuse the engine instead of rebuilding it:
 
 ## Engine and platform constraints
 
-- Transcoding needs `ffmpeg`. Desktop bundles ship a pinned LGPL build
-  (v1.6.0) and still accept a system binary on `PATH` as a fallback.
-- The core probes for `ffmpeg` and reports capabilities before a job starts, so
-  the UI can explain the situation instead of failing mid-run.
-- Mobile has no `ffmpeg` and iOS forbids subprocesses; the pure-Go side has
-  decoders only. Mobile therefore gets no toolbox entry in 1.x — no disabled
-  buttons, no dead controls. v2.0.0 revisits this with platform codecs.
+- Desktop transcoding uses `ffmpeg`: bundled pinned LGPL build (v1.6.0) with a
+  system binary on `PATH` as fallback.
+- Android/iOS register the in-app platform codec worker (`/api/v1/tools/runtime`)
+  and execute claimed jobs through MediaCodec/MediaMuxer or AVFoundation.
+  Mobile output is M4A (AAC) or WAV (PCM 16-bit); MP3/FLAC/OGG output is not
+  available on phones and is shown with a reason. Platform codecs do not write
+  title/cover tags (job `notes` says so).
+- Capabilities (`available`, `engine`, `platform`, `engineVersion`, output/input
+  formats) are probed before a job starts, so the UI explains unavailable
+  engines/formats instead of failing mid-run.
 - Playback, search and download must not depend on any of this.
 
 ## UI placement
 
 - Desktop: a sidebar destination, wired through `app_shell.dart`,
   `app_sidebar.dart` and the desktop shortcut table.
-- Mobile: hidden until the tools run there.
+- Mobile: top-level fifth bottom-navigation destination (工具) and reachable
+  from local song/library toolbox actions; platform capabilities gate formats.
 - Long jobs are not page-local spinners: follow the `UpdateService` +
   `UpdatePill` pattern so work continues after leaving the page.
 - File input uses `file_selector`; desktop also accepts native file drops via
-  `desktop_drop` (v1.6.0).
+  `desktop_drop` (v1.6.0). On Android, content URIs are staged into app cache by
+  `PlatformTools.stageInput` before validation/native decoding.
 - Android paths are app-private, so any produced file that must be visible
   outside the app goes through `StorageBridge` into `Music/Soundisle`.
 
@@ -152,9 +159,11 @@ Later milestones reuse the engine instead of rebuilding it:
 
 Implemented in v1.2.0:
 
-- `POST /api/tools/jobs`, `GET /api/tools/jobs`, `DELETE /api/tools/jobs/{id}`,
-  added to `openapi.json` by hand, together with capabilities, inspect,
-  cancel/retry/clear and repair preview/apply/records/rollback.
+- `POST /api/v1/tools/jobs`, `GET /api/v1/tools/jobs`, `DELETE /api/v1/tools/jobs/{id}`,
+  together with capabilities, inspect, cancel/retry/clear and repair
+  preview/apply/records/rollback (all under `/api/v1`; the unversioned `/api`
+  alias was retired in v2.0.0). Mobile worker endpoints are documented in
+  [`mobile-tools.md`](mobile-tools.md) and `openapi.json`.
 - `soundisle tools ...` subcommand with `--wait`.
 - One MCP `tools` tool with an `action` enum; updated the bundled skill and the
   known event types.
@@ -171,10 +180,13 @@ Implemented in v1.2.0:
   and no system ffmpeg installed (`scripts/smoke_bundle.py` in CI).
 - Every new Go and Dart file stays under 1,500 lines; the page has empty,
   loading and error states.
+- Android/iOS platform codecs encode/trim through the worker protocol and
+  report M4A/WAV availability truthfully (device smoke tracked in
+  `docs/mobile-tools.md`).
 
 ## Device export (v1.9.0)
 
-The toolbox adds a sixth desktop tab, **导出到设备**, backed by the shared
+The toolbox adds a sixth tab, **导出到设备**, backed by the shared
 device export engine in [`export.md`](export.md). It follows the same rules as
 conversion: ffmpeg is probed before controls are enabled, unsupported encoders
 are explained with a capability reason, work runs in a persistent core job with
@@ -191,6 +203,6 @@ progress/cancel/retry, and outputs never overwrite existing files.
   downloads, non-universal formats) before writing. The sheet shows per-item
   stages/decisions, retry failed items, cancel, open folder, and the final
   playlist/manifest paths.
-- `GET /api/tools/capabilities` includes `exportPresets` with live encoder
+- `GET /api/v1/tools/capabilities` includes `exportPresets` with live encoder
   availability; `POST /api/v1/exports`, preview/list/status/cancel/retry and
   `export.*` events are documented in `openapi.json` and `docs/export.md`.

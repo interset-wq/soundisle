@@ -16,7 +16,7 @@ existing files.
 ## Presets
 
 Presets are returned by `GET /api/v1/exports/presets` and embedded in
-`GET /api/tools/capabilities` (`exportPresets`, with live encoder availability
+`GET /api/v1/tools/capabilities` (`exportPresets`, with live encoder availability
 and reasons). Custom presets can be saved and deleted with the same endpoints.
 
 | Preset | Container / policy | Bitrates | Universal? |
@@ -135,7 +135,7 @@ canceled items with metadata and avoids existing outputs.
 | `POST /api/v1/exports/{id}/retry` | Resume failed/canceled items without overwriting done files |
 | `GET/POST /api/v1/exports/presets` | List/save presets with encoder availability |
 | `DELETE /api/v1/exports/presets/{id}` | Delete a saved custom preset |
-| `GET /api/tools/capabilities` | Includes `exportPresets` availability |
+| `GET /api/v1/tools/capabilities` | Includes `exportPresets` availability |
 
 Events: `export.queued`, `export.started`, `export.progress`, `export.item`,
 `export.done`, `export.partial`, `export.failed`, `export.canceled`.

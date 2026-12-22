@@ -120,7 +120,7 @@ func TestRecentEventsHTTP(t *testing.T) {
 
 	// A player report marks the app as connected and must publish exactly the
 	// fields agents need to react to a track change.
-	req, _ := http.NewRequest(http.MethodPut, server.URL+"/api/player", strings.NewReader(
+	req, _ := http.NewRequest(http.MethodPut, server.URL+"/api/v1/player", strings.NewReader(
 		`{"clientId":"app-1","playing":true,"song":{"id":"1","name":"稻香","source":"kugou"},"queueLength":2,"index":0}`))
 	req.Header.Set("X-Music-Token", "test-token")
 	req.Header.Set("Content-Type", "application/json")
@@ -130,10 +130,10 @@ func TestRecentEventsHTTP(t *testing.T) {
 	}
 	putResp.Body.Close()
 	if putResp.StatusCode != http.StatusOK {
-		t.Fatalf("PUT /api/player = %d", putResp.StatusCode)
+		t.Fatalf("PUT /api/v1/player = %d", putResp.StatusCode)
 	}
 
-	resp, raw := call("/api/events/recent?since=0&type=playback.changed")
+	resp, raw := call("/api/v1/events/recent?since=0&type=playback.changed")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET recent events = %d, body %s", resp.StatusCode, raw)
 	}
@@ -160,7 +160,7 @@ func TestRecentEventsHTTP(t *testing.T) {
 	}
 
 	// Live-only reads (no since) must not replay the old event.
-	_, raw = call("/api/events/recent?type=playback.changed")
+	_, raw = call("/api/v1/events/recent?type=playback.changed")
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		t.Fatalf("decode live events: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestEventsSSEStream(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events?since=0&limit=1", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/v1/events?since=0&limit=1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

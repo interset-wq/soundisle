@@ -183,7 +183,7 @@ func TestLibraryDedupeHTTPDryRunAndApply(t *testing.T) {
 	}
 
 	var listed LibraryDuplicatesResponse
-	if err := json.Unmarshal(call(http.MethodGet, "/api/library/duplicates", ""), &listed); err != nil {
+	if err := json.Unmarshal(call(http.MethodGet, "/api/v1/library/duplicates", ""), &listed); err != nil {
 		t.Fatal(err)
 	}
 	if listed.Count != 1 || len(listed.Groups) != 1 || listed.Groups[0].KeepPath != flac {
@@ -191,7 +191,7 @@ func TestLibraryDedupeHTTPDryRunAndApply(t *testing.T) {
 	}
 
 	var dry DedupeResult
-	if err := json.Unmarshal(call(http.MethodPost, "/api/library/dedupe", ""), &dry); err != nil {
+	if err := json.Unmarshal(call(http.MethodPost, "/api/v1/library/dedupe", ""), &dry); err != nil {
 		t.Fatal(err)
 	}
 	if dry.Applied || len(dry.Moved) != 0 {
@@ -202,7 +202,7 @@ func TestLibraryDedupeHTTPDryRunAndApply(t *testing.T) {
 	}
 
 	var applied DedupeResult
-	if err := json.Unmarshal(call(http.MethodPost, "/api/library/dedupe", `{"apply":true}`), &applied); err != nil {
+	if err := json.Unmarshal(call(http.MethodPost, "/api/v1/library/dedupe", `{"apply":true}`), &applied); err != nil {
 		t.Fatal(err)
 	}
 	if !applied.Applied || len(applied.Moved) != 1 {
@@ -359,7 +359,7 @@ func TestLibraryTrashHTTPDryRunAndApply(t *testing.T) {
 
 	call := func(body string) []byte {
 		t.Helper()
-		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/library/trash", strings.NewReader(body))
+		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/library/trash", strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -375,7 +375,7 @@ func TestLibraryTrashHTTPDryRunAndApply(t *testing.T) {
 			t.Fatal(err)
 		}
 		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("POST /api/library/trash = %d: %s", resp.StatusCode, raw)
+			t.Fatalf("POST /api/v1/library/trash = %d: %s", resp.StatusCode, raw)
 		}
 		return raw
 	}

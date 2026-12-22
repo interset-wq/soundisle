@@ -18,6 +18,39 @@ func (s *Service) handleToolCapabilities(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, caps)
 }
 
+// handleToolRuntime registers the in-app platform codec worker's capabilities
+// and switches the job queue to external execution.
+func (s *Service) handleToolRuntime(w http.ResponseWriter, r *http.Request) {
+	var req ToolRuntimeRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	caps, err := s.Tools.RegisterPlatformRuntime(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if s.Exports != nil {
+		caps.ExportPresets = s.Exports.Presets(caps)
+	}
+	writeJSON(w, http.StatusOK, caps)
+}
+
+// handleToolNextJob claims the next queued job for the platform worker.
+func (s *Service) handleToolNextJob(w http.ResponseWriter, r *http.Request) {
+	claim, err := s.Tools.ClaimNext()
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	if claim == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"job": nil})
+		return
+	}
+	writeJSON(w, http.StatusOK, claim)
+}
+
 func (s *Service) handleToolInspect(w http.ResponseWriter, r *http.Request) {
 	var payload struct {
 		Path string `json:"path"`
@@ -73,24 +106,44 @@ func (s *Service) handleToolJobClear(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handleToolJob(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if r.Method == http.MethodDelete {
+	switch r.Method {
+	case http.MethodGet:
+		job, ok := s.Tools.Job(id)
+		if !ok {
+			writeError(w, http.StatusNotFound, "任务不存在")
+			return
+		}
+		writeJSON(w, http.StatusOK, job)
+	case http.MethodDelete:
 		if !s.Tools.Remove(id) {
 			writeError(w, http.StatusNotFound, "任务不存在")
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]bool{"removed": true})
-		return
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
-	writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+}
+
+func toolActionStatus(err error) int {
+	if strings.Contains(err.Error(), "不存在") {
+		return http.StatusNotFound
+	}
+	return http.StatusConflict
 }
 
 func (s *Service) handleToolJobAction(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	action := r.PathValue("action")
+	if action == "progress" || action == "complete" || action == "fail" {
+		s.handleToolWorkerReport(w, r, id, action)
+		return
+	}
 	var (
 		job ToolJob
 		err error
 	)
-	switch r.PathValue("action") {
+	switch action {
 	case "cancel":
 		job, err = s.Tools.Cancel(id)
 	case "retry":
@@ -104,6 +157,51 @@ func (s *Service) handleToolJobAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusAccepted, job)
+}
+
+// handleToolWorkerReport handles progress/complete/fail reports from the
+// registered platform codec worker.
+func (s *Service) handleToolWorkerReport(w http.ResponseWriter, r *http.Request, id, action string) {
+	var (
+		job ToolJob
+		err error
+	)
+	switch action {
+	case "progress":
+		var body struct {
+			Progress float64 `json:"progress"`
+		}
+		if err := decodeJSON(r, &body); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		job, err = s.Tools.ExternalToolProgress(id, body.Progress)
+	case "complete":
+		var body struct {
+			Output string   `json:"output"`
+			Notes  []string `json:"notes"`
+		}
+		if err := decodeJSON(r, &body); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		job, err = s.Tools.ExternalToolComplete(id, body.Output, body.Notes)
+	case "fail":
+		var body struct {
+			ErrorKind string `json:"errorKind"`
+			Error     string `json:"error"`
+		}
+		if err := decodeJSON(r, &body); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		job, err = s.Tools.ExternalToolFail(id, body.ErrorKind, body.Error)
+	}
+	if err != nil {
+		writeError(w, toolActionStatus(err), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, job)
 }
 
 func (s *Service) handleToolRepairPreview(w http.ResponseWriter, r *http.Request) {

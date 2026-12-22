@@ -40,11 +40,11 @@ func TestCLIDownloadDryRunBatchPartialResolution(t *testing.T) {
 	actionCalls := 0
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/settings" {
+		if r.URL.Path == "/api/v1/settings" {
 			_ = json.NewEncoder(w).Encode(coreapi.Settings{})
 			return
 		}
-		if r.URL.Path != "/api/actions/download" {
+		if r.URL.Path != "/api/v1/actions/download" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -107,11 +107,11 @@ func TestCLIDownloadBatchPartialFailureContinues(t *testing.T) {
 	actionCalls := 0
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/settings" {
+		if r.URL.Path == "/api/v1/settings" {
 			_ = json.NewEncoder(w).Encode(coreapi.Settings{})
 			return
 		}
-		if r.URL.Path != "/api/actions/download" {
+		if r.URL.Path != "/api/v1/actions/download" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -159,11 +159,11 @@ func TestCLIDownloadBatchPartialFailureContinues(t *testing.T) {
 func TestCLIDownloadQualityPolicyForwardedAndReported(t *testing.T) {
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/settings" {
+		if r.URL.Path == "/api/v1/settings" {
 			_ = json.NewEncoder(w).Encode(coreapi.Settings{})
 			return
 		}
-		if r.URL.Path != "/api/actions/download" {
+		if r.URL.Path != "/api/v1/actions/download" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -221,12 +221,12 @@ func TestCLISettingsQualityFieldsForwarded(t *testing.T) {
 	var saved coreapi.Settings
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/settings":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/settings":
 			_ = json.NewEncoder(w).Encode(coreapi.Settings{
 				DownloadDir: "/music", PreferredQuality: "best",
 				DownloadProfile: "best", PlaybackQuality: "best", ThemeMode: "dark",
 			})
-		case r.Method == http.MethodPut && r.URL.Path == "/api/settings":
+		case r.Method == http.MethodPut && r.URL.Path == "/api/v1/settings":
 			if err := json.NewDecoder(r.Body).Decode(&saved); err != nil {
 				t.Errorf("decode settings: %v", err)
 			}
@@ -258,11 +258,11 @@ func TestCLIDownloadSongsJSONReadsFile(t *testing.T) {
 	actionCalls := 0
 	var downloaded int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/settings" {
+		if r.URL.Path == "/api/v1/settings" {
 			_ = json.NewEncoder(w).Encode(coreapi.Settings{})
 			return
 		}
-		if r.URL.Path != "/api/actions/download" {
+		if r.URL.Path != "/api/v1/actions/download" {
 			http.NotFound(w, r)
 			return
 		}

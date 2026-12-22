@@ -51,9 +51,10 @@ core if the wait is canceled. `tools/call` returns:
   `structuredContent: {"error": {"code", "message", "hint", "nextAction"}}`.
   `details` may carry per-item failures.
 
-Raw HTTP errors from `/api/*` keep `error` as a readable string and add
-`code`, `hint` and `nextAction` top-level fields; `/api` is a deprecated alias
-of `/api/v1` (see [`docs/hardening.md`](hardening.md)).
+Raw HTTP errors from `/api/v1/*` keep `error` as a readable string and add
+`code`, `hint` and `nextAction` top-level fields. The unversioned `/api` alias
+was removed in v2.0.0 and now returns a structured 404 with
+`nextAction: use_versioned_api` (see [`docs/hardening.md`](hardening.md)).
 
 Common error codes: `invalid_arguments`, `no_match`, `no_trustworthy_match`,
 `no_local_match`, `unknown_ref`, `needs_metadata`, `player_unavailable`,
@@ -72,7 +73,7 @@ Common error codes: `invalid_arguments`, `no_match`, `no_trustworthy_match`,
 | `library` | Local library list/scan/edit/complete/duplicates/dedupe/trash | `action`, `query`, `offset`, `limit`, `path`/`paths[]`, `songId`, `name`, `artist`, `album`, `sources`, `quality`, `song`, `apply`, `continueOnError`, `idempotencyKey` |
 | `player` | Player transport, queue read/edit | `action` (`status`, `queue`, `play`, `pause`, `toggle`, `next`, `previous`, `stop`, `seek`, `volume`, `replace`, `append`, `insert`, `set`, `remove`, `jump`, `shuffle`, `clear`), plus song selectors/`index`/`indices`/`startIndex`/`loop`/`position`/`volumePercent`/`enabled` |
 | `jobs` | Download task list/wait/manage | `action` (`downloads` default, `wait`, `cancel`, `retry`, `repair`, `repair_all`), `status`, `ids[]`/`id`, `timeoutSeconds`, `confirm` |
-| `tools` | Desktop media toolbox (ffmpeg) | `action` (`capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`), `inputs[]`/`paths[]`/`path`, format/bitrate/trim/repair options, `wait`, `timeoutSeconds` |
+| `tools` | Media toolbox (desktop ffmpeg or Android/iOS platform codecs) | `action` (`capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`), `inputs[]`/`paths[]`/`path`, format/bitrate/trim/repair options, `wait`, `timeoutSeconds` |
 | `system` | Status, diagnostics, settings, events, history, stream resolve | `action` (`status` default, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve`), settings fields (`downloadProfile`, `preferredFormat`, `playbackQuality`, legacy `preferredQuality`), event cursor/filter, song selectors + quality policy for `resolve` |
 
 ## Batch inputs
@@ -224,11 +225,13 @@ Example single-call export:
 
 ## Media toolbox notes
 
-`tools` mirrors `/api/tools/*` with the same fields. Start with
-`action=capabilities` to check ffmpeg and output formats. `convert`, `trim` and
+`tools` mirrors `/api/v1/tools/*` with the same fields. Start with
+`action=capabilities` and check `available`, `engine` (`ffmpeg` or `platform`),
+engine details and the output formats; mobile platform codecs support M4A/WAV
+output while desktop ffmpeg supports the full list. `convert`, `trim` and
 `extract` accept `inputs[]` and `wait:true`. Repairs are preview-first and never
 rewrite audio bytes. Job payloads keep `id / status / progress / error / input /
-output`.
+output / options / notes`; platform workers also read `cancelRequested`.
 
 ## Migration from the pre-v1.7 tool names
 

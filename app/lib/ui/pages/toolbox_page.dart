@@ -4,8 +4,10 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/platform_actions.dart';
 import '../../core/tool_models.dart';
 import '../../core/tools_service.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/export_flow.dart';
 import '../widgets/page_scaffold.dart';
@@ -16,9 +18,9 @@ import 'toolbox/repair_tab.dart';
 import 'toolbox/toolbox_common.dart';
 import 'toolbox/trim_tab.dart';
 
-/// 工具箱 (desktop only): format conversion, encoding repair, trimming,
-/// video → audio, and the shared job queue. Mounted by the shell at its own
-/// destination; [active] defers the first probe until the user opens it.
+/// 工具箱: format conversion, encoding repair, trimming, video → audio, device
+/// export and the shared job queue. A top-level destination on desktop and
+/// mobile; [active] defers the first probe until the user opens it.
 class ToolboxPage extends StatefulWidget {
   const ToolboxPage({super.key, this.active = true});
 
@@ -105,78 +107,137 @@ class _ToolboxPageState extends State<ToolboxPage> {
     final probing =
         tools.capabilitiesLoading ||
         (caps == null && tools.capabilitiesError == null);
-
-    final page = PageScaffold(
-      title: '工具',
-      subtitle: caps == null ? '本地转换、修复与剪辑' : '任务在后台排队，离开页面也会继续',
-      toolbar: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (var i = 0; i < _labels.length; i++)
-            PagePill(
-              label: _labels[i],
-              selected: _tab == i,
-              count: i == 5 && tools.activeJobs.isNotEmpty
-                  ? tools.activeJobs.length
-                  : null,
-              onTap: () => setState(() => _tab = i),
-            ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_dropNotice != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: ToolNotice(
-                message: _dropNotice!,
-                tone: _dropTone,
-                actionLabel: '关闭',
-                onAction: () => setState(() => _dropNotice = null),
-              ),
-            ),
-          if (tools.capabilitiesError != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: ToolNotice(
-                message: '无法检测 ffmpeg：${tools.capabilitiesError}',
-                tone: ToolNoticeTone.error,
-                actionLabel: '重试',
-                onAction: () => tools.ensureCapabilities(refresh: true),
-              ),
-            )
-          else if (probing)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: LinearProgressIndicator(minHeight: 2),
-            )
-          else if (caps != null && caps.ffmpegAvailable)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-              child: _FfmpegSourceLine(caps: caps),
-            ),
-          Expanded(
-            child: IndexedStack(
-              index: _tab,
-              children: [
-                ConvertTab(request: request?.tab == 0 ? request : null),
-                RepairTab(request: request?.tab == 1 ? request : null),
-                TrimTab(request: request?.tab == 2 ? request : null),
-                ExtractTab(request: request?.tab == 3 ? request : null),
-                ExportFlow(
-                  selectors: const {},
-                  allowSourcePicker: true,
-                  active: _tab == 4,
-                ),
-                const JobsTab(),
-              ],
-            ),
+    final subtitle = caps == null
+        ? '本地转换、修复与剪辑'
+        : caps.isPlatform
+        ? '使用系统平台编解码器，任务在后台排队'
+        : '任务在后台排队，离开页面也会继续';
+    final toolbar = Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (var i = 0; i < _labels.length; i++)
+          PagePill(
+            label: _labels[i],
+            selected: _tab == i,
+            count: i == 5 && tools.activeJobs.isNotEmpty
+                ? tools.activeJobs.length
+                : null,
+            onTap: () => setState(() => _tab = i),
           ),
-        ],
-      ),
+      ],
     );
+    final banners = <Widget>[
+      if (_dropNotice != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: ToolNotice(
+            message: _dropNotice!,
+            tone: _dropTone,
+            actionLabel: '关闭',
+            onAction: () => setState(() => _dropNotice = null),
+          ),
+        ),
+      if (tools.capabilitiesError != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: ToolNotice(
+            message: '无法检测本地转码能力：${tools.capabilitiesError}',
+            tone: ToolNoticeTone.error,
+            actionLabel: '重试',
+            onAction: () => tools.ensureCapabilities(refresh: true),
+          ),
+        )
+      else if (probing)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: LinearProgressIndicator(minHeight: 2),
+        )
+      else if (caps != null && caps.available)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          child: _FfmpegSourceLine(caps: caps),
+        ),
+    ];
+    final tabs = IndexedStack(
+      index: _tab,
+      children: [
+        ConvertTab(request: request?.tab == 0 ? request : null),
+        RepairTab(request: request?.tab == 1 ? request : null),
+        TrimTab(request: request?.tab == 2 ? request : null),
+        ExtractTab(request: request?.tab == 3 ? request : null),
+        ExportFlow(
+          selectors: const {},
+          allowSourcePicker: true,
+          active: _tab == 4,
+        ),
+        const JobsTab(),
+      ],
+    );
+
+    final wide = usesDesktopShell(context);
+    final Widget page;
+    if (wide) {
+      page = PageScaffold(
+        title: '工具',
+        subtitle: subtitle,
+        toolbar: toolbar,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...banners,
+            Expanded(child: tabs),
+          ],
+        ),
+      );
+    } else {
+      // Phone / narrow shell: no second Scaffold mini player; the shell already
+      // renders the tab bar and mini player below this content.
+      page = Scaffold(
+        resizeToAvoidBottomInset: false,
+        backgroundColor: Colors.transparent,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '工具',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.neutral(0.42),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: toolbar,
+            ),
+            ...banners,
+            Expanded(child: tabs),
+          ],
+        ),
+      );
+    }
+
+    if (!canOpenDirectories) return page;
 
     return DropTarget(
       enable: widget.active,
@@ -249,20 +310,26 @@ class _FfmpegSourceLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final bundled = caps.usesBundledFFmpeg;
     final detail = [
-      if (caps.ffmpegVersion.isNotEmpty) caps.ffmpegVersion,
+      caps.engineDetail,
       if (bundled) 'LGPL · 无需安装',
-    ].join(' · ');
+    ].where((part) => part.trim().isNotEmpty).join(' · ');
     return Row(
       children: [
         Icon(
-          bundled ? Icons.verified_outlined : Icons.build_circle_outlined,
+          caps.isPlatform
+              ? Icons.memory_rounded
+              : bundled
+              ? Icons.verified_outlined
+              : Icons.build_circle_outlined,
           size: 15,
-          color: bundled ? AppColors.accentAlt : context.neutral(0.45),
+          color: bundled || caps.isPlatform
+              ? AppColors.accentAlt
+              : context.neutral(0.45),
         ),
         const SizedBox(width: 7),
         Expanded(
           child: Text(
-            [caps.ffmpegSourceLabel, if (detail.isNotEmpty) detail].join(' · '),
+            detail,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 11.5, color: context.neutral(0.5)),

@@ -209,7 +209,9 @@ void main() {
     expect(find.text('千千音乐'), findsNothing);
     expect(find.text('Jamendo'), findsNothing);
     expect(
-      requests.where((u) => u.path == '/api/toplists' || u.path == '/api/hot'),
+      requests.where(
+        (u) => u.path == '/api/v1/toplists' || u.path == '/api/v1/hot',
+      ),
       isEmpty,
     );
     expect(tester.takeException(), isNull);
@@ -223,7 +225,7 @@ void main() {
     final requests = <Uri>[];
     final client = MockClient((request) async {
       requests.add(request.url);
-      if (request.url.path == '/api/toplists') {
+      if (request.url.path == '/api/v1/toplists') {
         return _ok({
           'groups': [
             {
@@ -236,14 +238,14 @@ void main() {
           ],
         });
       }
-      if (request.url.path == '/api/toplist') {
+      if (request.url.path == '/api/v1/toplist') {
         return _ok({
           'songs': [
             {'id': 's1', 'name': '晴天', 'artist': '周杰伦', 'source': 'netease'},
           ],
         });
       }
-      if (request.url.path == '/api/hot') {
+      if (request.url.path == '/api/v1/hot') {
         return _ok({
           'songs': [
             {'id': 'h1', 'name': '稻香', 'artist': '周杰伦', 'source': 'netease'},
@@ -273,7 +275,7 @@ void main() {
 
     expect(find.text('网易云音乐'), findsOneWidget);
     expect(find.text('千千音乐'), findsNothing);
-    final topRequests = requests.where((u) => u.path == '/api/toplists');
+    final topRequests = requests.where((u) => u.path == '/api/v1/toplists');
     for (final uri in topRequests) {
       expect(uri.queryParameters['sources'], 'netease');
     }
@@ -288,7 +290,7 @@ void main() {
     final requests = <Uri>[];
     final client = MockClient((request) async {
       requests.add(request.url);
-      if (request.url.path == '/api/toplists') {
+      if (request.url.path == '/api/v1/toplists') {
         return _ok({
           'groups': [
             {'source': 'qianqian', 'name': '千千音乐', 'lists': <Object>[]},
@@ -323,7 +325,7 @@ void main() {
 
     expect(find.text('热歌榜'), findsOneWidget);
     expect(find.text('千千音乐'), findsNothing);
-    for (final uri in requests.where((u) => u.path == '/api/toplists')) {
+    for (final uri in requests.where((u) => u.path == '/api/v1/toplists')) {
       expect(uri.queryParameters['sources'], 'netease');
     }
     expect(tester.takeException(), isNull);
@@ -358,7 +360,7 @@ void main() {
 
     expect(find.text('当前没有支持榜单的音源'), findsOneWidget);
     expect(find.text('去音源设置'), findsOneWidget);
-    expect(requests.where((u) => u.path == '/api/toplists'), isEmpty);
+    expect(requests.where((u) => u.path == '/api/v1/toplists'), isEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -369,7 +371,7 @@ void main() {
     final requests = <Uri>[];
     final client = MockClient((request) async {
       requests.add(request.url);
-      if (request.url.path == '/api/categories') {
+      if (request.url.path == '/api/v1/categories') {
         return _ok({
           'groups': [
             {
@@ -382,7 +384,7 @@ void main() {
           ],
         });
       }
-      if (request.url.path == '/api/category') {
+      if (request.url.path == '/api/v1/category') {
         return _ok({'playlists': <Object>[]});
       }
       return _ok({});
@@ -412,9 +414,9 @@ void main() {
 
     expect(find.text('千千音乐'), findsWidgets);
     expect(find.byType(SegmentedButton<dynamic>), findsNothing);
-    expect(requests.where((u) => u.path == '/api/recommend'), isEmpty);
-    expect(requests.where((u) => u.path == '/api/user_playlists'), isEmpty);
-    expect(requests.where((u) => u.path == '/api/categories'), isNotEmpty);
+    expect(requests.where((u) => u.path == '/api/v1/recommend'), isEmpty);
+    expect(requests.where((u) => u.path == '/api/v1/user_playlists'), isEmpty);
+    expect(requests.where((u) => u.path == '/api/v1/categories'), isNotEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -455,14 +457,14 @@ void main() {
     final requests = <Uri>[];
     final client = MockClient((request) async {
       requests.add(request.url);
-      if (request.url.path == '/api/recommend') {
+      if (request.url.path == '/api/v1/recommend') {
         return _ok({
           'playlists': [
             {'id': 'pl_r', 'name': '推荐歌单', 'source': 'qq'},
           ],
         });
       }
-      if (request.url.path == '/api/categories') {
+      if (request.url.path == '/api/v1/categories') {
         return _ok({
           'groups': [
             {
@@ -475,10 +477,10 @@ void main() {
           ],
         });
       }
-      if (request.url.path == '/api/category') {
+      if (request.url.path == '/api/v1/category') {
         return _ok({'playlists': <Object>[]});
       }
-      if (request.url.path == '/api/user_playlists') {
+      if (request.url.path == '/api/v1/user_playlists') {
         return _ok({
           'playlists': [
             {'id': 'mine1', 'name': '我的收藏', 'source': 'qq'},
@@ -526,7 +528,7 @@ void main() {
     expect(find.text('酷狗音乐'), findsWidgets);
     expect(find.text('QQ 音乐'), findsNothing);
     expect(find.text('Jamendo'), findsNothing);
-    for (final uri in requests.where((u) => u.path == '/api/categories')) {
+    for (final uri in requests.where((u) => u.path == '/api/v1/categories')) {
       expect(uri.queryParameters['sources'], 'kugou');
     }
     expect(tester.takeException(), isNull);
@@ -539,7 +541,7 @@ void main() {
     final requests = <Uri>[];
     final client = MockClient((request) async {
       requests.add(request.url);
-      if (request.url.path == '/api/sources/status') {
+      if (request.url.path == '/api/v1/sources/status') {
         return _ok({
           'sources': [
             {
@@ -556,7 +558,7 @@ void main() {
           'total': 1,
         });
       }
-      if (request.url.path == '/api/search') {
+      if (request.url.path == '/api/v1/search') {
         return _ok({
           'query': '晴天',
           'type': request.url.queryParameters['type'] ?? 'song',
@@ -607,7 +609,10 @@ void main() {
     expect(find.text('音源能力与状态'), findsOneWidget);
     expect(find.textContaining('仅试听'), findsWidgets);
     expect(find.textContaining('需要 Apple Music 凭据'), findsOneWidget);
-    expect(requests.where((u) => u.path == '/api/sources/status'), isNotEmpty);
+    expect(
+      requests.where((u) => u.path == '/api/v1/sources/status'),
+      isNotEmpty,
+    );
     expect(
       find.widgetWithText(ChoiceChip, '哔哩哔哩').hitTestable(),
       findsOneWidget,
@@ -626,7 +631,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    final search = requests.where((u) => u.path == '/api/search').toList();
+    final search = requests.where((u) => u.path == '/api/v1/search').toList();
     expect(search, isNotEmpty);
     expect(search.last.queryParameters['type'], 'album');
     final sources = search.last.queryParameters['sources'] ?? '';
@@ -675,7 +680,7 @@ void main() {
 
     expect(find.text('当前没有支持专辑搜索的音源'), findsOneWidget);
     expect(find.text('去音源设置'), findsOneWidget);
-    expect(requests.where((u) => u.path == '/api/search'), isEmpty);
+    expect(requests.where((u) => u.path == '/api/v1/search'), isEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -685,7 +690,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     _setSize(tester, const Size(1400, 900));
     final client = MockClient((request) async {
-      if (request.url.path == '/api/cookies') {
+      if (request.url.path == '/api/v1/cookies') {
         return _ok({'cookies': <String, String>{}});
       }
       return _ok({});
@@ -887,7 +892,7 @@ void main() {
     var calls = 0;
     final client = MockClient((request) async {
       requests.add(request.url);
-      if (request.url.path == '/api/search') {
+      if (request.url.path == '/api/v1/search') {
         calls++;
         if (calls == 1) {
           return _ok({
@@ -972,7 +977,7 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    final searches = requests.where((u) => u.path == '/api/search').toList();
+    final searches = requests.where((u) => u.path == '/api/v1/search').toList();
     expect(searches.length, 2);
     expect(searches.last.queryParameters['sources'], 'kugou');
     expect(find.text('重试失败音源'), findsNothing);

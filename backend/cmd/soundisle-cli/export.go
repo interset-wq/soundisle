@@ -13,7 +13,7 @@ import (
 	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
 )
 
-// M3UExport mirrors POST /api/export/m3u.
+// M3UExport mirrors POST /api/v1/export/m3u.
 type M3UExport struct {
 	Path       string `json:"path"`
 	Dir        string `json:"dir"`
@@ -26,7 +26,7 @@ type M3UExport struct {
 func (a *API) ExportM3U(ctx context.Context, name string, songs []model.Song) (M3UExport, error) {
 	var out M3UExport
 	body := map[string]any{"name": name, "songs": songs}
-	err := a.client.sendJSON(ctx, http.MethodPost, "/api/export/m3u", nil, body, &out)
+	err := a.client.sendJSON(ctx, http.MethodPost, "/api/v1/export/m3u", nil, body, &out)
 	return out, err
 }
 

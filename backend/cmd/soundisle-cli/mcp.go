@@ -445,7 +445,7 @@ func firstListArg(args map[string]any, key string) string {
 }
 
 // settingsTool merges supplied fields onto the current settings, because the
-// core treats PUT /api/settings as a full replacement.
+// core treats PUT /api/v1/settings as a full replacement.
 func (s *mcpServer) settingsTool(ctx context.Context, args map[string]any) (any, error) {
 	action := strings.ToLower(firstNonEmpty(stringArg(args, "action"), "get"))
 	if action == "get" || action == "show" {

@@ -135,7 +135,7 @@ func TestSearchRelaysRawProviderRowsUnchanged(t *testing.T) {
 		return body
 	}
 
-	songBody := get("/api/search?q=" + "周杰伦+晴天" + "&sources=qq&limit=2")
+	songBody := get("/api/v1/search?q=" + "周杰伦+晴天" + "&sources=qq&limit=2")
 	groups, _ := songBody["groups"].([]any)
 	if len(groups) != 1 {
 		t.Fatalf("groups = %#v", songBody["groups"])
@@ -171,7 +171,7 @@ func TestSearchRelaysRawProviderRowsUnchanged(t *testing.T) {
 		t.Fatalf("derived result lost fields: %#v", topExtra)
 	}
 
-	playlistBody := get("/api/search?q=test&sources=qq&type=playlist&limit=2")
+	playlistBody := get("/api/v1/search?q=test&sources=qq&type=playlist&limit=2")
 	playlistGroups, _ := playlistBody["groups"].([]any)
 	if len(playlistGroups) != 1 {
 		t.Fatalf("playlist groups = %#v", playlistBody["groups"])

@@ -49,7 +49,7 @@ func TestMCPFindBatchQueriesViaActionAndDownloadRefs(t *testing.T) {
 	var downloadBody map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/actions/find":
+		case "/api/v1/actions/find":
 			findCalls++
 			if err := json.NewDecoder(r.Body).Decode(&findBody); err != nil {
 				t.Errorf("decode find body: %v", err)
@@ -70,7 +70,7 @@ func TestMCPFindBatchQueriesViaActionAndDownloadRefs(t *testing.T) {
 				"summary": map[string]any{"queries": 2, "failed": 0},
 				"items":   items,
 			})
-		case "/api/actions/download":
+		case "/api/v1/actions/download":
 			downloadCalls++
 			if err := json.NewDecoder(r.Body).Decode(&downloadBody); err != nil {
 				t.Errorf("decode download body: %v", err)
@@ -84,7 +84,7 @@ func TestMCPFindBatchQueriesViaActionAndDownloadRefs(t *testing.T) {
 				"tasks":    tasks,
 				"timedOut": false,
 			})
-		case "/api/downloads":
+		case "/api/v1/downloads":
 			_ = json.NewEncoder(w).Encode(DownloadsResponse{Tasks: []coreapi.DownloadTask{{
 				ID: "dl_1", Name: "one title", Source: "qq", Status: "done",
 				Path: "/music/one.mp3", ActualBitrate: 320,
@@ -162,7 +162,7 @@ func TestMCPDownloadBatchQueriesOneCallPartialFailure(t *testing.T) {
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/actions/download":
+		case "/api/v1/actions/download":
 			actionCalls++
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			_ = json.NewEncoder(w).Encode(map[string]any{
@@ -174,7 +174,7 @@ func TestMCPDownloadBatchQueriesOneCallPartialFailure(t *testing.T) {
 				"tasks":    []coreapi.DownloadTask{{ID: "dl_1", Status: "waiting"}},
 				"timedOut": false,
 			})
-		case "/api/downloads":
+		case "/api/v1/downloads":
 			_ = json.NewEncoder(w).Encode(DownloadsResponse{Tasks: []coreapi.DownloadTask{{
 				ID: "dl_1", Status: "done", Path: "/music/qingtian.mp3",
 			}}})
@@ -220,7 +220,7 @@ func TestMCPDownloadBatchQueriesOneCallPartialFailure(t *testing.T) {
 func TestMCPDownloadQualityPolicyForwardedAndReported(t *testing.T) {
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/actions/download" {
+		if r.URL.Path != "/api/v1/actions/download" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -266,7 +266,7 @@ func TestMCPDownloadQualityPolicyForwardedAndReported(t *testing.T) {
 
 func TestMCPDownloadNoMatchReturnsStructuredError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/actions/download" {
+		if r.URL.Path != "/api/v1/actions/download" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -320,7 +320,7 @@ func TestMCPPlayBatchQueriesInOneCall(t *testing.T) {
 	var playBody map[string]any
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/actions/play" {
+		if r.URL.Path != "/api/v1/actions/play" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -388,7 +388,7 @@ func TestMCPPlayBatchQueriesInOneCall(t *testing.T) {
 func TestMCPPlaylistDeleteNeedsConfirmation(t *testing.T) {
 	deleteCalls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodDelete && len(r.URL.Path) > len("/api/collections/") && r.URL.Path[:len("/api/collections/")] == "/api/collections/" {
+		if r.Method == http.MethodDelete && len(r.URL.Path) > len("/api/v1/collections/") && r.URL.Path[:len("/api/v1/collections/")] == "/api/v1/collections/" {
 			deleteCalls++
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
 			return
@@ -425,9 +425,9 @@ func TestMCPPlaylistAddUsesResolveAction(t *testing.T) {
 	var addBody map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/collections/pl_1":
+		case "/api/v1/collections/pl_1":
 			_ = json.NewEncoder(w).Encode(coreapi.Collection{ID: "pl_1", Name: "Local"})
-		case "/api/actions/resolve":
+		case "/api/v1/actions/resolve":
 			resolveCalls++
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
@@ -442,7 +442,7 @@ func TestMCPPlaylistAddUsesResolveAction(t *testing.T) {
 					ID: "local:/music/qingtian.mp3", Source: "local", Name: "晴天", Artist: "周杰伦",
 				}},
 			})
-		case "/api/collections/pl_1/songs":
+		case "/api/v1/collections/pl_1/songs":
 			if err := json.NewDecoder(r.Body).Decode(&addBody); err != nil {
 				t.Errorf("decode add body: %v", err)
 			}
@@ -484,7 +484,7 @@ func TestMCPDownloadBatchTwentyFiveItemsProgressOneToolCall(t *testing.T) {
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/actions/download":
+		case "/api/v1/actions/download":
 			actionCalls++
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			items := make([]map[string]any, 0, 25)
@@ -501,7 +501,7 @@ func TestMCPDownloadBatchTwentyFiveItemsProgressOneToolCall(t *testing.T) {
 				"tasks":    []coreapi.DownloadTask{{ID: "dl_1", Status: "waiting"}},
 				"timedOut": false,
 			})
-		case "/api/downloads":
+		case "/api/v1/downloads":
 			_ = json.NewEncoder(w).Encode(DownloadsResponse{Tasks: []coreapi.DownloadTask{{
 				ID: "dl_1", Status: "done", Path: "/music/x.mp3",
 			}}})
@@ -576,13 +576,13 @@ func TestMCPDownloadWaitCancellation(t *testing.T) {
 	polled := make(chan struct{}, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/actions/download":
+		case "/api/v1/actions/download":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"summary": map[string]any{"requested": 1, "resolved": 1, "failed": 0, "queued": 1},
 				"items":   []map[string]any{{"input": "x", "status": "resolved"}},
 				"tasks":   []coreapi.DownloadTask{{ID: "dl_1", Status: "waiting"}},
 			})
-		case "/api/downloads":
+		case "/api/v1/downloads":
 			select {
 			case polled <- struct{}{}:
 			default:
@@ -611,7 +611,7 @@ func TestMCPDownloadWaitCancellation(t *testing.T) {
 	select {
 	case <-polled:
 	case <-time.After(3 * time.Second):
-		t.Fatal("server never polled /api/downloads")
+		t.Fatal("server never polled /api/v1/downloads")
 	}
 	if _, err := io.WriteString(writer, `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}}`+"\n"); err != nil {
 		t.Fatal(err)
@@ -697,15 +697,15 @@ func TestMCPSystemResolveAndImportAndLibraryUseCoreActions(t *testing.T) {
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		seen[r.URL.Path] = body
 		switch r.URL.Path {
-		case "/api/actions/stream":
+		case "/api/v1/actions/stream":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"summary": map[string]any{"resolved": 1, "resolvedStreams": 1, "failedStreams": 0},
 				"items": []map[string]any{{
 					"input": "qq:1", "status": "resolved",
-					"stream": map[string]any{"url": "/api/stream/tok", "ext": "mp3"},
+					"stream": map[string]any{"url": "/api/v1/stream/tok", "ext": "mp3"},
 				}},
 			})
-		case "/api/actions/import":
+		case "/api/v1/actions/import":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"summary":  map[string]any{"matched": 1, "failed": 0},
 				"items":    []map[string]any{{"line": "Artist - One", "status": "resolved"}},
@@ -715,7 +715,7 @@ func TestMCPSystemResolveAndImportAndLibraryUseCoreActions(t *testing.T) {
 				"results":  []map[string]any{{"line": "Artist - One", "status": "resolved"}},
 				"playlist": map[string]any{"id": "pl_new", "name": "Imported", "songs": 1},
 			})
-		case "/api/actions/library":
+		case "/api/v1/actions/library":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"summary": map[string]any{"done": 1, "failed": 0},
 				"items":   []map[string]any{{"path": "/music/a.mp3", "status": "resolved"}},
@@ -737,7 +737,7 @@ func TestMCPSystemResolveAndImportAndLibraryUseCoreActions(t *testing.T) {
 		t.Fatalf("system resolve: %v", err)
 	}
 	stream := resolved.(map[string]any)["items"].([]any)[0].(map[string]any)["stream"].(map[string]any)
-	if stream["url"] != server.URL+"/api/stream/tok" {
+	if stream["url"] != server.URL+"/api/v1/stream/tok" {
 		t.Fatalf("stream url = %v", stream["url"])
 	}
 	if _, err := srv.callTool(context.Background(), "playlists", map[string]any{
@@ -745,16 +745,16 @@ func TestMCPSystemResolveAndImportAndLibraryUseCoreActions(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("import_list: %v", err)
 	}
-	if seen["/api/actions/import"]["kind"] != "list" || seen["/api/actions/import"]["create"] != "Imported" {
-		t.Fatalf("import body = %+v", seen["/api/actions/import"])
+	if seen["/api/v1/actions/import"]["kind"] != "list" || seen["/api/v1/actions/import"]["create"] != "Imported" {
+		t.Fatalf("import body = %+v", seen["/api/v1/actions/import"])
 	}
 	if _, err := srv.callTool(context.Background(), "library", map[string]any{
 		"action": "meta", "path": "/music/a.mp3", "artist": "New Artist",
 	}); err != nil {
 		t.Fatalf("library meta: %v", err)
 	}
-	if seen["/api/actions/library"]["action"] != "meta" || seen["/api/actions/library"]["artist"] != "New Artist" {
-		t.Fatalf("library body = %+v", seen["/api/actions/library"])
+	if seen["/api/v1/actions/library"]["action"] != "meta" || seen["/api/v1/actions/library"]["artist"] != "New Artist" {
+		t.Fatalf("library body = %+v", seen["/api/v1/actions/library"])
 	}
 }
 
@@ -762,14 +762,14 @@ func TestMCPPlayerBatchQueueRemoveAndJobsWait(t *testing.T) {
 	var commandBody map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/player/commands":
+		case "/api/v1/player/commands":
 			if err := json.NewDecoder(r.Body).Decode(&commandBody); err != nil {
 				t.Errorf("decode command: %v", err)
 			}
 			_ = json.NewEncoder(w).Encode(coreapi.PlayerCommand{ID: 9, Action: "queue_remove"})
-		case "/api/queue":
+		case "/api/v1/queue":
 			_ = json.NewEncoder(w).Encode(QueueState{Available: true, LastCommandID: 9})
-		case "/api/downloads":
+		case "/api/v1/downloads":
 			_ = json.NewEncoder(w).Encode(DownloadsResponse{Tasks: []coreapi.DownloadTask{
 				{ID: "dl_1", Status: "done"}, {ID: "dl_2", Status: "failed"}, {ID: "dl_3", Status: "canceled"},
 			}})

@@ -142,7 +142,7 @@ Bilibili raw provider fields are preserved: `name` stays the raw video title,
 CLI text output use those display fields. Title styles vary by uploader; the
 core never guesses song name/artist. Before downloading, the user must fill in
 the real song name and artist and set `extra.meta_confirmed="true"` on the song
-object, otherwise `/api/download` returns `「B站视频标题不是可靠的歌曲信息」`
+object, otherwise `/api/v1/download` returns `「B站视频标题不是可靠的歌曲信息」`
 and refuses. In-app downloads pop up an edit-info dialog.
 
 ### download
@@ -208,7 +208,7 @@ Product quality profiles replace raw bitrate guesses while keeping the legacy `-
 | `best` | Source default: prefer lossless then highest bitrate | Keeps legacy behaviour |
 
 - `--format mp3` is the universal compatibility choice (TF card, car unit, MP3/MP4 player). When a source exposes a direct MP3 tier that fits the profile, the resolver selects it instead of downloading a larger OGG/FLAC just to transcode. If only a mismatched container exists, the task records `transcodeNeeded: true`, `sourceFormat`, `requestedFormat` and `outputFormat`.
-- `--bitrate` caps lossy target bitrate; `--tier` pins an explicit source tier value. All profile/format/tier/bitrate fields are accepted by `/api/download`, `/api/actions/download`, MCP `download`, `/api/play`, `/api/actions/stream` and the CLI.
+- `--bitrate` caps lossy target bitrate; `--tier` pins an explicit source tier value. All profile/format/tier/bitrate fields are accepted by `/api/v1/download`, `/api/v1/actions/download`, MCP `download`, `/api/v1/play`, `/api/v1/actions/stream` and the CLI.
 - Download tasks persist the requested policy and resolution report (`profile`, `requestedFormat`, `chosenTier`, `chosenTierLabel`, `sourceFormat`, `outputFormat`, `downgraded`, `upgraded`, `transcodeNeeded`, `fallbackSteps`, `qualityReason`) so retries use the same policy and the UI can show actual quality and warnings.
 - `GET /api/v1/qualities?source=qq[,kugou]&refresh=true` probes each source's `AudioQualityProvider` for the current account, cached with a 10-minute TTL. Each report carries `status` (`available`, `preview_only`, `login_required`, `unsupported`, `unavailable`, `error`), `tier` values with label/format/bitrate/VIP flags and hints. Preview-only sources (Apple/Spotify) and cookie/VIP-gated tiers are reported honestly instead of being treated as full downloads.
 - Settings expose independent `downloadProfile`, `preferredFormat` and `playbackQuality` values; old `preferredQuality` (`best`/`high`/`lossless`) migrates to the matching download profile without changing existing downloads.
@@ -340,7 +340,7 @@ GET /api/v1/openapi.json   # OpenAPI 3.1 document, no token required
 GET /api/v1/health         # Running status and apiVersion, no token required
 ```
 
-`/api/v1/<path>` and `/api/<path>` behave identically; the latter is the bundled-app legacy alias and is **deprecated** (responses carry `Deprecation: true`, a `Warning` header and a `Link: </api/v1/...>; rel="successor-version"` header). It keeps working through 1.x and is removed only in v2.0.0; scripts and agents should use `/api/v1`. Authentication still uses `X-Music-Token` or `?token=`; the only public paths are health, version, OpenAPI, audio streams, and local file streams.
+`/api/v1` is the only HTTP API prefix since v2.0.0. The unversioned `/api` alias was deprecated through 1.x and is now removed: requests under `/api/...` return HTTP 404 with `code: not_found`, `nextAction: use_versioned_api` and a hint to use `/api/v1`. Authentication still uses `X-Music-Token` or `?token=`; the only public paths are health, version, OpenAPI, audio streams, and local file streams.
 
 Raw HTTP errors keep the readable `error` string and add stable `code`, `hint` and `nextAction` fields (for example `invalid_arguments`, `not_found`, `upstream_error`, `unsupported_feature`, `insufficient_space`); `/api/v1/actions/*` errors remain nested under `error: {code,message,hint,nextAction}`. See [`docs/hardening.md`](hardening.md) for the full error envelope and v2 deferrals.
 
@@ -348,7 +348,7 @@ Source capability truth is exposed by `/api/v1/sources` and `/api/v1/sources/sta
 
 ### player
 
-Playback control is relayed through the core; actual audio output still comes from the desktop app's player, so queue, media keys, audio focus, and notifications stay unchanged. When started with `soundisle-core --headless`, the core decodes and outputs sound itself instead (see "Headless mode" below), with identical commands and status fields; in that case the app can no longer report playback state, and `PUT /api/player` returns 409.
+Playback control is relayed through the core; actual audio output still comes from the desktop app's player, so queue, media keys, audio focus, and notifications stay unchanged. When started with `soundisle-core --headless`, the core decodes and outputs sound itself instead (see "Headless mode" below), with identical commands and status fields; in that case the app can no longer report playback state, and `PUT /api/v1/player` returns 409.
 
 ```bash
 soundisle-cli player                 # Current song, playback state, progress, volume, queue position
@@ -375,11 +375,11 @@ soundisle-cli play                   # Shortcut for the player subcommand
 Corresponding HTTP endpoints:
 
 ```text
-GET    /api/player                 Read status
-PUT    /api/player                 App reports status (includes clientId)
-DELETE /api/player                 Disconnect when the app exits
-GET    /api/player/commands        App long-polls commands (since / timeout)
-POST   /api/player/commands        Enqueue play/pause/toggle/next/previous/stop/seek/volume
+GET    /api/v1/player                 Read status
+PUT    /api/v1/player                 App reports status (includes clientId)
+DELETE /api/v1/player                 Disconnect when the app exits
+GET    /api/v1/player/commands        App long-polls commands (since / timeout)
+POST   /api/v1/player/commands        Enqueue play/pause/toggle/next/previous/stop/seek/volume
 ```
 
 ### queue
@@ -412,21 +412,21 @@ soundisle-cli queue clear
 - `--json` outputs `{command, applied, queue}`, where `queue` is the complete queue after the command is applied; with `--no-wait` it only outputs `command`.
 - When the queue is empty `next`/`prev` do nothing; out-of-range `jump`/`remove`/`set` explicitly error instead of pretending to succeed.
 
-Corresponding HTTP endpoints (`/api/v1` prefix behaves the same):
+Corresponding HTTP endpoints:
 
 ```text
-GET    /api/queue                    Read the queue, including lastCommandId
-POST   /api/queue/replace            Replace everything {songs, startIndex, loop}
-POST   /api/queue/append             Append {songs}
-POST   /api/queue/insert             Insert {songs, index?}
-POST   /api/queue/jump/{index}       Jump to track N
-POST   /api/queue/next|previous      Switch tracks
-DELETE /api/queue/{index}            Remove track N
+GET    /api/v1/queue                    Read the queue, including lastCommandId
+POST   /api/v1/queue/replace            Replace everything {songs, startIndex, loop}
+POST   /api/v1/queue/append             Append {songs}
+POST   /api/v1/queue/insert             Insert {songs, index?}
+POST   /api/v1/queue/jump/{index}       Jump to track N
+POST   /api/v1/queue/next|previous      Switch tracks
+DELETE /api/v1/queue/{index}            Remove track N
 ```
 
-Batch and in-place edits go through the app's long-polling command channel `POST /api/player/commands`: `queue_set` (`songs` with one item + `index`), `queue_remove` (`indices` array), `queue_insert`, etc., have the same names as the CLI commands. `lastCommandId` in `GET /api/queue` indicates the latest command id the app has applied; CLI/MCP uses it to confirm whether an edit took effect.
+Batch and in-place edits go through the app's long-polling command channel `POST /api/v1/player/commands`: `queue_set` (`songs` with one item + `index`), `queue_remove` (`indices` array), `queue_insert`, etc., have the same names as the CLI commands. `lastCommandId` in `GET /api/v1/queue` indicates the latest command id the app has applied; CLI/MCP uses it to confirm whether an edit took effect.
 
-MPRIS also fills in `OpenUri`, `TrackList`, and `LoopStatus=Playlist`: desktop environments can hand `file://`, `http(s)`, or core `/api/...` addresses directly to the player and manage the queue via `playerctl`.
+MPRIS also fills in `OpenUri`, `TrackList`, and `LoopStatus=Playlist`: desktop environments can hand `file://`, `http(s)`, or core `/api/v1/...` addresses directly to the player and manage the queue via `playerctl`.
 
 ### events
 
@@ -450,11 +450,11 @@ playback.changed     playing    周杰伦 - 稻香
 
 When `--since` is omitted only new events are received; passing `0` replays the core buffer (up to 500 entries) first and then switches to live. Event types: `download.queued`, `download.started`, `download.progress`, `download.done`, `download.failed`, `download.canceled`, `tools.queued`, `tools.started`, `tools.progress`, `tools.done`, `tools.failed`, `tools.canceled`, `playback.changed`, `settings.changed`, `collection.changed`. `settings.changed` is published when settings such as the download directory and loudness are modified by the app/CLI/MCP, and `collection.changed` is published when a playlist is created, renamed, deleted, or has songs added/removed. `playback.changed` is only published when the song, play/pause, load state, queue position, or loop/shuffle changes, so it does not spam every second with progress reports; read `player` with `action:"status"` when you need exact progress.
 
-Corresponding HTTP endpoints (`/api/v1` prefix behaves the same):
+Corresponding HTTP endpoints:
 
 ```text
-GET /api/events             SSE event stream, supports since / Last-Event-ID / type / limit
-GET /api/events/recent      JSON long-polling, supports since / type / wait / limit
+GET /api/v1/events             SSE event stream, supports since / Last-Event-ID / type / limit
+GET /api/v1/events/recent      JSON long-polling, supports since / type / wait / limit
 ```
 
 SSE example:
@@ -487,16 +487,16 @@ soundisle-cli library dedupe --json          # Machine-readable result
 
 The keep order is: lossless first → larger file first (bitrate proxy) → lexicographic path order, ensuring stable results across repeated runs. `--apply` renames in place rather than deleting; `*.dup` is ignored by the scanner and can be manually renamed back if needed. Files that are in use or lack permissions are recorded in `skipped`; files are never silently lost.
 
-Corresponding HTTP endpoints (`/api/v1` prefix behaves the same):
+Corresponding HTTP endpoints:
 
 ```text
-GET  /api/library/duplicates     List duplicate groups and suggested keeps
-POST /api/library/dedupe         Dry run by default; {"apply":true} performs quarantine
+GET  /api/v1/library/duplicates     List duplicate groups and suggested keeps
+POST /api/v1/library/dedupe         Dry run by default; {"apply":true} performs quarantine
 ```
 
 ### library trash
 
-When you need to remove local songs, do not hand the hard delete of `POST /api/library/delete` directly to an agent. `library trash` uses recoverable quarantine: preview by default, and only with `--apply` renames files in place to `*.trash`, which the scanner ignores and the user can manually rename back.
+When you need to remove local songs, do not hand the hard delete of `POST /api/v1/library/delete` directly to an agent. `library trash` uses recoverable quarantine: preview by default, and only with `--apply` renames files in place to `*.trash`, which the scanner ignores and the user can manually rename back.
 
 ```bash
 soundisle-cli library trash "/music/周杰伦 - 七里香.mp3"            # dry run
@@ -509,7 +509,7 @@ Safety boundary: only accepts files inside the music root directory with support
 Corresponding HTTP endpoint:
 
 ```text
-POST /api/library/trash    {paths, apply}  Dry run by default; apply=true renames to quarantine
+POST /api/v1/library/trash    {paths, apply}  Dry run by default; apply=true renames to quarantine
 ```
 
 ### library meta / complete
@@ -529,13 +529,13 @@ soundisle-cli library complete "/music/song.mp3" --song-json '<song object retur
 Corresponding HTTP endpoints:
 
 ```text
-PATCH /api/library/meta      {path, name, artist, album}
-POST  /api/library/assets    {path, song}
+PATCH /api/v1/library/meta      {path, name, artist, album}
+POST  /api/v1/library/assets    {path, song}
 ```
 
-### tools (desktop media toolbox)
+### tools (media toolbox)
 
-The desktop toolbox is reachable from the CLI, MCP and the HTTP API without the UI. Check `capabilities` first; it reports whether ffmpeg is present, which encoders/decoders work and the default output directory (`<first library root>/Soundisle/Toolbox`).
+The toolbox is reachable from the CLI, MCP and the HTTP API without opening the toolbox page. Check `capabilities` first; it reports `available`, `engine` (`ffmpeg` on desktop or `platform` on Android/iOS), engine version/platform, which encoders/decoders work and the default output directory (`<first library root>/Soundisle/Toolbox`). Desktop uses bundled/system ffmpeg; the mobile app registers Android MediaCodec / iOS AVFoundation capabilities and executes claimed jobs in the app process (output formats M4A/WAV).
 
 ```bash
 soundisle-cli tools capabilities
@@ -554,25 +554,28 @@ soundisle-cli tools remove <id>
 soundisle-cli tools clear
 ```
 
-- Jobs keep the same field names everywhere (`id / status / progress / error / input / output`), use the same queue as the desktop toolbox, persist across restarts and publish `tools.queued|started|progress|done|failed|canceled` on the event stream. `--wait` (MCP `wait: true`) waits for completion and exits nonzero if any requested job failed; `--timeout` defaults to 600 seconds.
+- Jobs keep the same field names everywhere (`id / status / progress / error / input / output` / `options` / `notes` / `cancelRequested`), share the same queue across desktop and mobile, persist across restarts and publish `tools.queued|started|progress|done|failed|canceled` on the event stream. `--wait` (MCP `wait: true`) waits for completion and exits nonzero if any requested job failed; `--timeout` defaults to 600 seconds. On Android/iOS the app worker claims jobs with `POST /api/v1/tools/jobs/next`, reports progress and completes/fails them; jobs queued while the mobile app is not running wait until the app registers again (interrupted running jobs are marked failed on restart).
 - `convert` supports mp3/m4a/flac/wav/ogg; `trim` outputs a new `<name> - 剪辑.<ext>` file with optional 0–5 second fades; `extract` supports mp3/m4a/flac/wav and zero-based `--track`; originals and existing files are never overwritten.
 - `repair` previews by default: `--ops rename,lrc,meta` selects operations (default all), `--conflict skip|number|abort` handles rename collisions, and `--apply` writes the plan and returns a rollback record. Audio bytes are never rewritten.
 - MCP uses one `tools` tool with an `action` enum covering `capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove` and `clear`.
 
-Corresponding HTTP endpoints (`/api/v1` prefix behaves the same):
+Corresponding HTTP endpoints:
 
 ```text
-GET    /api/tools/capabilities
-POST   /api/tools/inspect
-GET    /api/tools/jobs
-POST   /api/tools/jobs
-POST   /api/tools/jobs/clear
-DELETE /api/tools/jobs/{id}
-POST   /api/tools/jobs/{id}/{action}   action = cancel | retry
-POST   /api/tools/repair/preview
-POST   /api/tools/repair/apply
-GET    /api/tools/repairs
-POST   /api/tools/repairs/{id}/rollback
+GET    /api/v1/tools/capabilities
+POST   /api/v1/tools/inspect
+GET    /api/v1/tools/jobs
+POST   /api/v1/tools/jobs
+POST   /api/v1/tools/jobs/clear
+DELETE /api/v1/tools/jobs/{id}
+POST   /api/v1/tools/jobs/{id}/{action}   action = cancel | retry | progress | complete | fail
+POST   /api/v1/tools/runtime              Register the in-app platform codec worker
+POST   /api/v1/tools/jobs/next            Claim the next queued job for the platform worker
+GET    /api/v1/tools/jobs/{id}             Read one job (including cancelRequested)
+POST   /api/v1/tools/repair/preview
+POST   /api/v1/tools/repair/apply
+GET    /api/v1/tools/repairs
+POST   /api/v1/tools/repairs/{id}/rollback
 ```
 
 ## Headless mode (headless)
@@ -628,7 +631,7 @@ batch inputs, refs, confirmation rules and examples live in
 | `library` | Local library `list`/`scan`/`meta`/`complete` (batch `paths[]`)/`duplicates`/`dedupe`/`trash`. Dedupe/trash default to dry run; `apply:true` quarantines. |
 | `player` | Player `status`/`queue`, transport controls (`play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume`) and queue edits (`replace`/`append`/`insert`/`set`/`remove`/`jump`/`shuffle`/`clear`) with one-call confirmation. |
 | `jobs` | Download tasks `downloads`, `wait` (blocks for `ids` or all active), `cancel`, `retry`, `repair`, `repair_all`. |
-| `tools` | Desktop media toolbox through one `action` enum: `capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`. Batch `inputs[]`; job fields keep `id/status/progress/error/input/output`. |
+| `tools` | Media toolbox through one `action` enum (desktop ffmpeg or mobile platform codecs): `capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`. Batch `inputs[]`; job fields keep `id/status/progress/error/input/output`. |
 | `system` | `status`, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve` (batch stream resolution). |
 
 Task tools return a `summary` plus per-item `items` for batch inputs, follow

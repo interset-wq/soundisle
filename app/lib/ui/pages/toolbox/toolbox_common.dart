@@ -1,6 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/platform_tools.dart';
 import '../../../core/tool_models.dart';
 import '../../theme.dart';
 
@@ -105,7 +106,7 @@ String toolStatusLabel(ToolJob job) => switch (job.status) {
 String toolErrorKindLabel(String kind) => switch (kind) {
   'corrupt' => '输入文件损坏或无法解析',
   'unsupported' => '不支持的格式或编码',
-  'missing_ffmpeg' => '未找到 ffmpeg',
+  'missing_ffmpeg' => '未找到可用的编码器',
   'timeout' => '处理超时',
   'interrupted' => '应用退出时中断',
   'canceled' => '已取消',
@@ -482,7 +483,11 @@ Future<List<String>> pickToolFiles({
   final files = await openFiles(
     acceptedTypeGroups: [XTypeGroup(label: label, extensions: extensions)],
   );
-  return [for (final file in files) file.path];
+  final paths = <String>[];
+  for (final file in files) {
+    paths.add(await stagePickedPath(file.path));
+  }
+  return paths;
 }
 
 Future<String?> pickToolFile({
@@ -492,7 +497,9 @@ Future<String?> pickToolFile({
   final file = await openFile(
     acceptedTypeGroups: [XTypeGroup(label: label, extensions: extensions)],
   );
-  return file?.path;
+  final path = file?.path;
+  if (path == null) return null;
+  return stagePickedPath(path);
 }
 
 Future<String?> pickToolDirectory(String initial) {

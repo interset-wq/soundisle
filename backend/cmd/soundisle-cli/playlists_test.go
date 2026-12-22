@@ -14,7 +14,7 @@ import (
 
 func TestLookupSongSource(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/collections/pl_1" {
+		if r.URL.Path != "/api/v1/collections/pl_1" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 		_ = json.NewEncoder(w).Encode(coreapi.Collection{

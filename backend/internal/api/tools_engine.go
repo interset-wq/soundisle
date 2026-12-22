@@ -47,20 +47,24 @@ type ToolOptions struct {
 
 // ToolJob is one queued media operation on a single input file.
 type ToolJob struct {
-	ID         string      `json:"id"`
-	Kind       string      `json:"kind"` // convert | trim | extract
-	Status     string      `json:"status"`
-	Progress   float64     `json:"progress"`
-	Error      string      `json:"error,omitempty"`
-	ErrorKind  string      `json:"errorKind,omitempty"`
-	Input      string      `json:"input"`
-	OutputDir  string      `json:"outputDir"`
-	Output     string      `json:"output,omitempty"`
-	Options    ToolOptions `json:"options"`
-	Notes      []string    `json:"notes,omitempty"`
-	CreatedAt  time.Time   `json:"createdAt"`
-	UpdatedAt  time.Time   `json:"updatedAt"`
-	FinishedAt *time.Time  `json:"finishedAt,omitempty"`
+	ID        string      `json:"id"`
+	Kind      string      `json:"kind"` // convert | trim | extract
+	Status    string      `json:"status"`
+	Progress  float64     `json:"progress"`
+	Error     string      `json:"error,omitempty"`
+	ErrorKind string      `json:"errorKind,omitempty"`
+	Input     string      `json:"input"`
+	OutputDir string      `json:"outputDir"`
+	Output    string      `json:"output,omitempty"`
+	Options   ToolOptions `json:"options"`
+	Notes     []string    `json:"notes,omitempty"`
+	// CancelRequested is set while a running external (platform codec) job
+	// has been asked to stop; the in-app worker polls it and cancels native
+	// work before reporting the canceled terminal state.
+	CancelRequested bool       `json:"cancelRequested,omitempty"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	UpdatedAt       time.Time  `json:"updatedAt"`
+	FinishedAt      *time.Time `json:"finishedAt,omitempty"`
 }
 
 // ToolRejected records an input that was refused before a job was created.
@@ -100,6 +104,10 @@ type ToolJobManager struct {
 	canceled   map[string]bool
 	lastEmit   map[string]time.Time
 	jobTimeout time.Duration
+	// platform holds capabilities registered by the in-app Android/iOS codec
+	// worker. When set, jobs wait in the queue for that worker to claim them
+	// instead of running the ffmpeg executor.
+	platform *ToolCapabilities
 }
 
 func NewToolJobManager(store *Store, library *Library, events *EventHub) *ToolJobManager {
@@ -165,7 +173,21 @@ func (m *ToolJobManager) Capabilities(refresh bool) ToolCapabilities {
 	if m.store != nil {
 		settings = m.store.Settings()
 	}
+	m.mu.RLock()
+	platform := m.platform
+	m.mu.RUnlock()
+	if platform != nil {
+		caps := cloneToolCapabilities(*platform)
+		caps.DefaultOutputDir = defaultToolOutputDir(settings)
+		return caps
+	}
 	return m.prober.capabilities(defaultToolOutputDir(settings), refresh)
+}
+
+func (m *ToolJobManager) usesExternalExecutor() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.platform != nil
 }
 
 // Inspect reports duration, title and audio tracks for a media file.
@@ -252,11 +274,13 @@ func (m *ToolJobManager) Enqueue(req ToolEnqueueRequest) (ToolEnqueueResult, err
 		m.publish("tools.queued", snap)
 		result.Jobs = append(result.Jobs, *snap)
 	}
-	for _, job := range result.Jobs {
-		select {
-		case m.queue <- job.ID:
-		default:
-			go func(id string) { m.queue <- id }(job.ID)
+	if !m.usesExternalExecutor() {
+		for _, job := range result.Jobs {
+			select {
+			case m.queue <- job.ID:
+			default:
+				go func(id string) { m.queue <- id }(job.ID)
+			}
 		}
 	}
 	if len(result.Rejected) == 0 {
@@ -304,6 +328,11 @@ func (m *ToolJobManager) process(id string) {
 		m.mu.Unlock()
 		return
 	}
+	if m.platform != nil {
+		// An external codec worker owns the queue; leave queued jobs for it.
+		m.mu.Unlock()
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), m.jobTimeout)
 	m.running[id] = cancel
 	job.Status = ToolStatusRunning
@@ -338,6 +367,7 @@ func (m *ToolJobManager) process(id string) {
 	finished := time.Now()
 	live.UpdatedAt = finished
 	live.FinishedAt = &finished
+	live.CancelRequested = false
 	typ := "tools.done"
 	switch {
 	case err == nil:
@@ -427,6 +457,12 @@ func (m *ToolJobManager) Cancel(id string) (ToolJob, error) {
 		return *snap, nil
 	case ToolStatusRunning:
 		m.canceled[id] = true
+		if m.platform != nil {
+			job.CancelRequested = true
+			job.UpdatedAt = time.Now()
+			m.mu.Unlock()
+			return ToolJob{}, nil
+		}
 		cancel := m.running[id]
 		m.mu.Unlock()
 		if cancel != nil {
@@ -524,19 +560,23 @@ func (m *ToolJobManager) Retry(id string) (ToolJob, error) {
 	job.ErrorKind = ""
 	job.Output = ""
 	job.Notes = nil
+	job.CancelRequested = false
 	job.FinishedAt = nil
 	job.UpdatedAt = time.Now()
 	delete(m.canceled, id)
 	delete(m.lastEmit, id)
 	snap := copyToolJob(job)
+	external := m.platform != nil
 	m.mu.Unlock()
 
 	m.saveJob(snap)
 	m.publish("tools.queued", snap)
-	select {
-	case m.queue <- id:
-	default:
-		go func() { m.queue <- id }()
+	if !external {
+		select {
+		case m.queue <- id:
+		default:
+			go func() { m.queue <- id }()
+		}
 	}
 	return *snap, nil
 }
@@ -610,6 +650,30 @@ func defaultTrimFormat(inputExt string) string {
 	}
 }
 
+// preferredTrimFormats lists the default output for a container first, then
+// compatible fallbacks used when the active engine (for example a phone's
+// platform codecs) cannot encode that container.
+func preferredTrimFormats(inputExt string) []string {
+	first := defaultTrimFormat(inputExt)
+	all := []string{"mp3", "m4a", "flac", "wav", "ogg"}
+	out := []string{first}
+	for _, id := range all {
+		if id != first {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func firstAvailableOutput(caps ToolCapabilities, candidates []string) string {
+	for _, id := range candidates {
+		if state, found := formatOutputState(caps, id); found && state.Available {
+			return id
+		}
+	}
+	return ""
+}
+
 // normalizeToolOptions validates request-level options and fills defaults.
 func normalizeToolOptions(kind string, opts ToolOptions, caps ToolCapabilities) (ToolOptions, error) {
 	opts.Format = strings.ToLower(strings.TrimSpace(opts.Format))
@@ -625,7 +689,7 @@ func normalizeToolOptions(kind string, opts ToolOptions, caps ToolCapabilities) 
 			return opts, errors.New("不支持的输出格式")
 		}
 		if state, found := formatOutputState(caps, opts.Format); !found || !state.Available {
-			reason := "当前 ffmpeg 不支持该输出格式"
+			reason := "当前编码器不支持该输出格式"
 			if found && state.Reason != "" {
 				reason = state.Reason
 			}
@@ -663,7 +727,7 @@ func normalizeToolOptions(kind string, opts ToolOptions, caps ToolCapabilities) 
 				return opts, errors.New("不支持的输出格式")
 			}
 			if state, found := formatOutputState(caps, opts.Format); !found || !state.Available {
-				reason := "当前 ffmpeg 不支持该输出格式"
+				reason := "当前编码器不支持该输出格式"
 				if found && state.Reason != "" {
 					reason = state.Reason
 				}
@@ -675,7 +739,10 @@ func normalizeToolOptions(kind string, opts ToolOptions, caps ToolCapabilities) 
 		}
 	case "extract":
 		if opts.Format == "" {
-			opts.Format = "mp3"
+			opts.Format = firstAvailableOutput(caps, []string{"mp3", "m4a", "flac", "wav"})
+			if opts.Format == "" {
+				return opts, errors.New("当前编码器没有可用的音频输出格式")
+			}
 		}
 		switch opts.Format {
 		case "mp3", "m4a", "flac", "wav":
@@ -684,7 +751,7 @@ func normalizeToolOptions(kind string, opts ToolOptions, caps ToolCapabilities) 
 		}
 		spec, _ := formatSpecFor(opts.Format)
 		if state, found := formatOutputState(caps, opts.Format); !found || !state.Available {
-			reason := "当前 ffmpeg 不支持该输出格式"
+			reason := "当前编码器不支持该输出格式"
 			if found && state.Reason != "" {
 				reason = state.Reason
 			}
@@ -721,7 +788,15 @@ func validateToolInput(kind, input string, opts *ToolOptions, caps ToolCapabilit
 		}
 		state, found := formatInputState(caps, ext)
 		if !found || !state.Available {
-			return "当前 ffmpeg 无法解码该视频格式"
+			return "当前编码器无法解码该视频格式"
+		}
+		if caps.Engine == "platform" {
+			// Metadata and track selection are checked by the native worker;
+			// mobile cores have no ffprobe to pre-inspect the video.
+			if opts.Title == "" {
+				opts.Title = strings.TrimSuffix(filepath.Base(input), filepath.Ext(input))
+			}
+			return ""
 		}
 		media, err := inspectToolMedia(input)
 		if err != nil {
@@ -747,14 +822,17 @@ func validateToolInput(kind, input string, opts *ToolOptions, caps ToolCapabilit
 	}
 	state, found := formatInputState(caps, ext)
 	if !found || !state.Available {
-		return "当前 ffmpeg 无法解码该音频格式"
+		return "当前编码器无法解码该音频格式"
 	}
 	if kind == "trim" {
 		if opts.Format == "" {
-			opts.Format = defaultTrimFormat(ext)
+			opts.Format = firstAvailableOutput(caps, preferredTrimFormats(ext))
+			if opts.Format == "" {
+				return "当前编码器没有可用的音频输出格式"
+			}
 		}
 		if state, found := formatOutputState(caps, opts.Format); !found || !state.Available {
-			reason := "当前 ffmpeg 不支持该输出格式"
+			reason := "当前编码器不支持该输出格式"
 			if found && state.Reason != "" {
 				reason = state.Reason
 			}
@@ -768,7 +846,10 @@ func validateToolInput(kind, input string, opts *ToolOptions, caps ToolCapabilit
 				opts.BitrateKbps = 256
 			}
 		}
-		durationMs := probeDurationMs(input)
+		durationMs := int64(0)
+		if caps.Engine != "platform" {
+			durationMs = probeDurationMs(input)
+		}
 		if durationMs > 0 {
 			if int64(opts.StartMs) >= durationMs {
 				return "开始时间超出音频时长"

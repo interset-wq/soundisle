@@ -77,7 +77,7 @@ class _ExtractTabState extends State<ExtractTab> {
   }
 
   Future<void> _inspectPath(String path) async {
-    final api = context.read<ApiClient>();
+    final tools = context.read<ToolsService>();
     setState(() {
       _path = path;
       _info = null;
@@ -86,7 +86,7 @@ class _ExtractTabState extends State<ExtractTab> {
       _notice = null;
     });
     try {
-      final info = await api.inspectToolMedia(path);
+      final info = await tools.inspect(path);
       if (!mounted) return;
       if (info.audioTracks.isEmpty) {
         setState(() {
@@ -108,11 +108,29 @@ class _ExtractTabState extends State<ExtractTab> {
         _inspectError = error.message;
         _inspecting = false;
       });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _inspectError = '$error';
+        _inspecting = false;
+      });
     }
   }
 
+  String _effectiveFormat(ToolCapabilities? caps) {
+    if (caps == null) return _format;
+    if (caps.output(_format)?.available == true) return _format;
+    for (final format in caps.outputFormats) {
+      if (_extractFormats.contains(format.id) && format.available) {
+        return format.id;
+      }
+    }
+    return _format;
+  }
+
   Future<void> _extract(ToolsService tools, ToolCapabilities caps) async {
-    final lossy = caps.output(_format)?.lossy ?? false;
+    final formatId = _effectiveFormat(caps);
+    final lossy = caps.output(formatId)?.lossy ?? false;
     setState(() {
       _busy = true;
       _notice = null;
@@ -123,7 +141,7 @@ class _ExtractTabState extends State<ExtractTab> {
         'inputs': [_path],
         'outputDir': _outputDir.isEmpty ? caps.defaultOutputDir : _outputDir,
         'options': {
-          'format': _format,
+          'format': formatId,
           if (lossy) 'bitrateKbps': _bitrate,
           'track': _track,
           'title': _title.trim(),
@@ -175,12 +193,13 @@ class _ExtractTabState extends State<ExtractTab> {
   Widget build(BuildContext context) {
     final tools = context.watch<ToolsService>();
     final caps = tools.capabilities;
-    final ready = caps != null && caps.ffmpegAvailable;
+    final ready = caps != null && caps.available;
+    final formatId = _effectiveFormat(caps);
     final formats = [
       for (final id in _extractFormats)
         if (caps?.output(id) != null) caps!.output(id)!,
     ];
-    final lossy = caps?.output(_format)?.lossy ?? false;
+    final lossy = caps?.output(formatId)?.lossy ?? false;
     final canRun = ready && !_busy && _info != null && _title.trim().isNotEmpty;
 
     return ListView(
@@ -192,7 +211,7 @@ class _ExtractTabState extends State<ExtractTab> {
         ],
         if (!ready && caps != null) ...[
           ToolNotice(
-            message: caps.message.isEmpty ? '未找到 ffmpeg，无法提取音频。' : caps.message,
+            message: caps.message.isEmpty ? '当前没有可用的编码器，无法提取音频。' : caps.message,
             tone: ToolNoticeTone.warning,
           ),
           const SizedBox(height: 12),
@@ -299,7 +318,7 @@ class _ExtractTabState extends State<ExtractTab> {
                           for (final format in formats)
                             ToolChoice(
                               label: format.label,
-                              selected: _format == format.id,
+                              selected: formatId == format.id,
                               onTap: format.available && !_busy
                                   ? () => setState(() => _format = format.id)
                                   : null,
@@ -342,7 +361,7 @@ class _ExtractTabState extends State<ExtractTab> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '将输出：${_title.trim().isEmpty ? '（请填写标题）' : _title.trim()}.$_format',
+                  '将输出：${_title.trim().isEmpty ? '（请填写标题）' : _title.trim()}.$formatId',
                   style: TextStyle(fontSize: 11.5, color: context.neutral(0.5)),
                 ),
               ],

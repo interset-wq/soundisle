@@ -117,14 +117,14 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final client = MockClient((request) async {
-        if (request.url.path == '/api/hot') {
+        if (request.url.path == '/api/v1/hot') {
           return http.Response(
             jsonEncode({'songs': []}),
             200,
             headers: {'content-type': 'application/json'},
           );
         }
-        if (request.url.path == '/api/search') {
+        if (request.url.path == '/api/v1/search') {
           return http.Response(
             jsonEncode(_searchResponse()),
             200,
@@ -175,7 +175,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     tester.view.devicePixelRatio = 1;
     final client = MockClient((request) async {
-      if (request.url.path == '/api/hot') {
+      if (request.url.path == '/api/v1/hot') {
         return http.Response(
           jsonEncode({
             'songs': [_song('hot1', '热歌一首')],
@@ -184,7 +184,7 @@ void main() {
           headers: {'content-type': 'application/json'},
         );
       }
-      if (request.url.path == '/api/search') {
+      if (request.url.path == '/api/v1/search') {
         return http.Response(
           jsonEncode(_searchResponse()),
           200,
@@ -223,14 +223,14 @@ void main() {
 
     var searchCalls = 0;
     final client = MockClient((request) async {
-      if (request.url.path == '/api/hot') {
+      if (request.url.path == '/api/v1/hot') {
         return http.Response(
           jsonEncode({'songs': []}),
           200,
           headers: {'content-type': 'application/json'},
         );
       }
-      if (request.url.path == '/api/search') {
+      if (request.url.path == '/api/v1/search') {
         searchCalls++;
         if (searchCalls == 1) {
           return http.Response(

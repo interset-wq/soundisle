@@ -79,9 +79,17 @@ class ToolInputFormat {
   final String reason;
 }
 
-/// What the host ffmpeg can do, probed before a job starts.
+/// What the active encode engine can do, probed before a job starts.
+///
+/// Desktop builds use ffmpeg; Android/iOS use the in-app platform codec worker
+/// registered through `/api/v1/tools/runtime`. `available` is engine-neutral;
+/// `ffmpegAvailable` remains for older cores and ffmpeg-specific UI.
 class ToolCapabilities {
   const ToolCapabilities({
+    this.available = false,
+    this.engine = 'none',
+    this.platform = '',
+    this.engineVersion = '',
     this.ffmpegAvailable = false,
     this.ffmpegPath = '',
     this.ffmpegSource = '',
@@ -95,26 +103,48 @@ class ToolCapabilities {
     this.message = '',
   });
 
-  factory ToolCapabilities.fromJson(Map<String, dynamic> json) =>
-      ToolCapabilities(
-        ffmpegAvailable: _bool(json, 'ffmpegAvailable'),
-        ffmpegPath: _str(json, 'ffmpegPath'),
-        ffmpegSource: _str(json, 'ffmpegSource'),
-        ffmpegVersion: _str(json, 'ffmpegVersion'),
-        ffprobeAvailable: _bool(json, 'ffprobeAvailable'),
-        ffprobePath: _str(json, 'ffprobePath'),
-        ffprobeSource: _str(json, 'ffprobeSource'),
-        outputFormats: [
-          for (final item in _maps(json, 'outputFormats'))
-            ToolOutputFormat.fromJson(item),
-        ],
-        inputFormats: [
-          for (final item in _maps(json, 'inputFormats'))
-            ToolInputFormat.fromJson(item),
-        ],
-        defaultOutputDir: _str(json, 'defaultOutputDir'),
-        message: _str(json, 'message'),
-      );
+  factory ToolCapabilities.fromJson(Map<String, dynamic> json) {
+    final ffmpegAvailable = _bool(json, 'ffmpegAvailable');
+    final hasAvailable = json.containsKey('available');
+    final engine = _str(json, 'engine');
+    return ToolCapabilities(
+      available: hasAvailable ? _bool(json, 'available') : ffmpegAvailable,
+      engine: engine.isNotEmpty
+          ? engine
+          : (ffmpegAvailable ? 'ffmpeg' : 'none'),
+      platform: _str(json, 'platform'),
+      engineVersion: _str(json, 'engineVersion'),
+      ffmpegAvailable: ffmpegAvailable,
+      ffmpegPath: _str(json, 'ffmpegPath'),
+      ffmpegSource: _str(json, 'ffmpegSource'),
+      ffmpegVersion: _str(json, 'ffmpegVersion'),
+      ffprobeAvailable: _bool(json, 'ffprobeAvailable'),
+      ffprobePath: _str(json, 'ffprobePath'),
+      ffprobeSource: _str(json, 'ffprobeSource'),
+      outputFormats: [
+        for (final item in _maps(json, 'outputFormats'))
+          ToolOutputFormat.fromJson(item),
+      ],
+      inputFormats: [
+        for (final item in _maps(json, 'inputFormats'))
+          ToolInputFormat.fromJson(item),
+      ],
+      defaultOutputDir: _str(json, 'defaultOutputDir'),
+      message: _str(json, 'message'),
+    );
+  }
+
+  /// True when the active engine can execute jobs.
+  final bool available;
+
+  /// `ffmpeg`, `platform` or `none`.
+  final String engine;
+
+  /// `android` / `ios` when [engine] is `platform`.
+  final String platform;
+
+  /// Version string for the active engine.
+  final String engineVersion;
 
   final bool ffmpegAvailable;
   final String ffmpegPath;
@@ -127,6 +157,8 @@ class ToolCapabilities {
   final List<ToolInputFormat> inputFormats;
   final String defaultOutputDir;
   final String message;
+
+  bool get isPlatform => engine == 'platform';
 
   ToolOutputFormat? output(String id) {
     for (final format in outputFormats) {
@@ -152,6 +184,31 @@ class ToolCapabilities {
     'env' => '自定义 ffmpeg',
     _ => 'ffmpeg',
   };
+
+  /// User-facing engine label used in the toolbox status line.
+  String get engineLabel => switch (engine) {
+    'platform' => '平台编解码器',
+    'ffmpeg' => ffmpegSourceLabel,
+    _ => ffmpegAvailable ? ffmpegSourceLabel : '本地编解码器',
+  };
+
+  String get engineDetail {
+    final version = engineVersion.isNotEmpty
+        ? engineVersion
+        : (engine == 'ffmpeg' ? ffmpegVersion : '');
+    final platformLabel = switch (platform) {
+      'android' => 'Android',
+      'ios' => 'iOS',
+      _ => '',
+    };
+    return [
+      engineLabel,
+      if (version.isNotEmpty)
+        version
+      else if (platformLabel.isNotEmpty)
+        platformLabel,
+    ].join(' · ');
+  }
 }
 
 class ToolAudioTrack {
@@ -223,7 +280,9 @@ class ToolJob {
     this.input = '',
     this.outputDir = '',
     this.output = '',
+    this.options = const {},
     this.notes = const [],
+    this.cancelRequested = false,
     this.createdAt,
     this.updatedAt,
     this.finishedAt,
@@ -239,7 +298,9 @@ class ToolJob {
     input: _str(json, 'input'),
     outputDir: _str(json, 'outputDir'),
     output: _str(json, 'output'),
+    options: (json['options'] as Map?)?.cast<String, dynamic>() ?? const {},
     notes: _strings(json, 'notes'),
+    cancelRequested: _bool(json, 'cancelRequested'),
     createdAt: _time(json, 'createdAt'),
     updatedAt: _time(json, 'updatedAt'),
     finishedAt: _time(json, 'finishedAt'),
@@ -254,7 +315,9 @@ class ToolJob {
   final String input;
   final String outputDir;
   final String output;
+  final Map<String, dynamic> options;
   final List<String> notes;
+  final bool cancelRequested;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? finishedAt;

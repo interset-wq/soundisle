@@ -24,7 +24,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 | Player status, transport controls, queue reads/edits | `player` | `soundisle-cli player ...`, `soundisle-cli queue ...` |
 | Local playlists, import list/M3U, export M3U | `playlists` | `soundisle-cli playlists ...`, `import ...`, `export m3u` |
 | Local library list, scan, metadata edit, complete assets, dedupe, trash | `library` | `soundisle-cli library ...` |
-| Desktop media toolbox (convert, trim, extract, repair) | `tools` | `soundisle-cli tools ...` |
+| Media toolbox (desktop ffmpeg / mobile platform codecs; convert, trim, extract, repair) | `tools` | `soundisle-cli tools ...` |
 | Status, doctor, sources, settings, events, history, resolve streams | `system` | `soundisle-cli status/doctor/sources/settings/events/history/resolve` |
 
 ## Batch-first rules
@@ -39,7 +39,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 7. **Destructive actions need confirmation first.** `playlists delete` requires `confirm:true`; `library dedupe`/`trash` are dry runs by default and only apply with `apply:true` after showing the preview; `jobs cancel` requires `confirm:true`. Library trash renames files to `*.trash`; it never hard-deletes audio.
 8. **Playback prerequisites.** `play` queues and starts in one call, but the desktop app or a core started with `--headless` must be running. Check `player {action:"status"}` if unsure. Queue indices are zero-based. `replace` works from an empty/idle player; `player` returns `{command, applied, queue}` so do not call `player {action:"queue"}` again.
 9. **Run `system {action:"doctor"}` before guessing** when connection, playback, login, download directory or tools fail. Doctor reports warnings without failing the whole check. Do not treat warnings as failures.
-10. **Media toolbox is desktop-only.** Call `tools {action:"capabilities"}` first. `convert`/`trim`/`extract` accept `inputs:[...]` and `wait:true`. Repairs are preview-first: `repair_preview` -> show the plan -> get user confirmation -> `repair_apply` -> `repair_rollback` with the record id if needed. Originals and audio bytes are never overwritten.
+10. **Media toolbox uses the active encode engine.** On desktop it is ffmpeg; on Android/iOS the app's platform codec worker (MediaCodec/AVFoundation) handles M4A/WAV output while the app is open. Call `tools {action:"capabilities"}` first and read `available`, `engine`, `engineVersion` and format availability. `convert`/`trim`/`extract` accept `inputs:[...]` and `wait:true`. Repairs are preview-first: `repair_preview` -> show the plan -> get user confirmation -> `repair_apply` -> `repair_rollback` with the record id if needed. Originals and audio bytes are never overwritten. The unversioned `/api` alias was removed in v2.0.0; use `/api/v1`.
 
 ## Standard workflows
 
@@ -81,7 +81,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 - Presets: `tf-card-mp3` (universal CBR MP3 44.1 kHz stereo ID3v2.3, 128/192/256/320), `tf-card-compact`, `mp3-hifi`; `m4a-advanced` and `flac-lossless` are non-universal and return explicit warnings—never claim they are universally supported. `GET /api/v1/exports/presets` lists live availability; custom presets can be saved via the UI.
 - MP3 targets prefer direct MP3 tiers over downloading OGG/FLAC then transcoding; if only OGG/FLAC exists, one download is transcoded once. Destination checks prevent overwriting existing files (collision suffixes) and keep metadata/cover/lyrics/M3U/manifest per item. `action:"cancel"` keeps completed files; `action:"retry"` resumes failed/canceled items.
 - CLI: `soundisle-cli export --target tf-card-mp3 --bitrate 192 --to E:\Music --playlist pl_xxx --wait`; add `--dry-run --json` to plan, `--songs-json`/`--library`/`--downloads`/`--local-path`/`--m3u`/`--url` for other sources; `soundisle-cli export list|presets|show|cancel|retry` manages jobs. Legacy `export m3u` still writes M3U playlists only.
-- If ffmpeg/encoder is unavailable, report the structured capability error instead of promising an export; mobile has no export encoder yet.
+- If ffmpeg/encoder is unavailable, report the structured capability error instead of promising an export; mobile format conversion/trim/extract use platform codecs with M4A/WAV output only.
 
 ### Local library
 
@@ -101,7 +101,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 
 ### Media toolbox
 
-1. `tools {action:"capabilities"}` checks ffmpeg, output formats and default output directory.
+1. `tools {action:"capabilities"}` checks the active engine (`ffmpeg` on desktop, `platform` on mobile), output formats and default output directory.
 2. Convert/trim/extract accept `inputs:[...]` and `wait:true`; outputs are new files and never overwrite originals.
 3. Inspect a video first (`tools {action:"inspect", path:"..."}`) to pick audio `track`, then `extract`.
 4. `repair_preview {paths:[...], ops:["rename","lrc","meta"], conflict:"number"}` -> show plan -> user confirms -> `repair_apply`; `repairs` lists records; `repair_rollback {id:"..."}` restores.

@@ -144,6 +144,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /api/library/dedupe", s.handleLibraryDedupe)
 	mux.HandleFunc("POST /api/library/trash", s.handleLibraryTrash)
 	mux.HandleFunc("GET /api/tools/capabilities", s.handleToolCapabilities)
+	mux.HandleFunc("POST /api/tools/runtime", s.handleToolRuntime)
 	mux.HandleFunc("GET /api/exports", s.handleExports)
 	mux.HandleFunc("POST /api/exports", s.handleExportCreate)
 	mux.HandleFunc("POST /api/exports/preview", s.handleExportPreview)
@@ -157,6 +158,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/tools/jobs", s.handleToolJobs)
 	mux.HandleFunc("POST /api/tools/jobs", s.handleToolJobs)
 	mux.HandleFunc("POST /api/tools/jobs/clear", s.handleToolJobClear)
+	mux.HandleFunc("POST /api/tools/jobs/next", s.handleToolNextJob)
+	mux.HandleFunc("GET /api/tools/jobs/{id}", s.handleToolJob)
 	mux.HandleFunc("DELETE /api/tools/jobs/{id}", s.handleToolJob)
 	mux.HandleFunc("POST /api/tools/jobs/{id}/{action}", s.handleToolJobAction)
 	mux.HandleFunc("POST /api/tools/repair/preview", s.handleToolRepairPreview)
@@ -191,14 +194,13 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /api/actions/import", s.handleActionImport)
 	mux.HandleFunc("POST /api/actions/library", s.handleActionLibrary)
 	// External clients target the versioned prefix. Rewriting happens before
-	// auth so the same unauthenticated paths (/health, /version, /openapi.json)
-	// behave identically under /api and /api/v1.
+	// auth so the unauthenticated paths (/health, /version, /openapi.json)
+	// stay public at the same stable /api/v1 prefix.
 	return s.withVersionPrefix(s.withAuth(mux))
 }
 
-// APIVersion is the stable prefix for external clients. The unversioned /api
-// routes stay available for the bundled app, which is shipped together with
-// the core and can track changes directly.
+// APIVersion is the only HTTP API prefix since v2.0.0. The unversioned /api
+// alias was retired after its 1.x deprecation window.
 const APIVersion = "v1"
 
 //go:embed openapi.json
@@ -217,12 +219,14 @@ func (s *Service) withVersionPrefix(next http.Handler) http.Handler {
 			next.ServeHTTP(w, clone)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, "/api/") {
-			// The unversioned alias stays functional through 1.x, but advertise
-			// its successor so scripts can migrate before v2.0.0 retires it.
-			w.Header().Set("Deprecation", "true")
-			w.Header().Add("Warning", `299 - "Unversioned /api is deprecated; use /api/v1"`)
-			w.Header().Set("Link", "</api/v1"+strings.TrimPrefix(r.URL.Path, "/api")+`>; rel="successor-version"`)
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+			writeJSON(w, http.StatusNotFound, map[string]any{
+				"error":      "unversioned /api alias was removed in v2.0.0; use /api/v1",
+				"code":       "not_found",
+				"hint":       "Use the versioned /api/v1 prefix (for example /api/v1/health).",
+				"nextAction": "use_versioned_api",
+			})
+			return
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -717,7 +721,7 @@ func (s *Service) handlePlay(w http.ResponseWriter, r *http.Request) {
 	}
 	report := reportFromEntry(entry, opts)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"url":             "/api/stream/" + token,
+		"url":             "/api/v1/stream/" + token,
 		"ext":             entry.Ext,
 		"preview":         entry.Preview,
 		"expiresIn":       int(streamTTL.Seconds()),

@@ -219,7 +219,7 @@ class _LocalTabState extends State<_LocalTab> {
     );
     final batchBar = LibraryBatchBar(
       enabled: picked.isNotEmpty,
-      showToolbox: wide,
+      showToolbox: true,
       onPlay: () {
         final queue = List<Song>.of(picked);
         _exitSelection();

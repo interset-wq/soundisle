@@ -12,7 +12,7 @@ import (
 	"github.com/guohuiyuan/music-lib/model"
 )
 
-// M3UImport mirrors POST /api/import/m3u.
+// M3UImport mirrors POST /api/v1/import/m3u.
 type M3UImport struct {
 	Name    string       `json:"name"`
 	Total   int          `json:"total"`
@@ -26,7 +26,7 @@ type M3UImport struct {
 func (a *API) ImportM3U(ctx context.Context, path string) (M3UImport, error) {
 	var out M3UImport
 	body := map[string]any{"path": path}
-	err := a.client.sendJSON(ctx, http.MethodPost, "/api/import/m3u", nil, body, &out)
+	err := a.client.sendJSON(ctx, http.MethodPost, "/api/v1/import/m3u", nil, body, &out)
 	return out, err
 }
 

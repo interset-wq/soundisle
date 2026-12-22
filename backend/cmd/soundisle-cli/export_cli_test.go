@@ -39,11 +39,11 @@ func TestCLIExportBatchFlagsSingleCall(t *testing.T) {
 	calls := 0
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/settings" {
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/settings" {
 			_ = json.NewEncoder(w).Encode(coreapi.Settings{})
 			return
 		}
-		if r.URL.Path != "/api/exports" || r.Method != http.MethodPost {
+		if r.URL.Path != "/api/v1/exports" || r.Method != http.MethodPost {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -128,12 +128,12 @@ func TestCLIExportDryRunPreviewAndPartialExit(t *testing.T) {
 	var previewBody map[string]any
 	previewCalls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/settings" {
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/settings" {
 			_ = json.NewEncoder(w).Encode(coreapi.Settings{})
 			return
 		}
 		switch r.URL.Path {
-		case "/api/exports/preview":
+		case "/api/v1/exports/preview":
 			previewCalls++
 			_ = json.NewDecoder(r.Body).Decode(&previewBody)
 			job := exportTestJob(coreapi.ExportStatusPlanned)
@@ -141,7 +141,7 @@ func TestCLIExportDryRunPreviewAndPartialExit(t *testing.T) {
 			job.Blocked = true
 			job.Warnings = []string{"insufficient space: estimated 1.0 MiB, free 10 KiB"}
 			_ = json.NewEncoder(w).Encode(job)
-		case "/api/exports":
+		case "/api/v1/exports":
 			job := exportTestJob(coreapi.ExportStatusPartial)
 			job.Summary.Done = 1
 			job.Summary.Failed = 1
@@ -189,25 +189,25 @@ func TestCLIExportDryRunPreviewAndPartialExit(t *testing.T) {
 func TestCLIExportManagementCommands(t *testing.T) {
 	paths := []string{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/settings" {
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/settings" {
 			_ = json.NewEncoder(w).Encode(coreapi.Settings{})
 			return
 		}
 		paths = append(paths, r.Method+" "+r.URL.Path)
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/exports":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/exports":
 			_ = json.NewEncoder(w).Encode(map[string]any{"jobs": []coreapi.ExportJob{exportTestJob(coreapi.ExportStatusDone)}, "total": 1})
-		case r.Method == http.MethodGet && r.URL.Path == "/api/exports/presets":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/exports/presets":
 			_ = json.NewEncoder(w).Encode(map[string]any{"presets": []coreapi.ExportPreset{{ID: "tf-card-mp3", Name: "通用 MP3", Format: "mp3", Available: true, BitrateDefault: 192}}, "total": 1})
-		case r.Method == http.MethodGet && r.URL.Path == "/api/exports/exp_cli_1":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/exports/exp_cli_1":
 			_ = json.NewEncoder(w).Encode(exportTestJob(coreapi.ExportStatusDone))
-		case r.Method == http.MethodPost && r.URL.Path == "/api/exports/exp_cli_1/cancel":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/exports/exp_cli_1/cancel":
 			_ = json.NewEncoder(w).Encode(exportTestJob(coreapi.ExportStatusCanceled))
-		case r.Method == http.MethodPost && r.URL.Path == "/api/exports/exp_cli_1/retry":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/exports/exp_cli_1/retry":
 			_ = json.NewEncoder(w).Encode(exportTestJob(coreapi.ExportStatusQueued))
 		default:
 			// Old M3U export remains available.
-			if r.Method == http.MethodPost && r.URL.Path == "/api/export/m3u" {
+			if r.Method == http.MethodPost && r.URL.Path == "/api/v1/export/m3u" {
 				_ = json.NewEncoder(w).Encode(map[string]any{"path": "/tmp/out.m3u8", "written": 2})
 				return
 			}
@@ -239,7 +239,7 @@ func TestCLIExportManagementCommands(t *testing.T) {
 	if code, stdout, stderr := run("export", "m3u", "--songs", `[{"id":"1","source":"qq","name":"A","artist":"B"}]`); code != 0 || !strings.Contains(stdout, "/tmp/out.m3u8") {
 		t.Fatalf("legacy export m3u code=%d out=%s err=%s", code, stdout, stderr)
 	}
-	if len(paths) < 6 || paths[4] != "POST /api/exports/exp_cli_1/retry" {
+	if len(paths) < 6 || paths[4] != "POST /api/v1/exports/exp_cli_1/retry" {
 		t.Fatalf("request paths = %v", paths)
 	}
 }

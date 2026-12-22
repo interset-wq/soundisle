@@ -290,7 +290,7 @@ func TestMCPToolsRepairPreviewAndApplyShape(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, r.Method+" "+r.URL.Path)
 		switch r.URL.Path {
-		case "/api/tools/repair/preview":
+		case "/api/v1/tools/repair/preview":
 			var req coreapi.RepairRequest
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				t.Errorf("decode preview: %v", err)
@@ -299,7 +299,7 @@ func TestMCPToolsRepairPreviewAndApplyShape(t *testing.T) {
 				t.Errorf("preview request = %+v", req)
 			}
 			_ = json.NewEncoder(w).Encode(coreapi.RepairPlan{Pending: 2})
-		case "/api/tools/repair/apply":
+		case "/api/v1/tools/repair/apply":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"record": coreapi.ToolRepairRecord{ID: "rep_1", Ops: []string{"rename"}},
 				"plan":   coreapi.RepairPlan{Pending: 2},
@@ -336,7 +336,7 @@ func TestMCPToolsRepairPreviewAndApplyShape(t *testing.T) {
 	if record.ID != "rep_1" {
 		t.Fatalf("record = %+v", record)
 	}
-	if strings.Join(calls, ",") != "POST /api/tools/repair/preview,POST /api/tools/repair/apply" {
+	if strings.Join(calls, ",") != "POST /api/v1/tools/repair/preview,POST /api/v1/tools/repair/apply" {
 		t.Fatalf("calls = %v", calls)
 	}
 }

@@ -9,12 +9,12 @@ registry.
 ## Static vs runtime
 
 - **Static capability** — what a provider adapter implements. It never changes
-  because of a transient network failure. Exposed on `GET /api/v1/sources`
-  (and the bundled `/api/sources`), as detailed boolean keys on every source
+  because of a transient network failure. Exposed on `GET /api/v1/sources` as
+  detailed boolean keys on every source
   plus the `capabilities` matrix (`source -> feature -> bool`).
 - **Runtime status** — current credentials, preview-only policy, probe
   freshness and the last classified failure. Exposed on
-  `GET /api/v1/sources/status` (`/api/sources/status`). A rate limit or timeout
+  `GET /api/v1/sources/status`. A rate limit or timeout
   sets `status: "degraded"` with `lastErrorKind` (`timeout`, `rate_limit`,
   `auth`, `network`) and leaves every capability boolean untouched.
 
@@ -76,13 +76,13 @@ Caveats are returned in `caveats` (array), `credentialHint`, `note`,
 
 ## Endpoints
 
-### `GET /api/v1/sources` (`GET /api/sources`)
+### `GET /api/v1/sources`
 
 Returns `sources` (rich `SourceInfo` objects with legacy booleans and detailed
 keys), `defaults` (default search ids) and `capabilities` (matrix by source).
 All original fields survive untouched.
 
-### `GET /api/v1/sources/status` (`GET /api/sources/status`)
+### `GET /api/v1/sources/status`
 
 Query: `source` and/or `sources` (ids; omitted returns all known sources),
 `probe=true` to probe runtime quality tiers through the provider facade,
@@ -137,12 +137,12 @@ called:
 }
 ```
 
-Gated endpoints: `/api/toplist`, `/api/category`, `/api/album`, `/api/playlist`,
-`/api/recommend`, `/api/hot`, `/api/user_playlists`, `/api/parse`,
-`/api/lyric`, `/api/login/{source}/create` and `/api/login/{source}/check`.
+Gated endpoints: `/api/v1/toplist`, `/api/v1/category`, `/api/v1/album`, `/api/v1/playlist`,
+`/api/v1/recommend`, `/api/v1/hot`, `/api/v1/user_playlists`, `/api/v1/parse`,
+`/api/v1/lyric`, `/api/v1/login/{source}/create` and `/api/v1/login/{source}/check`.
 
-Batch endpoints (`/api/toplists`, `/api/categories`, `/api/recommend`,
-`/api/hot`, `/api/user_playlists`, and typed `/api/search` with
+Batch endpoints (`/api/v1/toplists`, `/api/v1/categories`, `/api/v1/recommend`,
+`/api/v1/hot`, `/api/v1/user_playlists`, and typed `/api/v1/search` with
 `type=song|playlist|album`) never query unsupported sources. Their group keeps
 `source`/`name`, sets `skipped: true` and `skipReason`, and carries no
 provider error. When no sources are specified, discovery endpoints query only

@@ -103,7 +103,7 @@ func TestImportM3UHTTP(t *testing.T) {
 
 	post := func(body map[string]any) *http.Response {
 		raw, _ := json.Marshal(body)
-		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/import/m3u", bytes.NewReader(raw))
+		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/import/m3u", bytes.NewReader(raw))
 		if err != nil {
 			t.Fatal(err)
 		}

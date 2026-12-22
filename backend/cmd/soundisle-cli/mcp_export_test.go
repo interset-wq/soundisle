@@ -52,7 +52,7 @@ func TestMCPExportPreviewAndBatchWaitOneCall(t *testing.T) {
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodPost && r.URL.Path == "/api/exports/preview":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/exports/preview":
 			previewCalls++
 			_ = json.NewDecoder(r.Body).Decode(&previewBody)
 			job := exportMCPJob("exp_preview", coreapi.ExportStatusPlanned, 0, []coreapi.ExportItem{{
@@ -63,11 +63,11 @@ func TestMCPExportPreviewAndBatchWaitOneCall(t *testing.T) {
 			job.Status = coreapi.ExportStatusPlanned
 			job.EstimatedBytes = 12345
 			_ = json.NewEncoder(w).Encode(job)
-		case r.Method == http.MethodPost && r.URL.Path == "/api/exports":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/exports":
 			createCalls++
 			_ = json.NewDecoder(r.Body).Decode(&createBody)
 			_ = json.NewEncoder(w).Encode(exportMCPJob("exp_wait", coreapi.ExportStatusQueued, 0, items))
-		case r.Method == http.MethodGet && r.URL.Path == "/api/exports/exp_wait":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/exports/exp_wait":
 			pollCalls++
 			if pollCalls == 1 {
 				running := exportMCPJob("exp_wait", coreapi.ExportStatusRunning, 10, items)
@@ -150,7 +150,7 @@ func TestMCPExportStructuredErrorAndManageActions(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.Method+" "+r.URL.Path)
 		switch {
-		case r.Method == http.MethodPost && r.URL.Path == "/api/exports":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/exports":
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInsufficientStorage)
 			_ = json.NewEncoder(w).Encode(map[string]any{
@@ -160,15 +160,15 @@ func TestMCPExportStructuredErrorAndManageActions(t *testing.T) {
 				},
 				"details": map[string]any{"plan": map[string]any{"blocked": true, "estimatedBytes": 1000}},
 			})
-		case r.Method == http.MethodGet && r.URL.Path == "/api/exports":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/exports":
 			_ = json.NewEncoder(w).Encode(map[string]any{"jobs": []coreapi.ExportJob{exportMCPJob("exp_1", coreapi.ExportStatusDone, 1, nil)}, "total": 1})
-		case r.Method == http.MethodGet && r.URL.Path == "/api/exports/presets":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/exports/presets":
 			_ = json.NewEncoder(w).Encode(map[string]any{"presets": []coreapi.ExportPreset{{ID: "tf-card-mp3", Name: "通用 MP3", Format: "mp3", Available: true}}, "total": 1})
-		case r.Method == http.MethodGet && r.URL.Path == "/api/exports/exp_1":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/exports/exp_1":
 			_ = json.NewEncoder(w).Encode(exportMCPJob("exp_1", coreapi.ExportStatusDone, 1, nil))
-		case r.Method == http.MethodPost && r.URL.Path == "/api/exports/exp_1/cancel":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/exports/exp_1/cancel":
 			_ = json.NewEncoder(w).Encode(exportMCPJob("exp_1", coreapi.ExportStatusCanceled, 0, nil))
-		case r.Method == http.MethodPost && r.URL.Path == "/api/exports/exp_1/retry":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/exports/exp_1/retry":
 			_ = json.NewEncoder(w).Encode(exportMCPJob("exp_1", coreapi.ExportStatusQueued, 0, nil))
 		default:
 			http.NotFound(w, r)
@@ -215,8 +215,8 @@ func TestMCPExportStructuredErrorAndManageActions(t *testing.T) {
 		t.Fatalf("retry = %+v err=%v", retried, err)
 	}
 	joined := strings.Join(paths, " | ")
-	for _, want := range []string{"POST /api/exports", "GET /api/exports", "GET /api/exports/presets",
-		"GET /api/exports/exp_1", "POST /api/exports/exp_1/cancel", "POST /api/exports/exp_1/retry"} {
+	for _, want := range []string{"POST /api/v1/exports", "GET /api/v1/exports", "GET /api/v1/exports/presets",
+		"GET /api/v1/exports/exp_1", "POST /api/v1/exports/exp_1/cancel", "POST /api/v1/exports/exp_1/retry"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing request %q in %s", want, joined)
 		}

@@ -252,28 +252,28 @@ func TestPlayerHTTPEndpoints(t *testing.T) {
 		return resp, raw
 	}
 
-	resp, _ := call(http.MethodGet, "/api/player", "")
+	resp, _ := call(http.MethodGet, "/api/v1/player", "")
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET /api/player: %d", resp.StatusCode)
+		t.Fatalf("GET /api/v1/player: %d", resp.StatusCode)
 	}
 
 	// No app state yet: commands must fail clearly instead of being dropped.
-	resp, raw := call(http.MethodPost, "/api/player/commands", `{"action":"play"}`)
+	resp, raw := call(http.MethodPost, "/api/v1/player/commands", `{"action":"play"}`)
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("POST command without app = %d, body %s", resp.StatusCode, raw)
 	}
 
-	resp, raw = call(http.MethodPut, "/api/player", `{"clientId":"app-1","playing":true,"song":{"id":"1","name":"稻香","source":"kugou"},"volume":0.5}`)
+	resp, raw = call(http.MethodPut, "/api/v1/player", `{"clientId":"app-1","playing":true,"song":{"id":"1","name":"稻香","source":"kugou"},"volume":0.5}`)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("PUT state = %d, body %s", resp.StatusCode, raw)
 	}
 
-	resp, raw = call(http.MethodPost, "/api/player/commands", `{"action":"pause"}`)
+	resp, raw = call(http.MethodPost, "/api/v1/player/commands", `{"action":"pause"}`)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("POST command = %d, body %s", resp.StatusCode, raw)
 	}
 
-	resp, raw = call(http.MethodGet, "/api/player/commands?since=0&timeout=0", "")
+	resp, raw = call(http.MethodGet, "/api/v1/player/commands?since=0&timeout=0", "")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET commands = %d, body %s", resp.StatusCode, raw)
 	}
@@ -289,14 +289,14 @@ func TestPlayerHTTPEndpoints(t *testing.T) {
 	}
 
 	// An unauthenticated request must not be able to drive the player.
-	req, _ := http.NewRequest(http.MethodGet, server.URL+"/api/player", nil)
+	req, _ := http.NewRequest(http.MethodGet, server.URL+"/api/v1/player", nil)
 	unauthorized, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer unauthorized.Body.Close()
 	if unauthorized.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("unauthenticated GET /api/player = %d", unauthorized.StatusCode)
+		t.Fatalf("unauthenticated GET /api/v1/player = %d", unauthorized.StatusCode)
 	}
 }
 
@@ -475,10 +475,10 @@ func TestQueueHTTP(t *testing.T) {
 	}
 
 	// No app yet: queue reads are available but empty, and writes return 409.
-	if got := doJSON("/api/queue", http.MethodGet, nil); got.code != http.StatusOK {
+	if got := doJSON("/api/v1/queue", http.MethodGet, nil); got.code != http.StatusOK {
 		t.Fatalf("empty queue GET = %d", got.code)
 	}
-	if got := doJSON("/api/queue/replace", http.MethodPost, map[string]any{
+	if got := doJSON("/api/v1/queue/replace", http.MethodPost, map[string]any{
 		"songs": []model.Song{{ID: "1", Source: "kugou", Name: "稻香"}},
 	}); got.code != http.StatusConflict {
 		t.Fatalf("replace without app = %d", got.code)
@@ -494,7 +494,7 @@ func TestQueueHTTP(t *testing.T) {
 		Song:          &model.Song{ID: "1", Source: "kugou", Name: "稻香"},
 		LastCommandID: 7,
 	})
-	got := doJSON("/api/queue", http.MethodGet, nil)
+	got := doJSON("/api/v1/queue", http.MethodGet, nil)
 	if got.code != http.StatusOK {
 		t.Fatalf("queue GET = %d", got.code)
 	}
@@ -514,7 +514,7 @@ func TestQueueHTTP(t *testing.T) {
 		t.Fatalf("lastCommandId = %d, want 7", queue.LastCommandID)
 	}
 
-	got = doJSON("/api/queue/replace", http.MethodPost, map[string]any{
+	got = doJSON("/api/v1/queue/replace", http.MethodPost, map[string]any{
 		"songs":      []model.Song{{ID: "1", Source: "kugou"}, {ID: "2", Source: "kugou"}},
 		"startIndex": 1,
 		"loop":       "playlist",
@@ -530,18 +530,18 @@ func TestQueueHTTP(t *testing.T) {
 		t.Fatalf("unexpected command: %+v", command)
 	}
 
-	if got := doJSON("/api/queue/append", http.MethodPost, map[string]any{
+	if got := doJSON("/api/v1/queue/append", http.MethodPost, map[string]any{
 		"songs": []model.Song{{ID: "3", Source: "kugou"}},
 	}); got.code != http.StatusOK {
 		t.Fatalf("append = %d", got.code)
 	}
-	if got := doJSON("/api/queue/jump/0", http.MethodPost, nil); got.code != http.StatusOK {
+	if got := doJSON("/api/v1/queue/jump/0", http.MethodPost, nil); got.code != http.StatusOK {
 		t.Fatalf("jump = %d", got.code)
 	}
-	if got := doJSON("/api/queue/0", http.MethodDelete, nil); got.code != http.StatusOK {
+	if got := doJSON("/api/v1/queue/0", http.MethodDelete, nil); got.code != http.StatusOK {
 		t.Fatalf("remove = %d", got.code)
 	}
-	if got := doJSON("/api/queue/next", http.MethodPost, nil); got.code != http.StatusOK {
+	if got := doJSON("/api/v1/queue/next", http.MethodPost, nil); got.code != http.StatusOK {
 		t.Fatalf("next = %d", got.code)
 	}
 }

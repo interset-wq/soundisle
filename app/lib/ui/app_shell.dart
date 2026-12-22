@@ -37,11 +37,11 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   /// Phone bottom bar order, as indices into [_pages]: 榜单 · 歌单 · 我的 ·
-  /// 设置。Kept as a mapping instead of reordering [_pages] so the desktop
-  /// rail and every `_select(n)` call site keep their meaning.
-  static const List<int> _phoneTabs = [0, 3, 1, 2];
+  /// 设置 · 工具. Kept as a mapping instead of reordering [_pages] so the
+  /// desktop rail and every `_select(n)` call site keep their meaning.
+  static const List<int> _phoneTabs = [0, 3, 1, 2, 4];
 
-  /// Page titles in `_pages` order; the toolbox is the desktop-only fifth page.
+  /// Page titles in `_pages` order; 工具 is a top-level destination everywhere.
   static const _titles = ['榜单', '我的', '设置', '歌单', '工具'];
 
   /// Index of the toolbox page in `_pages`, used by the sidebar and shortcuts.
@@ -72,11 +72,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       unawaited(
         UpdateService.instance.checkOnStartup(enabled: app.autoCheckUpdates),
       );
-      // The toolbox runs on desktop only; its job loop follows the shell so a
-      // conversion started on the toolbox keeps reporting from any page.
-      if (usesDesktopShell(context)) {
-        context.read<ToolsService>().start();
-      }
+      // The toolbox job loop follows the shell on every platform so a
+      // conversion started on the toolbox keeps reporting from any page; on
+      // Android/iOS it also registers and runs the native codec worker.
+      context.read<ToolsService>().start();
       context.read<ExportService>().start();
     });
   }
@@ -107,7 +106,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final request = tools.openRequest;
     if (request == null || request.token == _seenToolboxRequest) return;
     _seenToolboxRequest = request.token;
-    if (usesDesktopShell(context) && _index.value != _toolboxIndex) {
+    if (_index.value != _toolboxIndex) {
       _select(_toolboxIndex);
     }
   }
@@ -407,6 +406,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       icon: Icon(Icons.settings_outlined),
                       selectedIcon: Icon(Icons.settings_rounded),
                       label: '设置',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.build_circle_outlined),
+                      selectedIcon: Icon(Icons.build_circle_rounded),
+                      label: '工具',
                     ),
                   ],
                 ),

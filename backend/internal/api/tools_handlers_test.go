@@ -35,23 +35,23 @@ func TestToolRoutesRespondWithStableStatuses(t *testing.T) {
 		method, path, body string
 		want               int
 	}{
-		{http.MethodGet, "/api/tools/capabilities", "", http.StatusOK},
-		{http.MethodGet, "/api/tools/jobs", "", http.StatusOK},
-		{http.MethodGet, "/api/tools/repairs", "", http.StatusOK},
-		{http.MethodPost, "/api/tools/jobs", `{"kind":"convert","inputs":[]}`, http.StatusBadRequest},
-		{http.MethodPost, "/api/tools/inspect", `{}`, http.StatusBadRequest},
-		{http.MethodPost, "/api/tools/repair/preview", `{"paths":[]}`, http.StatusBadRequest},
-		{http.MethodPost, "/api/tools/repair/apply", `{"paths":[]}`, http.StatusBadRequest},
-		{http.MethodPost, "/api/tools/repairs/missing/rollback", "", http.StatusNotFound},
-		{http.MethodPost, "/api/tools/jobs/missing/cancel", "", http.StatusConflict},
-		{http.MethodDelete, "/api/tools/jobs/missing", "", http.StatusNotFound},
+		{http.MethodGet, "/api/v1/tools/capabilities", "", http.StatusOK},
+		{http.MethodGet, "/api/v1/tools/jobs", "", http.StatusOK},
+		{http.MethodGet, "/api/v1/tools/repairs", "", http.StatusOK},
+		{http.MethodPost, "/api/v1/tools/jobs", `{"kind":"convert","inputs":[]}`, http.StatusBadRequest},
+		{http.MethodPost, "/api/v1/tools/inspect", `{}`, http.StatusBadRequest},
+		{http.MethodPost, "/api/v1/tools/repair/preview", `{"paths":[]}`, http.StatusBadRequest},
+		{http.MethodPost, "/api/v1/tools/repair/apply", `{"paths":[]}`, http.StatusBadRequest},
+		{http.MethodPost, "/api/v1/tools/repairs/missing/rollback", "", http.StatusNotFound},
+		{http.MethodPost, "/api/v1/tools/jobs/missing/cancel", "", http.StatusConflict},
+		{http.MethodDelete, "/api/v1/tools/jobs/missing", "", http.StatusNotFound},
 	}
 	for _, tc := range cases {
 		if got := do(tc.method, tc.path, tc.body); got != tc.want {
 			t.Errorf("%s %s = %d, want %d", tc.method, tc.path, got, tc.want)
 		}
 	}
-	if got := do(http.MethodGet, "/api/tools/capabilities", ""); got != http.StatusOK {
+	if got := do(http.MethodGet, "/api/v1/tools/capabilities", ""); got != http.StatusOK {
 		t.Fatalf("capabilities = %d", got)
 	}
 }

@@ -299,7 +299,7 @@ class MprisService {
     final parsed = Uri.tryParse(text);
     if (parsed == null) return null;
     if (parsed.scheme.isEmpty) {
-      if (text.startsWith('/api/')) {
+      if (text.startsWith('/api/v1/')) {
         return Uri.tryParse('${api.baseUrl}$text');
       }
       return Uri.file(text);

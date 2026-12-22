@@ -34,8 +34,7 @@ class _StuckPlayPlayer extends AudioPlayer {
     bool preload = true,
     int? initialIndex,
     Duration? initialPosition,
-  }) async =>
-      const Duration(minutes: 3);
+  }) async => const Duration(minutes: 3);
 
   @override
   Future<void> play() => _never.future;
@@ -88,10 +87,13 @@ void main() {
     final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
     addTearDown(controller.dispose);
 
-    const song = Song(id: 'local-1', name: '本地歌', artist: '歌手', source: 'local');
-    await controller
-        .playSong(song)
-        .timeout(const Duration(seconds: 2));
+    const song = Song(
+      id: 'local-1',
+      name: '本地歌',
+      artist: '歌手',
+      source: 'local',
+    );
+    await controller.playSong(song).timeout(const Duration(seconds: 2));
 
     expect(controller.loading, isFalse);
     expect(controller.current, song);
@@ -126,7 +128,7 @@ void main() {
       artist: '新歌手',
       album: '新专辑',
       source: 'local',
-      cover: '/api/library/cover?path=a&v=2',
+      cover: '/api/v1/library/cover?path=a&v=2',
       extra: const {'path': '/music/a.mp3', 'hasCover': '1'},
     );
     controller.updateSong(updated);
@@ -189,7 +191,8 @@ void main() {
 
     final songs = List.generate(
       8,
-      (i) => Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
+      (i) =>
+          Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
     );
     await controller
         .playSong(songs[5], queue: songs, startIndex: 5)
@@ -197,8 +200,10 @@ void main() {
 
     // 主流语义：随机不重排队列，队列保持原序，从选中曲目继续。
     expect(controller.index, 5);
-    expect(controller.queue.map((e) => e.key).toList(),
-        songs.map((e) => e.key).toList());
+    expect(
+      controller.queue.map((e) => e.key).toList(),
+      songs.map((e) => e.key).toList(),
+    );
   });
 
   test('an explicit queue can skip shuffling', () async {
@@ -213,15 +218,18 @@ void main() {
 
     final songs = List.generate(
       5,
-      (i) => Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
+      (i) =>
+          Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
     );
     await controller
         .playSong(songs[2], queue: songs, startIndex: 2, shuffleRest: false)
         .timeout(const Duration(seconds: 2));
 
     expect(controller.index, 2);
-    expect(controller.queue.map((e) => e.key).toList(),
-        songs.map((e) => e.key).toList());
+    expect(
+      controller.queue.map((e) => e.key).toList(),
+      songs.map((e) => e.key).toList(),
+    );
   });
 
   test('turning shuffle off keeps the list order and position', () async {
@@ -236,20 +244,25 @@ void main() {
 
     final songs = List.generate(
       8,
-      (i) => Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
+      (i) =>
+          Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
     );
     await controller
         .playSong(songs[3], queue: songs, startIndex: 3)
         .timeout(const Duration(seconds: 2));
-    expect(controller.queue.map((e) => e.key).toList(),
-        songs.map((e) => e.key).toList());
+    expect(
+      controller.queue.map((e) => e.key).toList(),
+      songs.map((e) => e.key).toList(),
+    );
     expect(controller.index, 3);
 
     controller.toggleShuffle();
 
     expect(controller.shuffle, isFalse);
-    expect(controller.queue.map((e) => e.key).toList(),
-        songs.map((e) => e.key).toList());
+    expect(
+      controller.queue.map((e) => e.key).toList(),
+      songs.map((e) => e.key).toList(),
+    );
     expect(controller.index, 3);
   });
 
@@ -264,7 +277,8 @@ void main() {
 
     final songs = List.generate(
       6,
-      (i) => Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
+      (i) =>
+          Song(id: 's$i', name: 'Song $i', artist: 'Artist', source: 'local'),
     );
     await controller
         .playSong(songs[2], queue: songs, startIndex: 2)
@@ -272,14 +286,18 @@ void main() {
 
     controller.toggleShuffle();
     expect(controller.shuffle, isTrue);
-    expect(controller.queue.map((e) => e.key).toList(),
-        songs.map((e) => e.key).toList());
+    expect(
+      controller.queue.map((e) => e.key).toList(),
+      songs.map((e) => e.key).toList(),
+    );
     expect(controller.index, 2);
 
     controller.toggleShuffle();
     expect(controller.shuffle, isFalse);
-    expect(controller.queue.map((e) => e.key).toList(),
-        songs.map((e) => e.key).toList());
+    expect(
+      controller.queue.map((e) => e.key).toList(),
+      songs.map((e) => e.key).toList(),
+    );
     expect(controller.index, 2);
   });
 
@@ -362,17 +380,41 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
     addTearDown(controller.dispose);
-    const first = Song(id: 'local:a', name: '晴天', artist: '周杰伦', source: 'local');
-    const second = Song(id: 'local:b', name: '稻香', artist: '周杰伦', source: 'local');
-    const third = Song(id: 'local:c', name: '七里香', artist: '周杰伦', source: 'local');
-    const replacement = Song(id: 'local:x', name: '夜曲', artist: '周杰伦', source: 'local');
+    const first = Song(
+      id: 'local:a',
+      name: '晴天',
+      artist: '周杰伦',
+      source: 'local',
+    );
+    const second = Song(
+      id: 'local:b',
+      name: '稻香',
+      artist: '周杰伦',
+      source: 'local',
+    );
+    const third = Song(
+      id: 'local:c',
+      name: '七里香',
+      artist: '周杰伦',
+      source: 'local',
+    );
+    const replacement = Song(
+      id: 'local:x',
+      name: '夜曲',
+      artist: '周杰伦',
+      source: 'local',
+    );
     controller.queue = [first, second, third];
     controller.index = 1;
     controller.current = second;
 
     controller.replaceAt(2, replacement);
 
-    expect(controller.queue.map((song) => song.id), ['local:a', 'local:b', 'local:x']);
+    expect(controller.queue.map((song) => song.id), [
+      'local:a',
+      'local:b',
+      'local:x',
+    ]);
     expect(controller.index, 1);
     expect(controller.current?.id, 'local:b');
   });
@@ -381,8 +423,18 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
     addTearDown(controller.dispose);
-    const first = Song(id: 'local:a', name: '晴天', artist: '周杰伦', source: 'local');
-    const replacement = Song(id: 'local:x', name: '夜曲', artist: '周杰伦', source: 'local');
+    const first = Song(
+      id: 'local:a',
+      name: '晴天',
+      artist: '周杰伦',
+      source: 'local',
+    );
+    const replacement = Song(
+      id: 'local:x',
+      name: '夜曲',
+      artist: '周杰伦',
+      source: 'local',
+    );
     controller.queue = [first];
     controller.index = 0;
     controller.current = first;
@@ -396,41 +448,53 @@ void main() {
 
   // Feedback: removing several entries used to be repeated single removes,
   // which shifted indexes and could restart playback once per entry.
-  test('removeManyFromQueue removes a batch and keeps the playing index', () async {
-    SharedPreferences.setMockInitialValues({});
-    final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
-    addTearDown(controller.dispose);
-    const a = Song(id: 'local:a', name: 'A', artist: 'x', source: 'local');
-    const b = Song(id: 'local:b', name: 'B', artist: 'x', source: 'local');
-    const c = Song(id: 'local:c', name: 'C', artist: 'x', source: 'local');
-    const d = Song(id: 'local:d', name: 'D', artist: 'x', source: 'local');
-    controller.queue = [a, b, c, d];
-    controller.index = 2;
-    controller.current = c;
+  test(
+    'removeManyFromQueue removes a batch and keeps the playing index',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = PlayerController(
+        _FakeApi(),
+        engine: _StuckPlayPlayer(),
+      );
+      addTearDown(controller.dispose);
+      const a = Song(id: 'local:a', name: 'A', artist: 'x', source: 'local');
+      const b = Song(id: 'local:b', name: 'B', artist: 'x', source: 'local');
+      const c = Song(id: 'local:c', name: 'C', artist: 'x', source: 'local');
+      const d = Song(id: 'local:d', name: 'D', artist: 'x', source: 'local');
+      controller.queue = [a, b, c, d];
+      controller.index = 2;
+      controller.current = c;
 
-    controller.removeManyFromQueue([0, 3]);
+      controller.removeManyFromQueue([0, 3]);
 
-    expect(controller.queue.map((song) => song.id), ['local:b', 'local:c']);
-    expect(controller.index, 1);
-    expect(controller.current?.id, 'local:c');
-  });
+      expect(controller.queue.map((song) => song.id), ['local:b', 'local:c']);
+      expect(controller.index, 1);
+      expect(controller.current?.id, 'local:c');
+    },
+  );
 
-  test('removeManyFromQueue advances when the playing entry is removed', () async {
-    SharedPreferences.setMockInitialValues({});
-    final controller = PlayerController(_FakeApi(), engine: _StuckPlayPlayer());
-    addTearDown(controller.dispose);
-    const a = Song(id: 'local:a', name: 'A', artist: 'x', source: 'local');
-    const b = Song(id: 'local:b', name: 'B', artist: 'x', source: 'local');
-    const c = Song(id: 'local:c', name: 'C', artist: 'x', source: 'local');
-    controller.queue = [a, b, c];
-    controller.index = 1;
-    controller.current = b;
+  test(
+    'removeManyFromQueue advances when the playing entry is removed',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = PlayerController(
+        _FakeApi(),
+        engine: _StuckPlayPlayer(),
+      );
+      addTearDown(controller.dispose);
+      const a = Song(id: 'local:a', name: 'A', artist: 'x', source: 'local');
+      const b = Song(id: 'local:b', name: 'B', artist: 'x', source: 'local');
+      const c = Song(id: 'local:c', name: 'C', artist: 'x', source: 'local');
+      controller.queue = [a, b, c];
+      controller.index = 1;
+      controller.current = b;
 
-    controller.removeManyFromQueue([1, 2]);
-    await Future<void>.delayed(Duration.zero);
+      controller.removeManyFromQueue([1, 2]);
+      await Future<void>.delayed(Duration.zero);
 
-    expect(controller.queue.map((song) => song.id), ['local:a']);
-    expect(controller.index, 0);
-    expect(controller.current?.id, 'local:a');
-  });
+      expect(controller.queue.map((song) => song.id), ['local:a']);
+      expect(controller.index, 0);
+      expect(controller.current?.id, 'local:a');
+    },
+  );
 }

@@ -95,9 +95,9 @@ func TestSettingsToolMergesCurrentValues(t *testing.T) {
 	var saved coreapi.Settings
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/settings":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/settings":
 			_ = json.NewEncoder(w).Encode(current)
-		case r.Method == http.MethodPut && r.URL.Path == "/api/settings":
+		case r.Method == http.MethodPut && r.URL.Path == "/api/v1/settings":
 			if err := json.NewDecoder(r.Body).Decode(&saved); err != nil {
 				t.Errorf("decode settings: %v", err)
 			}
@@ -142,9 +142,9 @@ func TestDownloadManageRetryAndRepairAll(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.Method+" "+r.URL.Path)
 		switch r.URL.Path {
-		case "/api/downloads/dl_1/retry":
+		case "/api/v1/downloads/dl_1/retry":
 			_ = json.NewEncoder(w).Encode(coreapi.DownloadTask{ID: "dl_1", Status: "waiting"})
-		case "/api/downloads/repair":
+		case "/api/v1/downloads/repair":
 			_ = json.NewEncoder(w).Encode(map[string]int{"queued": 3})
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
@@ -169,14 +169,14 @@ func TestDownloadManageRetryAndRepairAll(t *testing.T) {
 	if queued.(map[string]any)["queued"] != 3 {
 		t.Fatalf("repair all = %+v", queued)
 	}
-	if len(paths) != 2 || paths[0] != "POST /api/downloads/dl_1/retry" || paths[1] != "POST /api/downloads/repair" {
+	if len(paths) != 2 || paths[0] != "POST /api/v1/downloads/dl_1/retry" || paths[1] != "POST /api/v1/downloads/repair" {
 		t.Fatalf("paths = %v", paths)
 	}
 }
 
 func TestDownloadManageCancelFailsWhenMissing(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/downloads" {
+		if r.URL.Path != "/api/v1/downloads" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 		_ = json.NewEncoder(w).Encode(DownloadsResponse{Tasks: []coreapi.DownloadTask{}})
@@ -195,7 +195,7 @@ func TestDownloadManageCancelFailsWhenMissing(t *testing.T) {
 func TestDiscoverTopListsPassesSources(t *testing.T) {
 	var got []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/toplists" {
+		if r.URL.Path != "/api/v1/toplists" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 		got = r.URL.Query()["sources"]
@@ -221,7 +221,7 @@ func TestLibraryEditMetaPreservesOtherFields(t *testing.T) {
 	var saved map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/library":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/library":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"songs": []map[string]any{{
 					"id": "local:" + path, "name": "Song", "artist": "Artist", "album": "Album",
@@ -229,7 +229,7 @@ func TestLibraryEditMetaPreservesOtherFields(t *testing.T) {
 				}},
 				"total": 1,
 			})
-		case r.Method == http.MethodPatch && r.URL.Path == "/api/library/meta":
+		case r.Method == http.MethodPatch && r.URL.Path == "/api/v1/library/meta":
 			if err := json.NewDecoder(r.Body).Decode(&saved); err != nil {
 				t.Errorf("decode meta: %v", err)
 			}
@@ -262,7 +262,7 @@ func TestLibraryEditCompleteUsesExplicitSong(t *testing.T) {
 		Song model.Song `json:"song"`
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/api/library/assets" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/library/assets" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -271,7 +271,7 @@ func TestLibraryEditCompleteUsesExplicitSong(t *testing.T) {
 			t.Errorf("decode assets: %v", err)
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"song": map[string]any{
-			"name": "Song", "artist": "Artist", "cover": "/api/library/cover",
+			"name": "Song", "artist": "Artist", "cover": "/api/v1/library/cover",
 		}})
 	}))
 	defer server.Close()
@@ -299,7 +299,7 @@ func TestLibraryEditMetaFindsByPathAfterRename(t *testing.T) {
 	var saved map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/library":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/library":
 			// The renamed entry no longer matches the file name, so the filtered
 			// lookup is empty and only the full scan can find it.
 			if r.URL.Query().Get("q") != "" {
@@ -313,7 +313,7 @@ func TestLibraryEditMetaFindsByPathAfterRename(t *testing.T) {
 				}},
 				"total": 1,
 			})
-		case r.Method == http.MethodPatch && r.URL.Path == "/api/library/meta":
+		case r.Method == http.MethodPatch && r.URL.Path == "/api/v1/library/meta":
 			if err := json.NewDecoder(r.Body).Decode(&saved); err != nil {
 				t.Errorf("decode meta: %v", err)
 			}
@@ -341,9 +341,9 @@ func TestQueueControlShuffleToggles(t *testing.T) {
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/queue":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/queue":
 			_ = json.NewEncoder(w).Encode(map[string]any{"available": true, "shuffle": false, "queue": []any{}, "lastCommandId": 1})
-		case r.Method == http.MethodPost && r.URL.Path == "/api/player/commands":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/player/commands":
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("decode command: %v", err)
 			}
@@ -421,7 +421,7 @@ func TestMCPResourcesExposeEmbeddedSkill(t *testing.T) {
 func TestLibraryCleanupTrashForwardsPaths(t *testing.T) {
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/actions/library" {
+		if r.URL.Path != "/api/v1/actions/library" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 			http.NotFound(w, r)
 			return
@@ -459,22 +459,22 @@ func TestLibraryCleanupTrashForwardsPaths(t *testing.T) {
 func TestDoctorReportsChecksWithoutAborting(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/health":
+		case "/api/v1/health":
 			_ = json.NewEncoder(w).Encode(HealthResponse{OK: true, Version: "1.0.13", APIVersion: "v1"})
-		case "/api/settings":
+		case "/api/v1/settings":
 			_ = json.NewEncoder(w).Encode(coreapi.Settings{DownloadDir: t.TempDir(), PreferredQuality: "best"})
-		case "/api/library":
+		case "/api/v1/library":
 			_ = json.NewEncoder(w).Encode(LibraryResponse{Total: 2})
-		case "/api/player":
+		case "/api/v1/player":
 			_ = json.NewEncoder(w).Encode(coreapi.PlayerSnapshot{Available: false})
-		case "/api/sources":
+		case "/api/v1/sources":
 			_ = json.NewEncoder(w).Encode(SourcesResponse{
 				Sources:  []coreapi.SourceInfo{{ID: "qq", Name: "QQ"}},
 				Defaults: []string{"qq"},
 			})
-		case "/api/cookies":
+		case "/api/v1/cookies":
 			_ = json.NewEncoder(w).Encode(map[string]any{"cookies": map[string]string{}})
-		case "/api/tools/capabilities":
+		case "/api/v1/tools/capabilities":
 			_ = json.NewEncoder(w).Encode(coreapi.ToolCapabilities{
 				FFmpegAvailable: true, FFmpegPath: "/usr/bin/ffmpeg", FFmpegSource: "system",
 				FFmpegVersion: "ffmpeg version test", FFprobeAvailable: true,
@@ -515,7 +515,7 @@ func TestAgentMCPFlowSmoke(t *testing.T) {
 	song := model.Song{ID: "qq:1", Source: "qq", Name: "七里香", Artist: "周杰伦"}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/actions/find":
+		case "/api/v1/actions/find":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"summary": map[string]any{"queries": 1, "failed": 0},
 				"items": []map[string]any{{
@@ -523,7 +523,7 @@ func TestAgentMCPFlowSmoke(t *testing.T) {
 					"result": SearchResponse{Results: []model.Song{song}, Total: 1},
 				}},
 			})
-		case "/api/actions/download":
+		case "/api/v1/actions/download":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"summary": map[string]any{"requested": 1, "resolved": 1, "failed": 0, "queued": 1, "done": 0},
 				"items":   []map[string]any{{"input": "qq:1", "kind": "song", "status": "resolved"}},
@@ -532,11 +532,11 @@ func TestAgentMCPFlowSmoke(t *testing.T) {
 				}},
 				"timedOut": false,
 			})
-		case "/api/downloads":
+		case "/api/v1/downloads":
 			_ = json.NewEncoder(w).Encode(DownloadsResponse{Tasks: []coreapi.DownloadTask{{
 				ID: "dl_1", Name: song.Name, Source: song.Source, Status: "done", Path: "/music/周杰伦 - 七里香.mp3",
 			}}})
-		case "/api/actions/play":
+		case "/api/v1/actions/play":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"summary": map[string]any{"requested": 1, "resolved": 1, "failed": 0, "commandId": 1, "action": "queue_replace", "applied": true},
 				"items":   []map[string]any{{"input": "qq:1", "kind": "song", "status": "resolved"}},

@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
+import 'platform_tool_worker.dart';
+import 'platform_tools.dart';
 import 'tool_models.dart';
 import 'tool_presets.dart';
 
@@ -27,9 +29,16 @@ class ToolboxOpenRequest {
 /// the `tools.*` event stream. Lives across pages so a conversion keeps going
 /// while the user browses, and the shell pill reports it.
 class ToolsService extends ChangeNotifier {
-  ToolsService(this._api);
+  ToolsService(this._api, {PlatformToolBridge? platformBridge})
+    : _bridge =
+          platformBridge ??
+          (MethodChannelPlatformToolBridge.isSupportedPlatform
+              ? sharedPlatformBridge
+              : null);
 
   final ApiClient _api;
+  final PlatformToolBridge? _bridge;
+  PlatformToolWorker? _worker;
 
   List<ToolJob> _jobs = const [];
   bool _jobsLoaded = false;
@@ -105,6 +114,47 @@ class ToolsService extends ChangeNotifier {
     unawaited(refreshJobs());
     unawaited(ensurePresetsLoaded());
     unawaited(_eventLoop());
+    unawaited(_startNativeWorker());
+  }
+
+  /// Mobile builds run jobs through the native codec bridge after registering
+  /// capabilities with the core; desktop builds use the core's ffmpeg queue.
+  Future<void> _startNativeWorker() async {
+    if (_bridge == null) return;
+    final ok = await _ensureNativeWorker();
+    if (!mountedDisposed) _worker?.start();
+    if (ok) unawaited(refreshJobs());
+  }
+
+  Future<bool> _ensureNativeWorker() async {
+    final bridge = _bridge;
+    if (bridge == null) return false;
+    final worker = _worker ??= PlatformToolWorker(
+      api: _api,
+      bridge: bridge,
+      onActivity: () {
+        if (!mountedDisposed) unawaited(refreshJobs());
+      },
+    );
+    return worker.ensureRegistered();
+  }
+
+  bool get mountedDisposed => _disposed;
+
+  /// Reports media metadata through the native bridge on mobile, or through
+  /// the core's ffmpeg/ffprobe probe on desktop.
+  Future<ToolMediaInfo> inspect(String path) {
+    final bridge = _bridge;
+    if (bridge != null) return bridge.inspect(path);
+    return _api.inspectToolMedia(path);
+  }
+
+  /// Copies an Android content URI picked from the system file picker into
+  /// app storage so the core and native codecs get a real path.
+  Future<String> stageInput(String path) {
+    final bridge = _bridge;
+    if (bridge == null) return Future.value(path);
+    return bridge.stageInput(path);
   }
 
   Future<void> ensurePresetsLoaded() {
@@ -190,6 +240,10 @@ class ToolsService extends ChangeNotifier {
     _emit();
     unawaited(ensurePresetsLoaded());
     try {
+      if (_bridge != null) {
+        final ok = await _ensureNativeWorker();
+        if (ok) _worker?.start();
+      }
       _capabilities = await _api.toolCapabilities(refresh: refresh);
     } catch (error) {
       _capabilitiesError = '$error';
@@ -310,6 +364,8 @@ class ToolsService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _worker?.dispose();
+    _worker = null;
     for (final waiter in _finishWaiters.values) {
       if (!waiter.isCompleted) {
         waiter.completeError(StateError('toolbox disposed'));

@@ -162,7 +162,7 @@ _pumpExportFlow(
   var polls = 0;
   final client = MockClient((request) async {
     switch (request.url.path) {
-      case '/api/exports/presets':
+      case '/api/v1/exports/presets':
         return _json({
           'presets': [
             _presetJson('tf-card-mp3', '通用 MP3（TF 卡 / 车载）', 'mp3'),
@@ -178,7 +178,7 @@ _pumpExportFlow(
           ],
           'total': 3,
         });
-      case '/api/exports/preview':
+      case '/api/v1/exports/preview':
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         requests.add(body);
         return _json(
@@ -189,11 +189,11 @@ _pumpExportFlow(
             itemStatus: 'planned',
           ),
         );
-      case '/api/exports':
+      case '/api/v1/exports':
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         requests.add(body);
         return _json(_jobJson(status: 'queued', itemStatus: 'pending'), 202);
-      case '/api/exports/exp_ui_1':
+      case '/api/v1/exports/exp_ui_1':
         polls++;
         if (polls == 1) {
           return _json(_jobJson(status: 'running', itemStatus: 'downloading'));

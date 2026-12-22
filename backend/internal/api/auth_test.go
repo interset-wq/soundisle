@@ -32,20 +32,20 @@ func TestCoverTokenIsReadOnly(t *testing.T) {
 		return resp.StatusCode
 	}
 
-	cover := "/api/cover?url=" + url.QueryEscape("http://127.0.0.1:1/cover.jpg")
+	cover := "/api/v1/cover?url=" + url.QueryEscape("http://127.0.0.1:1/cover.jpg")
 	if code := status(cover, service.CoverToken); code == http.StatusUnauthorized {
 		t.Fatalf("cover token rejected on cover endpoint: %d", code)
 	}
-	if code := status("/api/settings", service.CoverToken); code != http.StatusUnauthorized {
+	if code := status("/api/v1/settings", service.CoverToken); code != http.StatusUnauthorized {
 		t.Fatalf("cover token accessed settings: %d", code)
 	}
-	if code := status("/api/settings", "main-token"); code != http.StatusOK {
+	if code := status("/api/v1/settings", "main-token"); code != http.StatusOK {
 		t.Fatalf("main token rejected on settings: %d", code)
 	}
-	if code := status("/api/cover/token", service.CoverToken); code != http.StatusUnauthorized {
+	if code := status("/api/v1/cover/token", service.CoverToken); code != http.StatusUnauthorized {
 		t.Fatalf("cover token minted another token: %d", code)
 	}
-	if code := status("/api/cover/token", "main-token"); code != http.StatusOK {
+	if code := status("/api/v1/cover/token", "main-token"); code != http.StatusOK {
 		t.Fatalf("main token rejected on cover token endpoint: %d", code)
 	}
 }

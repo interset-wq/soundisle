@@ -110,7 +110,7 @@ func TestLibraryServesSidecarCoverAndLyrics(t *testing.T) {
 		t.Fatalf("scan = %v, %v", songs, err)
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/library/cover?path="+url.QueryEscape(path), nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/library/cover?path="+url.QueryEscape(path), nil)
 	rec := httptest.NewRecorder()
 	lib.ServeCover(rec, req)
 	if rec.Code != http.StatusOK {

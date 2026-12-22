@@ -240,21 +240,11 @@ class AppState extends ChangeNotifier {
   List<SourceInfo> get enabledSources {
     final enabled = settings.enabledSources;
     if (enabled.isEmpty) return List<SourceInfo>.of(sources);
-    final ids = enabled.toSet();
+    final byId = {for (final s in sources) s.id: s};
     final ordered = <SourceInfo>[];
     for (final id in enabled) {
-      for (final s in sources) {
-        if (s.id == id) {
-          ordered.add(s);
-          break;
-        }
-      }
-    }
-    for (final s in sources) {
-      if (!ids.contains(s.id)) {
-        // Newly available sources stay visible by default.
-        ordered.add(s);
-      }
+      final s = byId[id];
+      if (s != null) ordered.add(s);
     }
     return ordered;
   }

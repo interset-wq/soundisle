@@ -421,39 +421,37 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         ),
       if (!phoneShell)
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(horizontal, 18, horizontal, 0),
+          padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 0),
           sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(
-                  'PLAYLISTS  ·  \u53d1\u73b0\u6b4c\u5355',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.5,
-                    color: AppColors.accent.withValues(alpha: 0.9),
+                Expanded(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        '\u6b4c\u5355',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                      Text(
+                        '\u4ece\u5404\u5e73\u53f0\u63a8\u8350\u4e0e\u5206\u7c7b\u91cc\u627e\u5230\u4e0b\u4e00\u9996\u559c\u6b22\u7684\u6b4c',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.neutral(0.42),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  '\u6b4c\u5355',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '\u4ece\u5404\u5e73\u53f0\u63a8\u8350\u4e0e\u5206\u7c7b\u91cc\u627e\u5230\u4e0b\u4e00\u9996\u559c\u6b22\u7684\u6b4c\u3002',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: context.neutral(0.44),
-                  ),
-                ),
-                const SizedBox(height: 14),
+                const SizedBox(width: 12),
+                toggle,
               ],
             ),
           ),
@@ -462,21 +460,11 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
             horizontal,
-            phone ? 8 : 0,
+            phone ? 8 : 10,
             horizontal,
             0,
           ),
-          sliver: SliverToBoxAdapter(
-            child: phoneShell
-                ? _sourcePills(onlineSources)
-                : Row(
-                    children: [
-                      Expanded(child: _sourcePills(onlineSources)),
-                      const SizedBox(width: 16),
-                      toggle,
-                    ],
-                  ),
-          ),
+          sliver: SliverToBoxAdapter(child: _sourcePills(onlineSources)),
         ),
         ..._contentSlivers(app, phone: phone, horizontal: horizontal),
       ],
@@ -532,7 +520,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }) {
     if (_recLoading) {
       return [
-        _block(const _PlaylistGridSkeleton(rows: 3), horizontal, top: 20),
+        _block(const _Head(title: '为你推荐'), horizontal, top: 20),
+        _block(const _PlaylistGridSkeleton(rows: 3), horizontal, top: 0),
       ];
     }
     if (_recError != null) {

@@ -89,10 +89,7 @@ class _ChipTextAction extends StatelessWidget {
       style: TextButton.styleFrom(
         minimumSize: const Size(0, 30),
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        textStyle: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
       ),
       child: Text(label, style: TextStyle(color: context.neutral(0.45))),
     );
@@ -206,12 +203,19 @@ class _ErrorBlock extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.cloud_off_rounded, size: 16, color: context.neutral(0.45)),
+              Icon(
+                Icons.cloud_off_rounded,
+                size: 16,
+                color: context.neutral(0.45),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -222,7 +226,11 @@ class _ErrorBlock extends StatelessWidget {
               message!,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, height: 1.45, color: context.neutral(0.42)),
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: context.neutral(0.42),
+              ),
             ),
           ],
           if (onRetry != null || action != null) ...[
@@ -357,11 +365,13 @@ class _PlaylistGridSkeletonState extends State<_PlaylistGridSkeleton>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  block(cardWidth, cardWidth, radius: 10),
+                  block(cardWidth, cardWidth, radius: 20),
                   const SizedBox(height: 8),
-                  block(cardWidth * 0.8, 12, color: lineFill),
-                  const SizedBox(height: 6),
-                  block(cardWidth * 0.55, 10, color: lineFill),
+                  block(cardWidth * 0.92, 13, radius: 4, color: lineFill),
+                  const SizedBox(height: 4),
+                  block(cardWidth * 0.62, 13, radius: 4, color: lineFill),
+                  const SizedBox(height: 5),
+                  block(cardWidth * 0.45, 11, radius: 4, color: lineFill),
                 ],
               ),
             );

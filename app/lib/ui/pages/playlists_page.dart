@@ -120,7 +120,10 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     });
   }
 
-  List<SourceInfo> _orderedSources(AppState app, bool Function(SourceInfo) keep) {
+  List<SourceInfo> _orderedSources(
+    AppState app,
+    bool Function(SourceInfo) keep,
+  ) {
     final ordered = <SourceInfo>[];
     void add(SourceInfo? info) {
       if (info == null || !keep(info)) return;
@@ -296,7 +299,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
 
   List<PlaylistCategory> get _visibleCats => [
     for (final c in _categories)
-      if (_group == '全部' || c.group.trim() == _group || c.group.trim().isEmpty) c,
+      if (_group == '全部' || c.group.trim() == _group || c.group.trim().isEmpty)
+        c,
   ];
 
   Future<void> _loadCategoryItems() async {
@@ -342,7 +346,8 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }
 
   Future<void> _loadMore() async {
-    if (_catLoading || _catLoadingMore || !_hasMore || _moreError != null) return;
+    if (_catLoading || _catLoadingMore || !_hasMore || _moreError != null)
+      return;
     final api = context.read<ApiClient>();
     final token = _catToken;
     final next = _catPage + 1;
@@ -357,7 +362,10 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
       if (!mounted || token != _catToken) return;
       final seen = _catItems.map((e) => e.key).toSet();
       setState(() {
-        _catItems = [..._catItems, ...items.where((e) => !seen.contains(e.key))];
+        _catItems = [
+          ..._catItems,
+          ...items.where((e) => !seen.contains(e.key)),
+        ];
         _catPage = next;
         _hasMore = items.length >= _pageSize;
         _catLoadingMore = false;
@@ -388,7 +396,10 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final phone = width < 560;
     final horizontal = phone ? 16.0 : 24.0;
     final phoneShell = !usesDesktopShell(context);
-    final onlineSources = _orderedSources(app, (s) => s.recommend || s.category);
+    final onlineSources = _orderedSources(
+      app,
+      (s) => s.recommend || s.category,
+    );
     final toggle = _ModeToggle(mode: _mode, onSelect: _selectMode);
 
     // 我的歌单 lives in 音乐库 now; this page is only the discovery channels,
@@ -405,15 +416,56 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                 onPressed: widget.onOpenSearch,
                 icon: const Icon(Icons.search_rounded, size: 21),
               ),
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: toggle,
-            ),
+            Padding(padding: const EdgeInsets.only(right: 4), child: toggle),
           ],
+        ),
+      if (!phoneShell)
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(horizontal, 18, horizontal, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'PLAYLISTS  ·  \u53d1\u73b0\u6b4c\u5355',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.5,
+                    color: AppColors.accent.withValues(alpha: 0.9),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '\u6b4c\u5355',
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '\u4ece\u5404\u5e73\u53f0\u63a8\u8350\u4e0e\u5206\u7c7b\u91cc\u627e\u5230\u4e0b\u4e00\u9996\u559c\u6b22\u7684\u6b4c\u3002',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.neutral(0.44),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+            ),
+          ),
         ),
       if (onlineSources.isNotEmpty) ...[
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(horizontal, phone ? 8 : 18, horizontal, 0),
+          padding: EdgeInsets.fromLTRB(
+            horizontal,
+            phone ? 8 : 0,
+            horizontal,
+            0,
+          ),
           sliver: SliverToBoxAdapter(
             child: phoneShell
                 ? _sourcePills(onlineSources)
@@ -480,11 +532,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
   }) {
     if (_recLoading) {
       return [
-        _block(
-          const _PlaylistGridSkeleton(rows: 3),
-          horizontal,
-          top: 20,
-        ),
+        _block(const _PlaylistGridSkeleton(rows: 3), horizontal, top: 20),
       ];
     }
     if (_recError != null) {
@@ -543,20 +591,14 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
     final info = app.sourceInfo(_source);
     if (_catLoading && _categories.isEmpty) {
       return [
-        _block(
-          const _PlaylistGridSkeleton(rows: 3),
-          horizontal,
-          top: 20,
-        ),
+        _block(const _PlaylistGridSkeleton(rows: 3), horizontal, top: 20),
       ];
     }
     if (_categories.isEmpty) {
       return [
         _block(
           _ErrorBlock(
-            title: (info?.category ?? false)
-                ? '分类列表没有加载出来'
-                : '这个音源没有提供歌单分类',
+            title: (info?.category ?? false) ? '分类列表没有加载出来' : '这个音源没有提供歌单分类',
             message: (info?.category ?? false)
                 ? _catError
                 : '换一个音源再试，推荐歌单不受影响。',
@@ -635,19 +677,12 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
         top: 16,
       ),
       _block(
-        _Head(
-          title: selectedName,
-          subtitle: count > 0 ? '共 $count 个歌单' : null,
-        ),
+        _Head(title: selectedName, subtitle: count > 0 ? '共 $count 个歌单' : null),
         horizontal,
         top: 22,
       ),
       if (_catLoading)
-        _block(
-          const _PlaylistGridSkeleton(rows: 2),
-          horizontal,
-          top: 0,
-        )
+        _block(const _PlaylistGridSkeleton(rows: 2), horizontal, top: 0)
       else if (_catError != null)
         _block(
           _ErrorBlock(
@@ -706,4 +741,3 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
 }
 
 /// Inline failure with a retry button and an optional second action.
-

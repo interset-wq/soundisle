@@ -932,7 +932,7 @@ later release blocks an earlier one.
   progress.
 - **v2.2.0 - Artist page**: a client-derived artist destination over raw typed
   search (top songs and albums), reachable from the player, song actions and
-  listening stats. Status: planned.
+  listening stats. Implemented; release pending.
 - **v2.3.0 - Daily mix on home**: a compact "每日推荐" card backed by the
   existing `buildDailyMix`, wired into the home page. Status: planned.
 - **v2.4.0 (planned)**: mobile local import (device media/file picker), share

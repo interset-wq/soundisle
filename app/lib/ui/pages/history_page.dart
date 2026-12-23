@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/song_tile.dart';
+import 'artist_page.dart';
 
 part 'history_page.stats.dart';
 
@@ -239,6 +240,13 @@ class _HistoryPageState extends State<HistoryPage> {
     return '${time.year} 年 ${time.month} 月';
   }
 
+  void _openArtist(BuildContext context, String name) {
+    final artist = name.trim();
+    if (artist.isEmpty) return;
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => ArtistPage(name: artist)));
+  }
+
   // -------------------------------------------------------------- statistics
 
   Widget _statistics(BuildContext context) {
@@ -300,6 +308,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 fraction:
                     stats.topArtists[i].playCount /
                     stats.topArtists.first.playCount,
+                onTap: () => _openArtist(context, stats.topArtists[i].name),
               ),
           ],
           if (stats.topAlbums.isNotEmpty) ...[

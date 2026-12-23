@@ -28,6 +28,7 @@ import '../widgets/song_tile.dart';
 import 'lyrics_page.dart';
 import '../widgets/source_quality_sheet.dart';
 import '../widgets/swipe_to_skip.dart';
+import 'artist_page.dart';
 import 'downloads_page.dart';
 import 'search_page.dart';
 
@@ -759,8 +760,8 @@ class _PlayerPageState extends State<PlayerPage> {
                                   _metaLink(
                                     context,
                                     artists[i],
-                                    () => _searchFor(context, artists[i]),
-                                    tooltip: '搜索歌手',
+                                    () => _openArtist(context, artists[i]),
+                                    tooltip: '查看歌手',
                                   ),
                                 ],
                               ],
@@ -879,6 +880,17 @@ class _PlayerPageState extends State<PlayerPage> {
           ),
         ),
       ],
+    );
+  }
+
+  void _openArtist(BuildContext context, String artist) {
+    final name = artist.trim();
+    if (name.isEmpty) return;
+    openContentFromPlayer(
+      context,
+      inShell: widget.inShell,
+      replace: true,
+      builder: (_) => ArtistPage(name: name),
     );
   }
 

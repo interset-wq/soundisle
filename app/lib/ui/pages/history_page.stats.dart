@@ -604,11 +604,13 @@ class _ArtistRow extends StatelessWidget {
     required this.rank,
     required this.stat,
     required this.fraction,
+    required this.onTap,
   });
 
   final int rank;
   final HistoryArtistStat stat;
   final double fraction;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -616,90 +618,106 @@ class _ArtistRow extends StatelessWidget {
     final initial = stat.name.isEmpty
         ? '?'
         : String.fromCharCode(stat.name.runes.first);
-    return Container(
-      height: 46,
-      margin: const EdgeInsets.only(bottom: 3),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: fraction.clamp(0.04, 1.0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: onTap,
+          child: SizedBox(
+            height: 46,
+            child: Stack(
               children: [
-                SizedBox(
-                  width: 20,
-                  child: Text(
-                    '$rank',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: rank <= 3 ? accent : context.neutral(0.32),
+                Positioned.fill(
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: fraction.clamp(0.04, 1.0),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.07),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
                     ),
                   ),
                 ),
-                Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    initial,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: accent,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    stat.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${stat.uniqueSongs} 首'
-                  '${stat.listenedSeconds > 0 ? ' · ${_fmtListenShort(stat.listenedSeconds)}' : ''}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: context.neutral(0.42),
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  '${stat.playCount} 次',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: context.neutral(0.55),
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 20,
+                        child: Text(
+                          '$rank',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: rank <= 3 ? accent : context.neutral(0.32),
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: 28,
+                        height: 28,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.16),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          initial,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          stat.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${stat.uniqueSongs} 首'
+                        '${stat.listenedSeconds > 0 ? ' · ${_fmtListenShort(stat.listenedSeconds)}' : ''}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.neutral(0.42),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        '${stat.playCount} 次',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: context.neutral(0.55),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: context.neutral(0.30),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

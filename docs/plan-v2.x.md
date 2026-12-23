@@ -1,6 +1,6 @@
 # v2.1.0 - v2.3.0 Development Plan - Everyday Companion Series
 
-Status: v2.1.0 in release, v2.2.0/v2.3.0 pending (opened 2026-12-23)
+Status: v2.1.0 tag CI rerun, v2.2.0 ready for release, v2.3.0 pending (opened 2026-12-23)
 Owner: agent (self-directed milestones)
 Plan of record: [`docs/roadmap.md`](roadmap.md)
 
@@ -82,15 +82,15 @@ keyword search. There is no artist destination with top songs and albums.
   the returned rows instead of an empty page.
 
 **Checklist**
-- [ ] `app/lib/ui/pages/artist_page.dart`: Ink Glass header, top songs
+- [x] `app/lib/ui/pages/artist_page.dart`: Ink Glass header, top songs
       (`SongTile`, play all / shuffle), album grid (`PlaylistCard` -> album
       detail), loading/empty/partial-error states, phone/desktop layouts.
-- [ ] Entry points: player artist links open the artist page; song action
+- [x] Entry points: player artist links open the artist page; song action
       sheet gains "查看歌手"; listening stats "常听歌手" rows are tappable.
-- [ ] Tests: widget tests in light/dark for content, empty, error/retry and
+- [x] Tests: widget tests in light/dark for content, empty, error/retry and
       partial groups; navigation test for at least one entry point.
-- [ ] Docs: `CHANGELOG.md` `## 2.2.0`, `docs/design.md`, roadmap status.
-- [ ] Smoke on Android emulator (player/stats artist entry, album tap, back);
+- [x] Docs: `CHANGELOG.md` `## 2.2.0`, `docs/design.md`, roadmap status.
+- [x] Smoke on Android emulator (player/stats artist entry, album tap, back);
       desktop if available.
 - [ ] Release v2.2.0 via shared release gate; verify tag CI and release assets.
 

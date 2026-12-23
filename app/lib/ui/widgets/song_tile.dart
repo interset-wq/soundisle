@@ -9,6 +9,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../core/platform_actions.dart';
+import '../pages/artist_page.dart';
 import '../pages/playlist_page.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -344,6 +345,11 @@ Future<void> showSongActions(BuildContext context, Song song) async {
               final downloading = !downloaded && app.isDownloading(song);
               final sourceInfo = app.sourceInfo(song.source);
               final previewOnly = sourceInfo?.previewOnly == true;
+              final artists = [
+                for (final name in splitArtistNames(song.displayArtist))
+                  if (name.trim().isNotEmpty && name.trim() != '未知歌手')
+                    name.trim(),
+              ];
               final canSwitch =
                   song.source != 'local' &&
                   app
@@ -421,6 +427,25 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                       showAppSnack(context, '已添加到播放队列');
                     },
                   ),
+                  if (artists.isNotEmpty)
+                    ListTile(
+                      leading: const Icon(Icons.person_search_rounded),
+                      title: const Text('查看歌手'),
+                      subtitle: artists.length > 1
+                          ? Text(
+                              '查看 ${artists.first}',
+                              style: const TextStyle(fontSize: 11),
+                            )
+                          : null,
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        Navigator.of(pageContext).push(
+                          MaterialPageRoute(
+                            builder: (_) => ArtistPage(name: artists.first),
+                          ),
+                        );
+                      },
+                    ),
                   if (song.source == 'local') ...[
                     ListTile(
                       leading: const Icon(Icons.edit_outlined),

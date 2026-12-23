@@ -242,13 +242,14 @@ soundisle-cli settings --embed-lyrics=false
 soundisle-cli settings --export-assets
 soundisle-cli settings --preferred-quality best
 soundisle-cli settings --download-profile high --preferred-format mp3
+soundisle-cli settings --download-tier ultra
 soundisle-cli settings --playback-quality standard
 soundisle-cli settings --loudness-mode track --loudness-target -14
 ```
 
 `--theme` only accepts `system` / `light` / `dark`. `--download-dir` creates the directory on the core side and verifies that it is under an allowed music root. `--sources` requires at least one source. `--embed-lyrics=false` turns off lyrics/cover downloads (audio only); `--export-assets` writes assets as `.lrc`/`.cover.*` next to the audio as well, by default they only go into the app cache; `--asset-cache-dir` can change the cache directory. `--loudness-mode` accepts `off` / `track` / `queue` / `album` (`queue` uses the whole play queue as one reference, keeping relative dynamics inside a playlist), and `--loudness-target` is in LUFS, limited to -18 ~ -12; both are shared with the app settings page, and the player compensates volume using "attenuation only".
 
-Quality settings: `--download-profile` accepts `compact` / `standard` / `high` / `lossless` / `best`; `--preferred-format` accepts a format such as `mp3` or empty for any; `--playback-quality` independently selects the playback stream profile. The legacy `--preferred-quality best|high|lossless` still maps onto the matching download profile.
+Quality settings: `--download-profile` accepts `compact` / `standard` / `high` / `lossless` / `best`; `--download-tier` remembers an exact source tier (for example `ultra` for QQ OGG or `lossless`, empty clears it) and takes precedence over the profile/format because the tier carries its own container format; `--preferred-format` accepts a format such as `mp3` or empty for any; `--playback-quality` independently selects the playback stream profile. The legacy `--preferred-quality best|high|lossless` still maps onto the matching download profile. In the app, tapping download on a single song opens the actual per-source version sheet (format, kbps, estimated size, VIP badge) with a "以后都用这个版本" toggle that sets `downloadTier`.
 
 ### export (device export)
 

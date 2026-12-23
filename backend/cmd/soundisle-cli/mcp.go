@@ -487,6 +487,17 @@ func (s *mcpServer) settingsTool(ctx context.Context, args map[string]any) (any,
 	if value, ok := args["preferredFormat"].(string); ok {
 		current.PreferredFormat = strings.TrimSpace(value)
 	}
+	if value, ok := args["downloadTier"].(string); ok {
+		if trimmed := strings.TrimSpace(value); trimmed != "" {
+			tier, ok := model.NormalizeAudioQuality(trimmed)
+			if !ok || tier == model.AudioQualityAuto || tier == model.AudioQualityPreview {
+				return nil, errors.New("downloadTier must be a supported source tier or empty")
+			}
+			current.DownloadTier = string(tier)
+		} else {
+			current.DownloadTier = ""
+		}
+	}
 	if value, ok := args["playbackQuality"].(string); ok && strings.TrimSpace(value) != "" {
 		current.PlaybackQuality = strings.TrimSpace(value)
 	}

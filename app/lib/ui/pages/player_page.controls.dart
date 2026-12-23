@@ -1,6 +1,15 @@
 part of 'player_page.dart';
 
 extension _PlayerPageControls on _PlayerPageState {
+  /// Opens the dedicated reading surface used by the phone player preview
+  /// and the bottom action. The desktop shell keeps its inline lyric pane.
+  void _openLyricsPage(BuildContext context) {
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(MaterialPageRoute<void>(builder: (_) => const LyricsPage()));
+  }
+
   Widget _bottomActions(
     BuildContext context,
     PlayerController player,
@@ -14,6 +23,7 @@ extension _PlayerPageControls on _PlayerPageState {
     // Equal-width slots keep the row stable on narrow screens and when the
     // system font size is large.
     return Row(
+      spacing: 6,
       children: [
         if (allowLyricsToggle)
           Expanded(
@@ -25,11 +35,7 @@ extension _PlayerPageControls on _PlayerPageState {
               // opens the dedicated page; desktop keeps the inline pane.
               onTap: () {
                 if (MediaQuery.sizeOf(context).width < 560) {
-                  Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const LyricsPage(),
-                    ),
-                  );
+                  _openLyricsPage(context);
                   return;
                 }
                 _toggleLyrics();
@@ -82,8 +88,14 @@ extension _PlayerPageControls on _PlayerPageState {
               }
               try {
                 final targets = await confirmBilibiliMetadata(context, [song]);
-                if (targets == null) return;
-                final result = await app.downloadSongs(targets);
+                if (targets == null || targets.isEmpty) return;
+                if (!context.mounted) return;
+                final result = await downloadSongWithVersionPicker(
+                  context,
+                  app,
+                  targets.first,
+                );
+                if (result == null) return;
                 if (context.mounted) {
                   _notice(app.describeDownloadEnqueue(result));
                 }
@@ -114,6 +126,30 @@ extension _PlayerPageControls on _PlayerPageState {
         ),
       ],
     );
+  }
+
+  /// Compact actual-stream label shown beside the source in the top pill,
+  /// e.g. `OGG 640k` or `FLAC 无损`. Mirrors what the source sheet reports.
+  String? _qualityBadgeText(PlayerController player, Song song) {
+    final resolved = player.playInfo?.ext.trim() ?? '';
+    final rawExt = resolved.isNotEmpty ? resolved : song.ext.trim();
+    final ext = rawExt.isEmpty ? '' : rawExt.toUpperCase();
+    final bitrate = song.bitrate;
+    final lossless = const {
+      'FLAC',
+      'WAV',
+      'ALAC',
+      'APE',
+      'AIFF',
+      'DSF',
+      'DFF',
+    }.contains(ext);
+    final parts = <String>[
+      if (ext.isNotEmpty) ext,
+      if (bitrate > 0) '${bitrate}k',
+      if (lossless && bitrate <= 0) '无损',
+    ];
+    return parts.isEmpty ? null : parts.join(' ');
   }
 
   String _speedLabel(double speed) {
@@ -256,8 +292,7 @@ extension _PlayerPageControls on _PlayerPageState {
               borderRadius: BorderRadius.circular(8),
               onTap: offset == 0 ? null : () => player.setLyricOffset(0),
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 child: Text(
                   label,
                   style: TextStyle(
@@ -390,7 +425,8 @@ extension _PlayerPageControls on _PlayerPageState {
                   itemCount: player.lyrics.length,
                   itemBuilder: (context, i) {
                     final active = i == index;
-                    final karaoke = active &&
+                    final karaoke =
+                        active &&
                         i < player.wordLyrics.length &&
                         player.wordLyrics[i].hasWordTiming;
                     return GestureDetector(
@@ -407,9 +443,7 @@ extension _PlayerPageControls on _PlayerPageState {
                                   ),
                                   context,
                                 )
-                              : _lyricLineText(
-                                  player, i, active, context,
-                                ),
+                              : _lyricLineText(player, i, active, context),
                         ),
                       ),
                     );
@@ -431,6 +465,9 @@ extension _PlayerPageControls on _PlayerPageState {
     bool active,
     BuildContext context,
   ) {
+    final active = i == player.currentLyricIndex;
+    final near = (i - player.currentLyricIndex).abs() == 1;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return AnimatedDefaultTextStyle(
       duration: const Duration(milliseconds: 200),
       textAlign: TextAlign.center,
@@ -441,8 +478,8 @@ extension _PlayerPageControls on _PlayerPageState {
         height: 1.3,
         fontWeight: active ? FontWeight.w700 : FontWeight.w500,
         color: active
-            ? Theme.of(context).colorScheme.onSurface
-            : context.neutral(0.38),
+            ? Color.lerp(onSurface, AppColors.accent, 0.58)
+            : context.neutral(near ? 0.52 : 0.36),
       ),
       child: Text(
         player.lyrics[i].text,
@@ -453,38 +490,25 @@ extension _PlayerPageControls on _PlayerPageState {
     );
   }
 
-  /// The active line with word-level (karaoke) highlighting: words the
-  /// playhead has already passed are drawn in full contrast, the rest stay
-  /// dim. Rebuilt on every 200ms position tick.
+  /// The active line with smooth word-level (karaoke) highlighting.
   Widget _karaokeLine(
     WordLyricLine line,
     Duration position,
     BuildContext context,
   ) {
-    return Text.rich(
-      TextSpan(
-        children: [
-          for (final word in line.words)
-            TextSpan(
-              text: word.text,
-              style: TextStyle(
-                color: position >= word.start
-                    ? Theme.of(context).colorScheme.onSurface
-                    : context.neutral(0.38),
-              ),
-            ),
-        ],
-      ),
-      textAlign: TextAlign.center,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return LyricWordText(
+      line: line,
+      position: position,
       style: const TextStyle(
         fontSize: 16.5,
         height: 1.3,
         fontWeight: FontWeight.w700,
       ),
+      dimColor: context.neutral(0.34),
+      activeColor: Color.lerp(onSurface, AppColors.accent, 0.62)!,
+      textAlign: TextAlign.center,
+      maxLines: 2,
     );
   }
-
 }
-

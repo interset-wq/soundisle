@@ -117,6 +117,7 @@ func TestSettingsToolMergesCurrentValues(t *testing.T) {
 		"themeMode":       "light",
 		"embedLyrics":     false,
 		"downloadProfile": "high",
+		"downloadTier":    "ultra",
 		"preferredFormat": "mp3",
 		"playbackQuality": "standard",
 	})
@@ -126,8 +127,14 @@ func TestSettingsToolMergesCurrentValues(t *testing.T) {
 	if saved.DownloadDir != "/new-music" || saved.ThemeMode != "light" || saved.EmbedLyrics {
 		t.Fatalf("saved settings = %+v", saved)
 	}
-	if saved.DownloadProfile != "high" || saved.PreferredFormat != "mp3" || saved.PlaybackQuality != "standard" {
+	if saved.DownloadProfile != "high" || saved.DownloadTier != "ultra" || saved.PreferredFormat != "mp3" || saved.PlaybackQuality != "standard" {
 		t.Fatalf("saved quality settings = %+v", saved)
+	}
+	if _, err := s.settingsTool(context.Background(), map[string]any{
+		"action":       "update",
+		"downloadTier": "bogus-tier",
+	}); err == nil {
+		t.Fatal("invalid downloadTier should be rejected")
 	}
 	if saved.FilenameTemplate != current.FilenameTemplate || saved.PreferredQuality != current.PreferredQuality {
 		t.Fatalf("unsupplied fields were not preserved: %+v", saved)

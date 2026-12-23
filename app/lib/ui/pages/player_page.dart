@@ -17,9 +17,12 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
-import '../widgets/cover_art.dart';
+import '../widgets/download_version_sheet.dart';
+import '../widgets/island_artwork.dart';
 import '../widgets/local_assets_sheet.dart';
+import '../widgets/lyric_word_text.dart';
 import '../widgets/loudness_chip.dart';
+import '../widgets/player_lyric_preview.dart';
 import '../widgets/player_route.dart';
 import '../widgets/song_tile.dart';
 import 'lyrics_page.dart';
@@ -104,7 +107,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final displayed = player.audibleSong ?? song;
     final cover = app.api.coverUrl(displayed.cover, source: displayed.source);
     final screen = MediaQuery.sizeOf(context);
-    final artSize = (screen.shortestSide * 0.68).clamp(220.0, 380.0);
+    final artSize = (screen.shortestSide * 0.76).clamp(240.0, 420.0);
 
     final background = Theme.of(context).scaffoldBackgroundColor;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -195,7 +198,6 @@ class _PlayerPageState extends State<PlayerPage> {
                                             context,
                                             displayed,
                                             cover,
-                                            dark,
                                             artSize: artSize,
                                             compact: false,
                                           ),
@@ -293,6 +295,9 @@ class _PlayerPageState extends State<PlayerPage> {
                       }
                       final compact = constraints.maxHeight < 560;
                       final topPadding = compact ? 4.0 : 10.0;
+                      final shownArtSize = compact
+                          ? math.min(artSize, constraints.maxHeight * 0.48)
+                          : artSize;
                       final available = constraints.maxHeight - topPadding - 12;
                       // Let the column fill the whole viewport and spread its
                       // sections out, so tall phones do not leave an empty band
@@ -314,12 +319,19 @@ class _PlayerPageState extends State<PlayerPage> {
                                 context,
                                 displayed,
                                 cover,
-                                dark,
-                                artSize: artSize,
+                                artSize: shownArtSize,
                                 compact: compact,
                               ),
                               SizedBox(height: compact ? 12 : 16),
                               _titleRow(context, displayed, app, player),
+                              if (player.lyrics.isNotEmpty) ...[
+                                SizedBox(height: compact ? 4 : 6),
+                                PlayerLyricPreview(
+                                  player: player,
+                                  compact: compact,
+                                  onTap: () => _openLyricsPage(context),
+                                ),
+                              ],
                               SizedBox(height: compact ? 8 : 12),
                               _progress(
                                 context,
@@ -424,12 +436,11 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _artwork(
     BuildContext context,
     Song song,
-    String cover,
-    bool dark, {
+    String cover, {
     required double artSize,
     required bool compact,
   }) {
-    final player = context.read<PlayerController>();
+    final player = context.watch<PlayerController>();
     return SwipeToSkip(
       onNext: () => player.next(),
       onPrevious: () => player.previous(),
@@ -471,51 +482,18 @@ class _PlayerPageState extends State<PlayerPage> {
                   if (restore != null) player.setSpeed(restore);
                 },
                 child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(
-                          color: Colors.white.withValues(
-                            alpha: dark ? 0.10 : 0.55,
-                          ),
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.accent.withValues(
-                              alpha: dark ? 0.26 : 0.16,
-                            ),
-                            blurRadius: 54,
-                            offset: const Offset(0, 18),
-                          ),
-                          BoxShadow(
-                            color: AppColors.accentAlt.withValues(
-                              alpha: dark ? 0.12 : 0.08,
-                            ),
-                            blurRadius: 28,
-                            offset: const Offset(-10, -6),
-                          ),
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                              alpha: dark ? 0.42 : 0.16,
-                            ),
-                            blurRadius: 30,
-                            offset: const Offset(0, 14),
-                          ),
-                        ],
-                      ),
-                      child: CoverArt(
-                        url: cover,
-                        size: artSize,
-                        radius: 29,
-                        seed: song.displayName,
-                      ),
+                    IslandArtwork(
+                      url: cover,
+                      size: artSize,
+                      seed: song.key.isEmpty ? song.name : song.key,
+                      playing: player.playing,
                     ),
                     if (song.source == 'local' && song.extra['hasCover'] == '0')
                       Positioned(
-                        right: 12,
-                        bottom: 12,
+                        right: 10,
+                        bottom: 10,
                         child: _coverFixChip(context, song),
                       ),
                   ],
@@ -551,38 +529,69 @@ class _PlayerPageState extends State<PlayerPage> {
                 child: fallbackText == null
                     ? Tooltip(
                         message: '切换音源与音质',
-                        child: InkWell(
-                          onTap: () =>
-                              showSourceQualitySheet(context, displayed),
-                          borderRadius: BorderRadius.circular(999),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .surfaceContainerHigh
-                                  .withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: (MediaQuery.sizeOf(context).width - 150)
+                                .clamp(140.0, 360.0),
+                          ),
+                          child: InkWell(
+                            onTap: () =>
+                                showSourceQualitySheet(context, displayed),
+                            borderRadius: BorderRadius.circular(999),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
                               ),
-                              border: Border.all(color: context.subtleBorder),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SourceBadge(
-                                  name: app.sourceName(displayed.source),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHigh
+                                    .withValues(alpha: 0.74),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
                                 ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.unfold_more_rounded,
-                                  size: 13,
-                                  color: context.neutral(0.38),
-                                ),
-                              ],
+                                border: Border.all(color: context.subtleBorder),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SourceBadge(
+                                    name: app.sourceName(displayed.source),
+                                    dense: true,
+                                  ),
+                                  if (_qualityBadgeText(player, displayed)
+                                      case final quality?) ...[
+                                    Container(
+                                      width: 1,
+                                      height: 14,
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                      ),
+                                      color: context.subtleBorder,
+                                    ),
+                                    Flexible(
+                                      child: Text(
+                                        quality,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.1,
+                                          color: AppColors.accent,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.unfold_more_rounded,
+                                    size: 13,
+                                    color: context.neutral(0.38),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

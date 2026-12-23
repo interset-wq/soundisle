@@ -200,6 +200,13 @@ const List<SettingsSearchEntry> kSettingsSearchEntries = [
     ],
   ),
   SettingsSearchEntry(
+    id: 'download_tier',
+    section: SettingsSection.library,
+    title: '默认下载版本',
+    subtitle: '记住某个平台的具体音频档位与格式，下载时优先使用',
+    keywords: ['下载版本', '档位', 'ogg', 'kbps', 'tier', 'download', 'version'],
+  ),
+  SettingsSearchEntry(
     id: 'filename_template',
     section: SettingsSection.library,
     title: '文件命名',

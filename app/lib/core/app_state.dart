@@ -653,6 +653,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Remembered exact download tier; empty falls back to the profile above.
+  Future<void> setDownloadTier(String tier) async {
+    final patch = _settingsPatch();
+    patch['downloadTier'] = parseDownloadTier(tier);
+    settings = await api.updateSettings(patch);
+    notifyListeners();
+  }
+
   /// Optional target format preference (empty means any format).
   Future<void> setPreferredFormat(String format) async {
     final patch = _settingsPatch();
@@ -725,23 +733,40 @@ class AppState extends ChangeNotifier {
     'enabledSources': settings.enabledSources,
     'preferredQuality': settings.preferredQuality,
     'downloadProfile': settings.downloadProfile,
+    'downloadTier': settings.downloadTier,
     'preferredFormat': settings.preferredFormat,
     'playbackQuality': settings.playbackQuality,
     'themeMode': settings.themeMode,
   };
 
-  /// Downloads one or a batch of songs. [profile]/[format] override the saved
-  /// download quality profile for this request only (long-press menu).
+  /// Downloads one or a batch of songs.
+  ///
+  /// With no overrides the core applies the saved download policy, including
+  /// a remembered exact [AppSettings.downloadTier]. [profile]/[format]/[tier]
+  /// override it for this request only; a non-empty [tier] pins that source
+  /// version and ignores the generic format so no false transcode is reported.
   Future<DownloadEnqueueResult> downloadSongs(
     List<Song> songs, {
     String? profile,
     String? format,
+    String? tier,
   }) async {
-    final result = await api.download(
-      songs,
-      profile: parseQualityProfile(profile ?? settings.downloadProfile),
-      format: parseAudioFormat(format ?? settings.preferredFormat),
-    );
+    late DownloadEnqueueResult result;
+    if (profile == null && format == null && tier == null) {
+      result = await api.download(songs);
+    } else {
+      final chosenTier = parseDownloadTier(tier ?? '');
+      result = await api.download(
+        songs,
+        profile: chosenTier.isNotEmpty
+            ? ''
+            : parseQualityProfile(profile ?? settings.downloadProfile),
+        format: chosenTier.isNotEmpty
+            ? ''
+            : parseAudioFormat(format ?? settings.preferredFormat),
+        tier: chosenTier,
+      );
+    }
     await refreshDownloads();
     return result;
   }

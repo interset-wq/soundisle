@@ -313,6 +313,13 @@ func (s *Service) effectiveDownloadQuality(opts QualityOptions) QualityOptions {
 	}
 	if s.Store != nil {
 		settings := s.Store.Settings()
+		// A remembered exact tier is the user's chosen default download
+		// version, so it replaces the generic profile/format policy. The tier
+		// carries its own container format.
+		if tier := strings.TrimSpace(settings.DownloadTier); tier != "" {
+			opts.Tier = tier
+			return opts
+		}
 		profile := strings.TrimSpace(settings.DownloadProfile)
 		if profile == "" {
 			profile = string(legacyPreferredQualityProfile(settings.PreferredQuality))

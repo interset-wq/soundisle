@@ -315,6 +315,7 @@ func mcpTools() []mcpTool {
 				"loudnessTargetLufs":       numberProp("Target loudness in LUFS (-18..-12)"),
 				"preferredQuality":         stringProp("Legacy quality alias: best, high or lossless"),
 				"downloadProfile":          enumProp("Download quality profile", "compact", "standard", "high", "lossless", "best"),
+				"downloadTier":             stringProp("Remembered exact download tier such as ultra or lossless; empty keeps the profile policy"),
 				"preferredFormat":          stringProp("Optional target format preference such as mp3; empty means any"),
 				"playbackQuality":          enumProp("Independent playback quality profile", "compact", "standard", "high", "lossless", "best"),
 				"themeMode":                enumProp("Theme", "system", "light", "dark"),

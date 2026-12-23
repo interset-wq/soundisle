@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/guohuiyuan/music-lib/model"
 	coreapi "github.com/interset-wq/soundisle/backend/internal/api"
 )
 
@@ -28,8 +29,9 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 	fs.Float64Var(&loudnessTarget, "loudness-target", 0, "target loudness in LUFS (-18..-12)")
 	fs.StringVar(&sources, "sources", "", "comma-separated default search sources")
 	fs.StringVar(&quality, "preferred-quality", "", "legacy preferred download quality, e.g. best or studio")
-	var downloadProfile, preferredFormat, playbackQuality string
+	var downloadProfile, downloadTier, preferredFormat, playbackQuality string
 	fs.StringVar(&downloadProfile, "download-profile", "", "download quality profile: compact, standard, high, lossless or best")
+	fs.StringVar(&downloadTier, "download-tier", "", "remembered exact download tier such as ultra or lossless (empty clears)")
 	fs.StringVar(&preferredFormat, "preferred-format", "", "preferred target format such as mp3, or empty for any")
 	fs.StringVar(&playbackQuality, "playback-quality", "", "playback quality profile: compact, standard, high, lossless or best")
 	fs.StringVar(&theme, "theme", "", "system, light or dark")
@@ -100,6 +102,17 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 	if changed["download-profile"] {
 		current.DownloadProfile = strings.ToLower(strings.TrimSpace(downloadProfile))
 	}
+	if changed["download-tier"] {
+		if value := strings.ToLower(strings.TrimSpace(downloadTier)); value != "" {
+			normalized, ok := model.NormalizeAudioQuality(value)
+			if !ok || normalized == model.AudioQualityAuto || normalized == model.AudioQualityPreview {
+				return fail(fmt.Errorf("--download-tier must be a supported source tier or empty"))
+			}
+			current.DownloadTier = string(normalized)
+		} else {
+			current.DownloadTier = ""
+		}
+	}
 	if changed["preferred-format"] {
 		current.PreferredFormat = strings.ToLower(strings.TrimSpace(preferredFormat))
 	}
@@ -138,6 +151,9 @@ func printSettings(settings coreapi.Settings) {
 	fmt.Printf("defaultSources:     %s\n", strings.Join(settings.DefaultSearch, ", "))
 	fmt.Printf("preferredQuality:   %s\n", settings.PreferredQuality)
 	fmt.Printf("downloadProfile:    %s\n", settings.DownloadProfile)
+	if settings.DownloadTier != "" {
+		fmt.Printf("downloadTier:       %s\n", settings.DownloadTier)
+	}
 	if settings.PreferredFormat != "" {
 		fmt.Printf("preferredFormat:    %s\n", settings.PreferredFormat)
 	}

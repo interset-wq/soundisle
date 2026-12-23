@@ -108,6 +108,27 @@ class _LibrarySectionState extends State<LibrarySection> {
                 ),
               ),
               SettingsAnchor(
+                id: 'download_tier',
+                child: SettingsRow(
+                  title: '默认下载版本',
+                  subtitle: settings.downloadTier.isEmpty
+                      ? '未指定：每次按品质偏好自动选择，也可在下载弹窗中勾选记住所选版本'
+                      : '${downloadTierLabel(settings.downloadTier)}（精确档位，优先于品质偏好与格式）',
+                  leading: const SettingsGlyph(icon: Icons.bookmark_rounded),
+                  trailing: settings.downloadTier.isEmpty
+                      ? const SettingsValue(text: '自动')
+                      : TextButton(
+                          onPressed: () async {
+                            await app.setDownloadTier('');
+                            if (context.mounted) {
+                              showAppSnack(context, '已清除默认下载版本');
+                            }
+                          },
+                          child: const Text('清除'),
+                        ),
+                ),
+              ),
+              SettingsAnchor(
                 id: 'filename_template',
                 child: SettingsRow(
                   title: '文件命名',

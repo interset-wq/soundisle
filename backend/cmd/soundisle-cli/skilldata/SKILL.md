@@ -110,7 +110,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 ### System
 
 - `system {action:"status"}`, `system {action:"doctor"}`, `system {action:"sources"}` (rich capabilities/caveats), `system {action:"events", since:0, waitSeconds:25, types:["download.done"]}`.
-- `system {action:"settings"}` reads; `system {action:"update_settings", downloadProfile:"high", preferredFormat:"mp3", playbackQuality:"standard", ...}` merges fields onto current settings. `downloadProfile` and `playbackQuality` are independent; legacy `preferredQuality` maps to the matching download profile. Use `GET /api/v1/qualities` (or the app source sheet) to check preview-only/login/VIP tiers before promising a format.
+- `system {action:"settings"}` reads; `system {action:"update_settings", downloadProfile:"high", downloadTier:"ultra", preferredFormat:"mp3", playbackQuality:"standard", ...}` merges fields onto current settings. `downloadProfile` and `playbackQuality` are independent; legacy `preferredQuality` maps to the matching download profile. `downloadTier` optionally remembers an exact source tier (empty clears it) and wins over the profile/format because its container format is part of the tier. Use `GET /api/v1/qualities` (or the app source sheet and per-song download version sheet) to check preview-only/login/VIP tiers, format, kbps and estimated size before promising a version.
 - `system {action:"history", mode:"recent"|"stats"}` for recent plays/stats.
 - `system {action:"resolve", songs:[...]}` or `queries:[...]` resolves playable stream URLs in one batch; report fallback fields honestly.
 

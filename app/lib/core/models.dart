@@ -856,6 +856,7 @@ class AppSettings {
     this.loudnessTarget = -14,
     this.preferredQuality = 'best',
     this.downloadProfile = 'best',
+    this.downloadTier = '',
     this.preferredFormat = '',
     this.playbackQuality = 'best',
     this.musicDirs = const [],
@@ -899,6 +900,11 @@ class AppSettings {
   /// or best. Independent from playback quality where the source allows it.
   final String downloadProfile;
 
+  /// Remembered exact source tier (for example `ultra` or `lossless`), chosen
+  /// from the per-song download version sheet. Empty keeps [downloadProfile]
+  /// and [preferredFormat]; a pinned tier carries its own container format.
+  final String downloadTier;
+
   /// Optional target format preference (for example `mp3`), or empty for any.
   final String preferredFormat;
 
@@ -927,6 +933,7 @@ class AppSettings {
     downloadProfile: parseQualityProfile(
       json['downloadProfile'] ?? json['preferredQuality'],
     ),
+    downloadTier: parseDownloadTier(json['downloadTier']),
     preferredFormat: parseAudioFormat('${json['preferredFormat'] ?? ''}'),
     playbackQuality: parseQualityProfile(json['playbackQuality'] ?? 'best'),
     loudnessMode: parseLoudnessMode(json['loudnessMode']),
@@ -1006,12 +1013,50 @@ String parseAudioFormat(Object? raw) {
   }
 }
 
+/// Exact source tiers remembered as the user's preferred download version.
+const kDownloadTierIds = [
+  'master',
+  'atmos_51',
+  'atmos',
+  'spatial',
+  'hires',
+  'vivid',
+  'ultra',
+  'lossless',
+  'high',
+  'higher',
+  'standard',
+  'low',
+];
+
+/// Canonical source tier value, or empty when [raw] is blank or unrecognised.
+String parseDownloadTier(Object? raw) {
+  final value = '$raw'.trim().toLowerCase();
+  return kDownloadTierIds.contains(value) ? value : '';
+}
+
+String downloadTierLabel(String tier) => switch (tier) {
+  'master' => '母带',
+  'atmos_51' => '全景声 5.1',
+  'atmos' => '全景声',
+  'spatial' => '空间音频',
+  'hires' => 'Hi-Res',
+  'vivid' => '臻音全景声',
+  'ultra' => '超高品质',
+  'lossless' => '无损',
+  'high' => '高品质',
+  'higher' => '较高品质',
+  'standard' => '标准',
+  'low' => '低品质',
+  _ => tier,
+};
+
 String qualityProfileLabel(String profile) => switch (profile) {
   'compact' => '紧凑',
   'standard' => '标准',
   'high' => '高品质',
   'lossless' => '无损',
-  _ => '自动（起源）',
+  _ => '自动（音源）',
 };
 
 String qualityProfileSummary(String profile) => switch (profile) {

@@ -13,7 +13,7 @@ import '../pages/playlist_page.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
-import 'download_quality_sheet.dart';
+import 'download_version_sheet.dart';
 import 'export_flow.dart';
 import 'local_toolbox_sheet.dart';
 
@@ -607,17 +607,13 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                           target = edited;
                         }
                         try {
-                          final choice = await showDownloadQualitySheet(
+                          if (!pageContext.mounted) return;
+                          final result = await downloadSongWithVersionPicker(
                             pageContext,
-                            initialProfile: app.settings.downloadProfile,
-                            initialFormat: app.settings.preferredFormat,
+                            app,
+                            target,
                           );
-                          if (choice == null) return;
-                          final result = await app.downloadSongs(
-                            [target],
-                            profile: choice.profile,
-                            format: choice.format,
-                          );
+                          if (result == null) return;
                           if (pageContext.mounted) {
                             showAppSnack(
                               pageContext,

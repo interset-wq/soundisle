@@ -363,3 +363,39 @@ func decodeJSONMap(t *testing.T, resp *http.Response) map[string]any {
 }
 
 var _ = time.Second
+
+func TestDownloadTierSettingPinsDefaultAndValidates(t *testing.T) {
+	service, err := NewService(t.TempDir(), "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := service.Store.Settings()
+	current.DownloadTier = "ultra"
+	updated, err := service.Store.UpdateSettings(current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.DownloadTier != "ultra" {
+		t.Fatalf("downloadTier = %q, want ultra", updated.DownloadTier)
+	}
+	opts := service.effectiveDownloadQuality(QualityOptions{})
+	if opts.Tier != "ultra" || opts.Profile != "" || opts.Format != "" {
+		t.Fatalf("default quality opts = %+v", opts)
+	}
+	explicit := service.effectiveDownloadQuality(QualityOptions{Profile: "high"})
+	if explicit.Tier != "" || explicit.Profile != "high" {
+		t.Fatalf("explicit quality opts = %+v", explicit)
+	}
+	updated.DownloadTier = "not-a-tier"
+	if _, err := service.Store.UpdateSettings(updated); err == nil {
+		t.Fatal("invalid downloadTier should fail validation")
+	}
+	updated.DownloadTier = ""
+	cleared, err := service.Store.UpdateSettings(updated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cleared.DownloadTier != "" {
+		t.Fatalf("cleared downloadTier = %q", cleared.DownloadTier)
+	}
+}

@@ -402,3 +402,58 @@ source ids:
   stats in both the desktop queue dock and the phone queue sheet, with a menu
   to switch mode without opening settings. Settings 播放 offers 关闭 / 按曲目 /
   按队列 / 按专辑.
+
+## Player stage and lyric identity (post-2.0.x)
+
+The player and lyrics pages are the product's signature surfaces; they use the
+same Ink Glass tokens but get an expressive core instead of a generic album
+cover + progress template:
+
+- **Island artwork** (`island_artwork.dart`): the cover is clipped into a
+  deterministic organic "sound isle" contour with a soft accent halo and glass
+  rim. While playing, only the contour drifts slowly (40s per revolution) while
+  the artwork stays upright; pausing morphs it into a rounded square tile.
+  Reduced-motion disables rotation and morphing. Desktop, phone and lyrics
+  share the artwork language.
+- **Lyric-first phone player**: between the title and progress sits a live two
+  line lyric preview (`player_lyric_preview.dart`): current line fills word by
+  word in the accent colour and the next line stays quiet; tapping opens the
+  full lyrics stage. Long-press 2x speed, double-tap like and swipe-to-skip stay
+  intact.
+- **Top source pill**: beside the source badge, the pill now shows the actual
+  resolved stream (`OGG 640k`, `FLAC 无损`, from `playInfo.ext` and bitrate),
+  still opening the unified source/quality sheet.
+- **Lyrics stage** (`lyrics_page.dart`): cover and song identity move into a
+  compact top bar with the correction/more actions, so the reading surface is
+  full height. The active line grows and fills word by word using the shared
+  `LyricWordText` widget; distance from the active line drives size and opacity.
+  Pinch-to-resize now captures its base size at gesture start and shows a
+  transient `歌词字号` HUD. The bottom transport is a floating glass deck with
+  elapsed/total time, gradient progress, favorite, prev/play/next, and the
+  single playback-mode cycler (sequential / repeat-all / repeat-one / shuffle).
+- Desktop inline lyrics use the same progressive word fill and accent active
+  line. Empty/loading lyric states keep an explicit hint to switch source or
+  complete lyrics online.
+
+## Download version picker
+
+- Single-song download actions (player bottom action and song action sheet)
+  open `download_version_sheet.dart` instead of silently using the global
+  profile. It probes `GET /api/v1/qualities` for the song's source and lists
+  the actual runtime tiers in provider order: label, container format (QQ often
+  OGG), kbps when published, estimated size from duration × bitrate, and a VIP
+  marker. Tiers without kbps/lossless metadata show `FLAC · 无损` honestly
+  instead of inventing a size.
+- The initial row follows the remembered `downloadTier` or the global
+  `downloadProfile` (compact → smallest, lossless → lossless, best → provider
+  default). A "以后都用这个版本" toggle persists the exact tier as
+  `settings.downloadTier`; one-off selections do not change settings. When the
+  source exposes no tiers, needs login, or the probe fails, the sheet explains
+  why and offers "按全局偏好下载" (preview-only sources never offer a broken
+  full download).
+- `downloadTier` is shared with the core, CLI (`--download-tier`), MCP
+  `update_settings`, and OpenAPI. The core lets a pinned tier win over the
+  generic profile/format; explicit request overrides still win. Settings →
+  音乐库与下载 shows the remembered tier with a clear action and search entry.
+- Batch downloads (collection/playlist/toplist headers) keep using the saved
+  global policy directly.

@@ -29,6 +29,11 @@ type Settings struct {
 	// legacy alias for old clients/migrations.
 	DownloadProfile string `json:"downloadProfile"`
 	PreferredFormat string `json:"preferredFormat,omitempty"`
+	// DownloadTier optionally pins one canonical source tier (for example
+	// "ultra" or "lossless") as the default download version. Empty keeps the
+	// profile/format policy; a pinned tier wins over both because its format is
+	// part of the tier itself.
+	DownloadTier    string `json:"downloadTier,omitempty"`
 	PlaybackQuality string `json:"playbackQuality"`
 	ThemeMode       string `json:"themeMode"`
 
@@ -448,6 +453,14 @@ func (s *Store) UpdateSettings(next Settings) (Settings, error) {
 		next.PlaybackQuality = string(playback)
 	} else {
 		return Settings{}, errors.New("playbackQuality must be compact, standard, high, lossless or best")
+	}
+	next.DownloadTier = strings.ToLower(strings.TrimSpace(next.DownloadTier))
+	if next.DownloadTier != "" {
+		tier, ok := model.NormalizeAudioQuality(next.DownloadTier)
+		if !ok || tier == model.AudioQualityAuto || tier == model.AudioQualityPreview {
+			return Settings{}, errors.New("downloadTier must be a supported source tier or empty")
+		}
+		next.DownloadTier = string(tier)
 	}
 	next.PreferredFormat = normalizeAudioFormat(next.PreferredFormat)
 	if next.PreferredFormat != "" {

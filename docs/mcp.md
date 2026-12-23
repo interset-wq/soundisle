@@ -74,7 +74,7 @@ Common error codes: `invalid_arguments`, `no_match`, `no_trustworthy_match`,
 | `player` | Player transport, queue read/edit | `action` (`status`, `queue`, `play`, `pause`, `toggle`, `next`, `previous`, `stop`, `seek`, `volume`, `replace`, `append`, `insert`, `set`, `remove`, `jump`, `shuffle`, `clear`), plus song selectors/`index`/`indices`/`startIndex`/`loop`/`position`/`volumePercent`/`enabled` |
 | `jobs` | Download task list/wait/manage | `action` (`downloads` default, `wait`, `cancel`, `retry`, `repair`, `repair_all`), `status`, `ids[]`/`id`, `timeoutSeconds`, `confirm` |
 | `tools` | Media toolbox (desktop ffmpeg or Android/iOS platform codecs) | `action` (`capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`), `inputs[]`/`paths[]`/`path`, format/bitrate/trim/repair options, `wait`, `timeoutSeconds` |
-| `system` | Status, diagnostics, settings, events, history, stream resolve | `action` (`status` default, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve`), settings fields (`downloadProfile`, `preferredFormat`, `playbackQuality`, legacy `preferredQuality`), event cursor/filter, song selectors + quality policy for `resolve` |
+| `system` | Status, diagnostics, settings, events, history, stream resolve | `action` (`status` default, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve`), settings fields (`downloadProfile`, `downloadTier`, `preferredFormat`, `playbackQuality`, legacy `preferredQuality`), event cursor/filter, song selectors + quality policy for `resolve` |
 
 ## Batch inputs
 
@@ -144,7 +144,11 @@ Example: one-call batch query play:
 `preferLossless` still work. `system action=resolve` accepts the same policy
 fields and returns a `quality` report per stream. The defaults come from
 `settings.downloadProfile` / `settings.preferredFormat`, independent from
-`settings.playbackQuality`.
+`settings.playbackQuality`. When `settings.downloadTier` is set (an exact tier
+remembered in the app's per-song download version sheet, for example `ultra`
+for QQ OGG 640k or `lossless`), it takes precedence over the generic profile
+and carries its own container format; an explicit request `profile`/`format`/
+`tier` still overrides the saved default.
 
 - `compact` picks the smallest lossy stream; `standard` stays around 128–192
   kbps; `high` prefers 256–320 kbps; `lossless` prefers FLAC/WAV/ALAC/hi-res

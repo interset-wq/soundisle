@@ -101,7 +101,7 @@ Before tagging any version, all of these must be true:
 | Windows | `soundisle-windows-x64.zip` | shipped in v1.0.15; checksum step fixed |
 | Linux | `soundisle-linux-x64.tar.gz` | built by `linux.yml`; verified on 24.04 and 26.04 |
 | macOS | `soundisle-macos.dmg` | built by `macos.yml` (universal, ad-hoc signed) |
-| iOS | `soundisle-ios.ipa` | built by `ios.yml` (unsigned; see `docs/release.md`) |
+| iOS | `soundisle-ios.ipa` | built by `macos.yml` after the DMG (`ios.yml` is manual-only; unsigned, see `docs/release.md`) |
 | Shared | `update.json`, `*.sha256` | shipped in v1.0.15 |
 
 ## Release sequence

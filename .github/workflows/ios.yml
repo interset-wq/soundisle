@@ -1,8 +1,8 @@
 name: iOS IPA
 
+# Manual iOS-only build. Tag releases build the IPA in macos.yml right after
+# the desktop DMG, because only one macOS runner job runs at a time.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:

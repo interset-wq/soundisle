@@ -5,6 +5,9 @@ A release is produced by pushing a `vX.Y.Z` tag from `main` (see
 workflow, which build from the same commit, upload workflow artifacts, and
 merge their assets plus `update.json` into the GitHub release.
 `workflow_dispatch` runs upload artifacts only and never create a release.
+Apple runners allow only one concurrent macOS job, so `macos.yml` builds
+the DMG and then the IPA in the same job; `ios.yml` stays available for
+manual iOS-only artifact builds.
 
 | Platform | Asset | Workflow | `update.json` key |
 | --- | --- | --- | --- |
@@ -12,7 +15,7 @@ merge their assets plus `update.json` into the GitHub release.
 | Windows | `soundisle-windows-x64.zip`, `soundisle-windows-x64.zip.sha256` | `.github/workflows/windows.yml` | `windows-x64` |
 | Linux | `soundisle-linux-x64.tar.gz`, `soundisle-linux-x64.tar.gz.sha256` | `.github/workflows/linux.yml` | `linux-x64` |
 | macOS | `soundisle-macos.dmg`, `soundisle-macos.dmg.sha256` | `.github/workflows/macos.yml` | `macos` |
-| iOS | `soundisle-ios.ipa`, `soundisle-ios.ipa.sha256` | `.github/workflows/ios.yml` | `ios` |
+| iOS | `soundisle-ios.ipa`, `soundisle-ios.ipa.sha256` | `.github/workflows/macos.yml` (after the DMG; `ios.yml` is manual-only) | `ios` |
 | Shared | `update.json` | merged by `scripts/publish_release.sh` | — |
 
 `update_manifest.py` records the exact URL, byte size and SHA-256 of each

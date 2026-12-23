@@ -1,4 +1,4 @@
-name: macOS desktop
+name: macOS and iOS
 
 on:
   push:
@@ -103,6 +103,56 @@ jobs:
             dist/soundisle-macos.dmg.sha256
           if-no-files-found: error
 
+      # macOS runners are limited to one concurrent job, so the iOS IPA is
+      # built in the same job directly after the DMG. A separate workflow on
+      # the same tag push would queue behind this job and get cancelled.
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Initialize gomobile
+        run: gomobile init
+
+      - name: Build unsigned iOS IPA
+        run: ./scripts/build_ios.sh
+
+      - name: Verify IPA contents
+        run: |
+          set -euo pipefail
+          IPA="dist/soundisle-ios.ipa"
+          test -f "$IPA"
+          rm -rf "$RUNNER_TEMP/ios-ipa"
+          mkdir -p "$RUNNER_TEMP/ios-ipa"
+          unzip -q "$IPA" -d "$RUNNER_TEMP/ios-ipa"
+          APP="$RUNNER_TEMP/ios-ipa/Payload/Runner.app"
+          test -x "$APP/Runner"
+          test -d "$APP/Frameworks/App.framework"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" \
+            "$APP/Info.plist" | grep -qx "app.soundisle.music"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" \
+            "$APP/Info.plist"
+          # MusicCore is a static xcframework linked into Runner, so it must
+          # not appear as an embedded dynamic framework.
+          ! otool -L "$APP/Runner" | grep -qi "MusicCore.framework"
+          echo "iOS IPA verified (unsigned; see docs/release.md for signing)"
+
+      - name: Create iOS checksum
+        run: |
+          set -euo pipefail
+          (cd dist && shasum -a 256 soundisle-ios.ipa \
+            > soundisle-ios.ipa.sha256)
+          cat dist/soundisle-ios.ipa.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soundisle-ios
+          path: |
+            dist/soundisle-ios.ipa
+            dist/soundisle-ios.ipa.sha256
+          if-no-files-found: error
+
       - name: Publish GitHub release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         env:
@@ -111,14 +161,22 @@ jobs:
           ./scripts/publish_release.sh
           dist/soundisle-macos.dmg
           dist/soundisle-macos.dmg.sha256
+          dist/soundisle-ios.ipa
+          dist/soundisle-ios.ipa.sha256
 
-      - name: Upload macOS package to summary
+      - name: Upload Apple packages to summary
         if: success()
         run: |
-          size=$(du -h dist/soundisle-macos.dmg | cut -f1)
+          dmg_size=$(du -h dist/soundisle-macos.dmg | cut -f1)
+          ipa_size=$(du -h dist/soundisle-ios.ipa | cut -f1)
           {
             echo "### macOS (universal)"
             echo ""
             echo "Artifact: \`soundisle-macos.dmg\`"
-            echo "Size: $size"
+            echo "Size: $dmg_size"
+            echo ""
+            echo "### iOS"
+            echo ""
+            echo "Artifact: \`soundisle-ios.ipa\` (unsigned)"
+            echo "Size: $ipa_size"
           } >> "$GITHUB_STEP_SUMMARY"

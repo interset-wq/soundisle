@@ -191,16 +191,18 @@ class _LibraryPageState extends State<LibraryPage>
     required bool desktop,
     required bool segmented,
   }) {
-    return TabBar(
+    final tabBar = TabBar(
       controller: _tabController,
       // Segments hug their labels; the narrow tab row scrolls on phones.
       isScrollable: segmented ? true : !desktop,
       tabAlignment: segmented
           ? TabAlignment.start
           : (desktop ? TabAlignment.fill : TabAlignment.start),
-      indicatorSize: segmented
-          ? TabBarIndicatorSize.tab
-          : TabBarIndicatorSize.label,
+      // Always size the indicator from the full tab slot (label + padding):
+      // label-sized indicators shrink below the text once indicatorPadding is
+      // applied, which let white selected labels spill outside the accent pill
+      // (e.g. "本地 4" clipped at both edges).
+      indicatorSize: TabBarIndicatorSize.tab,
       indicator: segmented
           ? BoxDecoration(
               color: AppColors.accent.withValues(alpha: 0.14),
@@ -230,9 +232,7 @@ class _LibraryPageState extends State<LibraryPage>
         fontSize: segmented ? 12.5 : 13,
         fontWeight: FontWeight.w500,
       ),
-      labelPadding: segmented
-          ? const EdgeInsets.symmetric(horizontal: 16)
-          : null,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 16),
       tabs: [
         Tab(height: segmented ? 34 : null, text: '本地 ${app.localSongs.length}'),
         Tab(height: segmented ? 34 : null, text: '喜欢 $favoriteCount'),
@@ -242,6 +242,13 @@ class _LibraryPageState extends State<LibraryPage>
         ),
         Tab(height: segmented ? 34 : null, text: '下载'),
       ],
+    );
+    if (segmented) return tabBar;
+    // The 2dp indicator inset plus this 18dp strip inset puts the pill edge at
+    // the 20dp content margin and keeps its label aligned with PillChip text.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: tabBar,
     );
   }
 }

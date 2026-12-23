@@ -367,6 +367,10 @@ source ids:
   10.5 to 11.5sp and player action labels to 11sp, and the phone player uses
   20dp side padding.
 - The duplicates footer wraps its caption instead of overflowing.
+- Library tab pills now size the indicator from the full tab slot with an 18dp
+  strip inset: the selected accent capsule wraps `本地 N` with 28dp of
+  horizontal room and aligns to the 20dp content margin instead of clipping
+  white label edges.
 - `SearchPage` paints `scaffoldBackgroundColor` instead of a transparent
   canvas (Android showed the raw black window behind light cards and the
   status bar icons disappeared); `themedSystemUi` also paints the theme canvas

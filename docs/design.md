@@ -390,3 +390,15 @@ source ids:
 - Wide windows keep the 236px category column and the two-pane layout.
 - `PageHeaderBar` gained an optional `leading` action, and
   `SettingsSection` carries its catalog description.
+
+## Queue loudness (v2.0.x)
+
+- Loudness normalisation gained a `queue` mode: the core measures every local
+  track in the current play queue and returns one shared gain
+  (`POST /api/v1/loudness/queue`), preserving relative dynamics inside a
+  playlist instead of leveling each song to an absolute target. Streams in the
+  queue keep the engine filter on desktop; mobile uses attenuation only.
+- The current mode and applied gain appear as a tappable chip beside the queue
+  stats in both the desktop queue dock and the phone queue sheet, with a menu
+  to switch mode without opening settings. Settings 播放 offers 关闭 / 按曲目 /
+  按队列 / 按专辑.

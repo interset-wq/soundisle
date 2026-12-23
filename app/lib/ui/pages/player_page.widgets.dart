@@ -117,15 +117,31 @@ class _QueueSheetState extends State<_QueueSheet> {
                                 letterSpacing: -0.3,
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              player.queue.isEmpty
-                                  ? '暂无歌曲'
-                                  : '${player.queue.length} 首 · ${_fmtLong(total)}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: context.neutral(0.42),
-                              ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    player.queue.isEmpty
+                                        ? '暂无歌曲'
+                                        : '${player.queue.length} 首 · ${_fmtLong(total)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: context.neutral(0.42),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                LoudnessChip(
+                                  mode: context
+                                      .watch<AppState>()
+                                      .settings
+                                      .loudnessMode,
+                                  gainDb: player.loudnessGainDb,
+                                ),
+                              ],
                             ),
                           ],
                         ),

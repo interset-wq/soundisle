@@ -4,8 +4,46 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:soundisle/core/api_client.dart';
+import 'package:soundisle/core/models.dart';
 
 void main() {
+  test('loudness queue mode survives settings parsing', () {
+    expect(parseLoudnessMode('queue'), 'queue');
+    expect(parseLoudnessMode('album'), 'album');
+    expect(parseLoudnessMode('sideways'), 'off');
+  });
+
+  test('loudnessQueueGain posts the queue paths and reads the gain', () async {
+    late http.Request seen;
+    final client = MockClient((request) async {
+      seen = request;
+      return http.Response(
+        jsonEncode({
+          'gainDb': -2.4,
+          'queueLufs': -11.6,
+          'measured': true,
+          'measuredTracks': 2,
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final api = ApiClient(
+      baseUrl: 'http://127.0.0.1:1',
+      token: 'test',
+      client: client,
+    );
+
+    final gain = await api.loudnessQueueGain(['/music/a.mp3', '/music/b.wav']);
+
+    expect(seen.method, 'POST');
+    expect(seen.url.path, '/api/v1/loudness/queue');
+    expect(jsonDecode(seen.body)['paths'], ['/music/a.mp3', '/music/b.wav']);
+    expect(gain, -2.4);
+    // An empty queue never hits the core.
+    expect(await api.loudnessQueueGain([]), 0);
+  });
+
   // The core registers /api/v1/login/{source}/check as POST. The app used to send
   // GET, so every poll got a 405 and scanning never completed.
   test('loginCheck polls with POST', () async {

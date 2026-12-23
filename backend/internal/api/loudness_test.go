@@ -426,3 +426,89 @@ func TestLoudnessSettingsClamp(t *testing.T) {
 		t.Fatalf("mode = %q, want the previous album", updated.LoudnessMode)
 	}
 }
+
+func TestLoudnessQueueUsesPlaylistAverage(t *testing.T) {
+	dir := t.TempDir()
+	loud := filepath.Join(dir, "01 loud.wav")
+	quiet := filepath.Join(dir, "02 quiet.wav")
+	writeTestWAV(t, loud, 48000, 3, 0.5)
+	writeTestWAV(t, quiet, 48000, 3, 0.05)
+
+	analyzer := NewLoudnessAnalyzer(dir)
+	trackLoud, _ := analyzer.Report(loud, "track", -14)
+	trackQuiet, _ := analyzer.Report(quiet, "track", -14)
+	queue, measured, ok := analyzer.QueueReport(
+		[]string{loud, quiet, loud, "  "}, -14,
+	)
+	if !ok || measured != 2 {
+		t.Fatalf("queue report = %+v, %d, %v", queue, measured, ok)
+	}
+	if queue.Integrated >= trackLoud.Integrated ||
+		queue.Integrated <= trackQuiet.Integrated {
+		t.Fatalf("queue loudness %.2f should sit between %.2f and %.2f",
+			queue.Integrated, trackQuiet.Integrated, trackLoud.Integrated)
+	}
+	if queue.Gain > trackQuiet.Gain || queue.Gain < trackLoud.Gain {
+		t.Fatalf("queue gain %.2f should sit between %.2f and %.2f",
+			queue.Gain, trackLoud.Gain, trackQuiet.Gain)
+	}
+	if _, _, ok := analyzer.QueueReport(nil, -14); ok {
+		t.Fatal("empty queue should not report a measurement")
+	}
+}
+
+func TestLoudnessQueueEndpoint(t *testing.T) {
+	music := t.TempDir()
+	t.Setenv("SOUNDISLE_MUSIC_DIR", music)
+	service, err := NewService(t.TempDir(), "test-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := filepath.Join(music, "first.wav")
+	second := filepath.Join(music, "second.wav")
+	writeTestWAV(t, first, 48000, 3, 0.5)
+	writeTestWAV(t, second, 48000, 3, 0.05)
+
+	post := func(body any) *httptest.ResponseRecorder {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(
+			http.MethodPost, "/api/v1/loudness/queue", bytes.NewReader(raw),
+		)
+		req.Header.Set("X-Music-Token", "test-token")
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		service.Handler().ServeHTTP(w, req)
+		return w
+	}
+
+	w := post(map[string]any{"paths": []string{first, second}})
+	if w.Code != http.StatusOK {
+		t.Fatalf("POST /api/v1/loudness/queue = %d: %s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Gain           float64 `json:"gainDb"`
+		QueueLufs      float64 `json:"queueLufs"`
+		Measured       bool    `json:"measured"`
+		MeasuredTracks int     `json:"measuredTracks"`
+		QueueTracks    int     `json:"queueTracks"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if !body.Measured || body.MeasuredTracks != 2 || body.QueueTracks != 2 ||
+		body.Gain >= 0 || body.QueueLufs >= 0 {
+		t.Fatalf("unexpected body: %s", w.Body.String())
+	}
+
+	if w := post(map[string]any{"paths": []string{}}); w.Code != http.StatusBadRequest {
+		t.Fatalf("empty paths = %d, want 400", w.Code)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.wav")
+	writeTestWAV(t, outside, 48000, 1, 0.5)
+	if w := post(map[string]any{"paths": []string{outside}}); w.Code != http.StatusForbidden {
+		t.Fatalf("outside path = %d, want 403", w.Code)
+	}
+}

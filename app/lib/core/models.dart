@@ -837,7 +837,7 @@ class DownloadTask {
 String parseLoudnessMode(Object? raw) {
   if (raw is! String) return 'track';
   return switch (raw) {
-    'off' || 'track' || 'album' => raw,
+    'off' || 'track' || 'queue' || 'album' => raw,
     _ => 'off',
   };
 }
@@ -885,7 +885,7 @@ class AppSettings {
   /// its own data directory.
   final String assetCacheDir;
 
-  /// Loudness normalisation: `off`, `track` or `album`.
+  /// Loudness normalisation: `off`, `track`, `queue` or `album`.
   final String loudnessMode;
 
   /// Target integrated loudness for normalisation, in LUFS (-18..-12).

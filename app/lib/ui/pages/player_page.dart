@@ -19,6 +19,7 @@ import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/cover_art.dart';
 import '../widgets/local_assets_sheet.dart';
+import '../widgets/loudness_chip.dart';
 import '../widgets/player_route.dart';
 import '../widgets/song_tile.dart';
 import 'lyrics_page.dart';

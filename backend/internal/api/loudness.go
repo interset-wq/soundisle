@@ -160,6 +160,51 @@ func (a *LoudnessAnalyzer) Report(path, mode string, targetLUFS float64) (Loudne
 	}, true
 }
 
+// QueueReport returns one gain for a whole play queue. Like album mode it
+// keeps the relative dynamics between tracks intact, but the reference is the
+// queue the listener actually hears instead of one folder. The count reports
+// how many files could be measured.
+func (a *LoudnessAnalyzer) QueueReport(paths []string, targetLUFS float64) (LoudnessReport, int, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var fresh []pendingLoudness
+	var energy float64
+	var peak float64
+	var count int
+	seen := make(map[string]bool, len(paths))
+	for _, path := range paths {
+		path = strings.TrimSpace(path)
+		if path == "" || seen[path] {
+			continue
+		}
+		seen[path] = true
+		track, ok := a.trackLocked(path)
+		if !ok {
+			continue
+		}
+		energy += math.Pow(10, (track.value.Integrated+0.691)/10)
+		if track.value.Peak > peak {
+			peak = track.value.Peak
+		}
+		count++
+		if track.fresh {
+			fresh = append(fresh, pendingLoudness{path: path, entry: track.value})
+		}
+	}
+	if len(fresh) > 0 {
+		a.save(fresh)
+	}
+	if count == 0 {
+		return LoudnessReport{}, 0, false
+	}
+	integrated := -0.691 + 10*math.Log10(energy/float64(count))
+	return LoudnessReport{
+		Integrated: round1(integrated),
+		Peak:       round1(peak),
+		Gain:       loudnessGain(integrated, peak, targetLUFS),
+	}, count, true
+}
+
 type measuredTrack struct {
 	value loudnessTrack
 	fresh bool

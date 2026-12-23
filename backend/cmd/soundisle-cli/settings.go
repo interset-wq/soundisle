@@ -24,7 +24,7 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 	fs.BoolVar(&embedLyrics, "embed-lyrics", true, "download lyrics/cover art into the asset cache (--embed-lyrics=false to disable)")
 	fs.BoolVar(&exportAssets, "export-assets", false, "also write .lrc/.cover files next to downloaded audio")
 	fs.StringVar(&assetCacheDir, "asset-cache-dir", "", "folder for cached lyrics/cover art")
-	fs.StringVar(&loudnessMode, "loudness-mode", "", "off, track or album")
+	fs.StringVar(&loudnessMode, "loudness-mode", "", "off, track, queue or album")
 	fs.Float64Var(&loudnessTarget, "loudness-target", 0, "target loudness in LUFS (-18..-12)")
 	fs.StringVar(&sources, "sources", "", "comma-separated default search sources")
 	fs.StringVar(&quality, "preferred-quality", "", "legacy preferred download quality, e.g. best or studio")
@@ -46,8 +46,8 @@ func cmdSettings(ctx context.Context, opts globalOptions, args []string) int {
 		return fail(fmt.Errorf("--theme must be system, light or dark"))
 	}
 	if value := strings.ToLower(strings.TrimSpace(loudnessMode)); changed["loudness-mode"] &&
-		value != "off" && value != "track" && value != "album" {
-		return fail(fmt.Errorf("--loudness-mode must be off, track or album"))
+		value != "off" && value != "track" && value != "album" && value != "queue" {
+		return fail(fmt.Errorf("--loudness-mode must be off, track, queue or album"))
 	}
 	if changed["loudness-target"] && (loudnessTarget > -12 || loudnessTarget < -18) {
 		return fail(fmt.Errorf("--loudness-target must be between -18 and -12 LUFS"))

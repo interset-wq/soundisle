@@ -45,7 +45,7 @@ type Settings struct {
 	ExportAssetsToSongFolder bool   `json:"exportAssetsToSongFolder"`
 	AssetCacheDir            string `json:"assetCacheDir"`
 
-	// Loudness normalisation applied at playback time. Modes are off, track and
+	// Loudness normalisation applied at playback time. Modes are off, track, queue and
 	// album; targetLufs defaults to -14 (the streaming-industry reference) and
 	// is clamped to the -18..-12 range the UI exposes.
 	LoudnessMode   string  `json:"loudnessMode"`
@@ -504,7 +504,7 @@ func (s *Store) UpdateSettings(next Settings) (Settings, error) {
 		next.AssetCacheDir = filepath.Join(s.DataDir(), "assets")
 	}
 	switch next.LoudnessMode {
-	case "off", "track", "album":
+	case "off", "track", "album", "queue":
 	default:
 		next.LoudnessMode = s.state.Settings.LoudnessMode
 	}

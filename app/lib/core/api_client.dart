@@ -641,6 +641,19 @@ class ApiClient {
     return (json['gainDb'] as num?)?.toDouble() ?? 0;
   }
 
+  /// One loudness gain for the whole play queue, so relative dynamics inside
+  /// a playlist survive. Returns 0 when nothing in the queue is measurable.
+  Future<double> loudnessQueueGain(List<String> paths) async {
+    if (paths.isEmpty) return 0;
+    final json = await _request(
+      'POST',
+      '/api/v1/loudness/queue',
+      body: {'paths': paths},
+      timeout: const Duration(seconds: 180),
+    ) as Map<String, dynamic>;
+    return (json['gainDb'] as num?)?.toDouble() ?? 0;
+  }
+
   Future<void> deleteLocalSong(Song song) async {
     final path = song.extra['path'] ?? '';
     if (path.isEmpty) return;

@@ -311,7 +311,7 @@ func mcpTools() []mcpTool {
 				"embedLyrics":              boolProp("Download and cache lyrics/cover art"),
 				"exportAssetsToSongFolder": boolProp("Also write .lrc/.cover files next to downloaded audio"),
 				"assetCacheDir":            stringProp("Folder for cached lyrics/cover art"),
-				"loudnessMode":             enumProp("Loudness normalisation", "off", "track", "album"),
+				"loudnessMode":             enumProp("Loudness normalisation", "off", "track", "queue", "album"),
 				"loudnessTargetLufs":       numberProp("Target loudness in LUFS (-18..-12)"),
 				"preferredQuality":         stringProp("Legacy quality alias: best, high or lossless"),
 				"downloadProfile":          enumProp("Download quality profile", "compact", "standard", "high", "lossless", "best"),

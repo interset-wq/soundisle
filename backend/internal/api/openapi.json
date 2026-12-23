@@ -4409,6 +4409,72 @@
         }
       }
     },
+    "/api/v1/loudness/queue": {
+      "post": {
+        "summary": "One playback gain for a whole play queue",
+        "description": "Measures every local path in the queue (EBU R128, cached) and returns one gain for the playlist, so relative dynamics between its songs stay intact. Paths outside the local library are rejected.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "paths"
+                ],
+                "properties": {
+                  "paths": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queue gain in dB (always <= 0); measured=false means nothing in the queue could be measured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "gainDb": {
+                      "type": "number"
+                    },
+                    "queueLufs": {
+                      "type": "number"
+                    },
+                    "peakDb": {
+                      "type": "number"
+                    },
+                    "measured": {
+                      "type": "boolean"
+                    },
+                    "measuredTracks": {
+                      "type": "integer"
+                    },
+                    "queueTracks": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing paths or more than 1000 paths"
+          },
+          "403": {
+            "description": "A path is outside the local library"
+          }
+        }
+      }
+    },
     "/api/v1/library/scan": {
       "post": {
         "summary": "Rescan local music directories",

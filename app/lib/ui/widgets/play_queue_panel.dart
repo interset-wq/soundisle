@@ -9,6 +9,7 @@ import '../../core/player_controller.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'cover_art.dart';
+import 'loudness_chip.dart';
 import 'shell_panel.dart';
 import 'shell_top_bar.dart' show kShellTopBarHeight;
 import 'song_tile.dart';
@@ -174,16 +175,26 @@ class _PlayQueuePanelState extends State<PlayQueuePanel> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  queue.isEmpty
-                      ? '暂无歌曲'
-                      : '${queue.length} 首'
-                            '${total <= Duration.zero ? '' : ' · ${_fmtLong(total)}'}',
-                  style: TextStyle(fontSize: 11, color: context.neutral(0.42)),
-                ),
+              padding: const EdgeInsets.fromLTRB(16, 8, 12, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      queue.isEmpty
+                          ? '暂无歌曲'
+                          : '${queue.length} 首'
+                                '${total <= Duration.zero ? '' : ' · ${_fmtLong(total)}'}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.neutral(0.42),
+                      ),
+                    ),
+                  ),
+                  LoudnessChip(
+                    mode: app.settings.loudnessMode,
+                    gainDb: player.loudnessGainDb,
+                  ),
+                ],
               ),
             ),
             Padding(

@@ -53,6 +53,7 @@ class _PlaybackSectionState extends State<PlaybackSection> {
                 title: '归一化模式',
                 subtitle: switch (app.settings.loudnessMode) {
                   'track' => '按曲目：每首歌统一到同一响度，适合随机播放',
+                  'queue' => '按队列：整条播放列表共用一个基准，保留歌与歌之间的强弱',
                   'album' => '按专辑：同一张专辑内保留曲目间的相对音量变化',
                   _ => '关闭：不处理，保持原始动态',
                 },
@@ -60,6 +61,7 @@ class _PlaybackSectionState extends State<PlaybackSection> {
                   segments: const [
                     SettingsSegment('off', '关闭'),
                     SettingsSegment('track', '按曲目'),
+                    SettingsSegment('queue', '按队列'),
                     SettingsSegment('album', '按专辑'),
                   ],
                   value: app.settings.loudnessMode,
@@ -76,8 +78,8 @@ class _PlaybackSectionState extends State<PlaybackSection> {
                   max: -12,
                   divisions: 6,
                   hint: enabled
-                      ? '流媒体普遍在 -14 LUFS 左右；调低会更响、动态更少'
-                      : '关闭模式下不处理，先把上面的模式切到「按曲目」或「按专辑」',
+                      ? '流媒体普遍在 -14 LUFS 左右；「按队列」以整条播放列表为基准'
+                      : '关闭模式下不处理，先把上面的模式切到「按曲目」「按队列」或「按专辑」',
                   onChanged: enabled
                       ? (value) => setState(() => _dragging = value)
                       : null,

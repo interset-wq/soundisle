@@ -136,6 +136,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/library/stream", s.handleLibraryStream)
 	mux.HandleFunc("GET /api/library/cover", s.handleLibraryCover)
 	mux.HandleFunc("GET /api/loudness", s.handleLoudness)
+	mux.HandleFunc("POST /api/loudness/queue", s.handleLoudnessQueue)
 	mux.HandleFunc("DELETE /api/library", s.handleLibraryDelete)
 	mux.HandleFunc("POST /api/library/delete", s.handleLibraryDeleteMany)
 	mux.HandleFunc("PATCH /api/library/meta", s.handleLibraryMeta)
@@ -880,6 +881,58 @@ func (s *Service) handleLoudness(w http.ResponseWriter, r *http.Request) {
 		"integratedLufs": report.Integrated,
 		"peakDb":         report.Peak,
 		"measured":       true,
+	})
+}
+
+// handleLoudnessQueue reports one gain for a play queue so relative dynamics
+// inside a playlist stay intact. Bodies carry the queue's local paths.
+func (s *Service) handleLoudnessQueue(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Paths []string `json:"paths"`
+	}
+	if err := decodeJSON(r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if len(payload.Paths) == 0 {
+		writeError(w, http.StatusBadRequest, "paths is required")
+		return
+	}
+	if len(payload.Paths) > 1000 {
+		writeError(w, http.StatusBadRequest, "too many paths (max 1000)")
+		return
+	}
+	for _, path := range payload.Paths {
+		if !s.Library.Within(path) {
+			writeError(w, http.StatusForbidden, "path is outside the library")
+			return
+		}
+	}
+	target := s.Store.Settings().LoudnessTarget
+	if target == 0 {
+		target = -14
+	}
+	if target > -12 {
+		target = -12
+	}
+	if target < -18 {
+		target = -18
+	}
+	report, measured, ok := s.Loudness.QueueReport(payload.Paths, target)
+	if !ok {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"gainDb": 0, "measured": false, "measuredTracks": 0,
+			"queueTracks": len(payload.Paths),
+		})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"gainDb":         report.Gain,
+		"queueLufs":      report.Integrated,
+		"peakDb":         report.Peak,
+		"measured":       true,
+		"measuredTracks": measured,
+		"queueTracks":    len(payload.Paths),
 	})
 }
 

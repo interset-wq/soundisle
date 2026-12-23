@@ -695,7 +695,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// `off`, `track` or `album`. Applied live by the player, no restart needed.
+  /// `off`, `track`, `queue` or `album`. Applied live by the player, no
+  /// restart needed.
   Future<void> setLoudnessMode(String mode) async {
     final patch = _settingsPatch();
     patch['loudnessMode'] = mode;

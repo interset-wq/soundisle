@@ -20,6 +20,7 @@ part 'player_controller.types.dart';
 part 'player_controller.playback.dart';
 part 'player_controller.queue.dart';
 part 'player_controller.lyrics.dart';
+part 'player_controller.loudness.dart';
 
 class PlayerController extends ChangeNotifier {
   /// [engine] is injectable so tests can simulate a platform that never
@@ -207,6 +208,14 @@ class PlayerController extends ChangeNotifier {
   /// Guards against a slow measurement from an old track landing after the
   /// user already skipped to the next one.
   int _loudnessToken = 0;
+
+  /// Queue-mode measurement: one gain for the whole play queue, cached by the
+  /// set of local paths it was computed from.
+  double _loudnessQueueGain = 0;
+  int _loudnessQueueSignature = 0;
+  int _loudnessQueueToken = 0;
+
+  double get loudnessGainDb => _loudnessGainDb;
 
   double get volume => _volume;
   Duration? get duration => player.duration;
@@ -747,28 +756,27 @@ class PlayerController extends ChangeNotifier {
     });
   }
 
-  /// Applies the shared loudness-normalisation preference. Only local files can
-  /// be measured, so streams keep the user's volume untouched.
-  Future<void> applyLoudness(String mode, double targetLufs) async {
-    final changed = mode != _loudnessMode || targetLufs != _loudnessTarget;
-    _loudnessMode = mode;
-    _loudnessTarget = targetLufs;
-    if (!changed) return;
-    await _updateMpvAf();
-    await _refreshLoudnessGain(current);
-  }
-
   /// True unified loudness on desktop (mpv backend): the engine-side
   /// loudnorm filter boosts quiet tracks and tames peaks so every track lands
   /// on the target, replacing the attenuate-only volume folding. Mobile
   /// engines have no mpv and keep the attenuate-only path.
   bool _loudnormActive = false;
 
+  /// Queue mode can only measure local files, so a stream keeps the engine
+  /// filter while local tracks use the queue gain.
+  bool _queueFilterForStream = false;
+
   /// Rebuilds the mpv `af` chain from the loudness and equaliser preferences.
   /// Both filters live on one chain, so every change re-sends the whole thing.
   Future<void> _updateMpvAf() async {
     final parts = <String>[];
-    if (_loudnessMode != 'off') {
+    // Queue mode applies one measured gain to the volume instead of a
+    // per-track filter, which is what keeps a playlist's dynamics intact.
+    // Streams cannot be measured, so they keep the engine filter.
+    final loudnessFilter =
+        _loudnessMode != 'off' &&
+        (_loudnessMode != 'queue' || _queueFilterForStream);
+    if (loudnessFilter) {
       parts.add(
         'loudnorm=I=${_loudnessTarget.toStringAsFixed(0)}:TP=-1.5:LRA=11',
       );
@@ -780,12 +788,16 @@ class PlayerController extends ChangeNotifier {
     if (eqAf != null) {
       parts.add(eqAf);
     }
-    _loudnormActive = parts.isNotEmpty;
+    var applied = false;
     try {
       await JustAudioMediaKit.setMpvProperty('af', parts.join(','));
+      applied = true;
     } catch (_) {
       // Engine without the mpv backend (mobile); attenuate-only path stays.
     }
+    // Only claim the filter is active when the engine accepted it, otherwise
+    // mobile would skip the volume gain and normalise nothing.
+    _loudnormActive = applied && loudnessFilter;
     unawaited(_applyAndroidEq(_eqEffect));
     if (_loudnessGainDb != 0) {
       _loudnessGainDb = 0;
@@ -960,39 +972,6 @@ class PlayerController extends ChangeNotifier {
       await _updateMpvAf();
       notifyListeners();
     } catch (_) {}
-  }
-
-  /// Fetches the measured gain for [song] and folds it into the volume. The
-  /// core caches measurements, so repeat plays are instant.
-  Future<void> _refreshLoudnessGain(Song? song) async {
-    final token = ++_loudnessToken;
-    var gain = 0.0;
-    final path = song == null ? null : _localAudioPath(song);
-    if (path != null && _loudnessMode != 'off' && !_loudnormActive) {
-      try {
-        gain = await api.loudnessGain(path, _loudnessMode);
-      } catch (_) {
-        gain = 0;
-      }
-    }
-    if (_disposed || token != _loudnessToken) return;
-    if (gain == _loudnessGainDb) return;
-    _loudnessGainDb = gain;
-    await _applyPlayerVolume();
-    notifyListeners();
-  }
-
-  /// Local file behind [song], or null for provider streams.
-  static String? _localAudioPath(Song song) {
-    final link = song.link.trim();
-    if (link.isNotEmpty && !link.contains('://')) return link;
-    final uri = Uri.tryParse(song.url.trim());
-    if (uri == null || uri.scheme.toLowerCase() != 'file') return null;
-    try {
-      return uri.toFilePath();
-    } catch (_) {
-      return null;
-    }
   }
 
   /// Maps the slider value to the engine value, applying the normalisation

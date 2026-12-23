@@ -502,10 +502,10 @@ func (s *mcpServer) settingsTool(ctx context.Context, args map[string]any) (any,
 	if value, ok := args["loudnessMode"].(string); ok && strings.TrimSpace(value) != "" {
 		mode := strings.ToLower(strings.TrimSpace(value))
 		switch mode {
-		case "off", "track", "album":
+		case "off", "track", "queue", "album":
 			current.LoudnessMode = mode
 		default:
-			return nil, errors.New("loudnessMode must be off, track or album")
+			return nil, errors.New("loudnessMode must be off, track, queue or album")
 		}
 	}
 	if value, ok := numberArg(args, "loudnessTargetLufs"); ok {

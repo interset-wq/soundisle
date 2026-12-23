@@ -20,11 +20,15 @@ class PageHeaderBar extends StatelessWidget implements PreferredSizeWidget {
   const PageHeaderBar({
     super.key,
     required this.title,
+    this.leading,
     this.actions = const [],
     this.bottom,
   });
 
   final String title;
+
+  /// Optional action before the title (for example a back button).
+  final Widget? leading;
 
   final List<Widget> actions;
 
@@ -44,7 +48,8 @@ class PageHeaderBar extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: theme.scaffoldBackgroundColor.withValues(alpha: 0.94),
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
-      titleSpacing: 20,
+      leading: leading,
+      titleSpacing: leading == null ? 20 : 0,
       title: Text(
         title,
         style: TextStyle(

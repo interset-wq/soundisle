@@ -80,9 +80,20 @@ void main() {
       for (final size in const [Size(390, 844), Size(1280, 860)]) {
         final (app, player) = await setUpApp(tester);
         setSize(tester, size);
+        // Drop the previous tree so the page state (open section) does not
+        // leak between theme/size iterations.
+        await tester.pumpWidget(const SizedBox());
         await tester.pumpWidget(_host(app, player, theme));
         await tester.pump();
 
+        if (size.width < 900) {
+          // Phones show the category catalog first; a section opens on tap.
+          expect(find.text('通用'), findsOneWidget);
+          expect(find.text('音乐库与下载'), findsOneWidget);
+          expect(find.text('外观'), findsNothing);
+          await tester.tap(find.text('通用'));
+          await tester.pump();
+        }
         expect(find.text('通用'), findsWidgets);
         expect(find.text('外观'), findsOneWidget);
         expect(find.text('交互'), findsOneWidget);
@@ -125,6 +136,10 @@ void main() {
     final (app, player) = await setUpApp(tester);
     setSize(tester, const Size(390, 844));
     await tester.pumpWidget(_host(app, player, AppTheme.dark()));
+    await tester.pump();
+    // Open a section first: clearing the search must return to it, not to the
+    // catalog.
+    await tester.tap(find.text('通用'));
     await tester.pump();
 
     await tester.enterText(find.byType(TextField).first, 'zzzz');

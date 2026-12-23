@@ -31,6 +31,10 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   SettingsSection _section = SettingsSection.general;
+
+  /// Phone layouts show the category catalog first and one section after it,
+  /// instead of a chip strip over the content.
+  bool _sectionOpen = false;
   final ScrollController _scroll = ScrollController();
   final ScrollController _pageScroll = ScrollController();
   final TextEditingController _search = TextEditingController();
@@ -66,10 +70,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _select(SettingsSection section) {
     final hadQuery = _query.isNotEmpty;
-    if (section == _section && !hadQuery) return;
+    // On phones the catalog is the first level: even the already-selected
+    // section must open when its tile is tapped.
+    if (section == _section && !hadQuery && _sectionOpen) return;
     if (hadQuery) _search.clear();
     setState(() {
       _section = section;
+      _sectionOpen = true;
       _query = '';
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -101,6 +108,7 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {
       _query = '';
       _section = entry.section;
+      _sectionOpen = true;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await Future<void>.delayed(kSettingsJumpDelay);
@@ -147,64 +155,64 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ],
                   )
-                // 窄屏和榜单/歌单/曲库一致：普通 PageHeaderBar + 分类条，
-                // 全部内容收进一个滚动流，不再套 AppBar + 内层滚动。
+                // 窄屏：分类列表就是一级菜单，选中后进入单个分类，
+                // 不再用横向 chip 条压在内容上。
                 : CustomScrollView(
                     controller: _pageScroll,
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),
                     slivers: [
-                      PageHeaderBar(
-                        title: '设置',
-                        actions: [
-                          if (widget.onOpenSearch != null)
-                            IconButton(
-                              tooltip: '搜索',
-                              onPressed: widget.onOpenSearch,
-                              icon: const Icon(Icons.search_rounded, size: 21),
-                            ),
-                          const SizedBox(width: 4),
-                        ],
-                      ),
-                      SliverToBoxAdapter(child: _searchField(compact: false)),
-                      if (_searching)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-                            child: Align(
-                              alignment: Alignment.topCenter,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: kSettingsMaxContent,
-                                ),
-                                child: _resultsBody(),
-                              ),
+                      if (_sectionOpen && !_searching)
+                        PageHeaderBar(
+                          // The section renders its own heading; the bar is
+                          // the breadcrumb back to the catalog.
+                          title: '设置',
+                          leading: IconButton(
+                            tooltip: '返回设置分类',
+                            onPressed: () =>
+                                setState(() => _sectionOpen = false),
+                            icon: const Icon(
+                              Icons.arrow_back_rounded,
+                              size: 20,
                             ),
                           ),
                         )
-                      else ...[
-                        SliverPersistentHeader(
-                          pinned: true,
-                          delegate: _SettingsChipStripDelegate(
-                            child: _tabStrip(),
-                          ),
-                        ),
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
-                            child: Align(
-                              alignment: Alignment.topCenter,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: kSettingsMaxContent,
+                      else
+                        PageHeaderBar(
+                          title: '设置',
+                          actions: [
+                            if (widget.onOpenSearch != null)
+                              IconButton(
+                                tooltip: '搜索',
+                                onPressed: widget.onOpenSearch,
+                                icon: const Icon(
+                                  Icons.search_rounded,
+                                  size: 21,
                                 ),
-                                child: _buildSection(),
                               ),
+                            const SizedBox(width: 4),
+                          ],
+                        ),
+                      SliverToBoxAdapter(child: _searchField(compact: false)),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: kSettingsMaxContent,
+                              ),
+                              child: _searching
+                                  ? _resultsBody()
+                                  : _sectionOpen
+                                  ? _buildSection()
+                                  : _catalog(),
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ],
                   ),
           ),
@@ -325,29 +333,51 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _tabStrip() {
-    final accent = AppColors.accent;
-    final sections = [
-      for (final entry in kSettingsGroups.entries) ...entry.value,
-    ];
-    return ListView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+  /// Phone first-level menu: grouped category cards with a short summary of
+  /// what lives inside each section.
+  Widget _catalog() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final section in sections)
+        for (final group in kSettingsGroups.entries) ...[
           Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: SettingsChip(
-              label: section.label,
-              selected: section == _section,
-              leading: Icon(
-                section.icon,
-                size: 15,
-                color: section == _section ? accent : context.neutral(0.46),
+            padding: const EdgeInsets.fromLTRB(6, 14, 6, 8),
+            child: Text(
+              group.key,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: context.neutral(0.4),
               ),
-              onTap: () => _select(section),
             ),
           ),
+          for (final section in group.value)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _SettingsCatalogTile(
+                section: section,
+                onTap: () => _select(section),
+              ),
+            ),
+        ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 14, 6, 0),
+          child: Row(
+            children: [
+              Icon(
+                Icons.cloud_done_outlined,
+                size: 14,
+                color: context.neutral(0.34),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '更改会即时保存',
+                style: TextStyle(fontSize: 11, color: context.neutral(0.38)),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -547,39 +577,66 @@ class _SearchResultTile extends StatelessWidget {
 }
 
 /// 设置页窄屏的分类条：钉在 PageHeaderBar 下方的固定高度 sliver。
-class _SettingsChipStripDelegate extends SliverPersistentHeaderDelegate {
-  const _SettingsChipStripDelegate({required this.child});
 
-  final Widget child;
+/// One category row in the phone settings catalog.
+class _SettingsCatalogTile extends StatelessWidget {
+  const _SettingsCatalogTile({required this.section, required this.onTap});
 
-  @override
-  double get minExtent => 52;
-
-  @override
-  double get maxExtent => 52;
+  final SettingsSection section;
+  final VoidCallback onTap;
 
   @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return Container(
-      height: 52,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: Border(
-          bottom: BorderSide(
-            color: context.subtleBorder.withValues(alpha: 0.55),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: context.subtleBorder),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: Row(
+            children: [
+              SettingsGlyph(icon: section.icon, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      section.label,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      section.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.neutral(0.48),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: context.neutral(0.32),
+              ),
+            ],
           ),
         ),
       ),
-      child: child,
     );
   }
-
-  @override
-  bool shouldRebuild(covariant _SettingsChipStripDelegate oldDelegate) =>
-      child != oldDelegate.child;
 }

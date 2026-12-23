@@ -4,18 +4,19 @@ import 'package:flutter/material.dart';
 
 /// One entry of the settings category column.
 enum SettingsSection {
-  general('通用', Icons.palette_outlined),
-  playback('播放', Icons.graphic_eq_rounded),
-  sources('音源', Icons.hub_outlined),
-  accounts('账号', Icons.account_circle_outlined),
-  library('音乐库与下载', Icons.folder_copy_outlined),
-  system('系统与集成', Icons.devices_other_rounded),
-  about('关于与更新', Icons.info_outline_rounded);
+  general('通用', Icons.palette_outlined, '外观、主题与交互'),
+  playback('播放', Icons.graphic_eq_rounded, '音质、均衡器与曲尾衔接'),
+  sources('音源', Icons.hub_outlined, '启用的平台与运行状态'),
+  accounts('账号', Icons.account_circle_outlined, '登录、Cookie 与会员音质'),
+  library('音乐库与下载', Icons.folder_copy_outlined, '目录、音质与离线导出'),
+  system('系统与集成', Icons.devices_other_rounded, '启动项、通知与快捷键'),
+  about('关于与更新', Icons.info_outline_rounded, '版本、更新与开源信息');
 
-  const SettingsSection(this.label, this.icon);
+  const SettingsSection(this.label, this.icon, this.description);
 
   final String label;
   final IconData icon;
+  final String description;
 }
 
 /// Categories are shown in three groups, from personal preferences to app

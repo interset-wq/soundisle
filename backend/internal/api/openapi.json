@@ -1400,12 +1400,32 @@
       "HistoryEntry": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
           "song": {
             "$ref": "#/components/schemas/Song"
           },
           "playedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "listenedSeconds": {
+            "type": "number",
+            "description": "Audible seconds accumulated during this play."
+          },
+          "durationSeconds": {
+            "type": "number",
+            "description": "Track duration reported by the player."
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "True when at least 88% of the track was reached or listened to."
+          },
+          "skipped": {
+            "type": "boolean",
+            "description": "True when playback moved on before reaching completion."
           }
         }
       },
@@ -1418,15 +1438,107 @@
           "name": {
             "type": "string"
           },
+          "album": {
+            "type": "string"
+          },
           "source": {
             "type": "string"
           },
           "playCount": {
             "type": "integer"
           },
+          "listenedSeconds": {
+            "type": "number"
+          },
+          "completedPlays": {
+            "type": "integer"
+          },
+          "skippedPlays": {
+            "type": "integer"
+          },
           "lastPlayedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "HistoryArtistStat": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "playCount": {
+            "type": "integer"
+          },
+          "uniqueSongs": {
+            "type": "integer"
+          },
+          "listenedSeconds": {
+            "type": "number"
+          }
+        }
+      },
+      "HistoryAlbumStat": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "playCount": {
+            "type": "integer"
+          },
+          "listenedSeconds": {
+            "type": "number"
+          }
+        }
+      },
+      "HistorySourceStat": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "playCount": {
+            "type": "integer"
+          },
+          "uniqueSongs": {
+            "type": "integer"
+          },
+          "listenedSeconds": {
+            "type": "number"
+          }
+        }
+      },
+      "HistoryDayStat": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Local calendar date (YYYY-MM-DD)."
+          },
+          "plays": {
+            "type": "integer"
+          },
+          "listenedSeconds": {
+            "type": "number"
+          }
+        }
+      },
+      "HistoryHourStat": {
+        "type": "object",
+        "properties": {
+          "hour": {
+            "type": "integer"
+          },
+          "plays": {
+            "type": "integer"
+          },
+          "listenedSeconds": {
+            "type": "number"
           }
         }
       },
@@ -4997,10 +5109,28 @@
     },
     "/api/v1/stats": {
       "get": {
-        "summary": "Aggregate play counts across recorded history",
+        "summary": "Aggregate play counts, listening time and listening breakdowns",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Limit plays and rankings to the most recent N local days (0 or omitted = all retained history)."
+          },
+          {
+            "name": "tzOffset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Client timezone offset in minutes east of UTC for daily and hourly buckets."
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Play-count statistics",
+            "description": "Listening statistics",
             "content": {
               "application/json": {
                 "schema": {
@@ -5012,10 +5142,67 @@
                     "uniqueSongs": {
                       "type": "integer"
                     },
+                    "totalListenedSeconds": {
+                      "type": "number"
+                    },
+                    "todayListenedSeconds": {
+                      "type": "number"
+                    },
+                    "weekListenedSeconds": {
+                      "type": "number"
+                    },
+                    "todayPlays": {
+                      "type": "integer"
+                    },
+                    "weekPlays": {
+                      "type": "integer"
+                    },
+                    "activeDays": {
+                      "type": "integer"
+                    },
+                    "completedPlays": {
+                      "type": "integer"
+                    },
+                    "skippedPlays": {
+                      "type": "integer"
+                    },
+                    "completionRate": {
+                      "type": "number"
+                    },
                     "top": {
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/HistoryStat"
+                      }
+                    },
+                    "topArtists": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryArtistStat"
+                      }
+                    },
+                    "topAlbums": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryAlbumStat"
+                      }
+                    },
+                    "topSources": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistorySourceStat"
+                      }
+                    },
+                    "daily": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryDayStat"
+                      }
+                    },
+                    "hourly": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/HistoryHourStat"
                       }
                     }
                   }

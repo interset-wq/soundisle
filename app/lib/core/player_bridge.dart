@@ -26,19 +26,21 @@ class PlayerBridge {
   bool _running = false;
   bool _reporting = false;
 
-  /// Desktop-only: phones do not expose the core to other processes and ship
-  /// without the CLI, so there is nothing to bridge to.
-  bool get _supported => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+  /// Phones still report state so the embedded core records listening history
+  /// and statistics, but only desktop exposes long-poll transport commands to
+  /// external CLI/MCP clients.
+  bool get _remoteControl =>
+      Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
   Future<void> start() async {
-    if (!_supported || _running) return;
+    if (_running) return;
     _running = true;
     player.addListener(_onPlayerChanged);
     await _report();
     _heartbeat = Timer.periodic(const Duration(seconds: 5), (_) {
       unawaited(_report());
     });
-    unawaited(_pollLoop());
+    if (_remoteControl) unawaited(_pollLoop());
   }
 
   void _onPlayerChanged() {

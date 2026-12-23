@@ -915,11 +915,11 @@ func (s *mcpServer) systemMcpTool(ctx context.Context, args map[string]any) (any
 		return s.api.Events(ctx, sincePtr, types, intArg(args, "waitSeconds", 0), intArg(args, "limit", 200))
 	case "history":
 		if strings.EqualFold(stringArg(args, "mode"), "stats") {
-			return s.api.Stats(ctx)
+			return s.api.StatsWithDays(ctx, intArg(args, "days", 0))
 		}
 		return s.api.History(ctx, intArg(args, "limit", 50))
 	case "stats":
-		return s.api.Stats(ctx)
+		return s.api.StatsWithDays(ctx, intArg(args, "days", 0))
 	case "resolve":
 		return s.resolveTool(ctx, args)
 	default:

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'export_models.dart';
+import 'history_models.dart';
 import 'models.dart';
 import 'tool_models.dart';
 
@@ -435,9 +436,19 @@ class ApiClient {
         .toList();
   }
 
-  /// Play counts and totals aggregated over the whole recorded history.
-  Future<PlaybackStats> playbackStats() async {
-    final json = await _request("GET", "/api/v1/stats") as Map<String, dynamic>;
+  /// Play counts, listening time and breakdowns. [days] limits rankings to
+  /// the recent N local days (0 = all retained history); [tzOffset] keeps
+  /// daily/hourly buckets in the client's timezone.
+  Future<PlaybackStats> playbackStats({int days = 0}) async {
+    final query = <String, dynamic>{
+      'tzOffset': DateTime.now().timeZoneOffset.inMinutes,
+      if (days > 0) 'days': days,
+    };
+    final json = await _request(
+      "GET",
+      "/api/v1/stats",
+      query: query,
+    ) as Map<String, dynamic>;
     return PlaybackStats.fromJson(json);
   }
 

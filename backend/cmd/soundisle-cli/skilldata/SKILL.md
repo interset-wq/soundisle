@@ -111,7 +111,7 @@ description: Use when searching, downloading, exporting, organizing, or playing 
 
 - `system {action:"status"}`, `system {action:"doctor"}`, `system {action:"sources"}` (rich capabilities/caveats), `system {action:"events", since:0, waitSeconds:25, types:["download.done"]}`.
 - `system {action:"settings"}` reads; `system {action:"update_settings", downloadProfile:"high", downloadTier:"ultra", preferredFormat:"mp3", playbackQuality:"standard", ...}` merges fields onto current settings. `downloadProfile` and `playbackQuality` are independent; legacy `preferredQuality` maps to the matching download profile. `downloadTier` optionally remembers an exact source tier (empty clears it) and wins over the profile/format because its container format is part of the tier. Use `GET /api/v1/qualities` (or the app source sheet and per-song download version sheet) to check preview-only/login/VIP tiers, format, kbps and estimated size before promising a version.
-- `system {action:"history", mode:"recent"|"stats"}` for recent plays/stats.
+- `system {action:"history", mode:"recent"|"stats"}` for recent plays or listening statistics (`days` limits stats to recent local days; 0 = all). Stats include actual `totalListenedSeconds`, today/week listening, completion/skip counts and rate, `top` songs, `topArtists`, `topAlbums`, `topSources`, 14-day `daily` and 24-hour `hourly` buckets. On phones the embedded core records the same history while the app plays; no account or network upload is involved.
 - `system {action:"resolve", songs:[...]}` or `queries:[...]` resolves playable stream URLs in one batch; report fallback fields honestly.
 
 ## Bilibili results

@@ -66,6 +66,13 @@ CREATE TABLE IF NOT EXISTS history (
 	played_at INTEGER NOT NULL,
 	song TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS history_sessions (
+	history_id INTEGER PRIMARY KEY,
+	listened_seconds REAL NOT NULL DEFAULT 0,
+	duration_seconds REAL NOT NULL DEFAULT 0,
+	completed INTEGER NOT NULL DEFAULT 0,
+	skipped INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS local_meta (
 	path TEXT PRIMARY KEY,
 	data TEXT NOT NULL

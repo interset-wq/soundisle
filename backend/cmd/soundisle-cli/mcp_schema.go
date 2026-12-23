@@ -300,6 +300,7 @@ func mcpTools() []mcpTool {
 				"types":                    arrayProp("Event type filter, e.g. download.done or a bare prefix like download"),
 				"waitSeconds":              numberProp("Event long-poll seconds (0-25)"),
 				"limit":                    numberProp("Limit for history/resolution candidates"),
+				"days":                     numberProp("For stats: recent-day window (0 = all retained history)"),
 				"mode":                     enumProp("For history: recent (default) or stats", "recent", "stats"),
 				"query":                    stringProp("Single search phrase for resolve"),
 				"queries":                  arrayProp("Batch search phrases for resolve"),

@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
+import '../../core/history_models.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../responsive.dart';
@@ -12,23 +15,33 @@ import '../widgets/cover_art.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/song_tile.dart';
 
+part 'history_page.stats.dart';
+
 /// Listening history and statistics.
 ///
-/// Both halves read the same core sidecar: `/api/v1/history` for the timeline and
-/// `/api/v1/stats` for play counts. The data was always there (the core records a
-/// play on every track change), only the view was missing.
+/// Both halves read the same local core store: `/api/v1/history` for the
+/// timeline (including listened seconds and completion) and `/api/v1/stats`
+/// for listening time, completion and rankings. The data stays on device.
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key});
+  const HistoryPage({super.key, this.initialTab = 0});
+
+  /// 0 = recent plays, 1 = listening statistics.
+  final int initialTab;
 
   @override
   State<HistoryPage> createState() => _HistoryPageState();
 }
 
 class _HistoryPageState extends State<HistoryPage> {
-  /// 0 = 最近播放, 1 = 统计
-  int _tab = 0;
+  late int _tab = widget.initialTab == 1 ? 1 : 0;
+
+  /// 0 = all retained history, 30 / 7 = recent local days.
+  int _rangeDays = 0;
   bool _loading = true;
+  bool _statsLoading = false;
   String? _error;
+  String? _statsError;
+  int _statsGeneration = 0;
   List<PlayHistoryEntry> _entries = const [];
   PlaybackStats _stats = const PlaybackStats();
 
@@ -43,23 +56,55 @@ class _HistoryPageState extends State<HistoryPage> {
     setState(() {
       _loading = true;
       _error = null;
+      _statsError = null;
     });
+    final generation = ++_statsGeneration;
     try {
       final entries = await api.history(limit: 200);
-      final stats = await api.playbackStats();
-      if (!mounted) return;
+      final stats = await api.playbackStats(days: _rangeDays);
+      if (!mounted || generation != _statsGeneration) return;
       setState(() {
         _entries = entries;
         _stats = stats;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _statsGeneration) return;
       setState(() {
         _error = '$error';
         _loading = false;
       });
     }
+  }
+
+  Future<void> _reloadStats() async {
+    final generation = ++_statsGeneration;
+    setState(() {
+      _statsLoading = true;
+      _statsError = null;
+    });
+    try {
+      final stats = await context.read<ApiClient>().playbackStats(
+        days: _rangeDays,
+      );
+      if (!mounted || generation != _statsGeneration) return;
+      setState(() {
+        _stats = stats;
+        _statsLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || generation != _statsGeneration) return;
+      setState(() {
+        _statsLoading = false;
+        _statsError = '$error';
+      });
+    }
+  }
+
+  void _setRange(int days) {
+    if (_rangeDays == days) return;
+    setState(() => _rangeDays = days);
+    _reloadStats();
   }
 
   /// Distinct songs in play order, so one tap can queue what this page shows.
@@ -72,7 +117,7 @@ class _HistoryPageState extends State<HistoryPage> {
     return songs;
   }
 
-  /// 最常听 ranked songs that still carry a full song object; entries recorded
+  /// Most played songs that still carry a full song object; entries recorded
   /// before the field existed cannot be queued and are skipped.
   List<Song> get _topSongs {
     final songs = <Song>[];
@@ -83,16 +128,21 @@ class _HistoryPageState extends State<HistoryPage> {
     return songs;
   }
 
+  String get _subtitle {
+    if (_loading) return '正在读取播放记录';
+    final duration = _stats.totalListenedSeconds > 0
+        ? ' · ${_fmtListenShort(_stats.totalListenedSeconds)}'
+        : '';
+    return '${_stats.totalPlays} 次播放 · ${_stats.uniqueSongs} 首曲目$duration';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final subtitle = _loading
-        ? '正在读取播放记录'
-        : '${_stats.totalPlays} 次播放 · ${_stats.uniqueSongs} 首曲目';
     final queue = _tab == 0 ? _queue : _topSongs;
 
     return PageScaffold(
       title: '收听记录',
-      subtitle: subtitle,
+      subtitle: _subtitle,
       scrollHeader: true,
       actions: [
         if (!_loading && queue.isNotEmpty)
@@ -113,7 +163,7 @@ class _HistoryPageState extends State<HistoryPage> {
           ),
           const SizedBox(width: 8),
           PagePill(
-            label: '统计',
+            label: '听歌统计',
             selected: _tab == 1,
             onTap: () => setState(() => _tab = 1),
           ),
@@ -137,7 +187,7 @@ class _HistoryPageState extends State<HistoryPage> {
       return const EmptyState(
         icon: Icons.play_circle_outline_rounded,
         title: '还没有播放记录',
-        subtitle: '开始听歌后，这里会按时间列出你听过的每一首。',
+        subtitle: '开始听歌后，这里会按时间列出你听过的每一首，并统计收听时长与偏好。',
       );
     }
     final currentKey = context.watch<PlayerController>().current?.key;
@@ -192,86 +242,165 @@ class _HistoryPageState extends State<HistoryPage> {
   // -------------------------------------------------------------- statistics
 
   Widget _statistics(BuildContext context) {
-    final top = _stats.top;
+    final stats = _stats;
+    final top = stats.top;
     final maxCount = top.isEmpty ? 1 : top.first.playCount;
+    final app = context.read<AppState>();
+    final animatedStyle = AnimatedOpacity(
+      opacity: _statsLoading ? 0.55 : 1,
+      duration: const Duration(milliseconds: 160),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _ListeningHero(stats: stats, rangeDays: _rangeDays),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _StatCard(
+                  label: '播放次数',
+                  value: '${stats.totalPlays}',
+                  unit: '次',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatCard(
+                  label: '听过曲目',
+                  value: '${stats.uniqueSongs}',
+                  unit: '首',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatCard(
+                  label: '活跃天数',
+                  value: '${stats.activeDays}',
+                  unit: '天',
+                ),
+              ),
+            ],
+          ),
+          if (stats.completedPlays + stats.skippedPlays > 0) ...[
+            const SizedBox(height: 12),
+            _CompletionCard(stats: stats),
+          ],
+          const SizedBox(height: 18),
+          _WeeklyChart(daily: stats.daily),
+          const SizedBox(height: 12),
+          _RhythmCard(hourly: stats.hourly),
+          if (stats.topArtists.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            const _SectionLabel(title: '常听歌手', hint: '按播放次数排名'),
+            const SizedBox(height: 8),
+            for (var i = 0; i < stats.topArtists.length; i++)
+              _ArtistRow(
+                rank: i + 1,
+                stat: stats.topArtists[i],
+                fraction:
+                    stats.topArtists[i].playCount /
+                    stats.topArtists.first.playCount,
+              ),
+          ],
+          if (stats.topAlbums.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            const _SectionLabel(title: '常听专辑', hint: '按播放次数排名'),
+            const SizedBox(height: 8),
+            for (var i = 0; i < stats.topAlbums.length; i++)
+              _AlbumRow(
+                rank: i + 1,
+                stat: stats.topAlbums[i],
+                fraction:
+                    stats.topAlbums[i].playCount /
+                    stats.topAlbums.first.playCount,
+              ),
+          ],
+          if (stats.topSources.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            const _SectionLabel(title: '音源分布', hint: '按播放次数排序'),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final source in stats.topSources)
+                  _SourceStatChip(
+                    name: app.sourceName(source.source),
+                    stat: source,
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 22),
+          if (top.isEmpty)
+            const EmptyState(
+              icon: Icons.insights_rounded,
+              title: '这个时间范围内没有播放',
+              subtitle: '换一个范围，或再多听几首之后回来看看。',
+            )
+          else ...[
+            const _SectionLabel(title: '最常播放', hint: '按播放次数排名'),
+            const SizedBox(height: 8),
+            for (var i = 0; i < top.length; i++)
+              _StatRow(
+                rank: i + 1,
+                stat: top[i],
+                fraction: top[i].playCount / maxCount,
+                onTap: () {
+                  final songs = _topSongs;
+                  if (songs.isEmpty) return;
+                  playSongList(context, songs, i.clamp(0, songs.length - 1));
+                },
+              ),
+          ],
+        ],
+      ),
+    );
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
       children: [
         Row(
           children: [
             Expanded(
-              child: _StatCard(
-                label: '累计播放',
-                value: '${_stats.totalPlays}',
-                unit: '次',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final entry in const [
+                    (0, '全部'),
+                    (30, '近 30 天'),
+                    (7, '近 7 天'),
+                  ])
+                    PagePill(
+                      label: entry.$2,
+                      selected: _rangeDays == entry.$1,
+                      onTap: () => _setRange(entry.$1),
+                    ),
+                ],
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StatCard(
-                label: '听过曲目',
-                value: '${_stats.uniqueSongs}',
-                unit: '首',
+            if (_statsLoading)
+              const Padding(
+                padding: EdgeInsets.only(left: 10),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StatCard(
-                label: '单曲最多',
-                value: '${top.isEmpty ? 0 : top.first.playCount}',
-                unit: '次',
-              ),
-            ),
           ],
         ),
-        const SizedBox(height: 22),
-        if (top.isEmpty)
-          const EmptyState(
-            icon: Icons.insights_rounded,
-            title: '还没有足够的统计',
-            subtitle: '多听几首之后，这里会排出你最常听的曲目。',
-          )
-        else ...[
+        if (_statsError != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                const Text(
-                  '最常播放',
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Text(
-                  '按累计播放次数排名',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: context.neutral(0.35),
-                  ),
-                ),
-              ],
-            ),
+            padding: const EdgeInsets.only(top: 10),
+            child: _InlineError(message: _statsError!, onRetry: _reloadStats),
           ),
-          for (var i = 0; i < top.length; i++)
-            _StatRow(
-              rank: i + 1,
-              stat: top[i],
-              fraction: top[i].playCount / maxCount,
-              onTap: () {
-                final songs = _topSongs;
-                if (songs.isEmpty) return;
-                playSongList(context, songs, i.clamp(0, songs.length - 1));
-              },
-            ),
-        ],
+        const SizedBox(height: 14),
+        animatedStyle,
         const SizedBox(height: 18),
         Text(
-          '播放记录由本地核心维护，最多保留最近 1000 次播放，不上传任何服务器。',
+          '收听时长按实际播放秒数累计；播放记录由本地核心维护，最多保留最近 1000 次播放，不上传任何服务器。',
           style: TextStyle(
             fontSize: 11,
             height: 1.6,
@@ -282,6 +411,8 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 }
+
+// ---------------------------------------------------------------- timeline UI
 
 class _DayHeader extends StatelessWidget {
   const _DayHeader({required this.label});
@@ -311,7 +442,7 @@ class _DayHeader extends StatelessWidget {
   }
 }
 
-/// One 46px play: cover, song, artist, then the clock time it started.
+/// One play: cover, song, artist/listening detail, then the clock time.
 class _HistoryRow extends StatefulWidget {
   const _HistoryRow({
     required this.entry,
@@ -339,6 +470,15 @@ class _HistoryRowState extends State<_HistoryRow> {
     final clock =
         '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
     final app = context.read<AppState>();
+    final artist = song.displayArtist.isEmpty ? '未知艺术家' : song.displayArtist;
+    final entry = widget.entry;
+    final listenLabel = entry.completed
+        ? '听完 ${_fmtClock(entry.listenedSeconds)}'
+        : entry.skipped && entry.listenedSeconds <= 0
+        ? '跳过'
+        : entry.listenedSeconds > 0
+        ? '听 ${_fmtClock(entry.listenedSeconds)}'
+        : '';
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -387,7 +527,7 @@ class _HistoryRowState extends State<_HistoryRow> {
               Expanded(
                 flex: 3,
                 child: Text(
-                  song.displayArtist.isEmpty ? '未知艺术家' : song.displayArtist,
+                  listenLabel.isEmpty ? artist : '$artist · $listenLabel',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: context.neutral(0.5)),
@@ -456,10 +596,10 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 15),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       decoration: BoxDecoration(
         color: context.subtleFill,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: context.subtleBorder),
       ),
       child: Column(
@@ -467,28 +607,34 @@ class _StatCard extends StatelessWidget {
         children: [
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 11, color: context.neutral(0.42)),
           ),
-          const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.6,
-                  fontFeatures: [FontFeature.tabularFigures()],
+          const SizedBox(height: 5),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 3),
-              Text(
-                unit,
-                style: TextStyle(fontSize: 11.5, color: context.neutral(0.42)),
-              ),
-            ],
+                const SizedBox(width: 3),
+                Text(
+                  unit,
+                  style: TextStyle(fontSize: 11, color: context.neutral(0.42)),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -512,8 +658,11 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final detail = stat.listenedSeconds > 0
+        ? '${stat.playCount} 次 · ${_fmtListenShort(stat.listenedSeconds)}'
+        : '${stat.playCount} 次';
     return Container(
-      height: 44,
+      height: 46,
       margin: const EdgeInsets.only(bottom: 2),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -572,8 +721,9 @@ class _StatRow extends StatelessWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
-                    '${stat.playCount} 次',
+                    detail,
                     style: TextStyle(
                       fontSize: 11.5,
                       fontFeatures: const [FontFeature.tabularFigures()],

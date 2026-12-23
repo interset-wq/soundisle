@@ -74,7 +74,7 @@ Common error codes: `invalid_arguments`, `no_match`, `no_trustworthy_match`,
 | `player` | Player transport, queue read/edit | `action` (`status`, `queue`, `play`, `pause`, `toggle`, `next`, `previous`, `stop`, `seek`, `volume`, `replace`, `append`, `insert`, `set`, `remove`, `jump`, `shuffle`, `clear`), plus song selectors/`index`/`indices`/`startIndex`/`loop`/`position`/`volumePercent`/`enabled` |
 | `jobs` | Download task list/wait/manage | `action` (`downloads` default, `wait`, `cancel`, `retry`, `repair`, `repair_all`), `status`, `ids[]`/`id`, `timeoutSeconds`, `confirm` |
 | `tools` | Media toolbox (desktop ffmpeg or Android/iOS platform codecs) | `action` (`capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`), `inputs[]`/`paths[]`/`path`, format/bitrate/trim/repair options, `wait`, `timeoutSeconds` |
-| `system` | Status, diagnostics, settings, events, history, stream resolve | `action` (`status` default, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve`), settings fields (`downloadProfile`, `downloadTier`, `preferredFormat`, `playbackQuality`, legacy `preferredQuality`), event cursor/filter, song selectors + quality policy for `resolve` |
+| `system` | Status, diagnostics, settings, events, history/stats, stream resolve | `action` (`status` default, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve`), settings fields (`downloadProfile`, `downloadTier`, `preferredFormat`, `playbackQuality`, legacy `preferredQuality`), `limit`/`mode`/`days` for history and stats, event cursor/filter, song selectors + quality policy for `resolve` |
 
 ## Batch inputs
 
@@ -250,7 +250,7 @@ skill and client configs should use the new names:
 | `download` (single) | `download` (batch inputs; result has `summary`/`items`/`tasks`) |
 | `playlists`, `import_list`, `import_m3u`, `export_m3u` | `playlists` actions `import_list`, `import_m3u`, `export_m3u` |
 | `library`, `library_edit`, `library_cleanup` | `library` actions `list`, `scan`, `meta`, `complete`, `duplicates`, `dedupe`, `trash` |
-| `settings`, `status`, `doctor`, `sources`, `events`, `history`, `resolve` | `system` actions `settings`, `update_settings`, `status`, `doctor`, `sources`, `events`, `history`, `stats`, `resolve` |
+| `settings`, `status`, `doctor`, `sources`, `events`, `history`, `resolve` | `system` actions `settings`, `update_settings`, `status`, `doctor`, `sources`, `events`, `history`, `stats`, `resolve`; `system {action:"stats", days:7}` returns listening time, completion and breakdowns |
 | `tools` | `tools` (same action names) |
 
 ## Pre-v1.7 workflow audit

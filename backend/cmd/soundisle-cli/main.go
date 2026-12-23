@@ -939,7 +939,7 @@ Commands:
   discover [action]    Recommendations, charts, categories and hot songs
   library [action]     List or rescan local music; dedupe, trash, meta or complete
   tools [action]       Desktop media toolbox: convert, trim, extract, repair jobs
-  history [mode]       Recent plays (recent) or play-count stats (stats)
+  history [mode]       Recent plays (recent) or listening stats (stats, --days N)
   export [action]      Export to a TF-card/device folder (--target tf-card-mp3
                        --to DIR --wait), or manage jobs (list, presets, show,
                        cancel, retry); see "export help"

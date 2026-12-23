@@ -461,3 +461,29 @@ cover + progress template:
   音乐库与下载 shows the remembered tier with a clear action and search entry.
 - Batch downloads (collection/playlist/toplist headers) keep using the saved
   global policy directly.
+
+## Listening history and statistics
+
+- The player bridge reports state on phones too (state/heartbeat only; desktop
+  keeps external long-poll transport), so the embedded core records the same
+  history on mobile and desktop. `ApplyPlayerState` feeds a listening tracker
+  that sums bounded audible progress, keeps a session across pauses, and
+  finalizes completion/skip metadata on track change, stop or disconnect;
+  `history_sessions` persists it alongside the existing `history` table.
+- **History page (`history_page.dart`)**: the 我的 header now has a dedicated
+  `Insights` action opening `HistoryPage(initialTab: 1)` while the history icon
+  opens recent plays. Timeline rows show `听完 3:01` / `听 0:15` beside the
+  artist when listening data exists; legacy core rows still render unchanged.
+- **Stats dashboard**: range pills (`全部` / `近 30 天` / `近 7 天`) drive
+  `/api/v1/stats?days=…&tzOffset=…` with a subtle opacity-only loading state
+  and inline retry on failure. A gradient Ink Glass hero shows the selected
+  range's listening time, average per play, today/week chips, followed by
+  three stat cards, completion-rate progress, a 7-day bar chart, a 24-hour
+  listening rhythm, ranked artists/albums with proportional accent bars, and
+  source distribution chips. Empty ranges keep an explained empty state.
+- **Additive API**: `/api/v1/stats` adds `totalListenedSeconds`,
+  `todayListenedSeconds`, `weekListenedSeconds`, `todayPlays`, `weekPlays`,
+  `activeDays`, `completedPlays`, `skippedPlays`, `completionRate`,
+  `topArtists`, `topAlbums`, `topSources`, `daily` and `hourly`; `HistoryEntry`
+  adds `id`, `listenedSeconds`, `durationSeconds`, `completed`, `skipped`.
+  Existing keys (`totalPlays`, `uniqueSongs`, `top`) remain compatible.

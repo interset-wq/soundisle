@@ -96,6 +96,15 @@ class _LibraryPageState extends State<LibraryPage>
                   title: '我的',
                   actions: [
                     IconButton(
+                      tooltip: '听歌统计',
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const HistoryPage(initialTab: 1),
+                        ),
+                      ),
+                      icon: const Icon(Icons.insights_rounded),
+                    ),
+                    IconButton(
                       tooltip: '收听记录',
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const HistoryPage()),
@@ -167,6 +176,20 @@ class _LibraryPageState extends State<LibraryPage>
           ),
           tabs,
           const SizedBox(width: 4),
+          IconButton(
+            tooltip: '听歌统计',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const HistoryPage(initialTab: 1),
+              ),
+            ),
+            icon: Icon(
+              Icons.insights_rounded,
+              size: 19,
+              color: context.neutral(0.55),
+            ),
+          ),
           IconButton(
             tooltip: '\u6700\u8fd1\u64ad\u653e',
             visualDensity: VisualDensity.compact,

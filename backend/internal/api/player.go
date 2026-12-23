@@ -440,6 +440,7 @@ func (s *Service) handlePlayerState(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, s.Player.Snapshot())
 	case http.MethodDelete:
 		s.Player.Disconnect(r.URL.Query().Get("clientId"))
+		s.History.FinishPlayback(time.Now())
 		s.Events.Publish("playback.changed", map[string]any{"player": s.Player.Snapshot()})
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	default:
@@ -453,12 +454,10 @@ func (s *Service) handlePlayerState(w http.ResponseWriter, r *http.Request) {
 func (s *Service) ApplyPlayerState(state PlayerSnapshot) PlayerSnapshot {
 	prev := s.Player.Snapshot()
 	out := s.Player.UpdateState(state)
-	// A different song than the previous report means the user (or queue)
-	// started a new track: record it so agents can read real play history.
-	if state.Playing && state.Song != nil &&
-		historySongKey(state.Song) != historySongKey(prev.Song) {
-		s.History.Record(state.Song, time.Now())
-	}
+	// Fold every report into the listening ledger: a different playing song
+	// starts a new entry, periodic reports accumulate audible seconds, and
+	// pauses/stops preserve completion/skip metadata for agents and the UI.
+	s.History.TrackPlayback(state.Song, state.Playing, state.Position, state.Duration, time.Now())
 	if playbackChanged(prev, out) {
 		s.Events.Publish("playback.changed", map[string]any{"player": out})
 	}

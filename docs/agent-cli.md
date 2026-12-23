@@ -579,6 +579,20 @@ GET    /api/v1/tools/repairs
 POST   /api/v1/tools/repairs/{id}/rollback
 ```
 
+### Listening history and statistics
+
+`soundisle-cli history recent [--limit N]` lists recent plays with optional
+`listenedSeconds`, `durationSeconds`, `completed` and `skipped` metadata;
+`soundisle-cli history stats [--days N]` aggregates actual listening time,
+today/week totals, completion rate, top songs/artists/albums/sources, 14-day
+daily activity and 24-hour listening rhythm. `days` limits rankings to the recent
+local N days (`0` keeps all retained history); the API accepts `tzOffset` in
+minutes east of UTC so charts match the client timezone. Both the desktop app
+and the phone's embedded core report playback state, so mobile listening is
+recorded too. History stays in local SQLite (up to 1000 plays) and is never
+uploaded. The same data drives the app's 收听记录 → 听歌统计 screen and the MCP
+`system {action:"stats", days:7}` call.
+
 ## Headless mode (headless)
 
 On machines without a desktop session (NAS, mini PC, servers running only agents), the core can decode and output sound itself without opening the Flutter app:
@@ -633,7 +647,7 @@ batch inputs, refs, confirmation rules and examples live in
 | `player` | Player `status`/`queue`, transport controls (`play`/`pause`/`toggle`/`next`/`previous`/`stop`/`seek`/`volume`) and queue edits (`replace`/`append`/`insert`/`set`/`remove`/`jump`/`shuffle`/`clear`) with one-call confirmation. |
 | `jobs` | Download tasks `downloads`, `wait` (blocks for `ids` or all active), `cancel`, `retry`, `repair`, `repair_all`. |
 | `tools` | Media toolbox through one `action` enum (desktop ffmpeg or mobile platform codecs): `capabilities`, `inspect`, `jobs`, `convert`, `trim`, `extract`, `repair_preview`, `repair_apply`, `repairs`, `repair_rollback`, `cancel`, `retry`, `remove`, `clear`. Batch `inputs[]`; job fields keep `id/status/progress/error/input/output`. |
-| `system` | `status`, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats`, `resolve` (batch stream resolution). |
+| `system` | `status`, `doctor`, `sources`, `settings`, `update_settings`, `events`, `history`, `stats` (`days` window), `resolve` (batch stream resolution). |
 
 Task tools return a `summary` plus per-item `items` for batch inputs, follow
 MCP annotations and `outputSchema`, and use structured errors (`code`, `hint`,

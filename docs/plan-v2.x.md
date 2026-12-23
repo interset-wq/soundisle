@@ -1,6 +1,6 @@
 # v2.1.0 - v2.3.0 Development Plan - Everyday Companion Series
 
-Status: v2.1.0/v2.2.0 released, v2.3.0 ready for release (opened 2026-12-23)
+Status: v2.1.0/v2.2.0 released 2026-12-23 without iOS IPA (macOS runner queue cancellations not retried); v2.3.0 implemented, release pending next window (opened 2026-12-23)
 Owner: agent (self-directed milestones)
 Plan of record: [`docs/roadmap.md`](roadmap.md)
 
@@ -65,7 +65,7 @@ and phone cannot hand data to each other.
 - [x] Smoke: Android emulator export -> add data -> import older backup ->
       summary counts, repeated import no-op, malformed file leaves state
       untouched; desktop file picker if available.
-- [ ] Release v2.1.0 via shared release gate; verify tag CI and release assets.
+- [ ] Release v2.1.0 via shared release gate; verify tag CI and release assets. Tag CI passed except iOS IPA (macOS runner queue cancelled the job; not retried); release has Android/Windows/Linux/macOS + `update.json`.
 
 ## v2.2.0 - Artist page
 
@@ -92,7 +92,7 @@ keyword search. There is no artist destination with top songs and albums.
 - [x] Docs: `CHANGELOG.md` `## 2.2.0`, `docs/design.md`, roadmap status.
 - [x] Smoke on Android emulator (player/stats artist entry, album tap, back);
       desktop if available.
-- [ ] Release v2.2.0 via shared release gate; verify tag CI and release assets.
+- [ ] Release v2.2.0 via shared release gate; verify tag CI and release assets. Tag CI passed except iOS IPA (same runner queue cancellation); release has Android/Windows/Linux/macOS + `update.json`.
 
 ## v2.3.0 - Daily mix on home
 
@@ -114,7 +114,7 @@ option beyond the random hero button.
       and cover the play action plus hidden-when-empty state.
 - [x] Docs: `CHANGELOG.md` `## 2.3.0`, `docs/design.md`, roadmap status.
 - [x] Smoke on Android emulator (card appears, play starts mix).
-- [ ] Release v2.3.0 via shared release gate; verify tag CI and release assets.
+- [ ] Release v2.3.0 via shared release gate; verify tag CI and release assets (pending next release window; at most one release per day).
 
 ## Later (not started)
 

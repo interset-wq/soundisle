@@ -102,6 +102,10 @@ ship early as a `Z` bump.
 Before any release, bump [music-lib](https://github.com/guohuiyuan/music-lib) if
 upstream published a new version.
 
+Ship at most one release per day. Do not retry a failed or cancelled CI run in
+a loop: record the missing asset honestly in the plan and fix it in a later
+release window.
+
 The agent owns the release gate end to end: it checks upstream `music-lib`,
 runs the automated tests and the platform smoke checks it can perform, and
 drives `scripts/release.sh` and the tag-push CI release. There is no separate

@@ -92,6 +92,8 @@ Before tagging any version, all of these must be true:
 - [ ] The tree is clean, all changes are on `main`, and the tag matches
       `app/pubspec.yaml`.
 - [ ] `gh` usage stays under 10 manual calls per minute (see `AGENTS.md`).
+- [ ] At most one release ships per day; failed or cancelled CI runs are
+      recorded honestly, not retried in a loop.
 
 ## Assets per release
 
@@ -928,14 +930,19 @@ later release blocks an earlier one.
 - **v2.1.0 - Backup & restore**: additive `/api/v1/backup` export and
   merge-restore (portable settings, favorites/playlists, listening history;
   cookies and machine paths excluded), CLI `backup export/import`, and a
-  Flutter settings card with platform save/open. Status (2026-12-23): in
-  progress.
+  Flutter settings card with platform save/open. Status (2026-12-23):
+  released (Android/Windows/Linux/macOS + `update.json`); iOS IPA pending
+  because the macOS runner queue cancelled the tag job and retries are not
+  looped.
 - **v2.2.0 - Artist page**: a client-derived artist destination over raw typed
   search (top songs and albums), reachable from the player, song actions and
-  listening stats. Implemented; release pending.
+  listening stats. Status (2026-12-23): released
+  (Android/Windows/Linux/macOS + `update.json`); iOS IPA pending for the same
+  macOS runner queue reason.
 - **v2.3.0 - Daily mix on home**: a compact "每日推荐" card backed by the
-  existing `buildDailyMix`, wired into the home page. Implemented; release
-  pending.
+  existing `buildDailyMix`, wired into the home page; the player header also
+  keeps long fallback notices clear of its buttons. Implemented; release
+  pending (next release window, at most one release per day).
 - **v2.4.0 (planned)**: mobile local import (device media/file picker), share
   sheet, background task hardening and first-run onboarding.
 - **v2.5.0 (planned)**: lyric translation/source switching/editing, playlist

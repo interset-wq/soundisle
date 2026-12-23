@@ -36,7 +36,8 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+class _AppShellState extends State<AppShell>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   /// Page titles in `_pages` order; 工具 is a top-level destination everywhere.
   static const _titles = ['榜单', '我的', '设置', '歌单', '工具'];
 
@@ -47,6 +48,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _contentNavigatorKey =
       GlobalKey<NavigatorState>();
   final ValueNotifier<int> _index = ValueNotifier<int>(0);
+
+  /// Soft cross-fade when the destination changes; the IndexedStack keeps
+  /// every page's state, so only the incoming frame fades in.
+  late final AnimationController _tabFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    value: 1,
+  );
   ToolsService? _tools;
   int _seenToolboxRequest = 0;
 
@@ -89,6 +98,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _tabFade.dispose();
     _tools?.removeListener(_onToolsChanged);
     WidgetsBinding.instance.removeObserver(this);
     _index.dispose();
@@ -127,6 +137,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final app = context.read<AppState>();
     if (app.nowPlayingOpen) app.setNowPlayingOpen(false);
     _contentNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+    if (_index.value != index && !MediaQuery.disableAnimationsOf(context)) {
+      _tabFade.forward(from: 0);
+    }
     _index.value = index;
   }
 
@@ -200,18 +213,23 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     return ValueListenableBuilder<int>(
       valueListenable: _index,
       builder: (context, index, _) {
-        return IndexedStack(
-          index: index,
-          children: [
-            ..._pages,
-            // 歌单页懒加载：等首次切到这个 tab 才发起请求，骨架屏
-            // 才有被看见的机会（其余页保持常驻）。
-            PlaylistsPage(
-              active: index == _pages.length,
-              onOpenSearch: _openSearch,
-            ),
-            ToolboxPage(active: index == _toolboxIndex),
-          ],
+        return FadeTransition(
+          opacity: Tween<double>(begin: 0.55, end: 1).animate(
+            CurvedAnimation(parent: _tabFade, curve: Curves.easeOutCubic),
+          ),
+          child: IndexedStack(
+            index: index,
+            children: [
+              ..._pages,
+              // 歌单页懒加载：等首次切到这个 tab 才发起请求，骨架屏
+              // 才有被看见的机会（其余页保持常驻）。
+              PlaylistsPage(
+                active: index == _pages.length,
+                onOpenSearch: _openSearch,
+              ),
+              ToolboxPage(active: index == _toolboxIndex),
+            ],
+          ),
         );
       },
     );

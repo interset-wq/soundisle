@@ -165,9 +165,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     slivers: [
                       if (_sectionOpen && !_searching)
                         PageHeaderBar(
-                          // The section renders its own heading; the bar is
-                          // the breadcrumb back to the catalog.
-                          title: '设置',
+                          // The section title lives in the header on phones;
+                          // the sections drop their own heading (see
+                          // SettingsPaneScope).
+                          title: _section.label,
                           leading: IconButton(
                             tooltip: '返回设置分类',
                             onPressed: () =>
@@ -207,7 +208,10 @@ class _SettingsPageState extends State<SettingsPage> {
                               child: _searching
                                   ? _resultsBody()
                                   : _sectionOpen
-                                  ? _buildSection()
+                                  ? SettingsPaneScope(
+                                      compact: true,
+                                      child: _buildSection(),
+                                    )
                                   : _catalog(),
                             ),
                           ),

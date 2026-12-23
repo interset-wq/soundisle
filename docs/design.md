@@ -381,8 +381,10 @@ source ids:
 - Narrow windows no longer pin a horizontal category chip strip over the
   content. The settings home is now a first-level catalog: grouped cards
   (偏好 / 内容 / 应用) with the section icon, label, one-line description and a
-  chevron. Tapping a card opens that section; the pinned bar becomes a
-  breadcrumb (back arrow + 设置) while the section keeps its own heading.
+  chevron. Tapping a card opens that section: the pinned bar shows the back
+  arrow and the section title, and the section drops its own icon/title/
+  subtitle heading (its action, such as 重置本页, stays at the top of the
+  content through `SettingsPaneScope`).
 - The search field stays available in both levels, so a query can jump from
   anywhere to a matching setting; clearing it returns to the open section.
 - Wide windows keep the 236px category column and the two-pane layout.

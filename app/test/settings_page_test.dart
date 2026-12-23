@@ -93,6 +93,10 @@ void main() {
           expect(find.text('外观'), findsNothing);
           await tester.tap(find.text('通用'));
           await tester.pump();
+          // The section title moves into the header on phones; the content
+          // keeps only the section's controls (and its reset action).
+          expect(find.text('通用'), findsOneWidget);
+          expect(find.text('重置本页'), findsOneWidget);
         }
         expect(find.text('通用'), findsWidgets);
         expect(find.text('外观'), findsOneWidget);

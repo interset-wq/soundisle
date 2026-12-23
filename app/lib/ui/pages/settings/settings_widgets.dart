@@ -20,6 +20,29 @@ const double kSettingsMaxContent = 760;
 
 /// Page title, one-line description and an optional page-level action such as
 /// "重置本页". Sections own their header so each one can describe itself.
+/// Tells section widgets they render inside the phone drill-down, where the
+/// page header already owns the section title. Headers then drop their icon,
+/// title and subtitle but keep any action (for example 重置本页).
+class SettingsPaneScope extends InheritedWidget {
+  const SettingsPaneScope({
+    super.key,
+    required this.compact,
+    required super.child,
+  });
+
+  final bool compact;
+
+  static bool compactOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<SettingsPaneScope>()
+          ?.compact ??
+      false;
+
+  @override
+  bool updateShouldNotify(SettingsPaneScope oldWidget) =>
+      compact != oldWidget.compact;
+}
+
 class SettingsPaneHeader extends StatelessWidget {
   const SettingsPaneHeader({
     super.key,
@@ -36,6 +59,11 @@ class SettingsPaneHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (SettingsPaneScope.compactOf(context)) {
+      final action = this.action;
+      if (action == null) return const SizedBox.shrink();
+      return Align(alignment: Alignment.centerRight, child: action);
+    }
     final accent = AppColors.accent;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

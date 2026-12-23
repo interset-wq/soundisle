@@ -487,3 +487,9 @@ cover + progress template:
   `topArtists`, `topAlbums`, `topSources`, `daily` and `hourly`; `HistoryEntry`
   adds `id`, `listenedSeconds`, `durationSeconds`, `completed`, `skipped`.
   Existing keys (`totalPlays`, `uniqueSongs`, `top`) remain compatible.
+
+## Backup and restore
+
+- **Settings -> 通用 -> 数据与备份** (`backup_card.dart`): two rows (导出备份 / 从备份恢复) in the shared `SettingsSectionCard`, with a search entry (`backup`) and inline busy spinners on the active row. Export builds the JSON via `GET /api/v1/backup` and saves it with platform file IO: desktop native save dialog (`file_selector`), Android MediaStore `Download/Soundisle` via the `exportDocument` bridge, iOS app Documents exposed in Files (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`). Import opens a JSON file, validates the `soundisle-backup` envelope locally, confirms the additive merge, posts to `POST /api/v1/backup`, refreshes settings and collections, and shows a summary dialog (or an inline failure message); invalid/foreign files fail before any request.
+- **Backup bundle (`backup.go`, `backup_models.dart`)**: format `soundisle-backup`, `schemaVersion: 1`, portable settings subset, collections and history. Cookies, download folder, asset cache and extra music directories are omitted; restores keep the target machine's paths and cookies. Regular playlists still accept only local songs; favorites accept any source. Import is idempotent and additive (playlists match by id then name, songs by source + id, history by source + id + playedAt with listening metadata). Newer schema versions return 422; malformed documents return 400 without changing state.
+- **CLI**: `soundisle-cli backup export [--out FILE]` (pure JSON on stdout without `--out`) and `backup import <FILE|->` with `--json` summaries, documented in `docs/agent-cli.md` and the bundled skill.

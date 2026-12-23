@@ -94,6 +94,8 @@ func run(args []string) int {
 		return cmdTools(ctx, opts, commandArgs)
 	case "history":
 		return cmdHistory(ctx, opts, commandArgs)
+	case "backup":
+		return cmdBackup(ctx, opts, commandArgs)
 	case "export":
 		return cmdExport(ctx, opts, commandArgs)
 	case "import":
@@ -940,6 +942,8 @@ Commands:
   library [action]     List or rescan local music; dedupe, trash, meta or complete
   tools [action]       Desktop media toolbox: convert, trim, extract, repair jobs
   history [mode]       Recent plays (recent) or listening stats (stats, --days N)
+  backup export|import Back up playlists, favorites, settings and history, or
+                       merge-import a backup file (export [--out FILE] | import FILE)
   export [action]      Export to a TF-card/device folder (--target tf-card-mp3
                        --to DIR --wait), or manage jobs (list, presets, show,
                        cancel, retry); see "export help"

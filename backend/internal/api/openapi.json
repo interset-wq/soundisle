@@ -643,6 +643,58 @@
           }
         }
       },
+      "BackupSettings": {
+        "type": "object",
+        "description": "Portable preferences stored in a backup. Machine-specific folders are intentionally absent.",
+        "properties": {
+          "filenameTemplate": { "type": "string" },
+          "embedLyrics": { "type": "boolean" },
+          "defaultSearchSources": { "type": "array", "items": { "type": "string" } },
+          "preferredQuality": { "type": "string" },
+          "downloadProfile": { "type": "string" },
+          "preferredFormat": { "type": "string" },
+          "downloadTier": { "type": "string" },
+          "playbackQuality": { "type": "string" },
+          "themeMode": { "type": "string" },
+          "enabledSources": { "type": "array", "items": { "type": "string" } },
+          "exportAssetsToSongFolder": { "type": "boolean" },
+          "loudnessMode": { "type": "string" },
+          "loudnessTargetLufs": { "type": "number" }
+        }
+      },
+      "BackupBundle": {
+        "type": "object",
+        "description": "Portable Soundisle backup document. Cookies and local folders are never included.",
+        "required": ["format", "schemaVersion", "settings", "collections", "history"],
+        "properties": {
+          "format": { "type": "string", "description": "Always soundisle-backup." },
+          "schemaVersion": { "type": "integer", "description": "Currently 1; newer versions are rejected with 422." },
+          "appVersion": { "type": "string" },
+          "exportedAt": { "type": "string", "format": "date-time" },
+          "settings": { "$ref": "#/components/schemas/BackupSettings" },
+          "collections": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Collection" }
+          },
+          "history": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/HistoryEntry" }
+          }
+        }
+      },
+      "BackupImportSummary": {
+        "type": "object",
+        "description": "Counts of what an additive backup restore changed.",
+        "properties": {
+          "collectionsCreated": { "type": "integer" },
+          "collectionsMerged": { "type": "integer" },
+          "songsAdded": { "type": "integer" },
+          "songsSkipped": { "type": "integer" },
+          "historyAdded": { "type": "integer" },
+          "historySkipped": { "type": "integer" },
+          "settingsApplied": { "type": "boolean" }
+        }
+      },
       "SourceInfo": {
         "type": "object",
         "description": "Static source metadata, coarse legacy booleans and detailed capabilities derived from the pinned music-lib provider implementation. Static capability booleans never change on transient failures; runtime status lives on /api/v1/sources/status.",
@@ -5404,6 +5456,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TrashResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backup": {
+      "get": {
+        "summary": "Export user-owned data as a portable JSON backup",
+        "description": "Includes portable settings, local collections and play history. Login cookies and machine-specific paths are never included.",
+        "responses": {
+          "200": {
+            "description": "Portable backup document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupBundle"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Merge-import a portable JSON backup",
+        "description": "Additive and idempotent: existing collections, songs, history, local paths and cookies are preserved. Newer unsupported schema versions return 422.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupBundle"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Restore summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupImportSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or foreign backup document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unsupported newer backup schema version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

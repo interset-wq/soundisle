@@ -1,6 +1,6 @@
 # Roadmap and Release Plan
 
-Owner: whoever is working the repo. Status: revised 2026-12-22.
+Owner: whoever is working the repo. Status: revised 2026-12-23.
 This document is the plan of record; `AGENTS.md` holds the rules that do not
 change per milestone.
 
@@ -125,6 +125,11 @@ only after the previous one shipped.
 | v1.10.0 | Capability truth | Real `music-lib` capability matrix, source-aware UI gating, provider diagnostics |
 | v1.11.0 | Hardening & polish | API/CLI consistency, oversized module splits, playback/download/library pain points, remaining UI polish |
 | v2.0.0 | Mobile tools | On-device encode/trim, toolbox promoted to a top-level destination everywhere |
+| v2.1.0 | Backup & restore | Portable JSON backup of playlists, favorites, settings and listening history |
+| v2.2.0 | Artist page | Artist destination with top songs and albums from raw search |
+| v2.3.0 | Daily mix on home | Personal daily mix card using local favorites and recent plays |
+| v2.4.0 | Mobile library & sharing | On-device music import, share sheet, background task hardening (planned) |
+| v2.5.0 | Lyrics & playlist polish | Lyric translation/source switching, playlist ordering, smart playlists (planned) |
 
 ## M0 — v1.0.15: Foundation
 
@@ -913,6 +918,27 @@ and format policy, offline export and capability model this milestone reuses.
       v2.0.0 because no device was available; Android debug APK and desktop
       platform-runtime protocol smokes passed, and the tag CI builds the iOS
       Runner on macOS.)
+
+## M13 - v2.1.0 to v2.3.0: Everyday companion series
+
+Checklists and release scope for this series: [`docs/plan-v2.x.md`](plan-v2.x.md).
+Each release ships on its own once its short checklist passes; nothing in a
+later release blocks an earlier one.
+
+- **v2.1.0 - Backup & restore**: additive `/api/v1/backup` export and
+  merge-restore (portable settings, favorites/playlists, listening history;
+  cookies and machine paths excluded), CLI `backup export/import`, and a
+  Flutter settings card with platform save/open. Status (2026-12-23): in
+  progress.
+- **v2.2.0 - Artist page**: a client-derived artist destination over raw typed
+  search (top songs and albums), reachable from the player, song actions and
+  listening stats. Status: planned.
+- **v2.3.0 - Daily mix on home**: a compact "每日推荐" card backed by the
+  existing `buildDailyMix`, wired into the home page. Status: planned.
+- **v2.4.0 (planned)**: mobile local import (device media/file picker), share
+  sheet, background task hardening and first-run onboarding.
+- **v2.5.0 (planned)**: lyric translation/source switching/editing, playlist
+  reordering, smart playlists.
 
 ## Decisions already made
 

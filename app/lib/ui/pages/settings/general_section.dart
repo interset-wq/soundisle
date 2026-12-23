@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import 'backup_card.dart';
 import 'settings_nav.dart';
 import 'settings_widgets.dart';
 
@@ -96,6 +97,7 @@ class GeneralSection extends StatelessWidget {
             ],
           ),
         ),
+        SettingsAnchor(id: 'backup', child: const BackupCard()),
         const SizedBox(height: 24),
       ],
     );

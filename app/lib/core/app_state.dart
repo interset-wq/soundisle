@@ -401,6 +401,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Re-reads settings and playlists after a backup restore so the current
+  /// page reflects merged data immediately.
+  Future<void> refreshAfterRestore() async {
+    await Future.wait([_reloadSettings(), refreshCollections()]);
+  }
+
   Future<void> refreshLibrary() async {
     localSongs = await api.library();
     onLocalSongsChanged?.call();

@@ -39,6 +39,28 @@ class StorageBridge {
     }
   }
 
+  /// Saves a small UTF-8 document such as a backup JSON into the shared
+  /// `Download/Soundisle` folder. Returns a user-facing location such as
+  /// `Download/Soundisle/soundisle-backup-....json`.
+  static Future<String?> exportDocument({
+    required String fileName,
+    required String content,
+    String mimeType = 'application/json',
+  }) async {
+    if (!supported) return null;
+    try {
+      return await _channel.invokeMethod<String>('exportDocument', {
+        'fileName': fileName,
+        'content': content,
+        'mimeType': mimeType,
+      });
+    } on PlatformException catch (error) {
+      throw StorageException(error.message ?? '保存文件失败');
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Restores tracks exported to `Music/Soundisle` (or the legacy
   /// `Music/声屿`) into [dir].
   ///
@@ -48,8 +70,10 @@ class StorageBridge {
   static Future<ImportSummary?> importExported({required String dir}) async {
     if (!supported) return null;
     try {
-      final result =
-          await _channel.invokeMapMethod<String, dynamic>('importExported', {'dir': dir});
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'importExported',
+        {'dir': dir},
+      );
       if (result == null) return null;
       return ImportSummary(
         found: (result['found'] as num?)?.toInt() ?? 0,

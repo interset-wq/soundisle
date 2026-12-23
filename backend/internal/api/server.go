@@ -94,6 +94,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/sources/status", s.handleSourcesStatus)
 	mux.HandleFunc("GET /api/settings", s.handleSettings)
 	mux.HandleFunc("PUT /api/settings", s.handleUpdateSettings)
+	mux.HandleFunc("GET /api/backup", s.handleBackup)
+	mux.HandleFunc("POST /api/backup", s.handleBackup)
 	mux.HandleFunc("GET /api/cookies", s.handleCookies)
 	mux.HandleFunc("PUT /api/cookies", s.handleCookies)
 	mux.HandleFunc("GET /api/search", s.handleSearch)

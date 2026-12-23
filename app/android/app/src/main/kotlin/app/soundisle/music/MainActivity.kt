@@ -243,6 +243,7 @@ class MainActivity : AudioServiceActivity() {
     private fun handleStorage(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "exportAudio" -> exportAudio(call, result)
+            "exportDocument" -> exportDocument(call, result)
             "importExported" -> importExported(call, result)
             else -> result.notImplemented()
         }
@@ -422,6 +423,69 @@ class MainActivity : AudioServiceActivity() {
                 mainHandler.post { result.error("export_failed", message, null) }
             }
         }.start()
+    }
+
+    /**
+     * Saves a small UTF-8 text document (for example a backup JSON) into the
+     * shared Downloads collection so file managers can find it and the user
+     * can move it to another device.
+     */
+    private fun exportDocument(call: MethodCall, result: MethodChannel.Result) {
+        val fileName = call.argument<String>("fileName")
+        val content = call.argument<String>("content")
+        val mimeType = call.argument<String>("mimeType") ?: "application/json"
+        if (fileName.isNullOrBlank() || fileName.contains('/') || fileName.contains('\\') || content == null) {
+            result.error("bad_args", "fileName and content are required", null)
+            return
+        }
+        Thread {
+            try {
+                val location = exportTextDocument(fileName, content, mimeType)
+                mainHandler.post { result.success(location) }
+            } catch (error: Throwable) {
+                val message = error.message ?: error.toString()
+                mainHandler.post { result.error("export_failed", message, null) }
+            }
+        }.start()
+    }
+
+    private fun exportTextDocument(fileName: String, content: String, mimeType: String): String {
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val relative = "${Environment.DIRECTORY_DOWNLOADS}/$EXPORT_FOLDER/"
+            val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            runCatching {
+                contentResolver.delete(
+                    collection,
+                    "${MediaStore.Downloads.RELATIVE_PATH}=? AND ${MediaStore.Downloads.DISPLAY_NAME}=?",
+                    arrayOf(relative, fileName),
+                )
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                put(MediaStore.Downloads.RELATIVE_PATH, relative)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(collection, values)
+                ?: throw IOException("无法在下载目录中创建文件")
+            try {
+                contentResolver.openOutputStream(uri)?.use { output -> output.write(bytes) }
+                    ?: throw IOException("无法写入下载目录")
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+            } catch (error: Throwable) {
+                contentResolver.delete(uri, null, null)
+                throw error
+            }
+            return "${Environment.DIRECTORY_DOWNLOADS}/$EXPORT_FOLDER/$fileName"
+        }
+        val base = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+        val dir = File(base, EXPORT_FOLDER).apply { mkdirs() }
+        val target = File(dir, fileName)
+        target.writeBytes(bytes)
+        return target.absolutePath
     }
 
     private fun exportToMediaStore(source: File, fileName: String, mimeType: String): String {

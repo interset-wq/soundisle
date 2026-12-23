@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'backup_models.dart';
 import 'export_models.dart';
 import 'history_models.dart';
 import 'models.dart';
@@ -450,6 +451,29 @@ class ApiClient {
       query: query,
     ) as Map<String, dynamic>;
     return PlaybackStats.fromJson(json);
+  }
+
+  /// Exports playlists, favorites, portable settings and listening history as
+  /// a backup document. Cookies and machine paths are excluded by the core.
+  Future<Map<String, dynamic>> exportBackup() async {
+    final json = await _request(
+      "GET",
+      "/api/v1/backup",
+      timeout: const Duration(seconds: 60),
+    ) as Map<String, dynamic>;
+    return json;
+  }
+
+  /// Merge-imports a backup document. Existing local data is kept; duplicates
+  /// are skipped and counted in the returned summary.
+  Future<BackupImportSummary> importBackup(Map<String, dynamic> bundle) async {
+    final json = await _request(
+      "POST",
+      "/api/v1/backup",
+      body: bundle,
+      timeout: const Duration(seconds: 60),
+    ) as Map<String, dynamic>;
+    return BackupImportSummary.fromJson(json);
   }
 
   /// Writes [songs] as an extended M3U playlist inside the core data

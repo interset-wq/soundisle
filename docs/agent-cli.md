@@ -593,6 +593,28 @@ recorded too. History stays in local SQLite (up to 1000 plays) and is never
 uploaded. The same data drives the app's 收听记录 → 听歌统计 screen and the MCP
 `system {action:"stats", days:7}` call.
 
+### Backup and restore
+
+`soundisle-cli backup export [--out FILE]` downloads a portable backup of
+local collections (playlists and favorites), portable settings and listening
+history. Without `--out` stdout is the backup JSON itself, so it can be piped;
+with `--out` it writes the file and reports path/counts (machine-readable with
+`--json`). `soundisle-cli backup import <FILE|->` merge-imports a backup and
+prints created/merged collections, added/skipped songs, added/skipped history
+rows and whether settings were applied. Restores are additive and idempotent:
+existing data is kept, playlists match by id then name, songs dedupe by
+source + id, history dedupes by source + id + playedAt and keeps listening
+metadata. Backups never contain login cookies or machine-specific folders, so
+importing on another device keeps that device's paths and login state. The
+same API is available at `GET/POST /api/v1/backup`; the app exposes it under
+设置 → 通用 → 数据与备份.
+
+```bash
+soundisle-cli backup export --out soundisle-backup.json
+soundisle-cli backup export --json > soundisle-backup.json
+soundisle-cli backup import soundisle-backup.json --json
+```
+
 ## Headless mode (headless)
 
 On machines without a desktop session (NAS, mini PC, servers running only agents), the core can decode and output sound itself without opening the Flutter app:

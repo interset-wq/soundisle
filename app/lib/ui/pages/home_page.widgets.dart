@@ -614,6 +614,170 @@ class _SoundShoreHero extends StatelessWidget {
   }
 }
 
+/// Today's mix card under the hero. It is assembled on-device from favorites,
+/// recent plays and already-loaded charts/hot songs, so opening home never
+/// issues an extra network request for it.
+class _DailyMixCard extends StatelessWidget {
+  const _DailyMixCard({
+    required this.songs,
+    required this.personalized,
+    required this.onPlay,
+  });
+
+  final List<Song> songs;
+  final bool personalized;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final subtitle = personalized ? '根据收藏与最近播放生成' : '由今日榜单与热门填充';
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 420;
+        return Container(
+          padding: EdgeInsets.fromLTRB(
+            compact ? 14 : 18,
+            14,
+            compact ? 12 : 16,
+            14,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: AppColors.accentAlt.withValues(alpha: dark ? 0.24 : 0.20),
+            ),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.accentAlt.withValues(alpha: dark ? 0.16 : 0.12),
+                AppColors.accent.withValues(alpha: dark ? 0.12 : 0.07),
+                scheme.surfaceContainerLow.withValues(
+                  alpha: dark ? 0.74 : 0.92,
+                ),
+              ],
+              stops: const [0, 0.5, 1],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.accentAlt.withValues(
+                  alpha: dark ? 0.10 : 0.07,
+                ),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: compact ? 44 : 50,
+                height: compact ? 44 : 50,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: context.accentGradient,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.accent.withValues(alpha: 0.28),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  Icons.auto_awesome_rounded,
+                  size: compact ? 21 : 24,
+                  color: AppColors.onAccent,
+                ),
+              ),
+              SizedBox(width: compact ? 12 : 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          '每日推荐',
+                          style: TextStyle(
+                            fontSize: compact ? 15.5 : 17,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Text(
+                            '${songs.length} 首',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.accent,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.35,
+                        color: context.neutral(0.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Tooltip(
+                message: '播放每日推荐',
+                child: FilledButton.icon(
+                  onPressed: onPlay,
+                  style: FilledButton.styleFrom(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 12 : 15,
+                      vertical: 10,
+                    ),
+                    minimumSize: const Size(0, 40),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: const Text('播放'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _NowDriftingCard extends StatelessWidget {
   const _NowDriftingCard({
     required this.song,

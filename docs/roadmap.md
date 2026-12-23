@@ -934,7 +934,8 @@ later release blocks an earlier one.
   search (top songs and albums), reachable from the player, song actions and
   listening stats. Implemented; release pending.
 - **v2.3.0 - Daily mix on home**: a compact "每日推荐" card backed by the
-  existing `buildDailyMix`, wired into the home page. Status: planned.
+  existing `buildDailyMix`, wired into the home page. Implemented; release
+  pending.
 - **v2.4.0 (planned)**: mobile local import (device media/file picker), share
   sheet, background task hardening and first-run onboarding.
 - **v2.5.0 (planned)**: lyric translation/source switching/editing, playlist

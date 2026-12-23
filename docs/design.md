@@ -501,3 +501,9 @@ cover + progress template:
 - **States**: loading skeleton; full error with retry when both requests fail; empty state when no rows exist; inline section errors when only songs or albums fail; a partial-source notice listing failed providers while successful rows remain visible. Failed-source and inline retries reload both groups.
 - **Entry points**: player artist links replace the player route with `ArtistPage` via `openContentFromPlayer`; the song action sheet adds 查看歌手 (first non-placeholder artist); 常听歌手 rows in the stats tab are tappable with a chevron and push the same page.
 
+## Daily mix on home
+
+- **Card**: `_DailyMixCard` in `home_page.widgets.dart` sits directly under the `_SoundShoreHero` on every home layout, with a gradient icon tile, title 每日推荐, a tabular track-count pill, one-line adaptive subtitle (根据收藏与最近播放生成 / 由今日榜单与热门填充), and a tooltip-labeled 播放 button. It is full-width and compacts its icon/padding under 420dp.
+- **Assembly**: `home_page.dart` calls the existing `buildDailyMix` in the build pass with `app.favorites?.songs`, `app.recentSongs`, and already-loaded `_featured` + `_hot` as filler, seeded by `DateTime.now()` so the order is stable for the calendar day. No extra API request is made; if there are no candidates the card is omitted entirely.
+- **Playback**: the button calls `playSongList(context, mix, 0)`, replacing the queue with the day's mix and starting the first track through the normal player route.
+

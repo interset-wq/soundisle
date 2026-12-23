@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
+import '../../core/daily_mix.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../responsive.dart';
@@ -211,6 +212,15 @@ class _HomePageState extends State<HomePage> {
     }
     final featured = _charts.isNotEmpty ? _charts.first : null;
     final more = _charts.skip(1).toList();
+    final favoriteSongs = app.favorites?.songs ?? const <Song>[];
+    final dailyMix = buildDailyMix(
+      favorites: favoriteSongs,
+      recent: app.recentSongs,
+      filler: [..._featured, ..._hot],
+      day: DateTime.now(),
+    );
+    final dailyMixPersonal =
+        favoriteSongs.isNotEmpty || app.recentSongs.isNotEmpty;
 
     final bar = _ChartBar(
       enabled: !_loading,
@@ -289,6 +299,15 @@ class _HomePageState extends State<HomePage> {
                   },
                 ),
               ),
+              if (dailyMix.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 18),
+                  child: _DailyMixCard(
+                    songs: dailyMix,
+                    personalized: dailyMixPersonal,
+                    onPlay: () => playSongList(context, dailyMix, 0),
+                  ),
+                ),
               if (!usesDesktopShell(context))
                 // The phone bar owns the shuffle/refresh actions; only the
                 // source chips stay in the content.

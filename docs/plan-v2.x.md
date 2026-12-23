@@ -1,6 +1,6 @@
 # v2.1.0 - v2.3.0 Development Plan - Everyday Companion Series
 
-Status: v2.1.0 tag CI rerun, v2.2.0 ready for release, v2.3.0 pending (opened 2026-12-23)
+Status: v2.1.0/v2.2.0 released, v2.3.0 ready for release (opened 2026-12-23)
 Owner: agent (self-directed milestones)
 Plan of record: [`docs/roadmap.md`](roadmap.md)
 
@@ -108,12 +108,12 @@ option beyond the random hero button.
 - No new network request: the card uses chart/hot data already loaded.
 
 **Checklist**
-- [ ] Home "每日推荐" card under the hero with track count and play action
+- [x] Home "每日推荐" card under the hero with track count and play action
       that queues the mix; responsive at phone and desktop widths.
-- [ ] Update `home_page_test.dart` (replace old "每日推荐 absent" assertions)
+- [x] Update `home_page_test.dart` (replace old "每日推荐 absent" assertions)
       and cover the play action plus hidden-when-empty state.
-- [ ] Docs: `CHANGELOG.md` `## 2.3.0`, `docs/design.md`, roadmap status.
-- [ ] Smoke on Android emulator (card appears, play starts mix).
+- [x] Docs: `CHANGELOG.md` `## 2.3.0`, `docs/design.md`, roadmap status.
+- [x] Smoke on Android emulator (card appears, play starts mix).
 - [ ] Release v2.3.0 via shared release gate; verify tag CI and release assets.
 
 ## Later (not started)

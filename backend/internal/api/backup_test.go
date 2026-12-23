@@ -217,6 +217,9 @@ func TestBackupImportMergesByNameAndFiltersInvalidRows(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Two identical plays share the same timestamp; Linux's finer clock would
+	// otherwise make the two time.Now() calls distinct entries.
+	playedAt := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
 	bundle := BackupBundle{
 		Format: backupFormat, SchemaVersion: backupSchemaVersion,
 		AppVersion: Version, ExportedAt: time.Now().UTC(),
@@ -234,8 +237,8 @@ func TestBackupImportMergesByNameAndFiltersInvalidRows(t *testing.T) {
 			}},
 		},
 		History: []HistoryEntry{
-			{Song: &model.Song{ID: "a1", Source: "qq", Name: "晴天"}, PlayedAt: time.Now().Add(-time.Hour)},
-			{Song: &model.Song{ID: "a1", Source: "qq", Name: "晴天"}, PlayedAt: time.Now().Add(-time.Hour)},
+			{Song: &model.Song{ID: "a1", Source: "qq", Name: "晴天"}, PlayedAt: playedAt},
+			{Song: &model.Song{ID: "a1", Source: "qq", Name: "晴天"}, PlayedAt: playedAt},
 			{Song: nil, PlayedAt: time.Now()},
 		},
 	}

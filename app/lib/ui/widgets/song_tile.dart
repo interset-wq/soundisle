@@ -69,9 +69,16 @@ class SongTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.lg),
         hoverColor: Theme.of(context).colorScheme.surfaceContainerHigh
             .withValues(alpha: 0.55),
-        onTap:
-            onTap ?? () => playSongList(context, queue ?? [song], index ?? 0),
-        onLongPress: onLongPress,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          (onTap ?? () => playSongList(context, queue ?? [song], index ?? 0))();
+        },
+        onLongPress: onLongPress == null
+            ? null
+            : () {
+                HapticFeedback.mediumImpact();
+                onLongPress!();
+              },
         onSecondaryTap: () => showSongActions(context, song),
         child: Padding(
           padding: EdgeInsets.symmetric(

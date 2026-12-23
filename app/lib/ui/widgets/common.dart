@@ -590,3 +590,47 @@ class _HoverLiftState extends State<HoverLift> {
     );
   }
 }
+
+/// Fades and lifts its child in on first mount. Used for hero surfaces so a
+/// page arriving feels like it settled rather than snapped into place.
+class RevealOnMount extends StatefulWidget {
+  const RevealOnMount({
+    super.key,
+    required this.child,
+    this.offset = const Offset(0, 0.03),
+  });
+
+  final Widget child;
+  final Offset offset;
+
+  @override
+  State<RevealOnMount> createState() => _RevealOnMountState();
+}
+
+class _RevealOnMountState extends State<RevealOnMount> {
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _shown = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = AppMotion.resolve(context, AppMotion.slow);
+    return AnimatedSlide(
+      offset: _shown ? Offset.zero : widget.offset,
+      duration: duration,
+      curve: AppMotion.curve,
+      child: AnimatedOpacity(
+        opacity: _shown ? 1 : 0,
+        duration: duration,
+        curve: AppMotion.curve,
+        child: widget.child,
+      ),
+    );
+  }
+}

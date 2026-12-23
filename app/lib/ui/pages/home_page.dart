@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
@@ -253,37 +254,40 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _SoundShoreHero(
-                onSearch: widget.onOpenSearch,
-                onSurprise: () {
-                  final appState = context.read<AppState>();
-                  final pool = <Song>[
-                    ..._featured,
-                    ..._hot,
-                    ...appState.recentSongs,
-                    ...appState.localSongs,
-                  ];
-                  if (pool.isEmpty) {
-                    widget.onOpenSearch();
-                    return;
-                  }
-                  final start =
-                      DateTime.now().millisecondsSinceEpoch % pool.length;
-                  playSongList(context, pool, start);
-                },
-                nowPlaying: player.audibleSong ?? player.current,
-                coverUrl: (player.audibleSong ?? player.current) == null
-                    ? ''
-                    : app.api.coverUrl(
-                        (player.audibleSong ?? player.current)!.cover,
-                        source: (player.audibleSong ?? player.current)!.source,
-                      ),
-                onOpenPlayer: () {
-                  if (player.hasSong) {
-                    // Open the now-playing view through the shell's normal route.
-                    context.read<AppState>().setNowPlayingOpen(true);
-                  }
-                },
+              RevealOnMount(
+                child: _SoundShoreHero(
+                  onSearch: widget.onOpenSearch,
+                  onSurprise: () {
+                    final appState = context.read<AppState>();
+                    final pool = <Song>[
+                      ..._featured,
+                      ..._hot,
+                      ...appState.recentSongs,
+                      ...appState.localSongs,
+                    ];
+                    if (pool.isEmpty) {
+                      widget.onOpenSearch();
+                      return;
+                    }
+                    final start =
+                        DateTime.now().millisecondsSinceEpoch % pool.length;
+                    playSongList(context, pool, start);
+                  },
+                  nowPlaying: player.audibleSong ?? player.current,
+                  coverUrl: (player.audibleSong ?? player.current) == null
+                      ? ''
+                      : app.api.coverUrl(
+                          (player.audibleSong ?? player.current)!.cover,
+                          source:
+                              (player.audibleSong ?? player.current)!.source,
+                        ),
+                  onOpenPlayer: () {
+                    if (player.hasSong) {
+                      // Open the now-playing view through the shell's normal route.
+                      context.read<AppState>().setNowPlayingOpen(true);
+                    }
+                  },
+                ),
               ),
               if (!usesDesktopShell(context))
                 // The phone bar owns the shuffle/refresh actions; only the

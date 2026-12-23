@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
@@ -199,12 +200,27 @@ class MiniPlayer extends StatelessWidget {
                                       color: Colors.white,
                                     ),
                                   )
-                                : Icon(
-                                    player.playing
-                                        ? Icons.pause_rounded
-                                        : Icons.play_arrow_rounded,
-                                    size: 25,
-                                    color: Colors.white,
+                                : AnimatedSwitcher(
+                                    duration: AppMotion.resolve(
+                                      context,
+                                      AppMotion.fast,
+                                    ),
+                                    transitionBuilder: (child, animation) =>
+                                        ScaleTransition(
+                                          scale: animation,
+                                          child: FadeTransition(
+                                            opacity: animation,
+                                            child: child,
+                                          ),
+                                        ),
+                                    child: Icon(
+                                      player.playing
+                                          ? Icons.pause_rounded
+                                          : Icons.play_arrow_rounded,
+                                      key: ValueKey(player.playing),
+                                      size: 25,
+                                      color: Colors.white,
+                                    ),
                                   ),
                           ),
                           _MiniButton(
@@ -268,7 +284,10 @@ class _MiniButton extends StatelessWidget {
               : null,
           child: InkWell(
             customBorder: const CircleBorder(),
-            onTap: onTap,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
             child: Center(child: child),
           ),
         ),

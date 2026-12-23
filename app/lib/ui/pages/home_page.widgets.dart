@@ -545,7 +545,10 @@ class _SoundShoreHero extends StatelessWidget {
                 runSpacing: 10,
                 children: [
                   FilledButton.icon(
-                    onPressed: onSurprise,
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      onSurprise();
+                    },
                     icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                     label: const Text('随便听听'),
                     style: FilledButton.styleFrom(

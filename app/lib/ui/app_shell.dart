@@ -22,6 +22,7 @@ import 'widgets/app_sidebar.dart';
 import 'widgets/desktop_player_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
 import 'widgets/mini_player.dart';
+import 'widgets/phone_dock.dart';
 import 'widgets/play_queue_panel.dart';
 import 'widgets/shell_top_bar.dart';
 import 'widgets/tools_pill.dart';
@@ -375,39 +376,34 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 ),
               ],
             ),
-            bottomNavigationBar: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                NavigationBar(
-                  selectedIndex: phoneNavSlot(index),
-                  onDestinationSelected: (slot) => _select(phoneTabOrder[slot]),
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.leaderboard_outlined),
-                      selectedIcon: Icon(Icons.leaderboard_rounded),
-                      label: '榜单',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.queue_music_outlined),
-                      selectedIcon: Icon(Icons.queue_music_rounded),
-                      label: '歌单',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.library_music_outlined),
-                      selectedIcon: Icon(Icons.library_music_rounded),
-                      label: '我的',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.settings_outlined),
-                      selectedIcon: Icon(Icons.settings_rounded),
-                      label: '设置',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.build_circle_outlined),
-                      selectedIcon: Icon(Icons.build_circle_rounded),
-                      label: '工具',
-                    ),
-                  ],
+            bottomNavigationBar: PhoneDock(
+              selected: phoneNavSlot(index),
+              onSelected: (slot) => _select(phoneTabOrder[slot]),
+              destinations: const [
+                PhoneDockDestination(
+                  icon: Icons.leaderboard_outlined,
+                  selectedIcon: Icons.leaderboard_rounded,
+                  label: '榜单',
+                ),
+                PhoneDockDestination(
+                  icon: Icons.queue_music_outlined,
+                  selectedIcon: Icons.queue_music_rounded,
+                  label: '歌单',
+                ),
+                PhoneDockDestination(
+                  icon: Icons.library_music_outlined,
+                  selectedIcon: Icons.library_music_rounded,
+                  label: '我的',
+                ),
+                PhoneDockDestination(
+                  icon: Icons.settings_outlined,
+                  selectedIcon: Icons.settings_rounded,
+                  label: '设置',
+                ),
+                PhoneDockDestination(
+                  icon: Icons.build_circle_outlined,
+                  selectedIcon: Icons.build_circle_rounded,
+                  label: '工具',
                 ),
               ],
             ),

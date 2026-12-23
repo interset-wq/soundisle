@@ -427,6 +427,12 @@ cover + progress template:
 - **Top source pill**: beside the source badge, the pill now shows the actual
   resolved stream (`OGG 640k`, `FLAC 无损`, from `playInfo.ext` and bitrate),
   still opening the unified source/quality sheet.
+- **Top bar slots**: the player header is a three-part row (back button,
+  flexible middle, trailing actions). Source/quality pills and automatic
+  fallback notices stay inside the middle slot: the fallback label is the short
+  `已自动切换到 音源 · 版本不同` (ellipsized when narrow) and the full
+  `已自动切换到 音源：歌手 - 歌名` detail lives in the tooltip, so long track
+  titles never sit under the back or more buttons.
 - **Lyrics stage** (`lyrics_page.dart`): cover and song identity move into a
   compact top bar with the correction/more actions, so the reading surface is
   full height. The active line grows and fills word by word using the shared

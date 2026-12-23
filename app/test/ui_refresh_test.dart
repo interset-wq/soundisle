@@ -317,4 +317,69 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+
+  testWidgets('long fallback label stays clear of player header buttons', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    )..sources = const [SourceInfo(id: 'migu', name: '咪咕音乐')];
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    final song = Song(
+      id: '1',
+      name: 'Sins Of The Father (Live Version)',
+      artist: 'Original Artist',
+      album: 'Son Of Spergy',
+      duration: 323,
+      source: 'netease',
+    );
+    player.queue = [song];
+    player.index = 0;
+    player.current = song;
+    player.playInfo = const PlayInfo(
+      url: 'http://127.0.0.1:1/stream',
+      ext: 'mp3',
+      fallbackSource: 'migu',
+      fallbackName: 'Sins Of The Father',
+      fallbackArtist: 'Daniel Caesar / Bon Iver',
+    );
+
+    for (final width in const [360.0, 320.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(
+        _host(app, player, const PlayerPage(), theme: AppTheme.light()),
+      );
+      await tester.pump();
+
+      final label = find.text('已自动切换到 咪咕音乐 · 版本不同');
+      expect(label, findsOneWidget);
+      expect(
+        find.byTooltip(
+          '已自动切换到 咪咕音乐：Daniel Caesar / Bon Iver - Sins Of The Father',
+        ),
+        findsOneWidget,
+      );
+      final back = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(Icons.keyboard_arrow_down_rounded),
+          matching: find.byType(IconButton),
+        ),
+      );
+      final more = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(Icons.more_horiz_rounded),
+          matching: find.byType(IconButton),
+        ),
+      );
+      final text = tester.getRect(label);
+      expect(text.left, greaterThanOrEqualTo(back.right));
+      expect(text.right, lessThanOrEqualTo(more.left));
+      expect(tester.takeException(), isNull, reason: 'width $width');
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
 }

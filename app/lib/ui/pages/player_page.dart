@@ -511,23 +511,33 @@ class _PlayerPageState extends State<PlayerPage> {
     AppState app,
     PlayerController player,
   ) {
-    final fallbackText = player.playInfo?.fallback == true
-        ? (player.fallbackVersionDiffers
-              ? '已自动切换到 ${app.sourceName(displayed.source)}：'
-                    '${displayed.artist} - ${displayed.name}'
-              : '已自动切换到 ${app.sourceName(displayed.source)}')
-        : null;
+    final fallback = player.playInfo?.fallback == true;
+    final sourceName = app.sourceName(displayed.source);
+    final fallbackLabel = !fallback
+        ? null
+        : player.fallbackVersionDiffers
+        ? '已自动切换到 $sourceName · 版本不同'
+        : '已自动切换到 $sourceName';
+    final fallbackDetail = player.fallbackVersionDiffers
+        ? '已自动切换到 $sourceName：${displayed.artist} - ${displayed.name}'
+        : '已自动切换到 $sourceName';
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: SizedBox(
         height: 40,
-        child: Stack(
+        child: Row(
           children: [
-            // 音源/音质 pill 居中显示；fallback 提示占用同一位置，两者互斥，
-            // 避免长文案和 pill 叠在一起。
-            Positioned.fill(
+            IconButton(
+              tooltip: _desktopHint(context, '返回（Esc）'),
+              onPressed: _close,
+              icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+            ),
+            // Keeping the source pill and fallback label in the flexible
+            // middle slot stops long track names from running under the
+            // header buttons; the full title stays in the tooltip.
+            Expanded(
               child: Center(
-                child: fallbackText == null
+                child: fallbackLabel == null
                     ? Tooltip(
                         message: '切换音源与音质',
                         child: ConstrainedBox(
@@ -557,9 +567,11 @@ class _PlayerPageState extends State<PlayerPage> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  SourceBadge(
-                                    name: app.sourceName(displayed.source),
-                                    dense: true,
+                                  Flexible(
+                                    child: SourceBadge(
+                                      name: sourceName,
+                                      dense: true,
+                                    ),
                                   ),
                                   if (_qualityBadgeText(player, displayed)
                                       case final quality?) ...[
@@ -597,51 +609,44 @@ class _PlayerPageState extends State<PlayerPage> {
                           ),
                         ),
                       )
-                    : Text(
-                        fallbackText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context).colorScheme.primary,
+                    : Tooltip(
+                        message: fallbackDetail,
+                        child: Text(
+                          fallbackLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                         ),
                       ),
               ),
             ),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: _desktopHint(context, '返回（Esc）'),
-                  onPressed: _close,
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
-                ),
-                const Spacer(),
-                if (widget.inShell) _queueButton(context, app, player),
-                if (supportsFullscreen)
-                  IconButton(
-                    tooltip: '全屏（F11）',
-                    onPressed: () => toggleFullscreen(),
-                    icon: const Icon(Icons.fullscreen_rounded, size: 24),
-                  ),
-                IconButton(
-                  tooltip: '更多操作',
-                  onPressed: () {
-                    if (player.errorText != null) {
-                      _notice(player.errorText!);
-                    } else {
-                      showSongActions(context, song);
-                    }
-                  },
-                  icon: Icon(
-                    player.errorText == null
-                        ? Icons.more_horiz_rounded
-                        : Icons.error_outline_rounded,
-                    size: 24,
-                    color: player.errorText == null ? null : Colors.redAccent,
-                  ),
-                ),
-              ],
+            if (widget.inShell) _queueButton(context, app, player),
+            if (supportsFullscreen)
+              IconButton(
+                tooltip: _desktopHint(context, '全屏（F11）'),
+                onPressed: () => toggleFullscreen(),
+                icon: const Icon(Icons.fullscreen_rounded, size: 24),
+              ),
+            IconButton(
+              tooltip: '更多操作',
+              onPressed: () {
+                if (player.errorText != null) {
+                  _notice(player.errorText!);
+                } else {
+                  showSongActions(context, song);
+                }
+              },
+              icon: Icon(
+                player.errorText == null
+                    ? Icons.more_horiz_rounded
+                    : Icons.error_outline_rounded,
+                size: 24,
+                color: player.errorText == null ? null : Colors.redAccent,
+              ),
             ),
           ],
         ),

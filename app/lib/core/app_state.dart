@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
+import 'background_work.dart';
 import 'local_import.dart';
 import 'models.dart';
 import 'storage_bridge.dart';
@@ -502,6 +503,7 @@ class AppState extends ChangeNotifier {
     _syncDownloadPolling();
     notifyListeners();
     unawaited(_exportFinishedDownloads());
+    unawaited(syncBackgroundWork());
   }
 
   /// True when a finished copy of [song] still exists on disk.
@@ -580,6 +582,34 @@ class AppState extends ChangeNotifier {
     } finally {
       _pollingDownloads = false;
     }
+  }
+
+  /// Re-syncs download state after the app returns to foreground. Android may
+  /// pause timers while backgrounded; this makes progress/export catch up.
+  Future<void> resumeBackgroundTasks() async {
+    if (!ready) return;
+    try {
+      await refreshDownloads();
+    } catch (_) {}
+    unawaited(syncBackgroundWork());
+  }
+
+  Future<void> syncBackgroundWork({bool? exportActive}) async {
+    if (exportActive != null) {
+      await BackgroundWorkService.setExportsActive(exportActive ? 1 : 0);
+    }
+    final activeDownloads = downloads
+        .where(
+          (task) =>
+              task.status == 'waiting' ||
+              task.status == 'downloading' ||
+              task.repairing,
+        )
+        .length;
+    await BackgroundWorkService.setDownloadsActive(
+      activeDownloads,
+      detail: activeDownloads > 0 ? '$activeDownloads 首歌曲下载中，可返回应用查看进度' : null,
+    );
   }
 
   bool isFavorite(Song song) => favoriteKeys.contains(song.key);
@@ -867,6 +897,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _downloadTimer?.cancel();
+    unawaited(BackgroundWorkService.setDownloadsActive(0));
     super.dispose();
   }
 }

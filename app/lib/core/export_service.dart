@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'api_client.dart';
+import 'background_work.dart';
 import 'export_models.dart';
 
 /// App-side state for device exports: preset list (with live encoder
@@ -79,6 +80,7 @@ class ExportService extends ChangeNotifier {
       _jobsError = '$error';
     } finally {
       _jobsLoaded = true;
+      _syncBackgroundWork();
       _emit();
     }
   }
@@ -227,8 +229,24 @@ class ExportService extends ChangeNotifier {
     } else {
       next.insert(0, job);
     }
+    next.sort((a, b) {
+      final at = a.updatedAt?.millisecondsSinceEpoch ?? 0;
+      final bt = b.updatedAt?.millisecondsSinceEpoch ?? 0;
+      return bt.compareTo(at);
+    });
     _jobs = List.unmodifiable(next);
     _jobsLoaded = true;
+    _syncBackgroundWork();
+  }
+
+  void _syncBackgroundWork() {
+    final active = activeJobs.length;
+    unawaited(
+      BackgroundWorkService.setExportsActive(
+        active,
+        detail: active > 0 ? '$active 个导出任务进行中，可返回应用查看进度' : null,
+      ),
+    );
   }
 
   void _emit() {
@@ -238,6 +256,7 @@ class ExportService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(BackgroundWorkService.setExportsActive(0));
     super.dispose();
   }
 }

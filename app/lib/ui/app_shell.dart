@@ -128,6 +128,8 @@ class _AppShellState extends State<AppShell>
     // Playlists are tiny; refresh them every time the window comes back so
     // changes made through the CLI/MCP are visible even if an event was missed.
     unawaited(app.refreshCollections());
+    unawaited(app.resumeBackgroundTasks());
+    unawaited(context.read<ExportService>().refreshJobs());
     if (!canOpenDirectories) return;
     unawaited(app.rescanLibraryIfStale());
   }

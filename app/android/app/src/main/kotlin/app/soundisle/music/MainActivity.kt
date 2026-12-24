@@ -45,6 +45,7 @@ class MainActivity : AudioServiceActivity() {
     private val updateChannelName = "app.soundisle/update"
     private val toolsChannelName = "app.soundisle/tools"
     private val shareChannelName = "app.soundisle/share"
+    private val backgroundChannelName = "app.soundisle/background"
     private val mainHandler = Handler(Looper.getMainLooper())
     private var platformTools: PlatformTools? = null
 
@@ -119,6 +120,13 @@ class MainActivity : AudioServiceActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "shareText" -> shareText(call, result)
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backgroundChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setActive" -> setBackgroundTaskActive(call, result)
                     else -> result.notImplemented()
                 }
             }
@@ -233,6 +241,23 @@ class MainActivity : AudioServiceActivity() {
         val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
             .setData(Uri.parse("package:$packageName"))
         runCatching { startActivity(intent) }
+    }
+
+    private fun setBackgroundTaskActive(call: MethodCall, result: MethodChannel.Result) {
+        val active = call.argument<Boolean>("active") ?: false
+        val title = call.argument<String>("title") ?: "声屿正在处理任务"
+        val text = call.argument<String>("text") ?: "下载或导出进行中，离开应用后会继续"
+        try {
+            if (active) {
+                BackgroundTaskService.start(this, title, text)
+            } else {
+                BackgroundTaskService.stop(this)
+            }
+            result.success(true)
+        } catch (error: Throwable) {
+            // Never fail the Dart side because of a platform notification issue.
+            result.success(false)
+        }
     }
 
     /** Opens the system share sheet with plain text (song or playlist info). */

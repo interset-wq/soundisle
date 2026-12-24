@@ -145,12 +145,11 @@ playlists and keep downloads reliable in the background.
       formatters cap long playlists and desktop falls back to clipboard; song
       actions, playlist page and collection page entry points
       (`share_service.dart`, `share_service_test.dart`).
-- [ ] Background download/export hardening (foreground service/WorkManager).
-- [x] First-run onboarding: three-slide Ink Glass tour (local-first,
-      multi-source playback, phone/desktop + agent surfaces) behind
-      `OnboardingGate`, with skip/next/back, reduced-motion dots and persisted
-      `ui.onboarding_seen_v1` (`onboarding_page.dart`,
-      `sonic_backdrop.dart`, `onboarding_test.dart`).
+- [x] Background download/export hardening: Android `BackgroundTaskService`
+      foreground notification while download/export jobs are active, plus
+      resume-time refresh of downloads and export jobs
+      (`background_work.dart`, `BackgroundTaskService.kt`, `app_state.dart`,
+      `export_service.dart`, `app_shell.dart`).
 - [ ] Docs and smoke: Android emulator/device import smoke once available;
       full Flutter suite + Go tests before release.
 

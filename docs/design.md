@@ -531,3 +531,9 @@ cover + progress template:
 - **Tour**: `OnboardingPage` is a three-slide `PageView` over the shared `SonicShoreBackground` (extracted from the shell): local-first data ownership, multi-source playback/quality/TF-card export, then phone import/share plus CLI/MCP/API. Each slide pairs a glass hero visual and floating icon badges with an eyebrow pill, title, body copy and capability chips; wide layouts place visual and copy side by side, phones stack them in a scrollable column.
 - **Controls and motion**: top-right 跳过, bottom 上一步/下一步 and 开始使用, animated page dots that collapse to zero duration when the platform disables animations, and the same light/dark Ink Glass tokens as the shell.
 
+## Background task hardening (v2.4.0)
+
+- **Android keepalive**: `BackgroundTaskService` is a `dataSync` foreground service with a low-importance silent notification. Dart `BackgroundWorkService` toggles it when download or export jobs are active, so the embedded Go core can keep running after the UI is backgrounded. The notification is removed when active work drains.
+- **Resume catch-up**: returning to the foreground refreshes collections, download state and export jobs (`AppShell` lifecycle), and `AppState.resumeBackgroundTasks()` re-syncs download polling/export. This covers missed progress while timers were paused in the background.
+- **Scope**: this is process keepalive and state refresh, not a WorkManager job scheduler; iOS has no equivalent foreground service here and still relies on normal foreground execution plus resume refresh.
+

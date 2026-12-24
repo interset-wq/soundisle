@@ -44,6 +44,7 @@ class MainActivity : AudioServiceActivity() {
     private val mediaChannelName = "app.soundisle/media"
     private val updateChannelName = "app.soundisle/update"
     private val toolsChannelName = "app.soundisle/tools"
+    private val shareChannelName = "app.soundisle/share"
     private val mainHandler = Handler(Looper.getMainLooper())
     private var platformTools: PlatformTools? = null
 
@@ -114,6 +115,13 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         platformTools = PlatformTools(this, flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shareChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "shareText" -> shareText(call, result)
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updateChannelName)
             .also { UpdateInstallBridge.channel = it }
             .setMethodCallHandler { call, result ->
@@ -225,6 +233,27 @@ class MainActivity : AudioServiceActivity() {
         val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
             .setData(Uri.parse("package:$packageName"))
         runCatching { startActivity(intent) }
+    }
+
+    /** Opens the system share sheet with plain text (song or playlist info). */
+    private fun shareText(call: MethodCall, result: MethodChannel.Result) {
+        val text = call.argument<String>("text")
+        if (text.isNullOrBlank()) {
+            result.error("bad_args", "text is required", null)
+            return
+        }
+        val subject = call.argument<String>("subject")
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            if (!subject.isNullOrBlank()) putExtra(Intent.EXTRA_SUBJECT, subject)
+        }
+        try {
+            startActivity(Intent.createChooser(send, "分享"))
+            result.success(true)
+        } catch (error: Throwable) {
+            result.error("share_failed", error.message ?: "无法打开系统分享", null)
+        }
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {

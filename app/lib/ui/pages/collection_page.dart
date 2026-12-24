@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../../core/share_service.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/bilibili_meta_dialog.dart';
@@ -242,6 +243,27 @@ class CollectionPage extends StatelessWidget {
     await playSongList(context, list, 0);
   }
 
+  Future<void> _shareCollection(
+    BuildContext context,
+    Collection collection,
+  ) async {
+    final text = formatPlaylistShare(
+      name: collection.name,
+      songs: collection.songs,
+    );
+    try {
+      final shared = await ShareService.shareText(
+        text,
+        subject: collection.name,
+      );
+      if (context.mounted) {
+        showAppSnack(context, shared ? '已打开系统分享' : '歌单内容已复制');
+      }
+    } catch (error) {
+      if (context.mounted) showAppSnack(context, '分享失败：$error');
+    }
+  }
+
   Future<void> _showActions(
     BuildContext context,
     AppState app,
@@ -265,6 +287,14 @@ class CollectionPage extends StatelessWidget {
                   await app.renameCollection(collection.id, name.trim());
                 },
               ),
+            ListTile(
+              leading: const Icon(Icons.share_rounded),
+              title: const Text('分享歌单'),
+              onTap: () {
+                Navigator.pop(sheet);
+                unawaited(_shareCollection(context, collection));
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.download_rounded),
               title: const Text('下载全部'),

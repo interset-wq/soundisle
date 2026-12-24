@@ -7,6 +7,7 @@ import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
+import '../../core/share_service.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/bilibili_meta_dialog.dart';
@@ -363,6 +364,14 @@ class _PlaylistPageState extends State<PlaylistPage>
                   _downloadAll(context, app);
                 },
               ),
+              ListTile(
+                leading: const Icon(Icons.share_rounded),
+                title: const Text('分享歌单'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _shareCollection(context, app);
+                },
+              ),
               if (_songs.isNotEmpty)
                 ListTile(
                   leading: const Icon(Icons.devices_other_rounded),
@@ -424,6 +433,23 @@ class _PlaylistPageState extends State<PlaylistPage>
         ),
       ),
     );
+  }
+
+  Future<void> _shareCollection(BuildContext context, AppState app) async {
+    final text = formatPlaylistShare(
+      name: widget.name,
+      description: widget.description,
+      sourceName: widget.source.isEmpty ? '' : app.sourceName(widget.source),
+      songs: _songs,
+    );
+    try {
+      final shared = await ShareService.shareText(text, subject: widget.name);
+      if (context.mounted) {
+        showAppSnack(context, shared ? '已打开系统分享' : '歌单内容已复制');
+      }
+    } catch (error) {
+      if (context.mounted) showAppSnack(context, '分享失败：$error');
+    }
   }
 
   Future<void> _showAddAll(BuildContext context, AppState app) async {

@@ -519,3 +519,9 @@ cover + progress template:
 - **Duplicate rules**: an existing target with the same basename and byte size is skipped; same basename with a different size gets ` (1)`, ` (2)` …; only the eight library audio extensions are accepted, other picks are counted as failed. Every copy finishes as a rename from `.import`, so interrupted imports never appear as truncated tracks.
 - **Entry points and feedback**: the local-library empty state, both local overflow menus, and Settings -> 音乐库与下载 expose 「从设备导入音乐」 only on Android/iOS; the row/button shows a busy spinner, and the snackbar reports imported/skipped/failed counts (a cancelled picker is silent).
 
+## Sharing (v2.4.0)
+
+- **Formatters**: `share_service.dart` builds plain text for one song (title - artist, album, source, link) and for playlists/collections (name, description, source/count, numbered tracks capped at 50 plus `…等 N 首`).
+- **Transport**: Android registers `app.soundisle/share` and opens an `ACTION_SEND` text chooser; iOS presents `UIActivityViewController` from the top view controller with an iPad popover anchor. Other platforms copy the text to the clipboard, and the UI snackbar says whether the system sheet opened or text was copied.
+- **Entry points**: song action sheet 「分享歌曲」, online playlist/album more sheet 「分享歌单」, and local collection more sheet 「分享歌单」. Failures stay inline as a snackbar and never block playback or collection edits.
+

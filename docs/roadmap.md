@@ -946,8 +946,8 @@ later release blocks an earlier one.
   the macOS+iOS job was cancelled while queued for a runner (missing assets
   recorded, not retried in a loop).
 - **v2.4.0 (in progress)**: mobile local import (device audio file picker
-  streaming into the app library root) implemented; share sheet, background
-  task hardening and first-run onboarding remain.
+  streaming into the app library root) and song/playlist sharing implemented;
+  background task hardening and first-run onboarding remain.
 - **v2.5.0 (planned)**: lyric translation/source switching/editing, playlist
   reordering, smart playlists.
 

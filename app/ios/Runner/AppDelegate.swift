@@ -22,6 +22,15 @@ import MusicCore
     if let toolsRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "PlatformTools") {
       platformTools = PlatformTools(messenger: toolsRegistrar.messenger())
     }
+    if let shareRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "ShareBridge") {
+      let shareChannel = FlutterMethodChannel(
+        name: "app.soundisle/share",
+        binaryMessenger: shareRegistrar.messenger()
+      )
+      shareChannel.setMethodCallHandler { [weak self] call, result in
+        self?.handleShare(call: call, result: result)
+      }
+    }
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MusicCoreBridge") else {
       return
     }
@@ -36,6 +45,56 @@ import MusicCore
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  private func handleShare(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "shareText" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    guard
+      let args = call.arguments as? [String: Any],
+      let text = args["text"] as? String,
+      !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    else {
+      result(FlutterError(code: "bad_args", message: "text is required", details: nil))
+      return
+    }
+    guard let presenter = topViewController() else {
+      result(
+        FlutterError(
+          code: "no_presenter",
+          message: "no view controller to present share sheet",
+          details: nil
+        )
+      )
+      return
+    }
+    let controller = UIActivityViewController(
+      activityItems: [text],
+      applicationActivities: nil
+    )
+    if let popover = controller.popoverPresentationController {
+      popover.sourceView = presenter.view
+      popover.sourceRect = CGRect(
+        x: presenter.view.bounds.midX,
+        y: presenter.view.bounds.midY,
+        width: 0,
+        height: 0
+      )
+      popover.permittedArrowDirections = []
+    }
+    presenter.present(controller, animated: true) {
+      result(true)
+    }
+  }
+
+  private func topViewController() -> UIViewController? {
+    var controller = window?.rootViewController
+    while let presented = controller?.presentedViewController {
+      controller = presented
+    }
+    return controller
   }
 
   private func startCore(call: FlutterMethodCall, result: @escaping FlutterResult) {

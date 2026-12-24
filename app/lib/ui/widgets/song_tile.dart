@@ -9,6 +9,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/player_controller.dart';
 import '../../core/platform_actions.dart';
+import '../../core/share_service.dart';
 import '../pages/artist_page.dart';
 import '../pages/playlist_page.dart';
 import '../theme.dart';
@@ -530,6 +531,32 @@ Future<void> showSongActions(BuildContext context, Song song) async {
                         if (context.mounted) showAppSnack(context, '链接已复制');
                       },
                     ),
+                  ListTile(
+                    leading: const Icon(Icons.share_rounded),
+                    title: const Text('分享歌曲'),
+                    onTap: () async {
+                      Navigator.pop(sheetContext);
+                      try {
+                        final shared = await ShareService.shareText(
+                          formatSongShare(
+                            song,
+                            sourceName: app.sourceName(song.source),
+                          ),
+                          subject: song.displayName,
+                        );
+                        if (pageContext.mounted) {
+                          showAppSnack(
+                            pageContext,
+                            shared ? '已打开系统分享' : '分享内容已复制',
+                          );
+                        }
+                      } catch (error) {
+                        if (pageContext.mounted) {
+                          showAppSnack(pageContext, '分享失败：$error');
+                        }
+                      }
+                    },
+                  ),
                   if (canSwitch)
                     ListTile(
                       leading: const Icon(Icons.swap_horiz_rounded),

@@ -1,6 +1,6 @@
 # v2.1.0 - v2.3.0 Development Plan - Everyday Companion Series
 
-Status: v2.1.0/v2.2.0 released 2026-12-23 without iOS IPA (macOS runner queue cancellations not retried); v2.3.0 implemented, release pending next window (opened 2026-12-23)
+Status: v2.1.0/v2.2.0 released 2026-12-23 without iOS IPA (macOS runner queue cancellations not retried); v2.3.0 released 2026-12-24 with Windows/Linux + `update.json` (Android universal APK build failed; macOS+iOS job cancelled in the runner queue; missing assets recorded, not retried) (opened 2026-12-23)
 Owner: agent (self-directed milestones)
 Plan of record: [`docs/roadmap.md`](roadmap.md)
 
@@ -114,7 +114,7 @@ option beyond the random hero button.
       and cover the play action plus hidden-when-empty state.
 - [x] Docs: `CHANGELOG.md` `## 2.3.0`, `docs/design.md`, roadmap status.
 - [x] Smoke on Android emulator (card appears, play starts mix).
-- [ ] Release v2.3.0 via shared release gate; verify tag CI and release assets (pending next release window; at most one release per day).
+- [ ] Release v2.3.0 via shared release gate; verify tag CI and release assets. Tag CI (2026-12-24): Checks, Linux and Windows passed; Android universal APK build failed and the macOS+iOS job was cancelled while queued for a runner. Release has Windows/Linux + `update.json`; Android/iOS assets are recorded as missing for a later release window (not retried).
 
 ## Later (not started)
 

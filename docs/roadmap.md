@@ -941,8 +941,10 @@ later release blocks an earlier one.
   macOS runner queue reason.
 - **v2.3.0 - Daily mix on home**: a compact "每日推荐" card backed by the
   existing `buildDailyMix`, wired into the home page; the player header also
-  keeps long fallback notices clear of its buttons. Implemented; release
-  pending (next release window, at most one release per day).
+  keeps long fallback notices clear of its buttons. Status (2026-12-24):
+  released with Windows/Linux + `update.json`; Android APK build failed and
+  the macOS+iOS job was cancelled while queued for a runner (missing assets
+  recorded, not retried in a loop).
 - **v2.4.0 (planned)**: mobile local import (device media/file picker), share
   sheet, background task hardening and first-run onboarding.
 - **v2.5.0 (planned)**: lyric translation/source switching/editing, playlist

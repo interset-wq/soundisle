@@ -525,3 +525,9 @@ cover + progress template:
 - **Transport**: Android registers `app.soundisle/share` and opens an `ACTION_SEND` text chooser; iOS presents `UIActivityViewController` from the top view controller with an iPad popover anchor. Other platforms copy the text to the clipboard, and the UI snackbar says whether the system sheet opened or text was copied.
 - **Entry points**: song action sheet 「分享歌曲」, online playlist/album more sheet 「分享歌单」, and local collection more sheet 「分享歌单」. Failures stay inline as a snackbar and never block playback or collection edits.
 
+## First-run onboarding (v2.4.0)
+
+- **Gate**: `MusicApp` wraps `AppShell` in `OnboardingGate`. It reads `ui.onboarding_seen_v1` from `shared_preferences`; returning users go straight to the shell, while a first launch shows the tour. Skipping or finishing sets the preference and swaps to the shell without restarting the app. Preference read/write failures never keep the app behind the gate.
+- **Tour**: `OnboardingPage` is a three-slide `PageView` over the shared `SonicShoreBackground` (extracted from the shell): local-first data ownership, multi-source playback/quality/TF-card export, then phone import/share plus CLI/MCP/API. Each slide pairs a glass hero visual and floating icon badges with an eyebrow pill, title, body copy and capability chips; wide layouts place visual and copy side by side, phones stack them in a scrollable column.
+- **Controls and motion**: top-right 跳过, bottom 上一步/下一步 and 开始使用, animated page dots that collapse to zero duration when the platform disables animations, and the same light/dark Ink Glass tokens as the shell.
+

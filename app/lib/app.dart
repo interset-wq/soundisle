@@ -7,6 +7,7 @@ import 'core/app_state.dart';
 import 'core/cover_tint.dart';
 import 'core/player_controller.dart';
 import 'ui/app_shell.dart';
+import 'ui/pages/onboarding_page.dart';
 import 'ui/theme.dart';
 
 class MusicApp extends StatefulWidget {
@@ -114,7 +115,7 @@ class _MusicAppState extends State<MusicApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: const AppShell(),
+      home: const OnboardingGate(child: AppShell()),
     );
   }
 }

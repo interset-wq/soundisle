@@ -1,6 +1,6 @@
 # v2.1.0 - v2.3.0 Development Plan - Everyday Companion Series
 
-Status: v2.1.0/v2.2.0 released 2026-12-23 without iOS IPA (macOS runner queue cancellations not retried); v2.3.0 released 2026-12-24 with Windows/Linux + `update.json` (Android universal APK build failed; macOS+iOS job cancelled in the runner queue; missing assets recorded, not retried); v2.4.0 in progress (mobile local audio import and song/playlist sharing implemented) (opened 2026-12-23)
+Status: v2.1.0/v2.2.0 released 2026-12-23 without iOS IPA (macOS runner queue cancellations not retried); v2.3.0 released 2026-12-24 with Windows/Linux + `update.json` (Android universal APK build failed; macOS+iOS job cancelled in the runner queue; missing assets recorded, not retried); v2.4.0 in progress (mobile local audio import, song/playlist sharing and first-run onboarding implemented) (opened 2026-12-23)
 Owner: agent (self-directed milestones)
 Plan of record: [`docs/roadmap.md`](roadmap.md)
 
@@ -146,7 +146,11 @@ playlists and keep downloads reliable in the background.
       actions, playlist page and collection page entry points
       (`share_service.dart`, `share_service_test.dart`).
 - [ ] Background download/export hardening (foreground service/WorkManager).
-- [ ] First-run onboarding.
+- [x] First-run onboarding: three-slide Ink Glass tour (local-first,
+      multi-source playback, phone/desktop + agent surfaces) behind
+      `OnboardingGate`, with skip/next/back, reduced-motion dots and persisted
+      `ui.onboarding_seen_v1` (`onboarding_page.dart`,
+      `sonic_backdrop.dart`, `onboarding_test.dart`).
 - [ ] Docs and smoke: Android emulator/device import smoke once available;
       full Flutter suite + Go tests before release.
 

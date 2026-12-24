@@ -1,6 +1,7 @@
 package app.soundisle.music
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -16,6 +17,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
@@ -245,6 +247,7 @@ class MainActivity : AudioServiceActivity() {
             "exportAudio" -> exportAudio(call, result)
             "exportDocument" -> exportDocument(call, result)
             "importExported" -> importExported(call, result)
+            "importPickedAudio" -> importPickedAudio(call, result)
             else -> result.notImplemented()
         }
     }
@@ -647,7 +650,11 @@ class MainActivity : AudioServiceActivity() {
 
     private data class PendingImport(val dir: String, val result: MethodChannel.Result)
 
+    private data class PendingAudioPick(val dir: String, val result: MethodChannel.Result)
+
     private var pendingImport: PendingImport? = null
+
+    private var pendingAudioPick: PendingAudioPick? = null
 
     private fun audioReadPermission(): String = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> Manifest.permission.READ_MEDIA_AUDIO
@@ -677,6 +684,139 @@ class MainActivity : AudioServiceActivity() {
             return
         }
         runImport(dir, result)
+    }
+
+    /**
+     * Opens the system document picker filtered to audio and streams the chosen
+     * files into the app-private download directory (the local library root).
+     * Streaming avoids loading whole tracks into memory the way file_selector
+     * does on Android.
+     */
+    private fun importPickedAudio(call: MethodCall, result: MethodChannel.Result) {
+        val dir = call.argument<String>("dir")
+        if (dir.isNullOrBlank()) {
+            result.error("bad_args", "dir is required", null)
+            return
+        }
+        pendingAudioPick?.result?.error("superseded", "新的导入已开始", null)
+        val pending = PendingAudioPick(dir, result)
+        pendingAudioPick = pending
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, 4303)
+        } catch (error: Throwable) {
+            if (pendingAudioPick === pending) pendingAudioPick = null
+            result.error("picker_unavailable", error.message ?: "无法打开文件选择器", null)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != 4303) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val pending = pendingAudioPick ?: return
+        pendingAudioPick = null
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            pending.result.success(null)
+            return
+        }
+        val uris = mutableListOf<Uri>()
+        val clip = data.clipData
+        if (clip != null) {
+            for (index in 0 until clip.itemCount) {
+                uris.add(clip.getItemAt(index).uri)
+            }
+        }
+        data.data?.let { uris.add(it) }
+        if (uris.isEmpty()) {
+            pending.result.success(null)
+            return
+        }
+        Thread {
+            try {
+                val summary = importPickedUris(uris, File(pending.dir))
+                mainHandler.post { pending.result.success(summary) }
+            } catch (error: Throwable) {
+                mainHandler.post {
+                    pending.result.error(
+                        "import_failed",
+                        error.message ?: error.toString(),
+                        null,
+                    )
+                }
+            }
+        }.start()
+    }
+
+    private fun importPickedUris(uris: List<Uri>, targetDir: File): Map<String, Any> {
+        if (!targetDir.isDirectory && !targetDir.mkdirs()) {
+            throw IOException("无法创建本地曲库目录：${targetDir.absolutePath}")
+        }
+        targetDir.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".import") }
+            ?.forEach { it.delete() }
+        var imported = 0
+        var skipped = 0
+        var failed = 0
+        for (uri in uris) {
+            var staging: File? = null
+            try {
+                val name = queryPickName(uri)
+                if (name.isNullOrBlank() || !isAudioName(name)) {
+                    failed++
+                    continue
+                }
+                val temp = File(targetDir, "picked-${System.nanoTime()}.import")
+                staging = temp
+                contentResolver.openInputStream(uri)?.use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output, 128 * 1024) }
+                } ?: throw IOException("无法读取 $name")
+                val target = resolveImportTarget(targetDir, name, temp.length())
+                if (target == null) {
+                    temp.delete()
+                    skipped++
+                    continue
+                }
+                if (!temp.renameTo(target)) {
+                    throw IOException("无法写入 ${target.name}")
+                }
+                staging = null
+                imported++
+            } catch (_: Throwable) {
+                staging?.delete()
+                failed++
+            }
+        }
+        return mapOf(
+            "found" to uris.size,
+            "imported" to imported,
+            "skipped" to skipped,
+            "failed" to failed,
+        )
+    }
+
+    private fun queryPickName(uri: Uri): String? {
+        contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) return cursor.getString(index)
+            }
+        }
+        return uri.lastPathSegment?.substringAfterLast('/')
     }
 
     override fun onRequestPermissionsResult(

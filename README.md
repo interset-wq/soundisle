@@ -14,6 +14,7 @@
 - **听歌统计与记录**：桌面与手机端都会把实际播放秒数写入本地核心，记录最近 1000 次播放并支持 7 天 / 30 天 / 全部范围。统计页展示累计、今日与本周收听时长、完整听完/跳过比例、近 7 天柱状图、24 小时收听时段，以及最常播放歌曲、歌手、专辑和音源分布；数据只保存在本机 SQLite，不上传。`/api/v1/stats`、CLI `history stats` 与 MCP `system action=stats` 同步提供。
 - **备份与恢复**：在「设置 → 通用 → 数据与备份」可把歌单、收藏、便携设置与听歌记录导出为一个 JSON 文件，在另一台手机或桌面端合并恢复；只合并不覆盖，重复导入不会产生重复数据，备份不包含登录 Cookie 与本机目录。`/api/v1/backup` 与 CLI `backup export/import` 同步提供。
 - **音源能力透明**：内置 `music-lib` 能力矩阵（榜单、热门、分类、推荐、个人歌单、链接解析、歌词、登录/试听限制），界面和 Agent 接口自动隐藏不支持的入口，运行时状态与静态能力分离（`/api/v1/sources`、`/api/v1/sources/status`）。
+- **移动端本地导入**：Android 与 iOS 可从系统文件选择器选择设备中的音频文件加入本地曲库，导入完成后自动扫描；同名同大小文件自动跳过，同名不同文件自动改名，中断不会留下残缺歌曲。
 - **音质与兼容**：按场景选择 `compact`/`standard`/`high`/`lossless`/`best` 音质档位与目标格式（如 MP3）；单曲下载会列出当前平台实际可用版本及格式、码率、预计体积（如 QQ 的 OGG 640 kbps），可仅本次选用或记住为默认下载版本（`downloadTier`）。下载与播放返回实际音质、来源格式及降级/转码提示，适配车载、MP3/MP4 播放器与 TF 卡。
 - **Agent 友好**：提供 `soundisle-cli`、MCP Server、Skill 与本地 HTTP/JSON API，可用于查询、播放控制、队列与工具任务。
 - **本地工具箱**：格式转换、音频修复、裁剪、视频提取音频；支持任务队列、拖拽输入与预设，移动端也是顶层入口。桌面端内置 LGPL FFmpeg/FFprobe（可回退系统 ffmpeg）；Android/iOS 使用系统平台编解码器（MediaCodec / AVFoundation，输出 M4A/WAV），详见 [`docs/mobile-tools.md`](docs/mobile-tools.md)。

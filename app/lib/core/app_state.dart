@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_client.dart';
+import 'local_import.dart';
 import 'models.dart';
 import 'storage_bridge.dart';
 
@@ -467,6 +468,29 @@ class AppState extends ChangeNotifier {
       return summary;
     } finally {
       importingExported = false;
+      notifyListeners();
+    }
+  }
+
+  /// True while the device file picker is copying audio into the library.
+  bool importingLocalAudio = false;
+
+  /// Lets a phone or tablet copy audio files from the system picker into the
+  /// local library, then rescans so they appear immediately.
+  Future<LocalImportSummary?> importLocalAudioFiles() async {
+    if (!LocalAudioImport.supported) return null;
+    final dir = settings.downloadDir;
+    if (dir.isEmpty) return null;
+    importingLocalAudio = true;
+    notifyListeners();
+    try {
+      final summary = await LocalAudioImport.pick(destinationDir: dir);
+      if (summary != null && summary.imported > 0) {
+        await rescanLibrary();
+      }
+      return summary;
+    } finally {
+      importingLocalAudio = false;
       notifyListeners();
     }
   }

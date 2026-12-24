@@ -1,6 +1,6 @@
 # v2.1.0 - v2.3.0 Development Plan - Everyday Companion Series
 
-Status: v2.1.0/v2.2.0 released 2026-12-23 without iOS IPA (macOS runner queue cancellations not retried); v2.3.0 released 2026-12-24 with Windows/Linux + `update.json` (Android universal APK build failed; macOS+iOS job cancelled in the runner queue; missing assets recorded, not retried) (opened 2026-12-23)
+Status: v2.1.0/v2.2.0 released 2026-12-23 without iOS IPA (macOS runner queue cancellations not retried); v2.3.0 released 2026-12-24 with Windows/Linux + `update.json` (Android universal APK build failed; macOS+iOS job cancelled in the runner queue; missing assets recorded, not retried); v2.4.0 in progress (mobile local audio import implemented) (opened 2026-12-23)
 Owner: agent (self-directed milestones)
 Plan of record: [`docs/roadmap.md`](roadmap.md)
 
@@ -116,12 +116,38 @@ option beyond the random hero button.
 - [x] Smoke on Android emulator (card appears, play starts mix).
 - [ ] Release v2.3.0 via shared release gate; verify tag CI and release assets. Tag CI (2026-12-24): Checks, Linux and Windows passed; Android universal APK build failed and the macOS+iOS job was cancelled while queued for a runner. Release has Windows/Linux + `update.json`; Android/iOS assets are recorded as missing for a later release window (not retried).
 
+## v2.4.0 - Mobile library & sharing
+
+**Why**: a phone has no folder dialog; listeners need a direct way to bring
+audio already on the device into the local library, then share tracks and
+playlists and keep downloads reliable in the background.
+
+**Product rules**
+- Device import copies selected audio into the existing app library root and
+  rescans; no new backend endpoint, and provider data fidelity rules are
+  unaffected.
+- Imports are staged under a `.import` suffix before renaming, skip an
+  identical name + size, and suffix a same-name file with a different size so
+  nothing is overwritten.
+- Desktop keeps its native folder picker; device file selection is offered on
+  Android and iOS only.
+
+**Checklist**
+- [x] Device audio import: Android `ACTION_OPEN_DOCUMENT` streaming copy into
+      the app library root via the storage channel; iOS system picker via
+      `file_selector`; `.import` staging, duplicate skip, rename suffix and
+      summary counts (`local_import.dart`, `local_import_test.dart`).
+- [x] Entry points: local library empty state, local more menus (wide and
+      phone), and Settings -> Music library & downloads; auto-rescan after
+      import with busy state.
+- [ ] Share sheet for songs/playlists.
+- [ ] Background download/export hardening (foreground service/WorkManager).
+- [ ] First-run onboarding.
+- [ ] Docs and smoke: Android emulator/device import smoke once available;
+      full Flutter suite + Go tests before release.
+
 ## Later (not started)
 
-- **v2.4.0 - Mobile library & sharing**: Android/iOS local audio import
-  (system file picker / Music folder scan), share sheet for songs/playlists,
-  background download/export hardening (foreground service/WorkManager),
-  first-run onboarding.
 - **v2.5.0 - Lyrics & playlist polish**: lyric translation/romanization
   where provider data exists, lyric source switching/editing, playlist drag
   ordering, smart playlists.

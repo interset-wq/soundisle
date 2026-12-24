@@ -88,6 +88,32 @@ class StorageBridge {
     }
   }
 
+  /// Opens Android's system document picker for audio files and streams the
+  /// selection into [dir] (the app-private library root). Returns null when the
+  /// user cancels. iOS uses file_selector instead.
+  static Future<Map<String, int>?> pickAndImportAudio({
+    required String dir,
+  }) async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'importPickedAudio',
+        {'dir': dir},
+      );
+      if (result == null) return null;
+      return {
+        'found': (result['found'] as num?)?.toInt() ?? 0,
+        'imported': (result['imported'] as num?)?.toInt() ?? 0,
+        'skipped': (result['skipped'] as num?)?.toInt() ?? 0,
+        'failed': (result['failed'] as num?)?.toInt() ?? 0,
+      };
+    } on PlatformException catch (error) {
+      throw StorageException(error.message ?? '导入音频失败');
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   static String mimeForPath(String path) {
     switch (p.extension(path).toLowerCase().replaceFirst('.', '')) {
       case 'flac':

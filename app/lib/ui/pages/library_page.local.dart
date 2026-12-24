@@ -145,6 +145,16 @@ class _LocalTabState extends State<_LocalTab> {
     }
   }
 
+  Future<void> _importAudioFiles(AppState app) async {
+    try {
+      final summary = await app.importLocalAudioFiles();
+      if (!mounted || summary == null) return;
+      showAppSnack(context, summary.message);
+    } catch (error) {
+      if (mounted) showAppSnack(context, '导入失败：$error');
+    }
+  }
+
   Future<void> _openToolboxForLibrary(List<Song> picked) async {
     final paths = localToolboxPaths(picked);
     if (paths.isEmpty) return showAppSnack(context, '选中的歌曲没有本地文件');
@@ -438,8 +448,10 @@ class _LocalTabState extends State<_LocalTab> {
     return EmptyState(
       icon: Icons.folder_open_rounded,
       title: '还没有本地音乐',
-      subtitle: StorageBridge.supported
-          ? '从歌曲菜单下载，或把之前保存在 Music/Soundisle 的歌曲导回来'
+      subtitle: LocalAudioImport.supported
+          ? StorageBridge.supported
+                ? '从设备选择音频导入，从歌曲菜单下载，或把之前保存在 Music/Soundisle 的歌曲导回来'
+                : '从设备选择音频导入，或从歌曲菜单下载后自动出现在这里'
           : canOpenDirectories
           ? '把音频放进系统 Music 目录或下载目录，然后点「重新扫描」即可入库'
           : '从歌曲菜单下载后，文件会保存到下载目录并自动出现在这里',
@@ -452,6 +464,20 @@ class _LocalTabState extends State<_LocalTab> {
             onPressed: widget.onOpenSearch,
             child: const Text('去搜索音乐'),
           ),
+          if (LocalAudioImport.supported)
+            OutlinedButton.icon(
+              onPressed: app.importingLocalAudio
+                  ? null
+                  : () => _importAudioFiles(app),
+              icon: app.importingLocalAudio
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.upload_file_rounded, size: 18),
+              label: Text(app.importingLocalAudio ? '导入中…' : '从设备导入音乐'),
+            ),
           if (StorageBridge.supported)
             OutlinedButton(
               onPressed: app.importingExported
@@ -664,6 +690,8 @@ class _LocalTabState extends State<_LocalTab> {
               position: PopupMenuPosition.under,
               onSelected: (value) {
                 switch (value) {
+                  case 'import-audio':
+                    unawaited(_importAudioFiles(app));
                   case 'play':
                     playSongList(context, visible, 0);
                   case 'import-m3u':
@@ -693,6 +721,16 @@ class _LocalTabState extends State<_LocalTab> {
                 }
               },
               itemBuilder: (context) => [
+                if (LocalAudioImport.supported)
+                  PopupMenuItem(
+                    value: 'import-audio',
+                    height: 38,
+                    enabled: !app.importingLocalAudio,
+                    child: const _MenuRow(
+                      icon: Icons.upload_file_rounded,
+                      label: '从设备导入音乐',
+                    ),
+                  ),
                 if (visible.isNotEmpty)
                   const PopupMenuItem(
                     value: 'play',
@@ -1196,6 +1234,8 @@ class _LocalTabState extends State<_LocalTab> {
             position: PopupMenuPosition.under,
             onSelected: (value) {
               switch (value) {
+                case 'import-audio':
+                  unawaited(_importAudioFiles(app));
                 case 'import-m3u':
                   unawaited(importM3UAsPlaylist(context));
                 case 'm3u':
@@ -1221,6 +1261,16 @@ class _LocalTabState extends State<_LocalTab> {
               }
             },
             itemBuilder: (context) => [
+              if (LocalAudioImport.supported)
+                PopupMenuItem(
+                  value: 'import-audio',
+                  height: 38,
+                  enabled: !app.importingLocalAudio,
+                  child: const _MenuRow(
+                    icon: Icons.upload_file_rounded,
+                    label: '从设备导入音乐',
+                  ),
+                ),
               const PopupMenuItem(
                 value: 'import-m3u',
                 height: 38,

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/app_state.dart';
+import '../../../core/local_import.dart';
 import '../../../core/models.dart';
 import '../../../core/platform_actions.dart';
 import '../../theme.dart';
@@ -210,6 +211,32 @@ class _LibrarySectionState extends State<LibrarySection> {
                     : '正在读取音乐库…',
                 leading: const SettingsGlyph(icon: Icons.library_music_rounded),
               ),
+              if (LocalAudioImport.supported)
+                SettingsRow(
+                  title: '从设备导入音乐',
+                  subtitle: '选择手机或平板中的音频文件，复制到曲库并立即扫描',
+                  leading: const SettingsGlyph(icon: Icons.upload_file_rounded),
+                  trailing: app.importingLocalAudio
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const SettingsValue(text: '导入'),
+                  onTap: app.importingLocalAudio
+                      ? null
+                      : () async {
+                          try {
+                            final summary = await app.importLocalAudioFiles();
+                            if (!context.mounted || summary == null) return;
+                            showAppSnack(context, summary.message);
+                          } catch (error) {
+                            if (context.mounted) {
+                              showAppSnack(context, '导入失败：$error');
+                            }
+                          }
+                        },
+                ),
               for (final dir in settings.musicDirs)
                 SettingsRow(
                   title: dir,

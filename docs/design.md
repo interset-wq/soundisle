@@ -513,3 +513,9 @@ cover + progress template:
 - **Assembly**: `home_page.dart` calls the existing `buildDailyMix` in the build pass with `app.favorites?.songs`, `app.recentSongs`, and already-loaded `_featured` + `_hot` as filler, seeded by `DateTime.now()` so the order is stable for the calendar day. No extra API request is made; if there are no candidates the card is omitted entirely.
 - **Playback**: the button calls `playSongList(context, mix, 0)`, replacing the queue with the day's mix and starting the first track through the normal player route.
 
+## Mobile local audio import
+
+- **Picker and copy**: `LocalAudioImport` (`local_import.dart`) keeps the local library endpoint unchanged: selected audio is copied into the existing app-private download directory and a normal rescan picks it up. Android uses `ACTION_OPEN_DOCUMENT` in `MainActivity` (`importPickedAudio`) to stream each URI to a staged `picked-*.import` file in the background, so large FLAC/WAV files are never buffered in memory; iOS uses the system document picker from `file_selector` and the same Dart staging/copy helper.
+- **Duplicate rules**: an existing target with the same basename and byte size is skipped; same basename with a different size gets ` (1)`, ` (2)` …; only the eight library audio extensions are accepted, other picks are counted as failed. Every copy finishes as a rename from `.import`, so interrupted imports never appear as truncated tracks.
+- **Entry points and feedback**: the local-library empty state, both local overflow menus, and Settings -> 音乐库与下载 expose 「从设备导入音乐」 only on Android/iOS; the row/button shows a busy spinner, and the snackbar reports imported/skipped/failed counts (a cancelled picker is silent).
+

@@ -108,9 +108,12 @@ flat split-pane look with the new bordered cards.
   uses an accent tint so it stays visible on the white light panel.
 - **Update / tools pills** use the same panel fill, border, radius and shadow
   as the deck so transient chrome does not fall back to one-off surfaces.
-- **Mobile/narrow mini player** is the same floating capsule shape and the same
-  `ShellPanel` surface (with `AppRadius.xl`), so wide and narrow windows read
-  as one application.
+- **Mobile/narrow chrome** uses full-bleed `GlassBar` frosted strips instead of
+  floating cards: phone headers, the library tab strip, and the single bottom
+  `PhoneBottomChrome` surface shared by the mini player and `PhoneDock`. The
+  blur lets the Sonic Shore backdrop glow through while a hairline `subtleBorder`
+  keeps the chrome anchored to the page; routed detail pages reuse the same
+  docked `MiniPlayer` glass strip.
 
 ## Screen refresh
 

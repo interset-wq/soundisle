@@ -21,7 +21,6 @@ import 'widgets/agent_panel.dart';
 import 'widgets/app_sidebar.dart';
 import 'widgets/desktop_player_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
-import 'widgets/mini_player.dart';
 import 'widgets/phone_dock.dart';
 import 'widgets/play_queue_panel.dart';
 import 'widgets/shell_top_bar.dart';
@@ -191,21 +190,15 @@ class _AppShellState extends State<AppShell>
     if (_index.value != 0) _select(0);
   }
 
-  /// Tab content plus the mini player, shared by the phone shell and the
-  /// desktop content navigator.
+  /// Tab content for the phone shell. The mini player now lives inside the
+  /// bottom chrome so it shares one anchored frosted surface with the dock.
   Widget _content() {
     return Column(
       children: [
         Expanded(child: _tabsView()),
-        // Sits above the mini player, pushed by layout instead of floating over
-        // it: a download finishing must never cover the transport controls.
+        // Sits above the bottom chrome, pushed by layout instead of floating
+        // over it: a download finishing must never cover transport controls.
         const UpdatePill(),
-        const AnimatedSize(
-          duration: Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: MiniPlayer(),
-        ),
       ],
     );
   }
@@ -361,43 +354,14 @@ class _AppShellState extends State<AppShell>
           // tab you can leave the player through; the page has its own chevron.
           shell = const Scaffold(body: PlayerPage(inShell: true));
         } else {
-          // Android draws edge to edge, so without this the greeting and the
-          // chart rows slide under the clock. Clearing the status bar once here
-          // keeps home, playlists and the library under one rule, and the
-          // strip above stays the app background instead of showing song rows
-          // behind the system icons.
-          final topInset = MediaQuery.paddingOf(context).top;
+          // Narrow desktop windows cannot fit the rail and the dock, so the
+          // phone navigation bar plus the mini player carry navigation. Both
+          // share one frosted chrome strip anchored to the bottom edge; page
+          // headers use the same full-bleed glass over the Sonic Shore backdrop.
           shell = Scaffold(
             backgroundColor: Colors.transparent,
-            // Narrow desktop windows cannot fit the rail and the dock, so the
-            // phone navigation bar plus the mini player carry navigation.
-            body: Stack(
-              children: [
-                // Painted behind the status bar so the area above the content
-                // matches the page instead of flashing the window colour.
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: topInset,
-                  child: ColoredBox(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                  ),
-                ),
-                Positioned.fill(
-                  top: topInset,
-                  // Pages that already reserve the status bar themselves (the
-                  // search field, the settings list, the library's app bar) must not
-                  // reserve it twice.
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeTop: true,
-                    child: _content(),
-                  ),
-                ),
-              ],
-            ),
-            bottomNavigationBar: PhoneDock(
+            body: _content(),
+            bottomNavigationBar: PhoneBottomChrome(
               selected: phoneNavSlot(index),
               onSelected: (slot) => _select(phoneTabOrder[slot]),
               destinations: const [

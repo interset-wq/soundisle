@@ -19,6 +19,7 @@ import '../widgets/m3u_export.dart';
 import '../widgets/m3u_import.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/pills.dart';
+import '../widgets/shell_panel.dart';
 import '../widgets/download_tile.dart';
 import '../widgets/export_flow.dart';
 import '../widgets/local_toolbox_sheet.dart';

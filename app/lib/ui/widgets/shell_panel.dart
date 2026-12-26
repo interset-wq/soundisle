@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -29,6 +31,42 @@ class ShellPanel extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: content,
+      ),
+    );
+  }
+}
+
+/// Full-bleed frosted strip used by phone chrome (headers, dock and mini
+/// player).
+///
+/// Unlike [ShellPanel], which floats as a rounded card over content, this
+/// surface sits flush against the screen edge and lets the Sonic Shore backdrop
+/// glow through a soft blur. That keeps the header and bottom chrome feeling
+/// anchored to the page instead of pasted on top of it.
+class GlassBar extends StatelessWidget {
+  const GlassBar({
+    super.key,
+    this.child,
+    this.border = const Border(),
+    this.blurSigma = 22,
+  });
+
+  final Widget? child;
+  final Border border;
+  final double blurSigma;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fill = Theme.of(context).scaffoldBackgroundColor
+        .withValues(alpha: dark ? 0.72 : 0.70);
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: fill, border: border),
+          child: child,
+        ),
       ),
     );
   }

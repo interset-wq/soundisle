@@ -11,6 +11,7 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/export_flow.dart';
 import '../widgets/page_scaffold.dart';
+import '../widgets/shell_panel.dart';
 import 'toolbox/convert_tab.dart';
 import 'toolbox/extract_tab.dart';
 import 'toolbox/jobs_tab.dart';
@@ -200,33 +201,39 @@ class _ToolboxPageState extends State<ToolboxPage> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    '工具',
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                    ),
+            GlassBar(
+              border: Border(bottom: BorderSide(color: context.subtleBorder)),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '工具',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.neutral(0.42),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.neutral(0.42),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
+            const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: toolbar,

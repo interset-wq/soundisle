@@ -11,6 +11,7 @@ import 'app_sidebar.dart'
         kSidebarExpandedWidth,
         kSidebarCollapsedWidth,
         kSidebarAutoCollapseWidth;
+import 'shell_panel.dart';
 
 /// Standard Material page header for phone-shell tabs.
 ///
@@ -45,9 +46,11 @@ class PageHeaderBar extends StatelessWidget implements PreferredSizeWidget {
     return SliverAppBar(
       pinned: true,
       centerTitle: false,
-      backgroundColor: theme.scaffoldBackgroundColor.withValues(alpha: 0.94),
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      elevation: 0,
       scrolledUnderElevation: 0,
+      systemOverlayStyle: theme.appBarTheme.systemOverlayStyle,
       leading: leading,
       titleSpacing: leading == null ? 20 : 0,
       title: Text(
@@ -61,6 +64,9 @@ class PageHeaderBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [...actions, const SizedBox(width: 8)],
       bottom: bottom,
+      flexibleSpace: GlassBar(
+        border: Border(bottom: BorderSide(color: context.subtleBorder)),
+      ),
     );
   }
 }

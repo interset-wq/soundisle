@@ -11,7 +11,6 @@ import 'package:soundisle/ui/pages/player_page.dart';
 import 'package:soundisle/ui/theme.dart';
 import 'package:soundisle/ui/widgets/app_sidebar.dart';
 import 'package:soundisle/ui/widgets/desktop_player_bar.dart';
-import 'package:soundisle/ui/widgets/mini_player.dart';
 import 'package:soundisle/ui/widgets/play_queue_panel.dart';
 import 'package:soundisle/ui/widgets/shell_panel.dart';
 import 'package:soundisle/ui/widgets/shell_top_bar.dart';
@@ -181,7 +180,6 @@ void main() {
       ),
       'queue': PlayQueuePanel(onClose: () {}),
       'deck': DesktopPlayerBar(queueOpen: true, onToggleQueue: () {}),
-      'miniplayer': const MiniPlayer(),
     };
 
     for (final theme in [AppTheme.light(), AppTheme.dark()]) {

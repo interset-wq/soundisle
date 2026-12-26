@@ -18,8 +18,8 @@ class _TabStripDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return ColoredBox(
-      color: Theme.of(context).scaffoldBackgroundColor,
+    return GlassBar(
+      border: Border(bottom: BorderSide(color: context.subtleBorder)),
       child: child,
     );
   }

@@ -57,16 +57,65 @@ class GlassBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final fill = Theme.of(context).scaffoldBackgroundColor
-        .withValues(alpha: dark ? 0.72 : 0.70);
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: fill, border: border),
-          child: child,
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final base = theme.scaffoldBackgroundColor;
+    // High-contrast mode swaps the blur for a near-solid strip so text on the
+    // chrome never has to compete with moving content underneath.
+    final highContrast = MediaQuery.highContrastOf(context);
+    final blur = highContrast ? 0.0 : blurSigma;
+    final surface = DecoratedBox(
+      decoration: BoxDecoration(
+        color: highContrast ? base.withValues(alpha: 0.97) : null,
+        gradient: highContrast
+            ? null
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  base.withValues(alpha: dark ? 0.78 : 0.76),
+                  base.withValues(alpha: dark ? 0.66 : 0.62),
+                ],
+              ),
+        border: border,
+      ),
+      child: child,
+    );
+    final edgeColor = Colors.white.withValues(alpha: dark ? 0.10 : 0.65);
+    Widget edge(Alignment alignment) => Positioned.fill(
+      child: Align(
+        alignment: alignment,
+        child: IgnorePointer(
+          child: SizedBox(
+            height: 1,
+            width: double.infinity,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Colors.transparent, edgeColor, Colors.transparent],
+                ),
+              ),
+            ),
+          ),
         ),
+      ),
+    );
+    final filtered = blur > 0
+        ? BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: surface,
+          )
+        : surface;
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          filtered,
+          if (!highContrast && border.top.style != BorderStyle.none)
+            edge(Alignment.topCenter),
+          if (!highContrast && border.bottom.style != BorderStyle.none)
+            edge(Alignment.bottomCenter),
+        ],
       ),
     );
   }

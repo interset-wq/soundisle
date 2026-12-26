@@ -8,7 +8,9 @@ import '../responsive.dart';
 import '../theme.dart';
 import 'cover_art.dart';
 import 'common.dart';
+import 'player_route.dart';
 import 'shell_panel.dart';
+import 'swipe_to_skip.dart';
 
 /// Preview badge colour: the one warm tone kept in the transport chrome, so a
 /// 30-second clip never looks like a full track.
@@ -191,10 +193,23 @@ class MiniPlayer extends StatelessWidget {
       ],
     );
 
-    if (embedded) return bar;
+    // Keep the direct-manipulation gestures the mini player has always carried:
+    // tap/swipe up opens the player, horizontal swipes skip tracks.
+    final interactive = Material(
+      type: MaterialType.transparency,
+      child: SwipeInkWell(
+        onTap: () => openPlayerPage(context),
+        onNext: () => player.next(),
+        onPrevious: () => player.previous(),
+        onSwipeUp: () => openPlayerPage(context),
+        child: bar,
+      ),
+    );
+
+    if (embedded) return interactive;
     return GlassBar(
       border: Border(top: BorderSide(color: context.subtleBorder)),
-      child: SafeArea(top: false, child: bar),
+      child: SafeArea(top: false, child: interactive),
     );
   }
 }

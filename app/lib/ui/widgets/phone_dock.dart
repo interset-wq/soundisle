@@ -114,7 +114,7 @@ class PhoneDock extends StatelessWidget {
   }
 }
 
-class _DockItem extends StatelessWidget {
+class _DockItem extends StatefulWidget {
   const _DockItem({
     required this.destination,
     required this.selected,
@@ -126,67 +126,94 @@ class _DockItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_DockItem> createState() => _DockItemState();
+}
+
+class _DockItemState extends State<_DockItem> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final accent = AppColors.accent;
+    final selected = widget.selected;
     final duration = AppMotion.resolve(context, AppMotion.normal);
+    final pressDuration = AppMotion.resolve(context, AppMotion.fast);
     final color = selected ? accent : context.neutral(0.5);
     return Semantics(
       button: true,
       selected: selected,
-      label: destination.label,
+      label: widget.destination.label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _setPressed(true),
+        onTapUp: (_) => _setPressed(false),
+        onTapCancel: () => _setPressed(false),
         onTap: () {
           HapticFeedback.selectionClick();
-          onTap();
+          widget.onTap();
         },
-        child: AnimatedContainer(
-          duration: duration,
+        child: AnimatedScale(
+          // Respond on touch-down, like a physical control: the tile dips
+          // immediately, then springs back to the selected/resting scale.
+          scale: _pressed ? 0.94 : 1,
+          duration: _pressed ? pressDuration : duration,
           curve: AppMotion.curve,
-          height: 48,
-          decoration: BoxDecoration(
-            gradient: selected
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      accent.withValues(alpha: 0.18),
-                      AppColors.accentAlt.withValues(alpha: 0.10),
-                    ],
-                  )
-                : null,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: selected
-                  ? accent.withValues(alpha: 0.18)
-                  : Colors.transparent,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: AppMotion.curve,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: selected
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        accent.withValues(alpha: 0.18),
+                        AppColors.accentAlt.withValues(alpha: 0.10),
+                      ],
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(
+                color: selected
+                    ? accent.withValues(alpha: 0.18)
+                    : Colors.transparent,
+              ),
             ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                scale: selected ? 1.06 : 1,
-                duration: duration,
-                curve: AppMotion.curve,
-                child: Icon(
-                  selected ? destination.selectedIcon : destination.icon,
-                  size: 21,
-                  color: color,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedScale(
+                  scale: selected ? 1.06 : 1,
+                  duration: duration,
+                  curve: AppMotion.curve,
+                  child: Icon(
+                    selected
+                        ? widget.destination.selectedIcon
+                        : widget.destination.icon,
+                    size: 21,
+                    color: color,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: duration,
-                curve: AppMotion.curve,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: color,
+                const SizedBox(height: 2),
+                AnimatedDefaultTextStyle(
+                  duration: duration,
+                  curve: AppMotion.curve,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    letterSpacing: 0.1,
+                    color: color,
+                  ),
+                  child: Text(widget.destination.label),
                 ),
-                child: Text(destination.label),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

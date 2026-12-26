@@ -14,6 +14,7 @@ import 'package:soundisle/ui/widgets/desktop_player_bar.dart';
 import 'package:soundisle/ui/widgets/mini_player.dart';
 import 'package:soundisle/ui/widgets/player_route.dart';
 import 'package:soundisle/ui/widgets/play_queue_panel.dart';
+import 'package:soundisle/ui/widgets/swipe_to_skip.dart';
 
 Song queueSong(String id, String name) => Song(
   id: id,
@@ -352,6 +353,42 @@ void main() {
     tester.view.physicalSize = const Size(800, 900);
     await tester.pumpAndSettle();
     expect(find.byType(MiniPlayer), findsOneWidget);
+  });
+
+  testWidgets('mini player keeps tap, swipe-to-skip and swipe-up gestures', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final app = AppState(
+      ApiClient(baseUrl: 'http://127.0.0.1:1', token: 'test'),
+    );
+    final player = PlayerController(app.api);
+    addTearDown(player.dispose);
+    player.queue = [queueSong('1', '第一首')];
+    player.index = 0;
+    player.current = player.queue.first;
+
+    await tester.pumpWidget(
+      wrap(
+        app: app,
+        player: player,
+        child: const Scaffold(
+          bottomNavigationBar: SafeArea(top: false, child: MiniPlayer()),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final swipe = tester.widget<SwipeInkWell>(find.byType(SwipeInkWell));
+    expect(swipe.onTap, isNotNull);
+    expect(swipe.onNext, isNotNull);
+    expect(swipe.onPrevious, isNotNull);
+    expect(swipe.onSwipeUp, isNotNull);
   });
 
   testWidgets('follow-up pages from the docked player stay in the shell', (

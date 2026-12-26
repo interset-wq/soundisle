@@ -111,9 +111,11 @@ flat split-pane look with the new bordered cards.
 - **Mobile/narrow chrome** uses full-bleed `GlassBar` frosted strips instead of
   floating cards: phone headers, the library tab strip, and the single bottom
   `PhoneBottomChrome` surface shared by the mini player and `PhoneDock`. The
-  blur lets the Sonic Shore backdrop glow through while a hairline `subtleBorder`
-  keeps the chrome anchored to the page; routed detail pages reuse the same
-  docked `MiniPlayer` glass strip.
+  blur lets the Sonic Shore backdrop glow through while a hairline
+  `subtleBorder` and soft edge sheen keep the chrome anchored to the page;
+  high-contrast mode falls back to a near-solid strip. The mini player keeps
+  its tap/swipe-to-skip/swipe-up gestures, dock items dip on touch-down, and
+  routed detail pages reuse the same docked glass strip.
 
 ## Screen refresh
 

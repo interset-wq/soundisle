@@ -66,6 +66,10 @@ per-widget overrides.
 
 - `PageHeaderBar`, `PageScaffold`, `HeadAction`, `PagePill` – consistent mobile
   and detail-page headers, action rows and tab-like pills.
+- `DetailHeroHeader`, `PlayAllButton`, `SecondaryPillButton`, `RankNumber`,
+  `TrackMoreButton` – shared artwork-led detail header (108px cover, accent
+  type pill, 26px title, meta line), stadium action pair and ranked track-row
+  affordances used by playlist, album, collection and artist pages.
 - `SectionHeader`, `SectionCard`, `SourceBadge`, `EmptyState`, `LoadingList`,
   `ErrorState`, `showAppSnack` – shared section/chrome/state vocabulary.
 - `SongTile`, `SongRow`, `SongTable`, `PlaylistCard`, `CollectionCard` –
@@ -112,7 +116,10 @@ flat split-pane look with the new bordered cards.
 
 - **Home / charts**: "发现音乐 · 各音源实时榜单" intro, spotlight `#1` card with
   gradient surface, compact rank rows, rounded chart grid cards, hero block and
-  a contained hot-songs section.
+  a contained hot-songs section. Section headings use 18px titles with a
+  trailing "see all" chevron on `更多榜单`; "更多榜单" and "继续聆听" are
+  Google Play-style horizontal shelves with square covers, title and metadata
+  underneath (recent songs are capped at 12 and resume from the tapped row).
 - **Search** (v1.4.0 refresh): SectionCard search hero with a subtle-filled
   field and gradient send button, an underlined icon tab pill bar, and
   SectionCard groups for recent searches, hot songs, suggestions and the link
@@ -133,8 +140,11 @@ flat split-pane look with the new bordered cards.
   file exceeds 1,500 lines.
 - **Library**: larger heading, pill segmented tabs, accent gradient artist
   avatars, accent-tinted group headers, updated collection/new-playlist cards.
-- **Playlists / detail**: playlist/album header with accent type pill, 108px
-  artwork, pill "播放全部" button; shared playlist cards.
+- **Playlists / detail**: playlist/album and local collection pages share
+  `DetailHeroHeader` (accent type pill, 108px artwork, 26px title, meta line),
+  the `PlayAllButton` / `SecondaryPillButton` stadium action pair (播放全部 /
+  随机播放) and `RankNumber` + `TrackMoreButton` ranked rows. Playlist grids
+  lift on hover like search/artist cards; section headings are 18px.
 - **Settings**: rebuilt as a six-section control centre (通用 / 播放 / 音源与账号 /
   音乐库与下载 / 系统与集成 / 关于与更新). The old page mixed About, updates,
   desktop integration and keyboard shortcuts into 通用, and its search only
@@ -181,7 +191,10 @@ flat split-pane look with the new bordered cards.
   bundled-ffmpeg source line, and keeps light/dark, loading/empty/error states
   on shared primitives.
 - **Downloads, history, duplicates, login**: updated through shared cards,
-  tiles, buttons, inputs and dialogs; login QR card/icon follow the tokens.
+  tiles, buttons, inputs and dialogs; login QR card/icon follow the tokens. The
+  download center adds a Play-style overview card above the status filters
+  (active/done task count, saved size, failure count and a single completion
+  progress bar) whenever tasks exist.
 - **Data-fidelity audit** (v1.4.0): detail/list relays keep raw provider rows
   untouched and return additive `source` context; `DownloadTask`,
   `DownloadEnqueueResult`, `PlayInfo`, QR login and history models retain every
@@ -503,7 +516,7 @@ cover + progress template:
 ## Artist page
 
 - **Client-derived over raw search** (`artist_page.dart`): song and album searches reuse `GET /api/v1/search` with only enabled sources that support that type (`search_song` / `search_album`); no provider row is mutated, re-ranked in the API or hidden by a new endpoint. Rows are read from the raw source groups in provider order, matched by artist/creator fields, and deduped by `song.key` / `playlist.key` for display. Sparse provider metadata falls back to the returned rows instead of showing an empty page.
-- **Layout**: an Ink Glass header with a circular artist avatar (song cover, then album cover fallback), name, live counts and Play all / Shuffle buttons. Top songs use `SongTile` with rank and action menu in a one/two-column `SliverGrid`; albums use `PlaylistCard` in a responsive grid that reserves height for two-line titles and opens album detail. Phone uses the compact header; desktop keeps the pill label and wider actions.
+- **Layout**: an Ink Glass header with a circular artist avatar (song cover, then album cover fallback), name, live counts and the shared `PlayAllButton` / `SecondaryPillButton` pair. Top songs use `SongTile` with `RankNumber` and `TrackMoreButton` in a one/two-column `SliverGrid`; albums sit in a horizontal Google Play-style shelf of `PlaylistCard`s (136px phone / 156px desktop) that opens album detail. Phone uses the compact header; desktop keeps the pill label and wider actions.
 - **States**: loading skeleton; full error with retry when both requests fail; empty state when no rows exist; inline section errors when only songs or albums fail; a partial-source notice listing failed providers while successful rows remain visible. Failed-source and inline retries reload both groups.
 - **Entry points**: player artist links replace the player route with `ArtistPage` via `openContentFromPlayer`; the song action sheet adds 查看歌手 (first non-placeholder artist); 常听歌手 rows in the stats tab are tappable with a chevron and push the same page.
 

@@ -418,6 +418,16 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
+        if (app.recentSongs.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(horizontal, 26, horizontal, 0),
+            sliver: SliverToBoxAdapter(
+              child: _RecentShelf(
+                songs: app.recentSongs.take(12).toList(),
+                compact: phone,
+              ),
+            ),
+          ),
         if (_hot.isNotEmpty)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(horizontal, 26, horizontal, 0),

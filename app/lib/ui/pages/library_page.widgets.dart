@@ -681,21 +681,9 @@ class _FavoritesTab extends StatelessWidget {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        '${index + 1}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: context.neutral(0.25),
-                        ),
-                      ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          Icons.more_horiz_rounded,
-                          size: 19,
-                          color: context.neutral(0.4),
-                        ),
-                        onPressed: () => showSongActions(context, song),
+                      RankNumber(rank: index + 1),
+                      TrackMoreButton(
+                        onTap: () => showSongActions(context, song),
                       ),
                     ],
                   ),
@@ -743,7 +731,7 @@ class _CollectionsTab extends StatelessWidget {
                       child: Text(
                         '我的歌单',
                         style: TextStyle(
-                          fontSize: 17,
+                          fontSize: 18,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.2,
                         ),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../core/platform_actions.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/download_tile.dart';
 import '../widgets/export_flow.dart';
@@ -134,6 +135,17 @@ class _DownloadsPageState extends State<DownloadsPage> {
         onRefresh: app.refreshDownloads,
         child: Column(
           children: [
+            if (tasks.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: _DownloadSummary(
+                  total: tasks.length,
+                  active: active.length,
+                  done: done.length,
+                  failed: failed.length,
+                  doneBytes: doneBytes,
+                ),
+              ),
             Expanded(
               child: visible.isEmpty
                   ? EmptyState(
@@ -154,6 +166,124 @@ class _DownloadsPageState extends State<DownloadsPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Play-style downloads overview: what is running, storage used and overall
+/// completion as a single progress bar above the status filters.
+class _DownloadSummary extends StatelessWidget {
+  const _DownloadSummary({
+    required this.total,
+    required this.active,
+    required this.done,
+    required this.failed,
+    required this.doneBytes,
+  });
+
+  final int total;
+  final int active;
+  final int done;
+  final int failed;
+  final int doneBytes;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
+    final progress = total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+    final title = active > 0
+        ? '正在下载 $active 个任务'
+        : (done > 0 ? '下载完成 $done 个任务' : '等待下载任务');
+    final subtitle = doneBytes > 0
+        ? '已保存约 ${formatBytes(doneBytes)}${failed > 0 ? ' · $failed 个失败' : ''}'
+        : '$total 个下载任务';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(
+          color: AppColors.accent.withValues(alpha: dark ? 0.22 : 0.16),
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.accent.withValues(alpha: dark ? 0.24 : 0.12),
+            AppColors.accentAlt.withValues(alpha: dark ? 0.10 : 0.06),
+            scheme.surfaceContainerLow.withValues(alpha: dark ? 0.72 : 0.92),
+          ],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  gradient: context.accentGradient,
+                ),
+                child: Icon(
+                  active > 0
+                      ? Icons.downloading_rounded
+                      : Icons.download_done_rounded,
+                  size: 22,
+                  color: AppColors.onAccent,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: context.neutral(0.48),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '${(progress * 100).round()}%',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.accent,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 5,
+              backgroundColor: context.neutral(0.08),
+              color: AppColors.accent,
+            ),
+          ),
+        ],
       ),
     );
   }

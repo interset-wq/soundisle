@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../responsive.dart';
 import '../theme.dart';
+import 'cover_art.dart';
 import 'mini_player.dart';
 
 /// The shared frame for every pushed page (downloads, playlists, collections,
@@ -174,6 +175,208 @@ class HeadAction extends StatelessWidget {
       onPressed: onTap,
       visualDensity: VisualDensity.compact,
       icon: Icon(icon, size: 18, color: context.neutral(0.62)),
+    );
+  }
+}
+
+/// Artwork-led identity header shared by playlist, album and local collection
+/// pages: artwork on the left, an accent type pill, title and metadata on the
+/// right. Keeping one primitive stops detail pages from drifting apart.
+class DetailHeroHeader extends StatelessWidget {
+  const DetailHeroHeader({
+    super.key,
+    required this.title,
+    required this.eyebrow,
+    required this.meta,
+    this.cover = '',
+    this.coverSeed,
+    this.coverIcon = Icons.queue_music_rounded,
+  });
+
+  final String title;
+  final String eyebrow;
+  final String meta;
+  final String cover;
+  final String? coverSeed;
+  final IconData coverIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        CoverArt(
+          url: cover,
+          size: 108,
+          radius: 22,
+          seed: coverSeed ?? title,
+          icon: coverIcon,
+        ),
+        const SizedBox(width: 18),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.accent.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  eyebrow,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                  ).copyWith(color: AppColors.accent),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  height: 1.18,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                meta,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: context.neutral(0.45)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Primary stadium action for detail headers (playlist, collection, artist).
+class PlayAllButton extends StatelessWidget {
+  const PlayAllButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon = Icons.play_arrow_rounded,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+      ),
+      icon: Icon(icon, size: 20),
+      label: Text(label),
+    );
+  }
+}
+
+/// Quiet companion to [PlayAllButton] (shuffle / open) with the same height.
+class SecondaryPillButton extends StatelessWidget {
+  const SecondaryPillButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.accentSide = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool accentSide;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: const StadiumBorder(),
+      side: BorderSide(
+        color: accentSide
+            ? AppColors.accent.withValues(alpha: 0.38)
+            : context.subtleBorder,
+      ),
+      foregroundColor: accentSide ? AppColors.accent : context.neutral(0.72),
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+    );
+    if (icon == null) {
+      return OutlinedButton(
+        onPressed: onPressed,
+        style: style,
+        child: Text(label),
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      style: style,
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+    );
+  }
+}
+
+/// Rank numeral for numbered track rows; the top three use the accent.
+class RankNumber extends StatelessWidget {
+  const RankNumber({super.key, required this.rank, this.width = 24});
+
+  final int rank;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = rank <= 3;
+    return SizedBox(
+      width: width,
+      child: Text(
+        '$rank',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: top ? 14 : 11.5,
+          fontWeight: top ? FontWeight.w800 : FontWeight.w500,
+          color: top ? AppColors.accent : context.neutral(0.28),
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact overflow button used as the trailing action of track rows.
+class TrackMoreButton extends StatelessWidget {
+  const TrackMoreButton({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      visualDensity: VisualDensity.compact,
+      tooltip: '更多',
+      icon: Icon(
+        Icons.more_horiz_rounded,
+        size: 19,
+        color: context.neutral(0.4),
+      ),
+      onPressed: onTap,
     );
   }
 }

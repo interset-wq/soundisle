@@ -12,7 +12,6 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
-import '../widgets/cover_art.dart';
 import '../widgets/export_flow.dart';
 import '../widgets/m3u_export.dart';
 import '../widgets/page_scaffold.dart';
@@ -140,84 +139,32 @@ class _PlaylistPageState extends State<PlaylistPage>
           onTap: () => _showCollectionActions(context, app),
         ),
       ],
-      header: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      header: DetailHeroHeader(
+        title: widget.name,
+        eyebrow: title,
+        meta: meta,
+        cover: cover,
+        coverSeed: widget.name,
+        coverIcon: widget.type == 'album'
+            ? Icons.album_rounded
+            : Icons.queue_music_rounded,
+      ),
+      toolbar: Wrap(
+        spacing: 8,
+        runSpacing: 8,
         children: [
-          CoverArt(
-            url: cover,
-            size: 108,
-            radius: 22,
-            seed: widget.name,
-            icon: widget.type == 'album'
-                ? Icons.album_rounded
-                : Icons.queue_music_rounded,
+          PlayAllButton(
+            onPressed: _songs.isEmpty
+                ? null
+                : () => playSongList(context, _songs, 0),
+            label: '播放全部 ${_songs.length}',
           ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.13),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                      color: AppColors.accent,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  widget.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    height: 1.18,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  meta,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: context.neutral(0.45)),
-                ),
-              ],
-            ),
+          SecondaryPillButton(
+            onPressed: _songs.isEmpty ? null : () => _shuffle(context),
+            icon: Icons.shuffle_rounded,
+            label: '随机播放',
           ),
         ],
-      ),
-      toolbar: SizedBox(
-        height: 38,
-        child: FilledButton.icon(
-          onPressed: _songs.isEmpty
-              ? null
-              : () => playSongList(context, _songs, 0),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            textStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-            shape: const StadiumBorder(),
-          ),
-          icon: const Icon(Icons.play_arrow_rounded, size: 19),
-          label: Text('播放全部 ${_songs.length}'),
-        ),
       ),
       child: RefreshIndicator(
         onRefresh: _load,
@@ -282,30 +229,9 @@ class _PlaylistPageState extends State<PlaylistPage>
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox(
-                            width: 24,
-                            child: Text(
-                              '${index + 1}',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: index < 3 ? 14 : 11,
-                                fontWeight: index < 3
-                                    ? FontWeight.w800
-                                    : FontWeight.w500,
-                                color: index < 3
-                                    ? AppColors.accent
-                                    : context.neutral(0.28),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(
-                              Icons.more_horiz_rounded,
-                              size: 19,
-                              color: context.neutral(0.4),
-                            ),
-                            onPressed: () => showSongActions(context, song),
+                          RankNumber(rank: index + 1),
+                          TrackMoreButton(
+                            onTap: () => showSongActions(context, song),
                           ),
                         ],
                       ),
@@ -318,6 +244,11 @@ class _PlaylistPageState extends State<PlaylistPage>
         ),
       ),
     );
+  }
+
+  Future<void> _shuffle(BuildContext context) async {
+    final list = List<Song>.from(_songs)..shuffle();
+    await playSongList(context, list, 0);
   }
 
   Future<void> _downloadAll(BuildContext context, AppState app) async {

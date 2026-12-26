@@ -47,7 +47,7 @@ class _Head extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 17,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.2,
               ),
@@ -58,12 +58,22 @@ class _Head extends StatelessWidget {
               onPressed: onAction,
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 textStyle: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              child: Text(action!),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(action!),
+                  const SizedBox(width: 1),
+                  const Icon(Icons.chevron_right_rounded, size: 17),
+                ],
+              ),
             ),
         ],
       ),
@@ -610,6 +620,91 @@ class _SoundShoreHero extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Google Play-style "jump back in" shelf: recent tracks as compact cover
+/// cards that resume playback from the tapped row.
+class _RecentShelf extends StatelessWidget {
+  const _RecentShelf({required this.songs, required this.compact});
+
+  final List<Song> songs;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final cardWidth = compact ? 132.0 : 152.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Head(title: '继续聆听'),
+        SizedBox(
+          height: cardWidth + 58,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: songs.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            itemBuilder: (context, index) {
+              final song = songs[index];
+              final artist = song.displayArtist.isEmpty
+                  ? app.sourceName(song.source)
+                  : song.displayArtist;
+              return SizedBox(
+                width: cardWidth,
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    borderRadius: BorderRadius.circular(16),
+                    hoverColor: context.neutral(0.05),
+                    onTap: () => playSongList(context, songs, index),
+                    onSecondaryTap: () => showSongActions(context, song),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CoverArt(
+                          url: app.api.coverUrl(
+                            song.cover,
+                            source: song.source,
+                          ),
+                          size: cardWidth,
+                          radius: 16,
+                          seed: song.displayName,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          song.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.1,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: context.neutral(0.45),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1168,7 +1263,7 @@ class _HeroBlock extends StatelessWidget {
   }
 }
 
-/// 方案 A 榜单卡带：横滑封面卡，显式高度（规避无界高度测量坑）。
+/// 方案 A 榜单卡带：Google Play 式横滑书架，封面在上、标题与更新信息在下。
 class _ChartStrip extends StatelessWidget {
   const _ChartStrip({required this.charts, required this.onOpen, this.onAll});
 
@@ -1180,6 +1275,8 @@ class _ChartStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     if (charts.isEmpty) return const SizedBox.shrink();
     final app = context.watch<AppState>();
+    final phone = MediaQuery.sizeOf(context).width < 560;
+    final cardWidth = phone ? 104.0 : 120.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1189,64 +1286,67 @@ class _ChartStrip extends StatelessWidget {
           onAction: onAll,
         ),
         SizedBox(
-          height: 130,
+          height: cardWidth + 62,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             itemCount: charts.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
             itemBuilder: (context, index) {
               final chart = charts[index];
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox(
-                  width: 96,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      CoverArt(
-                        url: app.api.coverUrl(
-                          chart.cover,
-                          source: chart.source,
-                        ),
-                        size: double.infinity,
-                        radius: 0,
-                        seed: chart.name,
-                        icon: Icons.leaderboard_rounded,
-                      ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: [Color(0x99000000), Color(0x00000000)],
-                            stops: [0, 0.6],
+              final meta = chart.updateFrequency.isNotEmpty
+                  ? chart.updateFrequency
+                  : (chart.trackCount > 0
+                        ? '${chart.trackCount} 首'
+                        : app.sourceName(chart.source));
+              return SizedBox(
+                width: cardWidth,
+                child: HoverLift(
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      mouseCursor: SystemMouseCursors.click,
+                      borderRadius: BorderRadius.circular(16),
+                      hoverColor: context.neutral(0.05),
+                      onTap: () => onOpen(chart),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CoverArt(
+                            url: app.api.coverUrl(
+                              chart.cover,
+                              source: chart.source,
+                            ),
+                            size: cardWidth,
+                            radius: 16,
+                            seed: chart.name,
+                            icon: Icons.leaderboard_rounded,
                           ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 9,
-                        right: 8,
-                        bottom: 8,
-                        child: Text(
-                          chart.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
-                            color: Colors.white,
+                          const SizedBox(height: 8),
+                          Text(
+                            chart.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.1,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 2),
+                          Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: context.neutral(0.42),
+                            ),
+                          ),
+                        ],
                       ),
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () => onOpen(chart),
-                          mouseCursor: SystemMouseCursors.click,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               );

@@ -401,29 +401,8 @@ class _ArtistPageState extends State<ArtistPage> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  width: 24,
-                  child: Text(
-                    '${index + 1}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: index < 3 ? 14 : 11,
-                      fontWeight: index < 3 ? FontWeight.w800 : FontWeight.w500,
-                      color: index < 3
-                          ? AppColors.accent
-                          : context.neutral(0.28),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.more_horiz_rounded,
-                    size: 19,
-                    color: context.neutral(0.4),
-                  ),
-                  onPressed: () => showSongActions(context, song),
-                ),
+                RankNumber(rank: index + 1),
+                TrackMoreButton(onTap: () => showSongActions(context, song)),
               ],
             ),
           );
@@ -432,48 +411,32 @@ class _ArtistPageState extends State<ArtistPage> {
     );
   }
 
+  /// Albums sit in a horizontal shelf, matching Google Play's artist pages:
+  /// the first few albums stay in one row and the page scrolls vertically
+  /// without stretching each cover to fill a wide desktop window.
   Widget _albumSliver() {
-    return SliverLayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.crossAxisExtent;
-        const spacing = 14.0;
-        const horizontal = 20.0;
-        final columns = width >= 1100
-            ? 6
-            : width >= 900
-            ? 5
-            : width >= 700
-            ? 4
-            : width >= 460
-            ? 3
-            : 2;
-        final tileWidth =
-            (width - horizontal * 2 - spacing * (columns - 1)) / columns;
-        return SliverPadding(
-          padding: const EdgeInsets.fromLTRB(horizontal, 0, horizontal, 8),
-          sliver: SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              crossAxisSpacing: spacing,
-              mainAxisSpacing: 18,
-              // Two-line album titles plus the creator line need a little more
-              // than the search grid's ratio; reserve the extra height so
-              // long titles never overflow their card.
-              mainAxisExtent: tileWidth + 80,
-            ),
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final album = _albums[index];
-              return HoverLift(
-                child: PlaylistCard(
-                  playlist: album,
-                  width: tileWidth,
-                  onTap: () => openPlaylist(context, album, type: 'album'),
-                ),
-              );
-            }, childCount: _albums.length),
-          ),
-        );
-      },
+    final phone = MediaQuery.sizeOf(context).width < 560;
+    final cardWidth = phone ? 136.0 : 156.0;
+    return SliverToBoxAdapter(
+      child: SizedBox(
+        height: cardWidth + 80,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          itemCount: _albums.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 14),
+          itemBuilder: (context, index) {
+            final album = _albums[index];
+            return HoverLift(
+              child: PlaylistCard(
+                playlist: album,
+                width: cardWidth,
+                onTap: () => openPlaylist(context, album, type: 'album'),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -512,32 +475,12 @@ class _ArtistHeader extends StatelessWidget {
       spacing: 10,
       runSpacing: 8,
       children: [
-        FilledButton.icon(
-          onPressed: onPlayAll,
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            textStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-            shape: const StadiumBorder(),
-          ),
-          icon: const Icon(Icons.play_arrow_rounded, size: 19),
-          label: const Text('播放全部'),
-        ),
-        OutlinedButton.icon(
+        PlayAllButton(onPressed: onPlayAll, label: '播放全部'),
+        SecondaryPillButton(
           onPressed: onShuffle,
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            textStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-            shape: const StadiumBorder(),
-            side: BorderSide(color: AppColors.accent.withValues(alpha: 0.38)),
-          ),
-          icon: const Icon(Icons.shuffle_rounded, size: 17),
-          label: const Text('随机播放'),
+          icon: Icons.shuffle_rounded,
+          label: '随机播放',
+          accentSide: true,
         ),
       ],
     );

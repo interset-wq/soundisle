@@ -19,7 +19,7 @@ class _Head extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              fontSize: 17,
+              fontSize: 18,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.2,
             ),
@@ -286,10 +286,12 @@ class _PlaylistGrid extends StatelessWidget {
           runSpacing: 18,
           children: [
             for (final playlist in playlists)
-              PlaylistCard(
-                playlist: playlist,
-                width: cardWidth,
-                onTap: () => onOpen(playlist),
+              HoverLift(
+                child: PlaylistCard(
+                  playlist: playlist,
+                  width: cardWidth,
+                  onTap: () => onOpen(playlist),
+                ),
               ),
           ],
         );

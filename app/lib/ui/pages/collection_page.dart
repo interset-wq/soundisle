@@ -11,7 +11,6 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets/bilibili_meta_dialog.dart';
 import '../widgets/common.dart';
-import '../widgets/cover_art.dart';
 import '../widgets/export_flow.dart';
 import '../widgets/m3u_export.dart';
 import '../widgets/page_scaffold.dart';
@@ -59,50 +58,30 @@ class CollectionPage extends StatelessWidget {
           onTap: () => _showActions(context, app, collection),
         ),
       ],
-      header: _header(context, collection, cover, songs.length),
-      toolbar: Row(
-        mainAxisSize: MainAxisSize.min,
+      header: DetailHeroHeader(
+        title: collection.name,
+        eyebrow: collection.isFavorites ? '我喜欢的音乐' : '我的歌单',
+        meta: '${songs.length} 首歌曲',
+        cover: cover,
+        coverSeed: collection.name,
+        coverIcon: collection.isFavorites
+            ? Icons.favorite_rounded
+            : Icons.queue_music_rounded,
+      ),
+      toolbar: Wrap(
+        spacing: 8,
+        runSpacing: 8,
         children: [
-          SizedBox(
-            height: 30,
-            child: FilledButton.icon(
-              onPressed: songs.isEmpty
-                  ? null
-                  : () => playSongList(context, songs, 0),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                textStyle: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              icon: const Icon(Icons.play_arrow_rounded, size: 17),
-              label: Text('播放全部 ${songs.length}'),
-            ),
+          PlayAllButton(
+            onPressed: songs.isEmpty
+                ? null
+                : () => playSongList(context, songs, 0),
+            label: '播放全部 ${songs.length}',
           ),
-          const SizedBox(width: 8),
-          SizedBox(
-            height: 30,
-            child: OutlinedButton.icon(
-              onPressed: songs.isEmpty ? null : () => _shuffle(context, songs),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                side: BorderSide(color: context.subtleBorder),
-                foregroundColor: context.neutral(0.7),
-                textStyle: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              icon: const Icon(Icons.shuffle_rounded, size: 15),
-              label: const Text('随机'),
-            ),
+          SecondaryPillButton(
+            onPressed: songs.isEmpty ? null : () => _shuffle(context, songs),
+            icon: Icons.shuffle_rounded,
+            label: '随机',
           ),
         ],
       ),
@@ -152,13 +131,7 @@ class CollectionPage extends StatelessWidget {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: context.neutral(0.25),
-                          ),
-                        ),
+                        RankNumber(rank: index + 1),
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           icon: Icon(
@@ -176,65 +149,6 @@ class CollectionPage extends StatelessWidget {
                 },
               ),
       ),
-    );
-  }
-
-  /// Cover, label, name and count - the identity of a collection, kept compact
-  /// so the songs start within the first screen.
-  Widget _header(
-    BuildContext context,
-    Collection collection,
-    String cover,
-    int count,
-  ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        CoverArt(
-          url: cover,
-          size: 96,
-          radius: 10,
-          seed: collection.name,
-          icon: collection.isFavorites
-              ? Icons.favorite_rounded
-              : Icons.queue_music_rounded,
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                collection.isFavorites ? '我喜欢的音乐' : '我的歌单',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.4,
-                  color: AppColors.accent,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                collection.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
-                  height: 1.15,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '$count 首歌曲',
-                style: TextStyle(fontSize: 11.5, color: context.neutral(0.42)),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 

@@ -60,23 +60,13 @@ class GlassBar extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final base = theme.scaffoldBackgroundColor;
-    // High-contrast mode swaps the blur for a near-solid strip so text on the
-    // chrome never has to compete with moving content underneath.
+    // High-contrast mode swaps the blur for a fully solid strip. The default is
+    // also nearly solid so scrolled content never shows through behind titles.
     final highContrast = MediaQuery.highContrastOf(context);
     final blur = highContrast ? 0.0 : blurSigma;
     final surface = DecoratedBox(
       decoration: BoxDecoration(
-        color: highContrast ? base.withValues(alpha: 0.97) : null,
-        gradient: highContrast
-            ? null
-            : LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  base.withValues(alpha: dark ? 0.78 : 0.76),
-                  base.withValues(alpha: dark ? 0.66 : 0.62),
-                ],
-              ),
+        color: highContrast ? base : base.withValues(alpha: dark ? 0.96 : 0.97),
         border: border,
       ),
       child: child,

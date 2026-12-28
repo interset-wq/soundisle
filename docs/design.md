@@ -108,14 +108,14 @@ flat split-pane look with the new bordered cards.
   uses an accent tint so it stays visible on the white light panel.
 - **Update / tools pills** use the same panel fill, border, radius and shadow
   as the deck so transient chrome does not fall back to one-off surfaces.
-- **Mobile/narrow chrome** uses full-bleed `GlassBar` frosted strips instead of
+- **Mobile/narrow chrome** uses full-bleed `GlassBar` strips instead of
   floating cards: phone headers, the library tab strip, and the single bottom
   `PhoneBottomChrome` surface shared by the mini player and `PhoneDock`. The
-  blur lets the solid page backdrop breathe through while a hairline
-  `subtleBorder` and soft edge sheen keep the chrome anchored to the page;
-  high-contrast mode falls back to a near-solid strip. The mini player keeps
-  its tap/swipe-to-skip/swipe-up gestures, dock items dip on touch-down, and
-  routed detail pages reuse the same docked glass strip.
+  chrome uses a nearly solid canvas-tinted fill so scrolled content never shows
+  through behind titles, with a hairline `subtleBorder` and soft edge sheen to
+  keep it anchored to the page; high-contrast mode uses a fully solid strip. The
+  mini player keeps its tap/swipe-to-skip/swipe-up gestures, dock items dip on
+  touch-down, and routed detail pages reuse the same docked strip.
 
 ## Screen refresh
 

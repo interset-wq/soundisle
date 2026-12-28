@@ -40,9 +40,9 @@ class ShellPanel extends StatelessWidget {
 /// player).
 ///
 /// Unlike [ShellPanel], which floats as a rounded card over content, this
-/// surface sits flush against the screen edge and lets the Sonic Shore backdrop
-/// glow through a soft blur. That keeps the header and bottom chrome feeling
-/// anchored to the page instead of pasted on top of it.
+/// surface sits flush against the screen edge and lets the page backdrop show
+/// through a soft blur. That keeps the header and bottom chrome feeling anchored
+/// to the page instead of pasted on top of it.
 class GlassBar extends StatelessWidget {
   const GlassBar({
     super.key,

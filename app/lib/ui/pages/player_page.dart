@@ -136,16 +136,7 @@ class _PlayerPageState extends State<PlayerPage> {
             ),
           DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  background.withValues(alpha: 0.4),
-                  background.withValues(alpha: 0.8),
-                  background,
-                ],
-                stops: const [0, 0.55, 1],
-              ),
+              color: background.withValues(alpha: dark ? 0.74 : 0.80),
             ),
           ),
           SafeArea(

@@ -144,10 +144,9 @@ class _LyricsPageState extends State<LyricsPage> {
     );
   }
 
-  /// A blurred, dimmed copy of the cover with two soft accent glows. Static
-  /// (not animated) so a long reading session costs nothing after first paint.
+  /// A blurred, dimmed copy of the cover behind the lyrics. Static (no
+  /// animation) so a long reading session costs nothing after first paint.
   Widget _backdrop(String cover, bool dark) {
-    final scheme = Theme.of(context).colorScheme;
     final bg = Theme.of(context).scaffoldBackgroundColor;
     return Positioned.fill(
       child: Stack(
@@ -165,52 +164,7 @@ class _LyricsPageState extends State<LyricsPage> {
             ),
           DecoratedBox(
             decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(-0.82, -0.62),
-                radius: 1.15,
-                colors: [
-                  AppColors.accent.withValues(alpha: dark ? 0.22 : 0.14),
-                  AppColors.accent.withValues(alpha: 0),
-                ],
-              ),
-            ),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.95, 0.55),
-                radius: 1.05,
-                colors: [
-                  AppColors.accentAlt.withValues(alpha: dark ? 0.15 : 0.10),
-                  AppColors.accentAlt.withValues(alpha: 0),
-                ],
-              ),
-            ),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  bg.withValues(alpha: dark ? 0.62 : 0.72),
-                  bg.withValues(alpha: dark ? 0.78 : 0.84),
-                  bg.withValues(alpha: dark ? 0.95 : 0.97),
-                ],
-                stops: const [0, 0.46, 1],
-              ),
-            ),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  scheme.surface.withValues(alpha: 0),
-                  scheme.surface.withValues(alpha: dark ? 0.08 : 0.18),
-                ],
-              ),
+              color: bg.withValues(alpha: dark ? 0.78 : 0.84),
             ),
           ),
         ],

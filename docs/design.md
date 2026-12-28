@@ -111,7 +111,7 @@ flat split-pane look with the new bordered cards.
 - **Mobile/narrow chrome** uses full-bleed `GlassBar` frosted strips instead of
   floating cards: phone headers, the library tab strip, and the single bottom
   `PhoneBottomChrome` surface shared by the mini player and `PhoneDock`. The
-  blur lets the Sonic Shore backdrop glow through while a hairline
+  blur lets the solid page backdrop breathe through while a hairline
   `subtleBorder` and soft edge sheen keep the chrome anchored to the page;
   high-contrast mode falls back to a near-solid strip. The mini player keeps
   its tap/swipe-to-skip/swipe-up gestures, dock items dip on touch-down, and
@@ -546,7 +546,7 @@ cover + progress template:
 ## First-run onboarding (v2.4.0)
 
 - **Gate**: `MusicApp` wraps `AppShell` in `OnboardingGate`. It reads `ui.onboarding_seen_v1` from `shared_preferences`; returning users go straight to the shell, while a first launch shows the tour. Skipping or finishing sets the preference and swaps to the shell without restarting the app. Preference read/write failures never keep the app behind the gate.
-- **Tour**: `OnboardingPage` is a three-slide `PageView` over the shared `SonicShoreBackground` (extracted from the shell): local-first data ownership, multi-source playback/quality/TF-card export, then phone import/share plus CLI/MCP/API. Each slide pairs a glass hero visual and floating icon badges with an eyebrow pill, title, body copy and capability chips; wide layouts place visual and copy side by side, phones stack them in a scrollable column.
+- **Tour**: `OnboardingPage` is a three-slide `PageView` over the shared solid `SonicShoreBackground` (extracted from the shell): local-first data ownership, multi-source playback/quality/TF-card export, then phone import/share plus CLI/MCP/API. Each slide pairs a glass hero visual and floating icon badges with an eyebrow pill, title, body copy and capability chips; wide layouts place visual and copy side by side, phones stack them in a scrollable column.
 - **Controls and motion**: top-right 跳过, bottom 上一步/下一步 and 开始使用, animated page dots that collapse to zero duration when the platform disables animations, and the same light/dark Ink Glass tokens as the shell.
 
 ## Background task hardening (v2.4.0)

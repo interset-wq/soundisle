@@ -357,7 +357,7 @@ class _AppShellState extends State<AppShell>
           // Narrow desktop windows cannot fit the rail and the dock, so the
           // phone navigation bar plus the mini player carry navigation. Both
           // share one frosted chrome strip anchored to the bottom edge; page
-          // headers use the same full-bleed glass over the Sonic Shore backdrop.
+          // headers use the same full-bleed glass over the solid page backdrop.
           shell = Scaffold(
             backgroundColor: Colors.transparent,
             body: _content(),

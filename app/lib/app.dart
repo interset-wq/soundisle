@@ -93,7 +93,7 @@ class _MusicAppState extends State<MusicApp> {
     };
     return MaterialApp(
       title: '声屿',
-      debugShowCheckedModeBanner: false,
+      debugShowCheckedModeBanner: true,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: mode,

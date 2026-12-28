@@ -48,7 +48,7 @@ class _DesktopLyricsOverlayState extends State<DesktopLyricsOverlay> {
         ? (_song.isEmpty ? '声屿 · 桌面歌词' : '♪ $_song')
         : _text;
     return MaterialApp(
-      debugShowCheckedModeBanner: false,
+      debugShowCheckedModeBanner: true,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       home: Scaffold(

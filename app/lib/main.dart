@@ -249,7 +249,7 @@ class _BootstrapAppState extends State<BootstrapApp>
     // after boot, so the splash follows the system brightness to avoid a
     // jarring flash for users who picked light mode.
     Widget splashApp(Widget home) => MaterialApp(
-      debugShowCheckedModeBanner: false,
+      debugShowCheckedModeBanner: true,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,

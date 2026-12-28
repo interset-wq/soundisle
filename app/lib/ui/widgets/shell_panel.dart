@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -36,13 +34,11 @@ class ShellPanel extends StatelessWidget {
   }
 }
 
-/// Full-bleed frosted strip used by phone chrome (headers, dock and mini
-/// player).
+/// Full-bleed chrome strip used by phone headers, dock and mini player.
 ///
 /// Unlike [ShellPanel], which floats as a rounded card over content, this
-/// surface sits flush against the screen edge and lets the page backdrop show
-/// through a soft blur. That keeps the header and bottom chrome feeling anchored
-/// to the page instead of pasted on top of it.
+/// surface sits flush against the screen edge. It uses a solid canvas-tinted
+/// fill so scrolled content never shows through behind titles or controls.
 class GlassBar extends StatelessWidget {
   const GlassBar({
     super.key,
@@ -53,6 +49,7 @@ class GlassBar extends StatelessWidget {
 
   final Widget? child;
   final Border border;
+  // Kept for API compatibility; the strip is intentionally solid now.
   final double blurSigma;
 
   @override
@@ -60,17 +57,15 @@ class GlassBar extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final base = theme.scaffoldBackgroundColor;
-    // High-contrast mode swaps the blur for a fully solid strip. The default is
-    // also nearly solid so scrolled content never shows through behind titles.
     final highContrast = MediaQuery.highContrastOf(context);
-    final blur = highContrast ? 0.0 : blurSigma;
-    final surface = DecoratedBox(
-      decoration: BoxDecoration(
-        color: highContrast ? base : base.withValues(alpha: dark ? 0.96 : 0.97),
-        border: border,
-      ),
-      child: child,
-    );
+    final fill = highContrast
+        ? base
+        : Color.alphaBlend(
+            (dark ? Colors.white : Colors.black).withValues(
+              alpha: dark ? 0.035 : 0.02,
+            ),
+            base,
+          );
     final edgeColor = Colors.white.withValues(alpha: dark ? 0.10 : 0.65);
     Widget edge(Alignment alignment) => Positioned.fill(
       child: Align(
@@ -90,17 +85,14 @@ class GlassBar extends StatelessWidget {
         ),
       ),
     );
-    final filtered = blur > 0
-        ? BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-            child: surface,
-          )
-        : surface;
     return ClipRect(
       child: Stack(
         fit: StackFit.passthrough,
         children: [
-          filtered,
+          DecoratedBox(
+            decoration: BoxDecoration(color: fill, border: border),
+            child: child,
+          ),
           if (!highContrast && border.top.style != BorderStyle.none)
             edge(Alignment.topCenter),
           if (!highContrast && border.bottom.style != BorderStyle.none)

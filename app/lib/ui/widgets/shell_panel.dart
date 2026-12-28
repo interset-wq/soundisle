@@ -62,42 +62,16 @@ class GlassBar extends StatelessWidget {
         ? base
         : Color.alphaBlend(
             (dark ? Colors.white : Colors.black).withValues(
-              alpha: dark ? 0.035 : 0.02,
+              alpha: dark ? 0.06 : 0.03,
             ),
             base,
           );
-    final edgeColor = Colors.white.withValues(alpha: dark ? 0.10 : 0.65);
-    Widget edge(Alignment alignment) => Positioned.fill(
-      child: Align(
-        alignment: alignment,
-        child: IgnorePointer(
-          child: SizedBox(
-            height: 1,
-            width: double.infinity,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.transparent, edgeColor, Colors.transparent],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
     return ClipRect(
-      child: Stack(
-        fit: StackFit.passthrough,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(color: fill, border: border),
-            child: child,
-          ),
-          if (!highContrast && border.top.style != BorderStyle.none)
-            edge(Alignment.topCenter),
-          if (!highContrast && border.bottom.style != BorderStyle.none)
-            edge(Alignment.bottomCenter),
-        ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: fill, border: border),
+        // Expand when used as a header flexibleSpace (no child); otherwise size
+        // to the wrapped chrome content.
+        child: child ?? const SizedBox.expand(),
       ),
     );
   }
